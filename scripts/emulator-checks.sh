@@ -238,17 +238,29 @@ sleep 20
   adb shell dumpsys audio | grep -i "com.ramadanplus" | head -10
 } > evidence-sleep-session-screen-off.txt 2>&1 || true
 
-# The session's own controls, from outside the app: a media key is what the lock screen sends.
-adb shell input keyevent KEYCODE_MEDIA_NEXT
-sleep 4
-adb shell input keyevent KEYCODE_MEDIA_PLAY_PAUSE
+# The session's own controls, from outside the app. `input keyevent` does NOT reach a media session:
+# it goes to the focused window, and the previous run showed the keys doing nothing. The dispatch has
+# to go through the media session service, which is what a lock screen or a headset button does.
+adb shell cmd media_session dispatch next
+sleep 5
+adb shell cmd media_session dispatch pause
+sleep 3
+adb shell cmd media_session dispatch play
+sleep 3
+{
+  echo "--- media session after dispatch next / pause / play ---"
+  adb shell dumpsys media_session | grep -A 12 "com.ramadanplus" | head -40
+} > evidence-sleep-session-controls.txt 2>&1 || true
+
+# The notification itself, with its controls, in the shade.
+adb shell cmd statusbar expand-notifications || true
 sleep 2
-adb shell input keyevent KEYCODE_MEDIA_PLAY_PAUSE
-sleep 3
-# Wake the screen to photograph the lock screen's controls; the app is not in front at all.
-adb shell input keyevent KEYCODE_POWER
-sleep 3
-adb exec-out screencap -p > screenshot-sleep-3-lock-screen.png
+adb exec-out screencap -p > screenshot-sleep-3-notification.png
+adb shell cmd statusbar collapse || true
+{
+  echo "--- the notification the service posted ---"
+  adb shell dumpsys notification --noredact | grep -B 2 -A 12 "com.ramadanplus" | head -60
+} > evidence-sleep-notification.txt 2>&1 || true
 
 # Wait the five minutes out from the moment the timer was set, then look for the player's own
 # stopped state and the timer's log line.
