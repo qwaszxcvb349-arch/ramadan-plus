@@ -32,12 +32,12 @@ class NavigationShellTest {
 
     @Test
     fun tappingEachTabOpensItsScreen() {
-        // The worship tab now opens the prayer times, so its root tag is the screen's own rather
-        // than screen_worship. The rest still carry one tag per destination.
+        // The worship tab opens the prayer times and the challenges tab opens the worship loop, so
+        // both roots are the screen's own tag rather than screen_worship / screen_challenges.
         val rootFor = mapOf(
             "quran" to "screen_quran",
             "worship" to "screen_prayer_times",
-            "challenges" to "screen_challenges",
+            "challenges" to "screen_deeds",
             "account" to "screen_account",
             "home" to "screen_home",
         )

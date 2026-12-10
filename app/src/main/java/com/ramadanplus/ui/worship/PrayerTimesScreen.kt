@@ -54,6 +54,7 @@ import com.ramadanplus.prayer.AdhanScheduler
 import com.ramadanplus.prayer.PrayerCities
 import com.ramadanplus.prayer.PrayerCity
 import com.ramadanplus.prayer.PrayerCityStore
+import com.ramadanplus.prayer.PrayerDay
 import com.ramadanplus.prayer.PrayerNames
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -627,19 +628,8 @@ private fun IqamaDialog(
  * daylight saving from April to October, and the two days a year the clock moves would otherwise
  * ask for the wrong date.
  */
-private fun scheduleFor(city: PrayerCity, nowMillis: Long, dayOffset: Int = 0): PrayerSchedule {
-    val calendar = Calendar.getInstance().apply {
-        timeInMillis = nowMillis
-        add(Calendar.DAY_OF_MONTH, dayOffset)
-    }
-    return PrayerCalculator.forDate(
-        city.latitude,
-        city.longitude,
-        calendar.get(Calendar.YEAR),
-        calendar.get(Calendar.MONTH) + 1,
-        calendar.get(Calendar.DAY_OF_MONTH),
-    )
-}
+private fun scheduleFor(city: PrayerCity, nowMillis: Long, dayOffset: Int = 0): PrayerSchedule =
+    PrayerDay.scheduleFor(city, nowMillis, dayOffset)
 
 /** The prayer times as the person's own clock shows them, with Arabic-Indic digits. */
 private fun clockTime(epochMillis: Long): String {

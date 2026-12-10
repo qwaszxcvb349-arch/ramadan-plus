@@ -1,27 +1,80 @@
 package com.ramadanplus.ui.home
 
 import android.content.Context
+import com.ramadanplus.core.points.PointsEngine
+import com.ramadanplus.core.points.RamadanDeedPlan
+import com.ramadanplus.core.prayer.PrayerName
 import com.ramadanplus.core.quran.BundledQuranRepository
 import com.ramadanplus.core.quran.MushafAssets
+import com.ramadanplus.prayer.PrayerCityStore
+import com.ramadanplus.prayer.PrayerDay
+import com.ramadanplus.prayer.PrayerNames
+import com.ramadanplus.ui.deeds.DeedsSchedule
+import com.ramadanplus.ui.deeds.DeedsStore
+import com.ramadanplus.ui.deeds.WorshipController
 import com.ramadanplus.ui.quran.ReadingProgressStore
+import com.ramadanplus.ui.worship.CityMode
+import com.ramadanplus.ui.worship.DeviceLocation
+import com.ramadanplus.ui.worship.WorshipCityStore
+import com.ramadanplus.ui.worship.resolveCity
+import java.util.TimeZone
 
 /**
- * The home screen's wiring on a phone today: the khatma block is real, the other three say they are
- * not connected because the store behind them does not exist yet (see [HomeSources]).
+ * The home screen's wiring on a phone: all four blocks read the same stores the tabs read, so the
+ * home card and the tab it links to can never disagree.
  *
- * The khatma numbers come from the reading store the Quran screens already write, and from the
- * 604-page division bundled in `core:quran`. Nothing is estimated: a page counts once the reader
- * has opened it, which is exactly what that store means by read.
+ *  - The next prayer comes from the prayer module, with the city resolved exactly as the prayer
+ *    screen resolves it (the same saved city, the same last fix, the same nearest-city rule). The
+ *    adhan alarm skips sunrise, so this does too: a card that called sunrise the next prayer while
+ *    the alarm stayed quiet until Fajr would be telling the person two different things.
+ *  - The khatma numbers come from the reading store the Quran screens already write, and from the
+ *    604-page division bundled in `core:quran`. Nothing is estimated: a page counts once the
+ *    reader has opened it, which is exactly what that store means by read.
+ *  - The points and the deed come from the worship loop's own controller, over its own store, so
+ *    the number on the card is the number the deeds tab shows.
  */
 object DeviceHomeSources {
 
     fun create(context: Context): HomeSources {
         val appContext = context.applicationContext
         return HomeSources(
-            prayer = PrayerTimesSource { null },
+            prayer = DevicePrayerTimes(appContext),
             khatma = DeviceKhatmaProgress(appContext),
-            points = PointsSource { null },
-            deed = DeedSource { null },
+            points = DevicePoints(appContext),
+            deed = DeviceDeed(appContext),
+        )
+    }
+}
+
+internal class DevicePrayerTimes(private val context: Context) : PrayerTimesSource {
+
+    private val savedCity = PrayerCityStore(context)
+    private val cityStore = WorshipCityStore(context)
+
+    override fun lookup(nowMillis: Long): PrayerLookup {
+        val fix = cityStore.lastFix()
+            ?: if (DeviceLocation.hasPermission(context)) DeviceLocation.lastFix(context) else null
+        val city = resolveCity(cityStore.mode(), fix, savedCity.city())
+
+        val today = PrayerDay.scheduleFor(city, nowMillis)
+        val next = today.all().firstOrNull {
+            it.name != PrayerName.SUNRISE && it.epochMillis > nowMillis
+        }
+        if (next != null) {
+            return PrayerLookup.Upcoming(
+                UpcomingPrayer(
+                    labelAr = PrayerNames.arabic(next.name),
+                    atEpochMillis = next.epochMillis,
+                ),
+            )
+        }
+
+        val tomorrow = PrayerDay.scheduleFor(city, nowMillis, dayOffset = 1)
+        return PrayerLookup.DayComplete(
+            UpcomingPrayer(
+                labelAr = PrayerNames.arabic(PrayerName.FAJR),
+                atEpochMillis = tomorrow.fajr,
+            ),
         )
     }
 }
@@ -47,4 +100,55 @@ internal class DeviceKhatmaProgress(private val context: Context) : KhatmaProgre
             lastPage = last?.page ?: 0,
         )
     }
+}
+
+internal class DevicePoints(private val context: Context) : PointsSource {
+
+    override fun snapshot(): PointsSnapshot {
+        val now = System.currentTimeMillis()
+        val state = controller().state(now, TimeZone.getDefault().getOffset(now))
+        val level = state.level.coerceAtLeast(1)
+        val top = level >= PointsEngine.LEVEL_THRESHOLDS.size
+        // The bar is progress through the current band of the server's table, so the width of that
+        // band is the step. At the top there is no next band, and the screen says so instead of
+        // showing a bar that can never fill.
+        val step = if (top) {
+            1
+        } else {
+            (PointsEngine.LEVEL_THRESHOLDS[level] - PointsEngine.LEVEL_THRESHOLDS[level - 1])
+                .coerceAtLeast(1)
+        }
+        return PointsSnapshot(
+            total = state.totalPoints,
+            level = level,
+            intoLevel = state.pointsIntoLevel,
+            step = step,
+            topLevel = top,
+        )
+    }
+
+    private fun controller(): WorshipController = WorshipController(
+        storage = DeedsStore(context),
+        userId = DeedsStore.localUserId(context),
+    )
+}
+
+internal class DeviceDeed(private val context: Context) : DeedSource {
+
+    private val schedule = DeedsSchedule()
+
+    override fun today(nowMillis: Long): DailyDeed {
+        val state = controller().state(nowMillis, TimeZone.getDefault().getOffset(nowMillis))
+        return DailyDeed(
+            textAr = state.deed.deed.titleAr,
+            dayNumber = schedule.planDayNumber(null, state.day),
+            totalDays = RamadanDeedPlan.PLAN_SIZE,
+            done = state.deedChecked,
+        )
+    }
+
+    private fun controller(): WorshipController = WorshipController(
+        storage = DeedsStore(context),
+        userId = DeedsStore.localUserId(context),
+    )
 }

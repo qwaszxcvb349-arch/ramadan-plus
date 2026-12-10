@@ -21,6 +21,8 @@ import com.ramadanplus.ui.about.AboutPage
 import com.ramadanplus.ui.worship.PrayerTimesScreen
 import com.ramadanplus.ui.about.AboutScreen
 import com.ramadanplus.ui.about.AccountScreenContent
+import com.ramadanplus.ui.deeds.DeedsScreen
+import com.ramadanplus.ui.home.HomeScreen
 
 /**
  * Scaffold screens. Each top-level destination has its own composable so later phases
@@ -61,13 +63,6 @@ private fun ShellScreen(
     }
 }
 
-@Composable
-fun HomeScreen() = ShellScreen(
-    title = "الرئيسية",
-    phaseLine = "هذه الشاشة قيد البناء. ستضم في المرحلة 2: الملف الشخصي، تهنئة رمضان، الصلاة القادمة والعد التنازلي، المستوى والنقاط، الأصدقاء، تقدم الختمة، ودعاء متغير.",
-    testTag = "screen_home",
-)
-
 /**
  * The worship tab. It opens on the prayer times, which are real and computed on the device. The
  * adhkar and the tasbih are still to come and are not drawn as empty controls.
@@ -75,12 +70,12 @@ fun HomeScreen() = ShellScreen(
 @Composable
 fun WorshipScreen() = PrayerTimesScreen()
 
+/**
+ * The challenges tab opens on the worship loop: the day's deed, the Fajr record with its run and
+ * badges, and the points those earn. Group challenges are still to come and are not drawn.
+ */
 @Composable
-fun ChallengesScreen() = ShellScreen(
-    title = "التحديات",
-    phaseLine = "قيد البناء. المرحلة 7 و8: عمل اليوم، رجال الفجر، وتحديات المجموعات.",
-    testTag = "screen_challenges",
-)
+fun ChallengesScreen() = DeedsScreen()
 
 /**
  * The account tab. The profile half is still the shell; the credits, privacy and terms pages are

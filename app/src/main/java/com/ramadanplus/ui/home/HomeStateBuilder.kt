@@ -45,6 +45,14 @@ object HomeStateBuilder {
 
     private fun pointsCard(source: PointsSource): PointsCard {
         val snapshot = source.snapshot() ?: return PointsCard.NotConnected()
+        if (snapshot.topLevel) {
+            return PointsCard.Earned(
+                totalTextAr = "${HomeFormat.arabicDigits(snapshot.total.coerceAtLeast(0))} نقطة",
+                levelTextAr = "المستوى ${HomeFormat.arabicDigits(snapshot.level.coerceAtLeast(1))}",
+                fraction = 1f,
+                toNextTextAr = "أعلى مستوى",
+            )
+        }
         val step = snapshot.step.coerceAtLeast(1)
         val intoLevel = snapshot.intoLevel.coerceIn(0, step)
         return PointsCard.Earned(

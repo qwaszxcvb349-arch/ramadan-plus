@@ -62,8 +62,19 @@ sealed interface KhatmaCard {
     data class NotConnected(val store: HomeStore = HomeStore.Khatma) : KhatmaCard
 }
 
-/** The ledger's totals, as the points store reports them. */
-data class PointsSnapshot(val total: Int, val level: Int, val intoLevel: Int, val step: Int)
+/**
+ * The ledger's totals, as the points store reports them.
+ *
+ * [topLevel] is true at the top of the server's threshold table, where there is no next level and
+ * the card must not promise one.
+ */
+data class PointsSnapshot(
+    val total: Int,
+    val level: Int,
+    val intoLevel: Int,
+    val step: Int,
+    val topLevel: Boolean = false,
+)
 
 sealed interface PointsCard {
     data class Earned(

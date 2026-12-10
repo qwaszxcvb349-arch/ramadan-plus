@@ -27,6 +27,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ramadanplus.core.model.TopDestination
+import com.ramadanplus.ui.home.HomeScreen
 import com.ramadanplus.ui.quran.QuranScreen
 
 private fun iconFor(destination: TopDestination): ImageVector = when (destination) {
