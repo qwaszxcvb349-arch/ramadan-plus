@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,6 +52,8 @@ import com.ramadanplus.core.recitation.ReciterCatalogue
 fun MushafPageScreen(
     initialPage: Int,
     reciterId: String,
+    // Reading mode shows the page and plays nothing: no autoplay, no marking, no transport.
+    audio: Boolean = true,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -88,14 +92,16 @@ fun MushafPageScreen(
 
     // Opening a page starts its first ayah, so the page arrives with the recitation already going
     // and the yellow marking moving down it - which is what the mode is for.
-    LaunchedEffect(page) {
+    LaunchedEffect(page, audio) {
+        if (!audio) return@LaunchedEffect
         pageAyahs.firstOrNull()?.let { playback.play(reciter, it.surah, it) }
     }
 
     // A page keeps going by itself: when an ayah and its repeats end, the next ayah of the page
     // starts, and after the last one the next page opens and starts its first ayah. Without this the
     // singleton player would still hold the reading screen's callback and play on from there.
-    LaunchedEffect(pageAyahs, reciter, page) {
+    LaunchedEffect(pageAyahs, reciter, page, audio) {
+        if (!audio) return@LaunchedEffect
         playback.onAyahFinished = {
             val current = playback.state.value.ayah
             val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current.number }
@@ -128,17 +134,22 @@ fun MushafPageScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "صفحة $page من ${pages.pageCount} · ${reciter.nameArabic}",
+                    text = "صفحة ${arabicIndic(page)} من ${arabicIndic(pages.pageCount)} · ${reciter.nameArabic}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("mushaf_page_label"),
                 )
             }
-            TextButton(
-                onClick = { playback.stop() },
-                modifier = Modifier.testTag("mushaf_stop"),
-            ) {
-                Text("إنهاء")
+            if (audio) {
+                TextButton(
+                    onClick = { playback.stop() },
+                    modifier = Modifier.testTag("mushaf_stop"),
+                ) {
+                    Text("إنهاء")
+                }
+            } else {
+                // Keeps the page label centred without a transport that would do nothing here.
+                Spacer(modifier = Modifier.width(1.dp))
             }
         }
 
@@ -151,11 +162,14 @@ fun MushafPageScreen(
                     surahName = { n -> repository.surahs().firstOrNull { it.number == n }?.nameAr ?: "$n" },
                     basmala = repository.ayah(1, 1)?.text.orEmpty(),
                 ),
-                playingAyah = state.ayah?.number,
-                playingSurah = state.surahNumber,
+                playingAyah = if (audio) state.ayah?.number else null,
+                playingSurah = if (audio) state.surahNumber else 0,
                 onWordTap = { surah, ayah ->
-                    pageAyahs.firstOrNull { it.surah == surah && it.number == ayah }
-                        ?.let { playback.play(reciter, surah, it) }
+                    // Reading mode plays nothing, so a tap on a word selects nothing.
+                    if (audio) {
+                        pageAyahs.firstOrNull { it.surah == surah && it.number == ayah }
+                            ?.let { playback.play(reciter, surah, it) }
+                    }
                 },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
@@ -195,17 +209,19 @@ fun MushafPageScreen(
             ) {
                 Text("الصفحة التالية")
             }
-            TextButton(
-                onClick = {
-                    when {
-                        state.isPlaying -> playback.pause()
-                        state.isPaused -> playback.resume()
-                        else -> pageAyahs.firstOrNull()?.let { playback.play(reciter, it.surah, it) }
-                    }
-                },
-                modifier = Modifier.testTag("mushaf_play_pause"),
-            ) {
-                Text(if (state.isPlaying) "إيقاف مؤقت" else "تشغيل")
+            if (audio) {
+                TextButton(
+                    onClick = {
+                        when {
+                            state.isPlaying -> playback.pause()
+                            state.isPaused -> playback.resume()
+                            else -> pageAyahs.firstOrNull()?.let { playback.play(reciter, it.surah, it) }
+                        }
+                    },
+                    modifier = Modifier.testTag("mushaf_play_pause"),
+                ) {
+                    Text(if (state.isPlaying) "إيقاف مؤقت" else "تشغيل")
+                }
             }
             TextButton(
                 onClick = { if (page > 1) page -= 1 },

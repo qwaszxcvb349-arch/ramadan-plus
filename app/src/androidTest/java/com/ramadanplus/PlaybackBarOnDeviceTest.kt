@@ -38,6 +38,12 @@ class PlaybackBarOnDeviceTest {
 
     private fun openFatiha() {
         rule.onNodeWithTag("tab_quran").performClick()
+        // The audio mode asks for the reciter first, then what to read.
+        rule.onNodeWithTag("mode_audio_only").performClick()
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithTag("screen_reciter_picker").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("reciter_alafasy").performClick()
         rule.waitUntil(timeoutMillis = 10_000) {
             rule.onAllNodesWithText("الفاتحة").fetchSemanticsNodes().isNotEmpty()
         }

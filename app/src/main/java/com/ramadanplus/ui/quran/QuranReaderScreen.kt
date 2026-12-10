@@ -67,6 +67,8 @@ fun QuranReaderScreen(
     surahNumber: Int,
     reciterId: String = "alafasy",
     startAyah: Int? = null,
+    // Reading mode is silent: no bar, no repeat control, no tap to play, and no reciter line.
+    audio: Boolean = true,
     onPickReciter: () -> Unit = {},
     onBack: () -> Unit,
 ) {
@@ -136,7 +138,8 @@ fun QuranReaderScreen(
     // Keep going through the surah: when an ayah ends and its repeats are done, the next one
     // starts. This does not touch followPlayback - the recitation moving on is not him asking for
     // the text to follow, so a hand scroll still holds until he taps or presses play.
-    LaunchedEffect(flowAyahs, reciter, surahNumber) {
+    LaunchedEffect(flowAyahs, reciter, surahNumber, audio) {
+        if (!audio) return@LaunchedEffect
         playback.onAyahFinished = {
             val current = playback.state.value.ayah
             val next = current?.let { AyahNavigation.next(flowAyahs, it) }
@@ -150,7 +153,8 @@ fun QuranReaderScreen(
 
     // Opening a specific ayah (deep link) starts it once the screen is up, and only once.
     var startedFromLink by remember { mutableStateOf(false) }
-    LaunchedEffect(surahNumber, startAyah) {
+    LaunchedEffect(surahNumber, startAyah, audio) {
+        if (!audio) return@LaunchedEffect
         val wanted = startAyah ?: return@LaunchedEffect
         if (startedFromLink) return@LaunchedEffect
         startedFromLink = true
@@ -188,20 +192,26 @@ fun QuranReaderScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = listOfNotNull("وضع التعلم", reciter.nameArabic, reciter.countryArabic).joinToString(" · "),
+                    text = if (audio) {
+                        listOfNotNull("وضع التعلم", reciter.nameArabic, reciter.countryArabic).joinToString(" · ")
+                    } else {
+                        "وضع القراءة"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            AssistChip(
-                modifier = Modifier.testTag("repeat_chip"),
-                onClick = { repeatCount = if (repeatCount >= 5) 1 else repeatCount + 1 },
-                label = { Text("تكرار $repeatCount") },
-                colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.primary),
-            )
+            if (audio) {
+                AssistChip(
+                    modifier = Modifier.testTag("repeat_chip"),
+                    onClick = { repeatCount = if (repeatCount >= 5) 1 else repeatCount + 1 },
+                    label = { Text("تكرار $repeatCount") },
+                    colors = AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.primary),
+                )
+            }
         }
 
-        if (!reciter.hasWordTimings) {
+        if (audio && !reciter.hasWordTimings) {
             Text(
                 text = "هذا القارئ لا ينشر توقيت الكلمات، لذا يُظلَّل الآية كاملة.",
                 style = MaterialTheme.typography.bodySmall,
@@ -245,60 +255,65 @@ fun QuranReaderScreen(
                 .weight(1f)
                 .verticalScroll(scrollState)
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)
-                .pointerInput(flow, flowAyahs) {
-                    detectTapGestures { position ->
-                        val offset = layout?.getOffsetForPosition(position) ?: return@detectTapGestures
-                        flow.ayahAt(offset)?.let { playAyah(it) }
+                .pointerInput(flow, flowAyahs, audio) {
+                    // In reading mode a tap on the text is not a request to listen.
+                    if (audio) {
+                        detectTapGestures { position ->
+                            val offset = layout?.getOffsetForPosition(position) ?: return@detectTapGestures
+                            flow.ayahAt(offset)?.let { playAyah(it) }
+                        }
                     }
                 }
                 .testTag("ayah_flow"),
         )
 
-        PlaybackBar(
-            surahName = surah?.nameAr ?: "سورة $surahNumber",
-            ayahNumber = state.ayah?.number,
-            positionMs = state.positionMs,
-            durationMs = state.durationMs,
-            isPlaying = state.isPlaying,
-            isPaused = state.isPaused,
-            loading = state.status == PlaybackState.Status.Loading,
-            repeatCount = repeatCount,
-            speed = speed,
-            onCycleRepeat = { repeatCount = if (repeatCount >= 5) 1 else repeatCount + 1 },
-            onCycleSpeed = { speed = nextSpeed(speed) },
-            onSeek = { fraction -> seekTo(fraction) },
-            onPlayPause = {
-                // Same reason as the stack in pause(): two taps on this control in one test run is a
-                // fact worth having in the log, not something to guess at.
-                Log.i(
-                    "RamadanPlayback",
-                    "bar play/pause tapped status=${state.status} pos=${state.positionMs} ayah=${state.ayah?.number}",
-                )
-                when {
-                    state.isPlaying -> playback.pause()
-                    state.isPaused -> playback.resume()
-                    // Nothing selected yet: start from the first ayah of the surah.
-                    else -> flowAyahs.firstOrNull()?.let { playAyah(it) }
-                }
-            },
-            onStop = { playback.stop() },
-            onPrevious = {
-                val current = state.ayah
-                if (current == null) {
-                    flowAyahs.firstOrNull()?.let { playAyah(it) }
-                } else {
-                    AyahNavigation.previous(flowAyahs, current)?.let { playAyah(it) }
-                }
-            },
-            onNext = {
-                val current = state.ayah
-                if (current == null) {
-                    flowAyahs.firstOrNull()?.let { playAyah(it) }
-                } else {
-                    AyahNavigation.next(flowAyahs, current)?.let { playAyah(it) }
-                }
-            },
-        )
+        if (audio) {
+            PlaybackBar(
+                surahName = surah?.nameAr ?: "سورة $surahNumber",
+                ayahNumber = state.ayah?.number,
+                positionMs = state.positionMs,
+                durationMs = state.durationMs,
+                isPlaying = state.isPlaying,
+                isPaused = state.isPaused,
+                loading = state.status == PlaybackState.Status.Loading,
+                repeatCount = repeatCount,
+                speed = speed,
+                onCycleRepeat = { repeatCount = if (repeatCount >= 5) 1 else repeatCount + 1 },
+                onCycleSpeed = { speed = nextSpeed(speed) },
+                onSeek = { fraction -> seekTo(fraction) },
+                onPlayPause = {
+                    // Same reason as the stack in pause(): two taps on this control in one test run is a
+                    // fact worth having in the log, not something to guess at.
+                    Log.i(
+                        "RamadanPlayback",
+                        "bar play/pause tapped status=${state.status} pos=${state.positionMs} ayah=${state.ayah?.number}",
+                    )
+                    when {
+                        state.isPlaying -> playback.pause()
+                        state.isPaused -> playback.resume()
+                        // Nothing selected yet: start from the first ayah of the surah.
+                        else -> flowAyahs.firstOrNull()?.let { playAyah(it) }
+                    }
+                },
+                onStop = { playback.stop() },
+                onPrevious = {
+                    val current = state.ayah
+                    if (current == null) {
+                        flowAyahs.firstOrNull()?.let { playAyah(it) }
+                    } else {
+                        AyahNavigation.previous(flowAyahs, current)?.let { playAyah(it) }
+                    }
+                },
+                onNext = {
+                    val current = state.ayah
+                    if (current == null) {
+                        flowAyahs.firstOrNull()?.let { playAyah(it) }
+                    } else {
+                        AyahNavigation.next(flowAyahs, current)?.let { playAyah(it) }
+                    }
+                },
+            )
+        }
     }
 }
 
