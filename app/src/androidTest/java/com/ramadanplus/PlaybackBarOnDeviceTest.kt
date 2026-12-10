@@ -90,9 +90,11 @@ class PlaybackBarOnDeviceTest {
     fun theSelectedAyahSoundsWithARealDurationAndKeepsAdvancing() {
         assumeTrue("no route to the recitation hosts from this device", hostsReachable())
         openFatiha()
-        // Near the top of the text rather than the node's centre: the node fills the screen
-        // height, so its centre is empty space under the last line.
-        rule.onNodeWithTag("ayah_flow").performTouchInput { click(Offset(width * 0.85f, 30f)) }
+        // Start through the play control, not a tap on the text: a coordinate tap depends on where
+        // the line happens to break, and after the ayah markers were glued to their ayahs the same
+        // point landed in the gap between two ayahs and nothing played. Tapping the text is covered
+        // by its own test; this one is about a real duration and a moving position.
+        rule.onNodeWithTag("playback_play_pause").performClick()
         // A total greater than zero is the assertion the first version of this test was missing:
         // it only checked that the text was no longer "0:00 / 0:00", which a moving position with a
         // zero total satisfied, so a player that never reported a duration passed.
