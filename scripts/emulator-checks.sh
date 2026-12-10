@@ -58,6 +58,11 @@ sleep 3
 } >> evidence-timezone.txt 2>&1 || true
 cat evidence-timezone.txt || true
 
+# 24-hour clock. The emulator's default 12-hour form shows 22:25 as "10:25", and a screenshot of
+# the home card at that hour reads as a prayer-card bug rather than a clock format. Every picture
+# from here on shows the hour the way the app's own screens do.
+adb shell settings put system time_12_24 24 || true
+
 # Record the device's own audio and player state while the tests run: a silent emulator and a
 # broken player look identical in a screenshot and completely different in the log.
 adb logcat -c || true
@@ -133,6 +138,13 @@ cat evidence-adhan.txt || true
 tap_text "التحديات" || true
 sleep 3
 adb exec-out screencap -p > screenshot-deeds.png
+# Scrolled to the bottom: the badge shelf sits under the fold, and "it scrolls" is a claim that
+# needs a picture rather than an argument.
+adb shell input swipe 540 1700 540 700 300 || true
+sleep 1
+adb shell input swipe 540 1700 540 700 300 || true
+sleep 2
+adb exec-out screencap -p > screenshot-deeds-bottom.png
 
 # Back to home: the glance screen reads the stores on resume, so this capture is what a person sees
 # when they return to the tab rather than a first-frame placeholder.
@@ -378,6 +390,49 @@ adb exec-out screencap -p > screenshot-sleep-4-after-timer.png
 kill "$LOGCAT_PID" 2>/dev/null || true
 echo "--- player state through the screenshots ---"
 grep -iE 'RamadanPlayback' logcat.txt | tail -60 || true
+
+# A fixed-clock capture. Every other picture in this artifact was taken after Isha, when the home
+# card correctly reads that the day's prayers are over and the prayer screen has nothing left to
+# count down to. That is true at one in the morning, and it is not what the app looks like at
+# breakfast, which is when a person actually opens it. This block moves the device clock to 09:00
+# Africa/Cairo on the run's own date, relaunches the app, and photographs that hour. Every file it
+# writes starts with fixed-clock- and the clock reading before and after goes into
+# evidence-fixed-clock.txt, so a fixed capture cannot later be read as a live one.
+{
+  echo "--- FIXED-CLOCK CAPTURE ---"
+  echo "this step moves the device clock; nothing captured below is a live capture"
+  echo "clock before: $(adb shell date 2>&1)"
+  echo "zone before: $(adb shell getprop persist.sys.timezone 2>&1)"
+} > evidence-fixed-clock.txt 2>&1 || true
+adb shell settings put global auto_time 0 || true
+adb shell settings put global auto_time_zone 0 || true
+FIXED_EPOCH=$(TZ=Africa/Cairo date -d "$(TZ=Africa/Cairo date +%Y-%m-%d) 09:00:00" +%s 2>/dev/null || echo "")
+if [ -n "$FIXED_EPOCH" ]; then
+  adb root >/dev/null 2>&1 || true
+  adb wait-for-device || true
+  sleep 2
+  adb shell setprop persist.sys.timezone Africa/Cairo || true
+  adb shell date "@$FIXED_EPOCH" || true
+  sleep 2
+fi
+FIXED_HOUR=$(adb shell date +%H 2>&1 | tr -d '\r')
+{
+  echo "asked for: $(TZ=Africa/Cairo date -d "@${FIXED_EPOCH:-0}" '+%Y-%m-%d %H:%M %Z' 2>/dev/null || echo unknown)"
+  echo "clock after setting: $(adb shell date 2>&1)"
+  if [ "$FIXED_HOUR" = "09" ]; then
+    echo "result: the clock took. The pictures below are 09:00 Africa/Cairo."
+  else
+    echo "result: THE CLOCK DID NOT TAKE, the hour reads '$FIXED_HOUR'. The pictures below are NOT a 09:00 capture and must not be read as one."
+  fi
+} >> evidence-fixed-clock.txt 2>&1 || true
+cat evidence-fixed-clock.txt || true
+adb shell am force-stop com.ramadanplus || true
+adb shell am start -W -n com.ramadanplus/.MainActivity || true
+sleep 8
+adb exec-out screencap -p > screenshot-fixed-clock-home.png
+tap_text "العبادات" || true
+sleep 3
+adb exec-out screencap -p > screenshot-fixed-clock-prayer-times.png
 
 echo "--- screenshots ---"
 ls -l screenshot-*.png
