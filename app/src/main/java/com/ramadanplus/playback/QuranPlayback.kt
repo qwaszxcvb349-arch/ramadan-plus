@@ -206,7 +206,10 @@ class QuranPlayback(
         media.pause()
         ticker?.cancel()
         _state.value = _state.value.copy(status = PlaybackState.Status.Paused)
-        Log.i(TAG, "paused at ${_state.value.positionMs}")
+        // The stack is here on purpose: a run on the emulator showed the player paused four seconds
+        // into an ayah that nobody in the test asked to pause. A log line alone could not say who
+        // called it, so the caller is in the log next to the position.
+        Log.i(TAG, "paused at ${_state.value.positionMs}", Throwable("pause called from here"))
     }
 
     fun resume() {

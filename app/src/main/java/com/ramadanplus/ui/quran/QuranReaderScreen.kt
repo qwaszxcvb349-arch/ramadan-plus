@@ -1,5 +1,6 @@
 package com.ramadanplus.ui.quran
 
+import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -267,6 +268,12 @@ fun QuranReaderScreen(
             onCycleSpeed = { speed = nextSpeed(speed) },
             onSeek = { fraction -> seekTo(fraction) },
             onPlayPause = {
+                // Same reason as the stack in pause(): two taps on this control in one test run is a
+                // fact worth having in the log, not something to guess at.
+                Log.i(
+                    "RamadanPlayback",
+                    "bar play/pause tapped status=${state.status} pos=${state.positionMs} ayah=${state.ayah?.number}",
+                )
                 when {
                     state.isPlaying -> playback.pause()
                     state.isPaused -> playback.resume()

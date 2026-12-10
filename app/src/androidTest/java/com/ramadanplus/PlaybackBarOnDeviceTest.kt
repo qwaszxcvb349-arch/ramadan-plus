@@ -101,7 +101,21 @@ class PlaybackBarOnDeviceTest {
         rule.waitUntil(timeoutMillis = 30_000) { times().second > 0 }
         val (firstPosition, total) = times()
         assertTrue("total duration was $total", total > 0)
-        rule.waitUntil(timeoutMillis = 15_000) { times().first >= firstPosition + 700 }
+        // Keep the last pair the bar showed, so a failure says what the bar actually said instead of
+        // only that a condition was not met.
+        var lastSeen = firstPosition to total
+        val advanced = runCatching {
+            rule.waitUntil(timeoutMillis = 15_000) {
+                lastSeen = times()
+                lastSeen.first >= firstPosition + 700
+            }
+        }.isSuccess
+        val label = runCatching { barLabel() }.getOrDefault("<no label node>")
+        assertTrue(
+            "position did not advance: first read $firstPosition, last read ${lastSeen.first} of " +
+                "${lastSeen.second}, bar label was: $label",
+            advanced,
+        )
         val secondPosition = times().first
         assertTrue(
             "position went backwards: $firstPosition then $secondPosition",
