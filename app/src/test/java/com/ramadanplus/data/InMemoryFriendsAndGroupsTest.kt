@@ -22,7 +22,7 @@ class InMemoryFriendsAndGroupsTest {
         backend.signInAs(ahmed.id)
         val request = friends.request(username = "sara_1", message = "رمضان كريم").value()
         assertEquals("pending", request.status)
-        assertEquals(ahmed.id, request.from?.id)
+        assertEquals(ahmed.id, request.fromUserId)
         assertEquals("رمضان كريم", request.message)
 
         backend.signInAs(sara.id)
@@ -59,7 +59,7 @@ class InMemoryFriendsAndGroupsTest {
         val code = backend.accounts.me().value().user.friendCode!!
         backend.signInAs(sara.id)
         val request = friends.request(friendCode = code).value()
-        assertEquals(sara.id, request.from?.id)
+        assertEquals(sara.id, request.fromUserId)
         assertEquals("conflict", friends.request(friendCode = code).errorCode())
         assertEquals("conflict", friends.request(userId = ahmed.id).errorCode())
     }
@@ -157,14 +157,16 @@ class InMemoryFriendsAndGroupsTest {
         backend.signInAs(ahmed.id)
         assertEquals(1, groups.members(group.id).value().items.size)
         assertEquals("أهل القرآن ٢", groups.rename(group.id, "أهل القرآن ٢").value().name)
-        assertEquals("conflict", groups.leave(group.id).errorCode())
+        // The live service answers 403 forbidden when the owner tries to leave, not 409.
+        assertEquals("forbidden", groups.leave(group.id).errorCode())
     }
 
     @Test
-    fun `the same device gets the same guest account`() = runBlocking {
+    fun `every anonymous call creates a fresh guest, as the live service does`() = runBlocking {
         val first = backend.accounts.anonymous(device).value()
         val second = backend.accounts.anonymous(device).value()
-        assertEquals(first.user.id, second.user.id)
-        assertEquals(first.user.friendCode, second.user.friendCode)
+        // Checked against production on 2026-12-10: the same device id gets a brand new account,
+        // so the app must keep its session in the token store and never call this again on launch.
+        assertTrue(first.user.id != second.user.id)
     }
 }

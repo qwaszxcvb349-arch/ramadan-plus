@@ -103,14 +103,23 @@ internal class InMemoryFriendsApi(private val backend: InMemoryBackend) : Friend
         DataResult.Success(Unit)
     }
 
-    private fun view(stored: InMemoryBackend.StoredRequest): FriendRequest = FriendRequest(
-        id = stored.id,
-        status = stored.status,
-        message = stored.message,
-        from = backend.publicUser(stored.from),
-        to = backend.publicUser(stored.to),
-        createdAt = stored.createdAt,
-    )
+    private fun view(stored: InMemoryBackend.StoredRequest): FriendRequest {
+        val me = backend.meOrNull()
+        return FriendRequest(
+            id = stored.id,
+            status = stored.status,
+            direction = when (me) {
+                stored.from -> "outgoing"
+                stored.to -> "incoming"
+                else -> null
+            },
+            message = stored.message,
+            fromUserId = stored.from,
+            toUserId = stored.to,
+            otherUser = backend.publicUser(if (me == stored.from) stored.to else stored.from),
+            createdAt = stored.createdAt,
+        )
+    }
 }
 
 /** The contract's group behaviour, in memory: create, join by code, members, rename, leave. */
@@ -129,15 +138,18 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
                 joinedAt = backend.now(),
                 points = backend.balanceOf(me),
             )
+            val conversationId = backend.nextId("cnv")
             val stored = InMemoryBackend.StoredGroup(
                 group = Group(
                     id = groupId,
                     name = name.trim(),
                     description = description,
                     avatarUrl = null,
+                    ownerId = me,
                     memberCount = 1,
                     myRole = "owner",
                     joinCode = null,
+                    conversationId = conversationId,
                     lastMessageAt = null,
                     createdAt = backend.now(),
                 ),
@@ -145,7 +157,6 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
                 joinCode = backend.newFriendCode(),
             )
             backend.groupsById[groupId] = stored
-            val conversationId = backend.nextId("cnv")
             backend.conversations[conversationId] = InMemoryBackend.StoredConversation(
                 id = conversationId,
                 type = "group",
@@ -225,7 +236,8 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
         val member = stored.members.firstOrNull { it.userId == me }
             ?: return@synchronized notFound("group")
         if (member.role == "owner") {
-            return@synchronized conflict("the owner must transfer ownership or delete the group first")
+            // The live service answers 403 forbidden here, not 409.
+            return@synchronized forbidden("transfer ownership or delete the group first")
         }
         stored.members.removeAll { it.userId == me }
         backend.conversations.values

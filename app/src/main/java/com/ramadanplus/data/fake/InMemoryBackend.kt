@@ -164,7 +164,7 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
             avatarUrl = user.avatarUrl,
             bio = user.bio,
             level = user.level,
-            badges = emptyList(),
+            badgesCount = user.badgesCount,
             isFriend = viewer != null && areFriends(viewer, user.id),
             friendRequestState = viewer?.let { pendingState(it, user.id) },
         )

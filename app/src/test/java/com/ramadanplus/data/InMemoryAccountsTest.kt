@@ -101,10 +101,13 @@ class InMemoryAccountsTest {
         backend.signInAs(ahmed.id)
 
         assertEquals("validation_failed", accounts.searchUsers("a").errorCode())
-        val results = accounts.searchUsers("ahm").value()
+        val results = accounts.searchUsers("sar").value()
         assertEquals(1, results.items.size)
-        assertEquals("ahmed_92", results.items.single().username)
+        assertEquals("sara_1", results.items.single().username)
         assertTrue(results.isLast)
+        // The live service leaves the caller out of their own search results (checked against
+        // production on 2026-12-10), so a search for your own handle finds nobody.
+        assertEquals(0, accounts.searchUsers("ahm").value().items.size)
     }
 
     @Test

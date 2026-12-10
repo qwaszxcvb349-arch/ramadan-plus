@@ -169,11 +169,13 @@ internal class InMemoryGiftsApi(private val backend: InMemoryBackend) : GiftsApi
         val me = backend.meOrNull() ?: return@synchronized unauthorized()
         if (!backend.users.containsKey(toUserId)) return@synchronized notFound("user")
         if (!backend.areFriends(me, toUserId)) return@synchronized forbidden("gifts are for friends")
-        if (CATALOGUE.none { it.id == giftId }) return@synchronized notFound("gift")
+        val offer = CATALOGUE.firstOrNull { it.id == giftId } ?: return@synchronized notFound("gift")
 
         val gift = UserGift(
             id = backend.nextId("gft"),
             giftId = giftId,
+            giftNameAr = offer.nameAr,
+            giftEmoji = offer.emoji,
             fromUserId = me,
             toUserId = toUserId,
             message = message,

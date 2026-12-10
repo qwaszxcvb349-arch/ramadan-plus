@@ -4,6 +4,7 @@ import com.ramadanplus.core.points.AwardKind
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.boolean
+import com.ramadanplus.data.json.field
 import com.ramadanplus.data.json.int
 import com.ramadanplus.data.json.long
 import com.ramadanplus.data.json.nested
@@ -81,7 +82,13 @@ data class User(
     }
 }
 
-/** What other people may see. Never email, phone, settings or points transactions. */
+/**
+ * What other people may see. Never email, phone, settings or points transactions.
+ *
+ * The live service sends a badge *count* (`badges_count`), not the badge list; the list belongs
+ * to `GET /me/badges`. `is_friend` and `friend_request_state` are only on the user endpoints, and
+ * `friends_since` only on `/friends` items, so all three are optional here.
+ */
 data class PublicUser(
     val id: String,
     val displayName: String,
@@ -89,9 +96,10 @@ data class PublicUser(
     val avatarUrl: String?,
     val bio: String?,
     val level: Int,
-    val badges: List<String>,
+    val badgesCount: Int,
     val isFriend: Boolean,
     val friendRequestState: String?,
+    val friendsSince: String? = null,
 ) {
     companion object {
         fun read(json: JsonValue): PublicUser = PublicUser(
@@ -101,19 +109,23 @@ data class PublicUser(
             avatarUrl = json.string("avatar_url"),
             bio = json.string("bio"),
             level = json.int("level"),
-            badges = json.array("badges").mapNotNull { (it as? JsonValue.Str)?.value },
-            isFriend = json.boolean("is_friend"),
+            badgesCount = json.int("badges_count"),
+            // `/friends` items carry `friends_since` and omit `is_friend`; membership in that
+            // list is what makes someone a friend, so either field settles it.
+            isFriend = json.boolean("is_friend") || json.string("friends_since") != null,
             friendRequestState = json.string("friend_request_state"),
+            friendsSince = json.string("friends_since"),
         )
     }
 }
 
-data class Counters(val friends: Int, val fajrDays: Int, val khatmaPages: Int) {
+/** `counters` on `GET /me`. The live service sends friends, fajr_days and bookmarks. */
+data class Counters(val friends: Int, val fajrDays: Int, val bookmarks: Int) {
     companion object {
         fun read(json: JsonValue): Counters = Counters(
             friends = json.int("friends"),
             fajrDays = json.int("fajr_days"),
-            khatmaPages = json.int("khatma_pages"),
+            bookmarks = json.int("bookmarks"),
         )
     }
 }
@@ -137,19 +149,25 @@ data class DeviceInfo(
     val locale: String = "ar",
 )
 
+/**
+ * A device row. `POST /devices` answers `{id, platform, locale}` and the list adds
+ * `name`, `last_seen_at` and `created_at`, so the display name arrives as `name`.
+ */
 data class Device(
     val id: String,
     val platform: String,
     val deviceName: String?,
     val locale: String?,
+    val lastSeenAt: String?,
     val createdAt: String?,
 ) {
     companion object {
         fun read(json: JsonValue): Device = Device(
             id = json.string("id") ?: json.requiredString("device_id"),
             platform = json.string("platform") ?: "android",
-            deviceName = json.string("device_name"),
+            deviceName = json.string("name") ?: json.string("device_name"),
             locale = json.string("locale"),
+            lastSeenAt = json.string("last_seen_at"),
             createdAt = json.string("created_at"),
         )
     }
@@ -169,24 +187,33 @@ data class AuthSession(val user: User, val tokens: Tokens, val created: Boolean 
 // --- friends -------------------------------------------------------------------------------
 
 /**
- * A friend request. The contract names the object but does not spell out its fields, so every
- * field except [id] is read defensively and may be absent.
+ * A friend request, in the two shapes the live service actually uses:
+ *
+ * - `POST /friends/requests` answers `{id, from_user_id, to_user_id, status, message, created_at}`;
+ * - `GET /friends/requests` items are `{id, direction, user, message, created_at}` with no status
+ *   and only the other party.
+ *
+ * One type covers both, and [otherUser] / [direction] are filled on the list shape.
  */
 data class FriendRequest(
     val id: String,
-    val status: String,
+    val status: String?,
+    val direction: String?,
     val message: String?,
-    val from: PublicUser?,
-    val to: PublicUser?,
+    val fromUserId: String?,
+    val toUserId: String?,
+    val otherUser: PublicUser?,
     val createdAt: String?,
 ) {
     companion object {
         fun read(json: JsonValue): FriendRequest = FriendRequest(
             id = json.requiredString("id"),
-            status = json.string("status") ?: "pending",
+            status = json.string("status"),
+            direction = json.string("direction"),
             message = json.string("message"),
-            from = json.nested("from")?.let { PublicUser.read(it) },
-            to = json.nested("to")?.let { PublicUser.read(it) },
+            fromUserId = json.string("from_user_id"),
+            toUserId = json.string("to_user_id"),
+            otherUser = json.nested("user")?.let { PublicUser.read(it) },
             createdAt = json.string("created_at"),
         )
     }
@@ -209,9 +236,11 @@ data class Group(
     val name: String,
     val description: String?,
     val avatarUrl: String?,
+    val ownerId: String?,
     val memberCount: Int,
     val myRole: String,
     val joinCode: String?,
+    val conversationId: String?,
     val lastMessageAt: String?,
     val createdAt: String?,
 ) {
@@ -221,9 +250,11 @@ data class Group(
             name = json.string("name") ?: "",
             description = json.string("description"),
             avatarUrl = json.string("avatar_url"),
+            ownerId = json.string("owner_id"),
             memberCount = json.int("member_count"),
             myRole = json.string("my_role") ?: "member",
             joinCode = json.string("join_code"),
+            conversationId = json.string("conversation_id"),
             lastMessageAt = json.string("last_message_at"),
             createdAt = json.string("created_at"),
         )
@@ -354,10 +385,17 @@ data class GiftOffer(
     }
 }
 
-/** A gift that was actually sent. Symbolic, not currency: no points change hands. */
+/**
+ * A gift that was actually sent. Symbolic, not currency: no points change hands.
+ *
+ * `POST /gifts` embeds the whole gift plus `from` and `to`; the received/sent lists embed only
+ * `gift` and the other party. Both are read here, with the flat ids as a fallback.
+ */
 data class UserGift(
     val id: String,
     val giftId: String,
+    val giftNameAr: String?,
+    val giftEmoji: String?,
     val fromUserId: String,
     val toUserId: String,
     val message: String?,
@@ -365,15 +403,22 @@ data class UserGift(
     val createdAt: String?,
 ) {
     companion object {
-        fun read(json: JsonValue): UserGift = UserGift(
-            id = json.requiredString("id"),
-            giftId = json.string("gift_id") ?: "",
-            fromUserId = json.string("from_user_id") ?: "",
-            toUserId = json.string("to_user_id") ?: "",
-            message = json.string("message"),
-            conversationId = json.string("conversation_id"),
-            createdAt = json.string("created_at"),
-        )
+        fun read(json: JsonValue): UserGift {
+            val gift = json.objectOrNull("gift")
+            val from = json.objectOrNull("from")
+            val to = json.objectOrNull("to")
+            return UserGift(
+                id = json.requiredString("id"),
+                giftId = gift?.string("id") ?: json.string("gift_id") ?: "",
+                giftNameAr = gift?.string("name_ar"),
+                giftEmoji = gift?.string("emoji"),
+                fromUserId = from?.string("id") ?: json.string("from_user_id") ?: "",
+                toUserId = to?.string("id") ?: json.string("to_user_id") ?: "",
+                message = json.string("message"),
+                conversationId = json.string("conversation_id"),
+                createdAt = json.string("created_at"),
+            )
+        }
     }
 }
 
@@ -402,14 +447,19 @@ enum class PointsEventKind(val wire: String, val award: AwardKind) {
     }
 }
 
-/** `GET /points`. Every number here is the server's; the app displays them, it does not derive them. */
+/**
+ * `GET /points`. Every number here is the server's; the app displays them, it does not derive
+ * them. The live service sends `points_to_next_level` and does not send a streak, so [streakDays]
+ * is null until a contract version adds it.
+ */
 data class PointsSnapshot(
     val balance: Int,
     val level: Int,
     val levelNameAr: String?,
     val nextLevelAt: Int,
+    val pointsToNextLevel: Int,
     val earnedToday: Int,
-    val streakDays: Int,
+    val streakDays: Int?,
 ) {
     companion object {
         fun read(json: JsonValue): PointsSnapshot = PointsSnapshot(
@@ -417,15 +467,17 @@ data class PointsSnapshot(
             level = json.int("level"),
             levelNameAr = json.string("level_name_ar"),
             nextLevelAt = json.int("next_level_at"),
+            pointsToNextLevel = json.int("points_to_next_level"),
             earnedToday = json.int("earned_today"),
-            streakDays = json.int("streak_days"),
+            streakDays = json.field("streak_days")?.let { json.int("streak_days") },
         )
     }
 }
 
 /**
  * `POST /points/events`. [awarded] is what the server decided to credit; a replay of the same
- * kind and source id comes back as [duplicate] with `awarded = 0`.
+ * kind and source id comes back as [duplicate] with `awarded = 0`. The live service also sends
+ * `badges_unlocked`, which the badges stream reads when it lands.
  */
 data class PointsAward(val awarded: Int, val balance: Int, val duplicate: Boolean) {
     companion object {

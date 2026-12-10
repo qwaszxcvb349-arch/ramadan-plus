@@ -30,8 +30,9 @@ internal class InMemoryPointsApi(private val backend: InMemoryBackend) : PointsA
                 level = backend.levelFor(balance),
                 levelNameAr = null,
                 nextLevelAt = backend.nextLevelAt(balance),
+                pointsToNextLevel = (backend.nextLevelAt(balance) - balance).coerceAtLeast(0),
                 earnedToday = 0,
-                streakDays = 0,
+                streakDays = null,
             ),
         )
     }

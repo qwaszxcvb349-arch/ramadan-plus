@@ -160,7 +160,7 @@ class ApiClient(
             body = jsonObject("refresh_token" to jsonString(current.refreshToken)),
             auth = false,
             deviceHeader = false,
-        ) { json -> Tokens.read(json) }
+        ) { json -> Tokens.read(json.objectOrNull("tokens") ?: json) }
 
         when (result) {
             is DataResult.Success -> {

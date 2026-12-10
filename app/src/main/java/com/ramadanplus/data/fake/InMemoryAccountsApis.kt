@@ -21,13 +21,10 @@ internal class InMemoryAccountsApi(private val backend: InMemoryBackend) : Accou
     override suspend fun anonymous(device: DeviceInfo): DataResult<AuthSession> =
         synchronized(backend.lock) {
             if (device.deviceId.isBlank()) return@synchronized validation("a device id is required")
-            // One guest account per device: signing in again on the same phone continues the same
-            // account instead of stacking a new one on every launch.
-            backend.guestDevices[device.deviceId]?.let { known ->
-                backend.users[known]?.let { return@synchronized signIn(it) }
-            }
+            // The live service creates a fresh guest on every call, even for a device id it has
+            // already seen (verified against production on 2026-12-10), so the fake does the same.
+            // The app holds its session in the token store and does not call this again on launch.
             val user = backend.addAccount(displayName = "ضيف")
-            backend.guestDevices[device.deviceId] = user.id
             backend.devicesByUser[user.id] = mutableListOf(deviceRow(device))
             signIn(user)
         }
@@ -152,7 +149,10 @@ internal class InMemoryAccountsApi(private val backend: InMemoryBackend) : Accou
                 return@synchronized validation("search needs at least $MIN_SEARCH_LENGTH characters")
             }
             val needle = trimmed.lowercase(Locale.US)
+            // The live service leaves the caller out of search results.
+            val viewer = backend.meOrNull()
             val matches = backend.users.values
+                .filter { it.id != viewer }
                 .filter { user ->
                     user.username?.lowercase(Locale.US)?.startsWith(needle) == true ||
                         user.displayName.lowercase(Locale.US).contains(needle)
@@ -183,6 +183,7 @@ internal class InMemoryAccountsApi(private val backend: InMemoryBackend) : Accou
         platform = device.platform,
         deviceName = device.deviceName,
         locale = device.locale,
+        lastSeenAt = backend.now(),
         createdAt = backend.now(),
     )
 
@@ -218,6 +219,7 @@ internal class InMemoryDevicesApi(private val backend: InMemoryBackend) : Device
             platform = device.platform,
             deviceName = device.deviceName,
             locale = device.locale,
+            lastSeenAt = backend.now(),
             createdAt = backend.now(),
         )
         val list = backend.devicesByUser.getOrPut(me) { mutableListOf() }
