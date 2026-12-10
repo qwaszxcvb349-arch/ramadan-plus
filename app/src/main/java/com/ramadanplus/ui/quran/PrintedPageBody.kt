@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -65,6 +67,7 @@ internal fun printedSlots(
  * edges, and the gap between two words of the recited ayah is filled too, so the marking is one
  * band along the line instead of a box per word.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun PrintedPageBody(
     page: PrintedPage,
@@ -76,8 +79,18 @@ fun PrintedPageBody(
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val base = LocalTextStyle.current
-    BoxWithConstraints(modifier = modifier.testTag("mushaf_printed")) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // The King Fahd Complex face the page text is written for, bundled unmodified under its own
+    // licence (core/quran/src/main/assets/fonts/UthmanicHafs-LICENSE.txt).
+    val hafs = androidx.compose.runtime.remember {
+        androidx.compose.ui.text.font.FontFamily(
+            androidx.compose.ui.text.font.Font(context.assets, "fonts/UthmanicHafs1Ver18.ttf"),
+        )
+    }
+    val base = LocalTextStyle.current.merge(TextStyle(fontFamily = hafs))
+    BoxWithConstraints(
+        modifier = modifier.testTag("mushaf_printed").semantics { testTagsAsResourceId = true },
+    ) {
         val lineHeight = maxHeight / PrintedPage.LINES
         val widthPx = with(density) { (maxWidth - 20.dp).toPx() }
 

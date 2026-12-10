@@ -134,6 +134,23 @@ adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 2
 sleep 12
 adb exec-out screencap -p > screenshot-mushaf-surah-start.png
 
+# A real word tap on a real page: open page 3 (recitation is on ayah 6), tap a word of ayah 12
+# by its resource id, and the log must show ayah 12 starting.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 3
+sleep 10
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+WB=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep 'resource-id="printed_word_2_12_' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+if [ -n "$WB" ]; then
+  set -- $(echo "$WB" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  echo "--- tapping a word of 2:12 at $WB ---"
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  sleep 6
+else
+  echo "--- no printed_word_2_12 node found ---"
+fi
+adb exec-out screencap -p > screenshot-mushaf-word-tap.png
+
 # Page 1 (Al-Fatiha, seven short ayahs) plays to its end; after that the next page must open by
 # itself. The log shows the first ayah of page 2 starting, and the picture shows page 2.
 adb shell am force-stop com.ramadanplus
