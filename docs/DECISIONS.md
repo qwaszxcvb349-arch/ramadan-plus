@@ -41,3 +41,17 @@ built once on Tanzil's 604-page division, which needs no account and works offli
 layout is added, it becomes a second renderer behind that same page view, drawing their per-word
 line breaks and fonts, and Tanzil stays the offline path underneath it. The page view is never
 rewritten around the printed layout, so losing the account can never take the page view away.
+
+## 2026-12-10 Printed mushaf page: source, terms, font
+
+Source: GET https://api.quran.com/api/v4/verses/by_page/{page}?mushaf=5&words=true&word_fields=text_qpc_hafs,line_number,page_number. No credentials needed (HTTP 200 checked 2026-12-10). Gives the 15 printed Madani lines per page in Unicode.
+
+Terms (https://api-docs.quran.com/legal/developer-terms/, updated 2026-11-20):
+- Free to use; content shown only inside the app, not redistributed. The terms do not say whether the unauthenticated endpoint is covered; it is the same API, so we treat the terms as applying and comply with them. This is a reading, not a written confirmation.
+- Content may be cached at most 1 week (Content Sync excepted). So: one request per page opened, cache each page for no more than 7 days, never bulk-prefetch the 604 pages, never ship a bundle of the page JSON.
+- Do not exceed published rate limits; do not scrape.
+- Fonts and Mushaf images may be cached or bundled if the developer keeps an active Developer Console account (we have one: qwaszxcvb349@gmail.com) and credits Quran Foundation in the app, only as part of the app.
+- Required: a visible credit to Quran Foundation in About.
+Offline: falls back to the Tanzil running-text view, no error.
+
+Font: the Quran Foundation terms above allow bundling font files obtained from their documented URLs. The primary KFGQPC licence page (http://dm.qurancomplex.gov.sa/copyright-2/) was unreachable on 2026-12-10 (crawl timeout, and a direct request timed out), so it is NOT read. No KFGQPC font is bundled until it is read. The prototype uses the font already bundled.
