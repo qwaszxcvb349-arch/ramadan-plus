@@ -1,0 +1,354 @@
+package com.ramadanplus.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+
+/**
+ * The home screen: one glance at the next prayer, the khatma, the points and the day's deed.
+ *
+ * It renders [HomeState] and nothing else. Every value comes through [HomeSources]; a block whose
+ * store is not connected says so instead of printing a number nobody measured. Swapping this in for
+ * the shell needs one line in the navigation shell, which this stream does not own.
+ */
+@Composable
+fun HomeScreen() {
+    val context = LocalContext.current
+    val factory = remember(context) { HomeViewModel.Factory(DeviceHomeSources.create(context)) }
+    val viewModel: HomeViewModel = viewModel(factory = factory)
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+
+    // Reading the tab again, or coming back to the app, re-reads the stores: the khatma moves while
+    // the reader is on another tab.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // When the next prayer arrives the card has to move on to the one after it, without waiting for
+    // a tab switch.
+    val nextPrayerAt = ((uiState as? HomeUiState.Ready)?.home?.prayer as? PrayerCard.Next)
+        ?.time?.atEpochMillis
+    LaunchedEffect(nextPrayerAt) {
+        if (nextPrayerAt != null) {
+            val wait = nextPrayerAt - System.currentTimeMillis()
+            if (wait > 0L) delay(wait + 1_000L)
+            viewModel.refresh()
+        }
+    }
+
+    HomeScreenContent(uiState = uiState)
+}
+
+@Composable
+fun HomeScreenContent(uiState: HomeUiState) {
+    val nowMillis = rememberTickingNow()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("screen_home")
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        when (uiState) {
+            HomeUiState.Loading -> Box(
+                modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            is HomeUiState.Ready -> {
+                Header(dateLineAr = uiState.home.dateLineAr)
+                PrayerBlock(card = uiState.home.prayer, nowMillis = nowMillis)
+                KhatmaBlock(card = uiState.home.khatma)
+                PointsBlock(card = uiState.home.points)
+                DeedBlock(card = uiState.home.deed)
+            }
+        }
+    }
+}
+
+/** Wall-clock time that moves once a second, so the countdown is alive without recomposing the rest. */
+@Composable
+private fun rememberTickingNow(): Long {
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000L)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+    return nowMillis
+}
+
+@Composable
+private fun Header(dateLineAr: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = "الرئيسية",
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = dateLineAr,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PrayerBlock(card: PrayerCard, nowMillis: Long) {
+    HomeBlock(tag = "home_next_prayer", title = "الصلاة القادمة") {
+        when (card) {
+            is PrayerCard.Next -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = card.time.labelAr,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = card.time.clockAr,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Text(
+                    text = HomeFormat.countdown(card.time.atEpochMillis - nowMillis),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            is PrayerCard.DayDone -> {
+                Text(
+                    text = "انتهت صلوات اليوم",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                val fajr = card.fajrTomorrow
+                Text(
+                    text = if (fajr != null) "فجر الغد ${fajr.clockAr}" else "مواقيت الغد تُحسب عند منتصف الليل",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            PrayerCard.NeedsLocation -> {
+                Text(
+                    text = "لم يُحدَّد موقعك بعد",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "المواقيت تُحسب على الجهاز من إحداثياتك، بلا إنترنت. حدّد مدينتك لتظهر هنا.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            is PrayerCard.NotConnected -> NotConnectedText(what = "مواقيت الصلاة")
+        }
+    }
+}
+
+@Composable
+private fun KhatmaBlock(card: KhatmaCard) {
+    HomeBlock(tag = "home_khatma", title = "الختمة") {
+        when (card) {
+            is KhatmaCard.Reading -> {
+                Text(
+                    text = card.pagesTextAr,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                ProgressBar(fraction = card.fraction)
+                val lastPlace = card.lastPlaceAr
+                Text(
+                    text = when {
+                        lastPlace != null -> "آخر موضع: $lastPlace"
+                        card.pagesRead == 0 -> "لم تبدأ القراءة بعد"
+                        else -> "افتح صفحة لتُحفظ آخر موضع"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            is KhatmaCard.NotConnected -> NotConnectedText(what = "تقدم الختمة")
+        }
+    }
+}
+
+@Composable
+private fun PointsBlock(card: PointsCard) {
+    HomeBlock(tag = "home_points", title = "النقاط") {
+        when (card) {
+            is PointsCard.Earned -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = card.levelTextAr,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(
+                        text = card.totalTextAr,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                ProgressBar(fraction = card.fraction)
+                Text(
+                    text = card.toNextTextAr,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            is PointsCard.NotConnected -> NotConnectedText(what = "النقاط والمستوى")
+        }
+    }
+}
+
+@Composable
+private fun DeedBlock(card: DeedCard) {
+    HomeBlock(tag = "home_deed", title = "عمل اليوم") {
+        when (card) {
+            is DeedCard.Today -> {
+                Text(
+                    text = card.dayTextAr,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = card.textAr,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (card.done == true) {
+                    Text(
+                        text = "تمّ بحمد الله",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            is DeedCard.NotConnected -> NotConnectedText(what = "عمل اليوم")
+        }
+    }
+}
+
+@Composable
+private fun HomeBlock(tag: String, title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag(tag),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            content()
+        }
+    }
+}
+
+/** Says what is missing in the user's words, and that nothing is being guessed in the meantime. */
+@Composable
+private fun NotConnectedText(what: String) {
+    Text(
+        text = "$what قيد التوصيل",
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        text = "ستظهر هنا تلقائيًا بعد ربط بياناتها.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** A plain bar rather than the Material one: it takes the theme's gold and needs no version churn. */
+@Composable
+private fun ProgressBar(fraction: Float) {
+    val safe = fraction.coerceIn(0f, 1f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        if (safe > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(safe)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+    }
+}
