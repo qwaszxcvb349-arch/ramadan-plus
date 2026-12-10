@@ -47,6 +47,18 @@ class PlaybackBarOnDeviceTest {
         rule.onNodeWithTag("playback_times").fetchSemanticsNode()
             .config[SemanticsProperties.Text].joinToString(" ") { it.text }
 
+    /** The bar's "position / total" text as milliseconds. */
+    private fun times(): Pair<Int, Int> {
+        fun ms(text: String): Int {
+            val parts = text.trim().split(":")
+            if (parts.size != 2) return 0
+            return (parts[0].toIntOrNull() ?: 0) * 60_000 + (parts[1].toIntOrNull() ?: 0) * 1_000
+        }
+        val halves = barTimes().split("/")
+        if (halves.size != 2) return 0 to 0
+        return ms(halves[0]) to ms(halves[1])
+    }
+
     @Test
     fun theBarSitsBelowTheTextAndStartsIdle() {
         openFatiha()
@@ -69,13 +81,25 @@ class PlaybackBarOnDeviceTest {
     }
 
     @Test
-    fun theSelectedAyahStartsSoundingWhenTheHostIsReachable() {
+    fun theSelectedAyahSoundsWithARealDurationAndKeepsAdvancing() {
         assumeTrue("no route to the recitation hosts from this device", hostsReachable())
         openFatiha()
         // Near the top of the text rather than the node's centre: the node fills the screen
         // height, so its centre is empty space under the last line.
         rule.onNodeWithTag("ayah_flow").performTouchInput { click(Offset(width * 0.85f, 30f)) }
-        rule.waitUntil(timeoutMillis = 30_000) { barTimes() != "0:00 / 0:00" }
+        // A total greater than zero is the assertion the first version of this test was missing:
+        // it only checked that the text was no longer "0:00 / 0:00", which a moving position with a
+        // zero total satisfied, so a player that never reported a duration passed.
+        rule.waitUntil(timeoutMillis = 30_000) { times().second > 0 }
+        val (firstPosition, total) = times()
+        assertTrue("total duration was $total", total > 0)
+        rule.waitUntil(timeoutMillis = 15_000) { times().first >= firstPosition + 700 }
+        val secondPosition = times().first
+        assertTrue(
+            "position went backwards: $firstPosition then $secondPosition",
+            secondPosition >= firstPosition,
+        )
+        assertTrue("position stayed at $secondPosition", secondPosition > 0)
         rule.onNodeWithTag("playback_error").assertDoesNotExist()
     }
 
