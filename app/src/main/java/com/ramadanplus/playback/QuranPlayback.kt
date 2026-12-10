@@ -68,6 +68,16 @@ class QuranPlayback(
     var repeatCount: Int = 1
 
     /**
+     * Playback speed, 0.75x to 1.5x. It lives on the player rather than the MediaPlayer, so moving
+     * to the next ayah keeps the speed the listener chose.
+     */
+    var speed: Float = 1f
+        set(value) {
+            field = value
+            player?.let { applySpeed(it) }
+        }
+
+    /**
      * Called when an ayah finishes and its repeats are done, instead of going idle.
      *
      * The screen uses it to start the next ayah: a listener who presses play on a surah expects it
@@ -135,6 +145,7 @@ class QuranPlayback(
             Log.i(TAG, "prepared url=$url duration=$duration")
             _state.value = _state.value.copy(durationMs = duration.coerceAtLeast(0))
             prepared.start()
+            applySpeed(prepared)
             _state.value = _state.value.copy(status = PlaybackState.Status.Playing)
             startTicker()
         }
@@ -246,6 +257,19 @@ class QuranPlayback(
             positionMs = 0,
             durationMs = 0,
         )
+    }
+
+    private fun applySpeed(media: MediaPlayer) {
+        val target = speed
+        if (target == 1f) return
+        try {
+            media.playbackParams = media.playbackParams.setSpeed(target)
+            Log.i(TAG, "speed set to $target")
+        } catch (failure: Exception) {
+            // Some devices refuse a speed change on a stream; the recitation plays at 1x rather
+            // than failing, and the log says so instead of pretending it took.
+            Log.w(TAG, "speed $target refused: ${failure.message}")
+        }
     }
 
     private fun stopPlayer() {

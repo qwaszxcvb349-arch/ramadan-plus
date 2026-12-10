@@ -91,6 +91,7 @@ fun QuranReaderScreen(
 
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var repeatCount by remember { mutableStateOf(1) }
+    var speed by remember { mutableStateOf(1f) }
     // The follow switch lives up here so a tap or a play press can turn it back on.
     var followPlayback by remember { mutableStateOf(true) }
     var autoScrolling by remember { mutableStateOf(false) }
@@ -123,6 +124,7 @@ fun QuranReaderScreen(
         autoScrolling = false
     }
     LaunchedEffect(repeatCount) { playback.repeatCount = repeatCount }
+    LaunchedEffect(speed) { playback.speed = speed }
 
     fun playAyah(ayah: Ayah) {
         // A tap is him choosing what to listen to, so the text follows again.
@@ -259,6 +261,10 @@ fun QuranReaderScreen(
             isPlaying = state.isPlaying,
             isPaused = state.isPaused,
             loading = state.status == PlaybackState.Status.Loading,
+            repeatCount = repeatCount,
+            speed = speed,
+            onCycleRepeat = { repeatCount = if (repeatCount >= 5) 1 else repeatCount + 1 },
+            onCycleSpeed = { speed = nextSpeed(speed) },
             onSeek = { fraction -> seekTo(fraction) },
             onPlayPause = {
                 when {

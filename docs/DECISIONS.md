@@ -33,3 +33,11 @@ endpoint and a timing outage cannot swap in a different recording than the timin
 The API is still called for one thing only: the word segments themselves. Those are per-ayah data
 (6236 ayahs across twelve recitations) that cannot reasonably be bundled, and when the call fails
 the same recording plays with the whole ayah highlighted instead of the current word.
+
+## The printed mushaf page is a second renderer, not a rewrite
+
+Decided 2026-12-10, after the Quran Foundation developer account went through. The page view is
+built once on Tanzil's 604-page division, which needs no account and works offline. If the printed
+layout is added, it becomes a second renderer behind that same page view, drawing their per-word
+line breaks and fonts, and Tanzil stays the offline path underneath it. The page view is never
+rewritten around the printed layout, so losing the account can never take the page view away.

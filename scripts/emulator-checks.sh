@@ -80,6 +80,24 @@ adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei ope
 sleep 20
 adb exec-out screencap -p > screenshot-quran-advance.png
 
+# Pause, for the paused-state capture. The transport is drawn, so a coordinate tap is a guess:
+# ask the device's own hierarchy for the pause control's bounds and tap its centre, and fall back to
+# a proportional tap if the dump has nothing usable.
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+BOUNDS=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep 'إيقاف مؤقت' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+if [ -n "$BOUNDS" ]; then
+  set -- $(echo "$BOUNDS" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  TAP_X=$(( ($1 + $3) / 2 ))
+  TAP_Y=$(( ($2 + $4) / 2 ))
+else
+  TAP_X=540
+  TAP_Y=1880
+fi
+echo "--- pausing with a tap at $TAP_X,$TAP_Y ---"
+adb shell input tap "$TAP_X" "$TAP_Y"
+sleep 3
+adb exec-out screencap -p > screenshot-quran-paused.png
+
 # Tapping the reciter line opens the picker; capture it too.
 adb shell input tap 540 230
 sleep 4

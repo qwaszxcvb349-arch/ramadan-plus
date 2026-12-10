@@ -3,7 +3,9 @@ package com.ramadanplus
 import com.ramadanplus.core.quran.Ayah
 import com.ramadanplus.ui.quran.buildAyahFlow
 import com.ramadanplus.ui.quran.formatPosition
-import com.ramadanplus.ui.quran.formatTimes
+import com.ramadanplus.ui.quran.isolate
+import com.ramadanplus.ui.quran.nextSpeed
+import com.ramadanplus.ui.quran.speedLabel
 import com.ramadanplus.ui.quran.fractionToMillis
 import com.ramadanplus.ui.quran.progressFraction
 import org.junit.Assert.assertEquals
@@ -21,10 +23,27 @@ class PlaybackBarTest {
     }
 
     @Test
-    fun `the times are isolated so bidi cannot swap position and total`() {
-        // Each number is wrapped in LRI ... PDI, so an RTL paragraph cannot reorder them.
-        assertEquals("\u2066\u20660:04\u2069 / \u20660:05\u2069\u2069", formatTimes(4_000, 5_590))
-        assertEquals("\u2066\u20660:00\u2069 / \u20660:51\u2069\u2069", formatTimes(0, 51_000))
+    fun `each time is isolated so bidi cannot reorder its digits`() {
+        // LRI ... PDI around each number. The row places position and total itself, so the
+        // paragraph direction cannot swap them either.
+        assertEquals("\u20660:04\u2069", isolate(formatPosition(4_000)))
+        assertEquals("\u20660:51\u2069", isolate(formatPosition(51_000)))
+    }
+
+    @Test
+    fun `the speed control cycles through the four speeds and wraps`() {
+        assertEquals(1f, nextSpeed(0.75f), 0.001f)
+        assertEquals(1.25f, nextSpeed(1f), 0.001f)
+        assertEquals(1.5f, nextSpeed(1.25f), 0.001f)
+        assertEquals("after the fastest it starts again", 0.75f, nextSpeed(1.5f), 0.001f)
+    }
+
+    @Test
+    fun `the speed reads the way the bar shows it`() {
+        assertEquals("0.75×", speedLabel(0.75f))
+        assertEquals("1.0×", speedLabel(1f))
+        assertEquals("1.25×", speedLabel(1.25f))
+        assertEquals("1.5×", speedLabel(1.5f))
     }
 
     @Test

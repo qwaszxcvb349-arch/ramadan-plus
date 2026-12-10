@@ -1,22 +1,44 @@
 package com.ramadanplus.ui.quran
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** The palette he sent: charcoal surface, cream icons, gold for what has been played. */
+private val BarSurface = Color(0xFF4A4A4A)
+private val BarIcon = Color(0xFFFFF3D6)
+private val BarGold = Color(0xFFC9A227)
+private val BarTrack = Color(0xFF6E6E6E)
+private val BarMuted = Color(0xFF9E9E9E)
 
 /** mm:ss for a position in the current ayah. */
 internal fun formatPosition(millis: Int): String {
@@ -25,27 +47,46 @@ internal fun formatPosition(millis: Int): String {
     return "%d:%02d".format(seconds / 60, seconds % 60)
 }
 
+/**
+ * One number, isolated left-to-right.
+ *
+ * The isolate is load bearing: inside an Arabic paragraph the bidi algorithm is free to reorder
+ * neutral runs, and "0:51" can reach the reader as "51:0". Each number is isolated on its own, and
+ * the row places position and total explicitly rather than trusting a paragraph direction.
+ */
+internal fun isolate(text: String): String = "\u2066$text\u2069"
+
 /** Fraction of the current ayah played, kept here so the bar and the reader agree. */
 internal fun progressFraction(positionMs: Int, durationMs: Int): Float =
     if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
 
-/**
- * Position and total, each number isolated left-to-right (LRI ... PDI).
- *
- * Two layers of isolation, both load bearing. The inner ones keep each number's own digits in
- * order. The outer one holds the pair left to right: without it the Arabic paragraph direction
- * lays the two numbers out right to left, and "0:04 / 0:05" reaches the reader as "0:05 / 0:04",
- * which looks like the total is smaller than the position. A player's readout is position then
- * total whichever language the rest of the screen is in.
- */
-internal fun formatTimes(positionMs: Int, durationMs: Int): String =
-    "\u2066\u2066${formatPosition(positionMs)}\u2069 / \u2066${formatPosition(durationMs)}\u2069\u2069"
-
 internal fun fractionToMillis(fraction: Float, durationMs: Int): Int =
     (fraction.coerceIn(0f, 1f) * durationMs).roundToInt()
 
+/** The speeds the sliders control offers, in order. */
+internal val PLAYBACK_SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f)
+
+/** The next speed in the cycle, so the control can never land on a value the player refuses. */
+internal fun nextSpeed(current: Float): Float {
+    val index = PLAYBACK_SPEEDS.indexOfFirst { abs(it - current) < 0.001f }
+    return PLAYBACK_SPEEDS[(index + 1).mod(PLAYBACK_SPEEDS.size)]
+}
+
+/** How the speed reads on the bar: 0.75x, 1.0x, 1.25x, 1.5x. */
+internal fun speedLabel(speed: Float): String {
+    val hundredths = (speed * 100).roundToInt()
+    val whole = hundredths / 100
+    val fraction = hundredths % 100
+    return when {
+        fraction == 0 -> "$whole.0×"
+        fraction % 10 == 0 -> "$whole.${fraction / 10}×"
+        else -> "$whole.${fraction.toString().padStart(2, '0')}×"
+    }
+}
+
 /**
- * The playback bar: where he is, how far through the ayah, and the controls.
+ * The playback bar, drawn to the shape he sent: a thin seek line, the two times under it, three
+ * large transport controls, then repeat and speed underneath.
  *
  * It sits below the text rather than over it, so the last ayah can always scroll clear of it.
  */
@@ -58,11 +99,15 @@ fun PlaybackBar(
     isPlaying: Boolean,
     isPaused: Boolean,
     loading: Boolean,
+    repeatCount: Int,
+    speed: Float,
     onSeek: (fraction: Float) -> Unit,
     onPlayPause: () -> Unit,
     onStop: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onCycleSpeed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val label = when {
@@ -70,61 +115,242 @@ fun PlaybackBar(
         ayahNumber != null -> "$surahName · آية $ayahNumber"
         else -> "$surahName · لم تبدأ التلاوة"
     }
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 3.dp,
-        modifier = modifier.fillMaxWidth().testTag("playback_bar"),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Surface(color = BarSurface, modifier = modifier.fillMaxWidth().testTag("playback_bar")) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = BarMuted,
+                modifier = Modifier.testTag("playback_ayah_label"),
+            )
+            Slider(
+                value = progressFraction(positionMs, durationMs),
+                onValueChange = onSeek,
+                colors = SliderDefaults.colors(
+                    thumbColor = BarIcon,
+                    activeTrackColor = BarGold,
+                    inactiveTrackColor = BarTrack,
+                ),
+                modifier = Modifier.fillMaxWidth().height(28.dp).testTag("playback_slider"),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().testTag("playback_times"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = isolate(formatPosition(positionMs)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BarIcon,
+                    modifier = Modifier.testTag("playback_position"),
+                )
+                Text(
+                    text = isolate(formatPosition(durationMs)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BarIcon,
+                    modifier = Modifier.testTag("playback_total"),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BarButton(
+                    tag = "playback_previous",
+                    description = "الآية السابقة",
+                    onClick = onPrevious,
+                ) { drawSkip(forward = false) }
+                BarButton(
+                    tag = "playback_play_pause",
+                    description = if (isPlaying) "إيقاف مؤقت" else "تشغيل",
+                    size = 64.dp,
+                    onClick = onPlayPause,
+                ) {
+                    if (isPlaying) drawPause() else drawPlay()
+                }
+                BarButton(
+                    tag = "playback_next",
+                    description = "الآية التالية",
+                    onClick = onNext,
+                ) { drawSkip(forward = true) }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.testTag("playback_ayah_label"),
-                )
-                Text(
-                    // Isolated left-to-right: without the isolate the bidi algorithm swaps the two
-                    // number groups inside an RTL line, so a reader sees "0:05 / 0:04" when the
-                    // position is four seconds of a five second ayah.
-                    text = formatTimes(positionMs, durationMs),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("playback_times"),
-                )
-            }
-            Slider(
-                value = progressFraction(positionMs, durationMs),
-                onValueChange = onSeek,
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
-                modifier = Modifier.fillMaxWidth().testTag("playback_slider"),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onPrevious, modifier = Modifier.testTag("playback_previous")) {
-                    Text("السابقة")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        BarButton(
+                            tag = "playback_repeat",
+                            description = if (repeatCount > 1) {
+                                "تكرار الآية ${repeatCount} مرات، اضغط للتغيير"
+                            } else {
+                                "تكرار الآية مرة واحدة، اضغط للتغيير"
+                            },
+                            size = 40.dp,
+                            onClick = onCycleRepeat,
+                        ) { drawRepeat(active = repeatCount > 1) }
+                        if (repeatCount > 1) {
+                            Text(
+                                text = "$repeatCount",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = BarGold,
+                                modifier = Modifier.padding(top = 2.dp, end = 2.dp).testTag("playback_repeat_badge"),
+                            )
+                        }
+                    }
+                    BarButton(
+                        tag = "playback_stop",
+                        description = "إنهاء التلاوة",
+                        size = 40.dp,
+                        onClick = onStop,
+                    ) { drawStop() }
                 }
-                TextButton(onClick = onPlayPause, modifier = Modifier.testTag("playback_play_pause")) {
-                    Text(if (isPlaying) "إيقاف مؤقت" else if (isPaused) "متابعة" else "تشغيل")
-                }
-                TextButton(onClick = onStop, modifier = Modifier.testTag("playback_stop")) {
-                    Text("إنهاء")
-                }
-                TextButton(onClick = onNext, modifier = Modifier.testTag("playback_next")) {
-                    Text("التالية")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = speedLabel(speed),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BarMuted,
+                        modifier = Modifier.padding(end = 4.dp).testTag("playback_speed_label"),
+                    )
+                    BarButton(
+                        tag = "playback_speed",
+                        description = "سرعة التلاوة ${speedLabel(speed)}، اضغط للتغيير",
+                        size = 40.dp,
+                        onClick = onCycleSpeed,
+                    ) { drawSliders() }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BarButton(
+    tag: String,
+    description: String,
+    onClick: () -> Unit,
+    size: Dp = 48.dp,
+    content: DrawScope.() -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(size * 0.62f), onDraw = content)
+    }
+}
+
+/** Two triangles pointing the way the control moves through the surah. */
+private fun DrawScope.drawSkip(forward: Boolean) {
+    val w = size.width
+    val h = size.height
+    val triangle = w * 0.42f
+    val gap = w * 0.08f
+    repeat(2) { index ->
+        val left = index * (triangle + gap)
+        val path = Path().apply {
+            if (forward) {
+                moveTo(left, 0f)
+                lineTo(left + triangle, h / 2f)
+                lineTo(left, h)
+            } else {
+                moveTo(w - left, 0f)
+                lineTo(w - left - triangle, h / 2f)
+                lineTo(w - left, h)
+            }
+            close()
+        }
+        drawPath(path, color = BarIcon)
+    }
+}
+
+private fun DrawScope.drawPlay() {
+    val path = Path().apply {
+        moveTo(size.width * 0.16f, 0f)
+        lineTo(size.width * 0.92f, size.height / 2f)
+        lineTo(size.width * 0.16f, size.height)
+        close()
+    }
+    drawPath(path, color = BarIcon)
+}
+
+private fun DrawScope.drawPause() {
+    val barWidth = size.width * 0.26f
+    val gap = size.width * 0.18f
+    val left = size.width / 2f - gap / 2f - barWidth
+    val radius = barWidth / 2f
+    drawRoundRect(
+        color = BarIcon,
+        topLeft = androidx.compose.ui.geometry.Offset(left, 0f),
+        size = androidx.compose.ui.geometry.Size(barWidth, size.height),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+    )
+    drawRoundRect(
+        color = BarIcon,
+        topLeft = androidx.compose.ui.geometry.Offset(left + barWidth + gap, 0f),
+        size = androidx.compose.ui.geometry.Size(barWidth, size.height),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+    )
+}
+
+private fun DrawScope.drawStop() {
+    val side = size.width * 0.62f
+    val offset = (size.width - side) / 2f
+    drawRoundRect(
+        color = BarIcon,
+        topLeft = androidx.compose.ui.geometry.Offset(offset, (size.height - side) / 2f),
+        size = androidx.compose.ui.geometry.Size(side, side),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(side * 0.2f, side * 0.2f),
+    )
+}
+
+/** A rounded loop with an arrow head: the repeat control. Gold when it is doing something. */
+private fun DrawScope.drawRepeat(active: Boolean) {
+    val colour = if (active) BarGold else BarIcon
+    val stroke = size.height * 0.11f
+    val inset = stroke / 2f
+    drawRoundRect(
+        color = colour,
+        topLeft = androidx.compose.ui.geometry.Offset(inset, size.height * 0.12f),
+        size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height * 0.76f),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height * 0.2f, size.height * 0.2f),
+        style = Stroke(width = stroke),
+    )
+    val head = Path().apply {
+        moveTo(size.width * 0.34f, size.height * 0.02f)
+        lineTo(size.width * 0.62f, size.height * 0.02f)
+        lineTo(size.width * 0.48f, size.height * 0.3f)
+        close()
+    }
+    drawPath(head, color = colour)
+}
+
+/** Three short lines with knobs: the speed control. */
+private fun DrawScope.drawSliders() {
+    val stroke = size.height * 0.1f
+    val rows = 3
+    for (row in 0 until rows) {
+        val y = size.height * (0.2f + row * 0.3f)
+        drawLine(
+            color = BarIcon,
+            start = androidx.compose.ui.geometry.Offset(0f, y),
+            end = androidx.compose.ui.geometry.Offset(size.width, y),
+            strokeWidth = stroke,
+        )
+        val knobX = when (row) {
+            0 -> size.width * 0.3f
+            1 -> size.width * 0.68f
+            else -> size.width * 0.45f
+        }
+        drawCircle(color = BarIcon, radius = stroke * 1.7f, center = androidx.compose.ui.geometry.Offset(knobX, y))
     }
 }
