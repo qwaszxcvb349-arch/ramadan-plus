@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.ramadanplus.adhan.AdhanChoice
+import com.ramadanplus.adhan.AdhanSettingsStore
 
 /**
  * The prayer alarm. It posts the notification and then puts the next alarm in, so the chain
@@ -17,8 +19,11 @@ class AdhanReceiver : BroadcastReceiver() {
             Log.w(TAG, "alarm fired with no prayer name; nothing shown")
             return
         }
-        Log.i(TAG, "adhan fired for ${name.name}")
-        AdhanNotifier.show(context, name)
+        val choice = AdhanSettingsStore(context).load().choiceFor(name)
+        Log.i(TAG, "adhan fired for ${name.name} ($choice)")
+        if (choice != AdhanChoice.OFF) {
+            AdhanNotifier.show(context, name, silent = choice == AdhanChoice.NOTIFY)
+        }
         AdhanScheduler.scheduleNext(context)
     }
 

@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.ramadanplus.adhan.AdhanSettings
+import com.ramadanplus.adhan.AdhanSettingsStore
 import com.ramadanplus.core.prayer.PrayerCalculator
 import com.ramadanplus.core.prayer.PrayerName
 import com.ramadanplus.core.prayer.PrayerSchedule
@@ -29,7 +31,8 @@ object AdhanScheduler {
     private const val TAG = "RamadanAdhan"
 
     fun scheduleNext(context: Context, nowMillis: Long = System.currentTimeMillis()) {
-        if (!PrayerCityStore(context).adhanEnabled()) {
+        val settings = AdhanSettingsStore(context).load()
+        if (!settings.masterEnabled || !settings.notifiesAnyPrayer) {
             cancel(context)
             Log.i(TAG, "adhan is off; no alarm set")
             return
@@ -45,13 +48,17 @@ object AdhanScheduler {
     /** Used by the device check to exercise the same path with a nearer time. */
     fun scheduleAt(context: Context, name: PrayerName, atMillis: Long) = set(context, name, atMillis)
 
-    fun nextAlarm(context: Context, nowMillis: Long = System.currentTimeMillis()): AdhanPlanner.Alarm? {
+    fun nextAlarm(
+        context: Context,
+        nowMillis: Long = System.currentTimeMillis(),
+        settings: AdhanSettings = AdhanSettingsStore(context).load(),
+    ): AdhanPlanner.Alarm? {
         val city = PrayerCityStore(context).city()
         val calendar = Calendar.getInstance(TimeZone.getDefault())
         val today = scheduleFor(city, calendar)
         calendar.add(Calendar.DAY_OF_MONTH, 1)
         val tomorrow = scheduleFor(city, calendar)
-        return AdhanPlanner.next(today, tomorrow, nowMillis)
+        return AdhanPlanner.next(today, tomorrow, nowMillis) { settings.notifies(it) }
     }
 
     fun cancel(context: Context) {

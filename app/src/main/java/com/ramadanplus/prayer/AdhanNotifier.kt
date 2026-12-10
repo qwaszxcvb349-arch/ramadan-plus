@@ -22,10 +22,11 @@ import com.ramadanplus.core.prayer.PrayerName
 object AdhanNotifier {
 
     const val CHANNEL_ID = "adhan"
+    const val CHANNEL_SILENT_ID = "adhan_silent"
     private const val NOTIFICATION_ID = 7711
     private const val TAG = "RamadanAdhan"
 
-    fun show(context: Context, name: PrayerName) {
+    fun show(context: Context, name: PrayerName, silent: Boolean = false) {
         val manager = NotificationManagerCompat.from(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(CHANNEL_ID, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -33,7 +34,17 @@ object AdhanNotifier {
                 enableVibration(true)
             }
             manager.createNotificationChannel(channel)
+            val quiet = NotificationChannel(
+                CHANNEL_SILENT_ID,
+                "الأذان الصامت",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "إشعار وقت الصلاة بدون صوت"
+                setSound(null, null)
+            }
+            manager.createNotificationChannel(quiet)
         }
+        val channelId = if (silent) CHANNEL_SILENT_ID else CHANNEL_ID
         val arabic = PrayerNames.arabic(name)
         val open = PendingIntent.getActivity(
             context,
@@ -41,13 +52,14 @@ object AdhanNotifier {
             Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_WORSHIP, true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("حان وقت صلاة $arabic")
             .setContentText("الله أكبر. حان الآن وقت الصلاة.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
+            .setSilent(silent)
             .setContentIntent(open)
             .build()
         if (!manager.areNotificationsEnabled()) {

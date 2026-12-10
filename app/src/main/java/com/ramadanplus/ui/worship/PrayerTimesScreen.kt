@@ -69,8 +69,11 @@ fun PrayerTimesScreen() {
     var adhanOn by remember { mutableStateOf(store.adhanEnabled()) }
     var pickingCity by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var showingAdhanSettings by remember { mutableStateOf(false) }
     var notificationsOn by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
     var exactAllowed by remember { mutableStateOf(exactAlarmsAllowed(context)) }
+    // Coming back from the settings screen re-reads the master switch, so the label is never stale.
+    LaunchedEffect(showingAdhanSettings) { adhanOn = store.adhanEnabled() }
 
     // One tick a second keeps the countdown honest; the prayer times themselves are recomputed only
     // when the city or the day changes.
@@ -79,6 +82,18 @@ fun PrayerTimesScreen() {
             now = System.currentTimeMillis()
             delay(1000)
         }
+    }
+
+    // The per-prayer choices live on their own screen; this one only links to it, so there is one
+    // adhan switch in the app rather than two that can disagree.
+    if (showingAdhanSettings) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TextButton(onClick = { showingAdhanSettings = false }, modifier = Modifier.testTag("adhan_settings_back")) {
+                Text("رجوع")
+            }
+            com.ramadanplus.adhan.AdhanSettingsScreen()
+        }
+        return
     }
 
     val day = remember(city, now / 60_000) { dayKey(now) }
@@ -177,30 +192,30 @@ fun PrayerTimesScreen() {
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp).testTag("adhan_row"),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { showingAdhanSettings = true }
+                .padding(top = 16.dp, bottom = 8.dp)
+                .testTag("adhan_row"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "تنبيه الأذان",
+                    text = if (adhanOn) "الأذان: مفعّل" else "الأذان: متوقف",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "إشعار عند دخول وقت كل صلاة، بصوت المنبه في الهاتف. تسجيل الأذان بصوت مؤذن غير مضاف في التطبيق لأنه يحتاج ترخيصًا.",
+                    text = "اختر لكل صلاة: رنين أو إشعار صامت أو إيقاف. لا يوجد تسجيل أذان مضاف، والتنبيه يستخدم صوت المنبه في الهاتف.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(
-                checked = adhanOn,
-                onCheckedChange = { on ->
-                    adhanOn = on
-                    store.setAdhanEnabled(on)
-                    if (on) AdhanScheduler.scheduleNext(context) else AdhanScheduler.cancel(context)
-                },
-                modifier = Modifier.testTag("adhan_switch"),
+            Text(
+                text = "الإعدادات",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
 
