@@ -58,8 +58,11 @@ enum class QuranMode(val labelAr: String, val descriptionAr: String) {
  */
 @Composable
 fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage: Int? = null) {
+    // A deep link is the capture hook: it opens the audio reader with the text, as the emulator
+    // pictures have always shown. Only the in-app audio-only mode starts with the text hidden.
+    val fromLink = initialSurah != null || initialPage != null
     var mode by remember {
-        mutableStateOf<QuranMode?>(if (initialSurah != null || initialPage != null) QuranMode.AUDIO_ONLY else null)
+        mutableStateOf<QuranMode?>(if (fromLink) QuranMode.AUDIO_ONLY else null)
     }
     var reciterId by remember { mutableStateOf("alafasy") }
     var pickingReciter by remember { mutableStateOf(false) }
@@ -112,7 +115,7 @@ fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage
             startAyah = initialAyah,
             audio = chosen.hasAudio,
             // Audio-only opens with the text out of the way; reading and the capture deep link show it.
-            textVisible = chosen != QuranMode.AUDIO_ONLY,
+            textVisible = fromLink || chosen != QuranMode.AUDIO_ONLY,
             onPickReciter = { pickingReciter = true },
             onBack = { openSurah = null },
         )

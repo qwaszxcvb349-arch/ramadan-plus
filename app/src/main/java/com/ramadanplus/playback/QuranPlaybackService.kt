@@ -64,14 +64,22 @@ class QuranPlaybackService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification(playback.state.value))
         // The notification follows the player. One collector, cancelled with the service.
         watcher = scope.launch {
+            var lastSignature = ""
             playback.state.collectLatest { state ->
                 if (state.status == PlaybackState.Status.Idle) {
                     stopSelf()
                     return@collectLatest
                 }
+                // The session follows the position for the lock screen, but the notification is only
+                // rebuilt when its text actually changes: redrawing it on every 100 ms tick made the
+                // system shed the updates as spam ("Package enqueue rate is 5.8" in the device log).
                 updateSession(state)
-                val manager = getSystemService(NotificationManager::class.java)
-                manager?.notify(NOTIFICATION_ID, buildNotification(state))
+                val signature = titleOf(state) + "|" + state.status
+                if (signature != lastSignature) {
+                    lastSignature = signature
+                    getSystemService(NotificationManager::class.java)
+                        ?.notify(NOTIFICATION_ID, buildNotification(state))
+                }
             }
         }
     }

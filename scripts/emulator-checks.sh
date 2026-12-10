@@ -85,6 +85,14 @@ adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 1
 sleep 10
 adb exec-out screencap -p > screenshot-quran-reader.png
 
+# The audio-only controls: shuffle says which surah it shuffles, and the sleep timer shows the time
+# left once a preset is picked. Both are tapped by their Arabic labels.
+tap_text "خلط" || true
+adb exec-out screencap -p > screenshot-quran-shuffle.png
+tap_text "خلط" || true
+tap_text "٥ د" || true
+adb exec-out screencap -p > screenshot-quran-sleep-timer.png
+
 # Open ayah 2 directly so the playing screenshot is not a gamble on a tap landing on a word.
 # Ayah 1:2 is about 5.6 seconds, so the capture has to happen mid-ayah: a longer sleep catches the
 # bar after the recitation has finished and returned to idle, which is honest but shows nothing.
