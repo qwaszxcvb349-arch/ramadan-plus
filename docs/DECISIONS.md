@@ -58,3 +58,36 @@ Font: the Quran Foundation terms above allow bundling font files obtained from t
 
 ### Font licence read (2026-12-10 21:15)
 Read from the font file itself, not a mirror: UthmanicHafs1Ver18.ttf from https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.ttf, name table IDs 0 and 13. It grants, free of cost, the right to use, copy and distribute the font, on condition it is not sold, modified, altered, translated, reverse engineered, decompiled, disassembled or reproduced. We ship the bytes unmodified (no subsetting, no conversion) as an asset, the app is free, and the licence text sits beside it (core/quran/src/main/assets/fonts/UthmanicHafs-LICENSE.txt) and in About. The Quran Foundation terms separately allow bundling their fonts while we keep a Developer Console account and credit them. The primary web page dm.qurancomplex.gov.sa/copyright-2 stays unreachable; the embedded licence is the one that travels with the font. Reading of "Reproduced" as not covering unmodified redistribution in a free app is my reading; flagged for the user.
+
+## 2026-12-11 Levels: one table, in one place
+
+The points engine follows the backend's published threshold table
+(`[0,100,300,600,1000,1500,2200,3000,4000,5200,6600,8200,10000]`, thirteen levels). The first
+version stepped a level every 500 points, which disagreed with the server at 400 points (app 1,
+server 3) and at 1000 (app 3, server 5).
+
+The worship loop was written before the table landed and threaded a `levelStep` through its
+controller and screen state. That parameter and the state field are gone; the level, the points
+into the level and the points to the next one all come from the engine. Two worship tests asserted
+the old step's answer (750 points -> level 2, a 200-point khatma -> level 1) and now assert the
+table's (level 4 and level 2).
+
+At the top of the table there is no next level. The deeds screen and the home card both say "أعلى
+مستوى" rather than "zero points to the next level", which would promise a level that does not exist.
+
+## 2026-12-11 The home card and the tab it links to read the same stores
+
+Home arrived as a screen over four interfaces with three of them returning null, so it would have
+shown three "not connected" blocks. The prayer, points and deed sources now read the stores the
+tabs read: the city is resolved by the same `resolveCity` call the prayer screen makes, the times
+by the same `PrayerDay.scheduleFor`, and the points and deed through the worship loop's own
+controller over its own store. The next-prayer card skips sunrise, matching the adhan alarm, so a
+card that named sunrise would not sit beside an alarm that stays quiet until Fajr.
+
+Two wording questions this raises, both for the owner and neither settled here:
+
+- The home deed card reads "اليوم N من 30" where N is the position in the 30-deed plan. Outside
+  Ramadan that is a plan position, not a day of Ramadan; the deeds screen avoids the claim by
+  showing the weekday and the date instead. The plan position is what the data holds.
+- The 45-deed catalogue is a first draft written to the size the plan needs and needs the owner's
+  reading before it ships (already noted in DeedCatalogueTest).
