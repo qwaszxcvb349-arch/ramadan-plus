@@ -1,11 +1,14 @@
 package com.ramadanplus.ui.worship
 
+import android.Manifest
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -36,9 +40,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.ramadanplus.core.prayer.PrayerCalculator
+import com.ramadanplus.core.prayer.PrayerName
 import com.ramadanplus.core.prayer.PrayerSchedule
 import com.ramadanplus.prayer.AdhanPlanner
 import com.ramadanplus.prayer.AdhanScheduler
@@ -50,24 +59,35 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 import kotlinx.coroutines.delay
 
 /**
- * The prayer times screen: today's five times for the chosen city, the next one counting down, and
- * the adhan switch.
+ * The prayer times screen: the Hijri date, today's five times for the city, the next one counting
+ * down, each prayer's iqama, and the adhan switch.
  *
- * Everything is computed on the device by the Egyptian General Authority angles, so the screen works
- * with no network. What the screen cannot do without the person's help - notifications and exact
- * alarms - is stated plainly with a button to fix it, instead of a switch that silently does nothing.
+ * Everything is computed on the device, so the screen works with no network. The city comes from
+ * the phone's position when the person allows it and from their own pick otherwise, and the line
+ * under the city name says which of the two is on screen - a timetable that silently belongs to a
+ * city 200 km away is worse than no timetable.
+ *
+ * What the screen cannot do without the person's help - notifications and exact alarms - is stated
+ * plainly with a button to fix it, instead of a switch that silently does nothing.
  */
 @Composable
 fun PrayerTimesScreen() {
     val context = LocalContext.current
     val store = remember { PrayerCityStore(context) }
-    var city by remember { mutableStateOf(store.city()) }
+    val cityStore = remember { WorshipCityStore(context) }
+    val iqamaStore = remember { IqamaStore(context) }
+
+    var mode by remember { mutableStateOf(cityStore.mode()) }
+    var fix by remember { mutableStateOf(cityStore.lastFix()) }
+    var savedCity by remember { mutableStateOf(store.city()) }
     var adhanOn by remember { mutableStateOf(store.adhanEnabled()) }
+    var offsets by remember { mutableStateOf(iqamaStore.offsets()) }
     var pickingCity by remember { mutableStateOf(false) }
+    var editingIqama by remember { mutableStateOf(false) }
+    var locationRefused by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var showingAdhanSettings by remember { mutableStateOf(false) }
     var notificationsOn by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
@@ -75,12 +95,54 @@ fun PrayerTimesScreen() {
     // Coming back from the settings screen re-reads the master switch, so the label is never stale.
     LaunchedEffect(showingAdhanSettings) { adhanOn = store.adhanEnabled() }
 
-    // One tick a second keeps the countdown honest; the prayer times themselves are recomputed only
-    // when the city or the day changes.
+    val city = resolveCity(mode, fix, savedCity)
+
+    // The adhan scheduler reads the city from the prayer module's store, so whatever this screen
+    // resolves is written back there: the alarm and the list can never name different cities.
+    LaunchedEffect(city.id) {
+        if (city.id != savedCity.id) {
+            store.save(city)
+            savedCity = city
+            AdhanScheduler.scheduleNext(context)
+        }
+    }
+
+    // A permission the person already granted needs no prompt: the last position is read once, and
+    // the screen lands on the nearest city by itself.
     LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(1000)
+        if (mode == CityMode.AUTO && fix == null && DeviceLocation.hasPermission(context)) {
+            DeviceLocation.lastFix(context)?.let {
+                fix = it
+                cityStore.saveFix(it)
+            }
+        }
+    }
+
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val found = if (granted) DeviceLocation.lastFix(context) else null
+        if (found != null) {
+            fix = found
+            cityStore.saveFix(found)
+            mode = CityMode.AUTO
+            cityStore.setMode(CityMode.AUTO)
+            locationRefused = false
+        } else {
+            locationRefused = true
+        }
+    }
+
+    // One tick a second, aligned to the second, and only while this screen is in front. A timer that
+    // keeps running behind another tab is a leak nobody sees and a battery nobody explains.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val current = System.currentTimeMillis()
+                now = current
+                delay(1_000L - current % 1_000L)
+            }
         }
     }
 
@@ -96,11 +158,13 @@ fun PrayerTimesScreen() {
         return
     }
 
-    val day = remember(city, now / 60_000) { dayKey(now) }
-    val today = remember(city, day) { scheduleFor(city, now) }
-    val tomorrow = remember(city, day) { scheduleFor(city, now + DAY_MS) }
-    val next = remember(today, tomorrow, now) { AdhanPlanner.next(today, tomorrow, now) }
+    val day = HijriCalendar.epochDayOf(now)
+    val today = remember(city.id, day) { scheduleFor(city, now) }
+    val tomorrow = remember(city.id, day) { scheduleFor(city, now, dayOffset = 1) }
+    val next = AdhanPlanner.next(today, tomorrow, now)
+    val iqamaNext = nextIqama(today, tomorrow, offsets, now)
     val currentName = today.currentAt(now)
+    val hijri = remember(day) { HijriCalendar.fromEpochDay(day) }
 
     Column(
         modifier = Modifier
@@ -115,6 +179,14 @@ fun PrayerTimesScreen() {
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
         )
+        if (hijri != null) {
+            Text(
+                text = formatHijri(hijri),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp).testTag("prayer_hijri"),
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -124,11 +196,19 @@ fun PrayerTimesScreen() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "المدينة: ${city.nameAr}",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "المدينة: ${city.nameAr}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = citySourceLine(mode, fix),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("prayer_city_source"),
+                )
+            }
             Text(
                 text = "تغيير",
                 style = MaterialTheme.typography.labelLarge,
@@ -146,10 +226,18 @@ fun PrayerTimesScreen() {
                 )
                 if (next != null) {
                     Text(
-                        text = "${clockTime(next.atMillis)} · بعد ${remaining(next.atMillis - now)}",
+                        text = "${clockTime(next.atMillis)} · يتبقى ${formatCountdown(millisUntil(next.atMillis, now))}",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.testTag("prayer_countdown"),
+                    )
+                }
+                if (iqamaNext != null) {
+                    Text(
+                        text = "إقامة ${PrayerNames.arabic(iqamaNext.name)} ${clockTime(iqamaNext.atMillis)} · بعد ${formatCountdown(millisUntil(iqamaNext.atMillis, now))}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp).testTag("prayer_iqama_countdown"),
                     )
                 }
             }
@@ -181,14 +269,47 @@ fun PrayerTimesScreen() {
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                 )
-                Text(
-                    text = clockTime(prayer.epochMillis),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.testTag("prayer_time_${prayer.name.name}"),
-                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = clockTime(prayer.epochMillis),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.testTag("prayer_time_${prayer.name.name}"),
+                    )
+                    val offset = offsets.minutesFor(prayer.name)
+                    if (offset != null) {
+                        Text(
+                            text = "الإقامة ${clockTime(iqamaMillis(prayer.epochMillis, offset))}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("iqama_time_${prayer.name.name}"),
+                        )
+                    }
+                }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("iqama_settings"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "فارق الإقامة",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = iqamaSummary(offsets),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = { editingIqama = true }, modifier = Modifier.testTag("iqama_edit")) {
+                Text("تعديل")
+            }
         }
 
         Row(
@@ -217,6 +338,38 @@ fun PrayerTimesScreen() {
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
+        }
+
+        if (mode == CityMode.AUTO && fix == null) {
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("prayer_location_hint")) {
+                Text(
+                    text = if (locationRefused) {
+                        "لم نستطع قراءة موقعك، فالمواقيت لمدينة ${city.nameAr}. يمكنك اختيار مدينتك من الأعلى."
+                    } else {
+                        "المواقيت الآن لمدينة ${city.nameAr}. اسمح بالوصول إلى موقعك وستُحسب لأقرب مدينة إليك تلقائيًا."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = {
+                        if (DeviceLocation.hasPermission(context)) {
+                            val found = DeviceLocation.lastFix(context)
+                            if (found != null) {
+                                fix = found
+                                cityStore.saveFix(found)
+                            } else {
+                                locationRefused = true
+                            }
+                        } else {
+                            locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
+                    },
+                    modifier = Modifier.testTag("prayer_use_location"),
+                ) {
+                    Text("استخدم موقعي")
+                }
+            }
         }
 
         if (!notificationsOn) {
@@ -252,7 +405,8 @@ fun PrayerTimesScreen() {
 
         Text(
             text = "تُحسب المواقيت على الجهاز بلا إنترنت، بزوايا الهيئة المصرية العامة للمساحة (١٩٫٥ و١٧٫٥ درجة). " +
-                "الوقت المعروض هو وقت المدينة المختارة، لا موقعك الحالي.",
+                "فارق الإقامة تقدير شائع في مساجد مصر ويمكنك تعديله لكل صلاة. " +
+                "التاريخ الهجري بتقويم أم القرى، وقد يخالف إعلان دار الإفتاء يومًا.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 16.dp).testTag("prayer_method_note"),
@@ -262,15 +416,66 @@ fun PrayerTimesScreen() {
     if (pickingCity) {
         CityDialog(
             current = city,
+            mode = mode,
             onDismiss = { pickingCity = false },
+            onUseLocation = {
+                pickingCity = false
+                mode = CityMode.AUTO
+                cityStore.setMode(CityMode.AUTO)
+                if (DeviceLocation.hasPermission(context)) {
+                    val found = DeviceLocation.lastFix(context)
+                    if (found != null) {
+                        fix = found
+                        cityStore.saveFix(found)
+                    } else {
+                        locationRefused = true
+                    }
+                } else {
+                    locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                }
+            },
             onPick = { picked ->
-                city = picked
+                savedCity = picked
+                mode = CityMode.MANUAL
+                cityStore.setMode(CityMode.MANUAL)
                 store.save(picked)
                 pickingCity = false
                 AdhanScheduler.scheduleNext(context)
             },
         )
     }
+
+    if (editingIqama) {
+        IqamaDialog(
+            offsets = offsets,
+            onDismiss = { editingIqama = false },
+            onChange = { changed ->
+                offsets = changed
+                iqamaStore.save(changed)
+            },
+        )
+    }
+}
+
+/** What the line under the city name says: where this timetable came from. */
+private fun citySourceLine(mode: CityMode, fix: Fix?): String = when {
+    mode == CityMode.AUTO && fix != null -> "من موقعك"
+    mode == CityMode.AUTO -> "اختيارك · الموقع غير متاح"
+    else -> "اختيارك"
+}
+
+/** "٢٠ · ١٠ · ١٠ · ٥ · ١٠ د" in prayer order, so the row shows every gap without opening it. */
+private fun iqamaSummary(offsets: IqamaOffsets): String {
+    val gaps = listOf(
+        PrayerName.FAJR to offsets.fajr,
+        PrayerName.DHUHR to offsets.dhuhr,
+        PrayerName.ASR to offsets.asr,
+        PrayerName.MAGHRIB to offsets.maghrib,
+        PrayerName.ISHA to offsets.isha,
+    )
+    return gaps.joinToString(" · ") { (name, minutes) ->
+        "${PrayerNames.arabic(name)} ${arabicDigits(minutes)}"
+    } + " د"
 }
 
 @Composable
@@ -286,12 +491,39 @@ private fun WarningLine(text: String, action: String, tag: String, onClick: () -
 }
 
 @Composable
-private fun CityDialog(current: PrayerCity, onDismiss: () -> Unit, onPick: (PrayerCity) -> Unit) {
+private fun CityDialog(
+    current: PrayerCity,
+    mode: CityMode,
+    onDismiss: () -> Unit,
+    onUseLocation: () -> Unit,
+    onPick: (PrayerCity) -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("اختر المدينة") },
         text = {
             LazyColumn(modifier = Modifier.heightIn(max = 380.dp).testTag("city_list")) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onUseLocation() }
+                            .padding(vertical = 12.dp)
+                            .testTag("city_auto"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "حسب موقعي",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (mode == CityMode.AUTO) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onBackground,
+                        )
+                        if (mode == CityMode.AUTO) {
+                            Text("المختارة", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                }
                 items(PrayerCities.all, key = { it.id }) { entry ->
                     Row(
                         modifier = Modifier
@@ -318,15 +550,88 @@ private fun CityDialog(current: PrayerCity, onDismiss: () -> Unit, onPick: (Pray
     )
 }
 
-private const val DAY_MS = 24L * 60 * 60 * 1000
-
-private fun dayKey(nowMillis: Long): Int {
-    val calendar = Calendar.getInstance().apply { timeInMillis = nowMillis }
-    return calendar.get(Calendar.YEAR) * 1000 + calendar.get(Calendar.DAY_OF_YEAR)
+/**
+ * The per-prayer iqama gaps, one row each, in five-minute steps.
+ *
+ * Five minutes because nobody sets an iqama to 7:03, and a stepper cannot produce a value the store
+ * would then have to clamp.
+ */
+@Composable
+private fun IqamaDialog(
+    offsets: IqamaOffsets,
+    onDismiss: () -> Unit,
+    onChange: (IqamaOffsets) -> Unit,
+) {
+    val prayers = listOf(
+        PrayerName.FAJR,
+        PrayerName.DHUHR,
+        PrayerName.ASR,
+        PrayerName.MAGHRIB,
+        PrayerName.ISHA,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("فارق الإقامة") },
+        text = {
+            Column(modifier = Modifier.testTag("iqama_dialog")) {
+                Text(
+                    text = "كم دقيقة بين الأذان والإقامة في مسجدك.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                prayers.forEach { prayer ->
+                    val minutes = offsets.minutesFor(prayer) ?: 0
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = PrayerNames.arabic(prayer),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.width(80.dp),
+                        )
+                        TextButton(
+                            onClick = {
+                                onChange(offsets.with(prayer, minutes - IqamaOffsets.STEP_MINUTES))
+                            },
+                            modifier = Modifier.testTag("iqama_minus_${prayer.name}"),
+                        ) { Text("−") }
+                        Text(
+                            text = "${arabicDigits(minutes)} د",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.width(56.dp).testTag("iqama_value_${prayer.name}"),
+                        )
+                        TextButton(
+                            onClick = {
+                                onChange(offsets.with(prayer, minutes + IqamaOffsets.STEP_MINUTES))
+                            },
+                            modifier = Modifier.testTag("iqama_plus_${prayer.name}"),
+                        ) { Text("+") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("تم") } },
+    )
 }
 
-private fun scheduleFor(city: PrayerCity, nowMillis: Long): PrayerSchedule {
-    val calendar = Calendar.getInstance(TimeZone.getDefault()).apply { timeInMillis = nowMillis }
+/**
+ * One day's times for [city], [dayOffset] days from the day [nowMillis] falls on.
+ *
+ * The next day is reached by adding a day on the calendar, not by adding 24 hours: Egypt runs
+ * daylight saving from April to October, and the two days a year the clock moves would otherwise
+ * ask for the wrong date.
+ */
+private fun scheduleFor(city: PrayerCity, nowMillis: Long, dayOffset: Int = 0): PrayerSchedule {
+    val calendar = Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        add(Calendar.DAY_OF_MONTH, dayOffset)
+    }
     return PrayerCalculator.forDate(
         city.latitude,
         city.longitude,
@@ -341,20 +646,6 @@ private fun clockTime(epochMillis: Long): String {
     val format = SimpleDateFormat("HH:mm", Locale.US)
     return arabicDigits(format.format(Date(epochMillis)))
 }
-
-private fun remaining(millis: Long): String {
-    val safe = millis.coerceAtLeast(0)
-    val hours = safe / 3_600_000
-    val minutes = (safe % 3_600_000) / 60_000
-    return when {
-        hours > 0 -> arabicDigits("$hours س $minutes د")
-        else -> arabicDigits("$minutes د")
-    }
-}
-
-private fun arabicDigits(text: String): String = text.map { character ->
-    if (character in '0'..'9') '٠' + (character - '0') else character
-}.joinToString("")
 
 private fun exactAlarmsAllowed(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true

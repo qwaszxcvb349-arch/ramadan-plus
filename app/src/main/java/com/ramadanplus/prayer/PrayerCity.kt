@@ -5,10 +5,17 @@ import com.ramadanplus.core.prayer.PrayerName
 /**
  * A place the app can compute prayer times for.
  *
- * Coordinates are city-centre values taken from the English Wikipedia summary endpoint for each
- * city (the `coordinates` field), recorded on 2026-12-11. They are good to about a kilometre, which
- * moves a prayer time by a few seconds - well inside the minute the times are shown in. No
- * geocoding service is called at runtime and nothing here needs a network.
+ * One entry per Egyptian governorate capital, twenty-seven in all, because that is the finest
+ * division the country has and every one of them is somebody's home. The list is the manual
+ * override; the screen normally takes the city from the device's own position (see
+ * ui/worship/CityLocation.kt) and lands on the nearest of these.
+ *
+ * Coordinates are city-centre values from the English Wikipedia article for each city (its
+ * `coordinates` field), checked on 2026-12-11 against OpenStreetMap's point for the same city; the
+ * two agreed within 3 km everywhere except where noted, and where Wikipedia carries no city
+ * coordinate the OpenStreetMap point is used and the entry says so. They are good to about a
+ * kilometre, which moves a prayer time by a few seconds - well inside the minute the times are
+ * shown in. No geocoding service is called at runtime and nothing here needs a network.
  */
 data class PrayerCity(
     val id: String,
@@ -36,6 +43,19 @@ object PrayerCities {
         PrayerCity("damietta", "دمياط", 31.4167, 31.8214),
         PrayerCity("zagazig", "الزقازيق", 30.5667, 31.5000),
         PrayerCity("ismailia", "الإسماعيلية", 30.5833, 32.2667),
+        PrayerCity("damanhur", "دمنهور", 31.0361, 30.4694),
+        PrayerCity("beni_suef", "بني سويف", 29.0667, 31.0833),
+        PrayerCity("faiyum", "الفيوم", 29.3084, 30.8441),
+        PrayerCity("kafr_el_sheikh", "كفر الشيخ", 31.1117, 30.9458),
+        // OpenStreetMap's city point: the Wikipedia article for the city carries no coordinate.
+        PrayerCity("marsa_matruh", "مرسى مطروح", 31.3529, 27.2395),
+        PrayerCity("minya", "المنيا", 28.1194, 30.7444),
+        PrayerCity("shebin_el_kom", "شبين الكوم", 30.5586, 31.0100),
+        PrayerCity("kharga", "الخارجة", 25.4383, 30.5583),
+        PrayerCity("arish", "العريش", 31.1321, 33.8034),
+        // OpenStreetMap's city point: the Wikipedia search returns the university, not the city.
+        PrayerCity("benha", "بنها", 30.4625, 31.1841),
+        PrayerCity("sharm_el_sheikh", "شرم الشيخ", 27.9150, 34.3275),
     )
 
     val default: PrayerCity = byId("cairo")
