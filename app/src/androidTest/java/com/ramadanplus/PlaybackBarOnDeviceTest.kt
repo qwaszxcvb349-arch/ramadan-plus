@@ -28,6 +28,14 @@ class PlaybackBarOnDeviceTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
 
+    // The player is one object for the whole app process, so a previous test's ayah can still be
+    // sounding when the next test starts. The log of run 48594842299 showed exactly that: playback
+    // began before this test clicked, so its single click on play/pause paused a running player.
+    @org.junit.Before
+    fun startFromSilence() {
+        rule.runOnUiThread { com.ramadanplus.playback.QuranPlaybackHolder.playback.stop() }
+    }
+
     private fun openFatiha() {
         rule.onNodeWithTag("tab_quran").performClick()
         rule.waitUntil(timeoutMillis = 10_000) {
