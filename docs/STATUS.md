@@ -39,3 +39,25 @@
   Isha), PrayerTimesTest and AdhanNotificationTest (device; the second sets a real alarm a few
   seconds out and asserts the notification actually appears).
 - Not yet proven by a run: the prayer screen pictures and the alarm-fired notification.
+
+## 2026-12-11 00:00 EET, the night's batch
+- Prayer times: levels of detail added by stream/prayer-ui - Hijri date from a pinned Umm al-Qura
+  table (1430-1470 AH, every day tested), per-prayer iqama offsets, and a city taken from the
+  phone's coarse position when the permission is granted, with a line saying whether the city came
+  from the position or from the person's own pick. The city catalogue is now 27 governorate capitals.
+- Fixed on the way in: tomorrow's times were reached by adding 24 hours, which is wrong on Egypt's
+  two daylight-saving days. Now Calendar.add(DAY_OF_MONTH, 1).
+- Adhan: a choice per prayer (ring / silent notification / off), one master switch, sunrise never
+  rings, and the engine honours the choice - the scheduler filters the next alarm, the receiver skips
+  a prayer switched off, the notifier has a silent channel. No adhan recording is bundled, under any
+  licence; the notification uses the phone's own alarm sound and the screen says so.
+- Points: levels now follow the server's threshold table [0,100,300,600,1000,...], not a 500-point
+  step. At 400 points the app said level 1 where the server says 3; at 1000 it said 3 against 5.
+- Backend client: the client layer behind eight interfaces, with the wire format corrected against
+  the live service (token refresh answers {tokens:{...}}, /me uses fajr_days and bookmarks, /points
+  has no streak_days, friends carry friends_since and omit is_friend, and more). No screen uses it
+  yet.
+- RULE for whoever builds session startup: anonymous sign-in is not idempotent per device. The same
+  device_id called twice creates a second account, so the app must never call anonymous on launch
+  when it already holds a session, or the person loses their account.
+- Test fix: the worship tab's root tag is screen_prayer_times now, and NavigationShellTest follows it.
