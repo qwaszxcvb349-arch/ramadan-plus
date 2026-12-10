@@ -1,0 +1,103 @@
+package com.ramadanplus.ui.quran
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+/** mm:ss for a position in the current ayah. */
+internal fun formatPosition(millis: Int): String {
+    val safe = millis.coerceAtLeast(0)
+    val seconds = safe / 1000
+    return "%d:%02d".format(seconds / 60, seconds % 60)
+}
+
+/** Fraction of the current ayah played, kept here so the bar and the reader agree. */
+internal fun progressFraction(positionMs: Int, durationMs: Int): Float =
+    if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+
+internal fun fractionToMillis(fraction: Float, durationMs: Int): Int =
+    (fraction.coerceIn(0f, 1f) * durationMs).roundToInt()
+
+/**
+ * The playback bar: where he is, how far through the ayah, and the controls.
+ *
+ * It sits below the text rather than over it, so the last ayah can always scroll clear of it.
+ */
+@Composable
+fun PlaybackBar(
+    surahName: String,
+    ayahNumber: Int?,
+    positionMs: Int,
+    durationMs: Int,
+    isPlaying: Boolean,
+    isPaused: Boolean,
+    onSeek: (fraction: Float) -> Unit,
+    onPlayPause: () -> Unit,
+    onStop: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 3.dp,
+        modifier = modifier.fillMaxWidth().testTag("playback_bar"),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (ayahNumber != null) "$surahName · آية $ayahNumber" else "$surahName · لم تبدأ التلاوة",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("playback_ayah_label"),
+                )
+                Text(
+                    text = "${formatPosition(positionMs)} / ${formatPosition(durationMs)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("playback_times"),
+                )
+            }
+            Slider(
+                value = progressFraction(positionMs, durationMs),
+                onValueChange = onSeek,
+                modifier = Modifier.fillMaxWidth().testTag("playback_slider"),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onPrevious, modifier = Modifier.testTag("playback_previous")) {
+                    Text("السابقة")
+                }
+                TextButton(onClick = onPlayPause, modifier = Modifier.testTag("playback_play_pause")) {
+                    Text(if (isPlaying) "إيقاف مؤقت" else if (isPaused) "متابعة" else "تشغيل")
+                }
+                TextButton(onClick = onStop, modifier = Modifier.testTag("playback_stop")) {
+                    Text("إنهاء")
+                }
+                TextButton(onClick = onNext, modifier = Modifier.testTag("playback_next")) {
+                    Text("التالية")
+                }
+            }
+        }
+    }
+}

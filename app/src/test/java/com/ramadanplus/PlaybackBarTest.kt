@@ -1,0 +1,34 @@
+package com.ramadanplus
+
+import com.ramadanplus.ui.quran.formatPosition
+import com.ramadanplus.ui.quran.fractionToMillis
+import com.ramadanplus.ui.quran.progressFraction
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PlaybackBarTest {
+
+    @Test
+    fun `position is shown as minutes and seconds`() {
+        assertEquals("0:00", formatPosition(0))
+        assertEquals("0:07", formatPosition(7_400))
+        assertEquals("1:05", formatPosition(65_000))
+        assertEquals("12:34", formatPosition(754_000))
+        assertEquals("negative positions read as the start", "0:00", formatPosition(-500))
+    }
+
+    @Test
+    fun `the slider fraction matches the position`() {
+        assertEquals(0.5f, progressFraction(5_000, 10_000), 0.001f)
+        assertEquals("no duration yet means no progress", 0f, progressFraction(5_000, 0), 0.001f)
+        assertEquals("never past the end", 1f, progressFraction(20_000, 10_000), 0.001f)
+    }
+
+    @Test
+    fun `dragging the slider converts back to a position`() {
+        assertEquals(5_000, fractionToMillis(0.5f, 10_000))
+        assertEquals(0, fractionToMillis(0f, 10_000))
+        assertEquals(10_000, fractionToMillis(1f, 10_000))
+        assertEquals("a drag past the end is clamped", 10_000, fractionToMillis(1.4f, 10_000))
+    }
+}
