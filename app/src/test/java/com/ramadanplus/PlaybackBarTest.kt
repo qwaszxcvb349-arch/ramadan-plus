@@ -3,6 +3,7 @@ package com.ramadanplus
 import com.ramadanplus.core.quran.Ayah
 import com.ramadanplus.ui.quran.buildAyahFlow
 import com.ramadanplus.ui.quran.formatPosition
+import com.ramadanplus.ui.quran.formatTimes
 import com.ramadanplus.ui.quran.fractionToMillis
 import com.ramadanplus.ui.quran.progressFraction
 import org.junit.Assert.assertEquals
@@ -17,6 +18,13 @@ class PlaybackBarTest {
         assertEquals("1:05", formatPosition(65_000))
         assertEquals("12:34", formatPosition(754_000))
         assertEquals("negative positions read as the start", "0:00", formatPosition(-500))
+    }
+
+    @Test
+    fun `the times are isolated so bidi cannot swap position and total`() {
+        // Each number is wrapped in LRI ... PDI, so an RTL paragraph cannot reorder them.
+        assertEquals("\u20660:04\u2069 / \u20660:05\u2069", formatTimes(4_000, 5_590))
+        assertEquals("\u20660:00\u2069 / \u20660:51\u2069", formatTimes(0, 51_000))
     }
 
     @Test

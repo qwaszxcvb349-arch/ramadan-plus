@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,9 +91,44 @@ fun QuranReaderScreen(
 
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var repeatCount by remember { mutableStateOf(1) }
+    // The follow switch lives up here so a tap or a play press can turn it back on.
+    var followPlayback by remember { mutableStateOf(true) }
+    var autoScrolling by remember { mutableStateOf(false) }
+    val flow = remember(flowAyahs, state.ayah?.number, state.currentWord) {
+        buildAyahFlow(flowAyahs, state.ayah?.number, state.currentWord)
+    }
+
+    // Follow the recitation: when playback moves to another ayah, bring it into view - centred, and
+    // only when it is not already on screen. A hand scroll switches the follow off until he taps an
+    // ayah or starts playback, so the text never fights him while he reads.
+    LaunchedEffect(scrollState) {
+        snapshotFlow { scrollState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling && !autoScrolling) followPlayback = false
+        }
+    }
+    LaunchedEffect(state.ayah?.number, layout) {
+        val ayahNumber = state.ayah?.number ?: return@LaunchedEffect
+        val measured = layout ?: return@LaunchedEffect
+        if (!followPlayback) return@LaunchedEffect
+        val start = flow.ranges.firstOrNull { it.third.number == ayahNumber }?.first ?: return@LaunchedEffect
+        val line = measured.getLineForOffset(start)
+        val top = measured.getLineTop(line)
+        val bottom = measured.getLineBottom(line)
+        val viewportTop = scrollState.value
+        val viewportBottom = viewportTop + scrollState.viewportSize
+        if (top >= viewportTop && bottom <= viewportBottom) return@LaunchedEffect
+        val centred = top - (scrollState.viewportSize - (bottom - top)) / 2
+        autoScrolling = true
+        scrollState.animateScrollTo(centred.coerceAtLeast(0))
+        autoScrolling = false
+    }
     LaunchedEffect(repeatCount) { playback.repeatCount = repeatCount }
 
-    fun playAyah(ayah: Ayah) = playback.play(reciter, surahNumber, ayah)
+    fun playAyah(ayah: Ayah) {
+        // A tap is him choosing what to listen to, so the text follows again.
+        followPlayback = true
+        playback.play(reciter, surahNumber, ayah)
+    }
 
     // Opening a specific ayah (deep link) starts it once the screen is up, and only once.
     var startedFromLink by remember { mutableStateOf(false) }
@@ -181,9 +217,6 @@ fun QuranReaderScreen(
         // Learning mode: the ayahs flow as one continuous block of running text, each ending in
         // its own number, and each still tappable to play it. The bar below takes its own space,
         // so the last ayah can always scroll clear of it.
-        val flow = remember(flowAyahs, state.ayah?.number, state.currentWord) {
-            buildAyahFlow(flowAyahs, state.ayah?.number, state.currentWord)
-        }
         Text(
             text = flow.text,
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 48.sp),

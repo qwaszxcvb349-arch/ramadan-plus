@@ -9,10 +9,17 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.ramadanplus.ui.about.AboutPage
+import com.ramadanplus.ui.about.AboutScreen
+import com.ramadanplus.ui.about.AccountScreenContent
 
 /**
  * Scaffold screens. Each top-level destination has its own composable so later phases
@@ -74,9 +81,17 @@ fun ChallengesScreen() = ShellScreen(
     testTag = "screen_challenges",
 )
 
+/**
+ * The account tab. The profile half is still the shell; the credits, privacy and terms pages are
+ * real and reachable from here, because the recitation sources require credit now, not later.
+ */
 @Composable
-fun AccountScreen() = ShellScreen(
-    title = "حسابي",
-    phaseLine = "قيد البناء. المرحلة 3: تسجيل الدخول، الاسم واسم المستخدم، النقاط والأوسمة، والإعدادات.",
-    testTag = "screen_account",
-)
+fun AccountScreen() {
+    var page by remember { mutableStateOf<AboutPage?>(null) }
+    val open = page
+    if (open != null) {
+        AboutScreen(page = open, onBack = { page = null })
+        return
+    }
+    AccountScreenContent(onOpenPage = { page = it })
+}

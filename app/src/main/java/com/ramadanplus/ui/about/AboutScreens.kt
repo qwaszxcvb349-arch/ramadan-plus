@@ -1,0 +1,255 @@
+package com.ramadanplus.ui.about
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+
+/** The pages under the account tab that are about the app itself. */
+enum class AboutPage(val title: String, val tag: String) {
+    Credits("الاعتمادات والمصادر", "screen_credits"),
+    Privacy("سياسة الخصوصية", "screen_privacy"),
+    Terms("شروط الاستخدام", "screen_terms"),
+}
+
+/**
+ * Credits, privacy and terms.
+ *
+ * Written to describe what this build actually does, not what a Quran app usually does: there is no
+ * account, no server of ours, no analytics, no advertising, and nothing stored off the device. The
+ * text names the services the app really contacts, because the recitation audio and the word
+ * timings are theirs and their terms require credit.
+ */
+@Composable
+fun AboutScreen(page: AboutPage, onBack: () -> Unit) {
+    val sections = when (page) {
+        AboutPage.Credits -> creditSections
+        AboutPage.Privacy -> privacySections
+        AboutPage.Terms -> termsSections
+    }
+    Column(modifier = Modifier.fillMaxSize().testTag(page.tag)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = page.title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            sections.forEach { section ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = section.heading,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        section.lines.forEach { line ->
+                            Text(
+                                text = line,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+            HorizontalDivider()
+            TextButton(onClick = onBack, modifier = Modifier.testTag("about_back")) {
+                Text("رجوع")
+            }
+        }
+    }
+}
+
+internal data class Section(val heading: String, val lines: List<String>)
+
+internal val creditSections = listOf(
+    Section(
+        "النص القرآني",
+        listOf(
+            "نص عثماني من مشروع تنزيل (Tanzil)، الإصدار 1.1، بموجب رخصة المشاع الإبداعي CC BY 3.0.",
+            "النص مضمَّن داخل التطبيق كما هو، دون تعديل، ويعمل دون اتصال بالإنترنت.",
+            "tanzil.net",
+        ),
+    ),
+    Section(
+        "التلاوات الصوتية",
+        listOf(
+            "تُبَثّ التلاوات من ثلاث جهات: AlQuran Cloud عبر cdn.islamic.network، وeveryayah.com، وتسجيلات Quran Foundation عبر audio.qurancdn.com وquranicaudio.com.",
+            "حقوق التلاوات لأصحابها من القرّاء. لا يجوز استخراجها من التطبيق ولا إعادة نشرها.",
+        ),
+    ),
+    Section(
+        "توقيتات الكلمات",
+        listOf(
+            "توقيتات الكلمات تأتي من واجهة Quran Foundation العامة، وتُستخدم لتظليل الكلمة أثناء التلاوة عند توفرها.",
+            "عند تعذّر جلبها يُظلَّل الآية كاملة، ويبقى الصوت يعمل.",
+        ),
+    ),
+    Section(
+        "الخط",
+        listOf(
+            "خط أميري قرآن (Amiri Quran) بموجب رخصة الخطوط الحرة SIL Open Font License 1.1، ونص الرخصة مرفق مع التطبيق.",
+        ),
+    ),
+    Section(
+        "مواقيت الصلاة",
+        listOf(
+            "تُحسب على الجهاز بمكتبة Adhan (رخصة MIT)، بزوايا الهيئة المصرية العامة للمساحة (19.5 و17.5 درجة).",
+        ),
+    ),
+    Section(
+        "ما لا تنشره جهاته",
+        listOf(
+            "everyayah.com لا ينشر شروط استخدام. أُدرجت تلاواته بقرار من صاحب التطبيق، ويُراجع القرار إذا أصبح التطبيق تجاريًا.",
+        ),
+    ),
+)
+
+internal val privacySections = listOf(
+    Section(
+        "لا حساب ولا خادم لنا",
+        listOf(
+            "لا يوجد في التطبيق حساب ولا تسجيل دخول، ولا يوجد خادم خاص بنا نرسل إليه شيئًا.",
+        ),
+    ),
+    Section(
+        "ما يُحفظ على جهازك",
+        listOf(
+            "اختياراتك فقط: القارئ المختار، ووضع التعلم، وعدد التكرار، ومواقيت الصلاة المحسوبة على الجهاز.",
+            "لا تُرسل هذه الاختيارات إلى أي جهة.",
+        ),
+    ),
+    Section(
+        "ما يُطلب من الإنترنت",
+        listOf(
+            "ملفات التلاوة وتوقيتات الكلمات، وعند الاستماع فقط.",
+            "تصل هذه الطلبات إلى cdn.islamic.network أو everyayah.com أو audio.qurancdn.com أو quranicaudio.com أو api.quran.com، وكل منها يرى عنوان IP الخاص بك كما في أي طلب ويب عادي.",
+        ),
+    ),
+    Section(
+        "لا إعلانات ولا تتبع",
+        listOf(
+            "لا إعلانات، ولا أدوات تحليل، ولا تتبع، ولا بيع بيانات، ولا مشاركة مع أي طرف آخر.",
+        ),
+    ),
+    Section(
+        "الحذف",
+        listOf(
+            "حذف التطبيق يحذف كل ما حفظه على جهازك.",
+        ),
+    ),
+    Section(
+        "التغييرات",
+        listOf(
+            "إذا أُضيفت ميزة تحتاج حسابًا أو مزامنة، تُحدَّث هذه الصفحة قبل تشغيلها.",
+        ),
+    ),
+)
+
+internal val termsSections = listOf(
+    Section(
+        "الاستخدام",
+        listOf(
+            "التطبيق مجاني للاستخدام الشخصي.",
+        ),
+    ),
+    Section(
+        "النص القرآني",
+        listOf(
+            "لا يُعدَّل نص القرآن ولا يُعرض بطريقة تُحرّف معناه.",
+        ),
+    ),
+    Section(
+        "التلاوات",
+        listOf(
+            "التلاوات ملك لأصحابها. لا يجوز استخراجها من التطبيق ولا إعادة نشرها.",
+            "قد تتوقف تلاوة أو يُزال قارئ إذا طلب صاحب الحق ذلك.",
+        ),
+    ),
+    Section(
+        "الخدمات الخارجية",
+        listOf(
+            "الصوت والتوقيتات تعتمد على خدمات خارجية قد تنقطع. النص القرآني يعمل دون اتصال.",
+        ),
+    ),
+    Section(
+        "دون ضمان",
+        listOf(
+            "يُقدَّم التطبيق كما هو، دون ضمان لعمل الخدمات الخارجية أو لخلوّه من الأخطاء.",
+        ),
+    ),
+)
+
+/** The account tab: what is built so far, plus the three pages about the app itself. */
+@Composable
+fun AccountScreenContent(
+    onOpenPage: (AboutPage) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp).testTag("screen_account"),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = "حسابي",
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Text(
+                text = "قيد البناء. المرحلة 3: تسجيل الدخول، الاسم واسم المستخدم، النقاط والأوسمة، والإعدادات.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+        AboutPage.entries.forEach { page ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TextButton(
+                    onClick = { onOpenPage(page) },
+                    modifier = Modifier.fillMaxWidth().testTag("about_row_${page.name.lowercase()}"),
+                ) {
+                    Text(
+                        text = page.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+        Text(
+            text = "النص القرآني داخل التطبيق ويعمل دون اتصال. الصوت يحتاج إنترنت.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.Start),
+        )
+    }
+}

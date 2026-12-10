@@ -46,6 +46,8 @@ class PlaybackBarOnDeviceTest {
     private fun barTimes(): String =
         rule.onNodeWithTag("playback_times").fetchSemanticsNode()
             .config[SemanticsProperties.Text].joinToString(" ") { it.text }
+            // The bar isolates the times so bidi cannot swap them; the isolate marks are not digits.
+            .replace("\u2066", "").replace("\u2069", "")
 
     /** The bar's "position / total" text as milliseconds. */
     private fun times(): Pair<Int, Int> {

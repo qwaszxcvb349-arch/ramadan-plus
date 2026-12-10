@@ -29,6 +29,17 @@ internal fun formatPosition(millis: Int): String {
 internal fun progressFraction(positionMs: Int, durationMs: Int): Float =
     if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
 
+/**
+ * Position and total, each number isolated left-to-right (LRI ... PDI).
+ *
+ * The isolates are load bearing: in an RTL paragraph the bidi algorithm treats the two numbers as
+ * separate runs and swaps them, so "0:04 / 0:05" reaches the reader as "0:05 / 0:04" and looks like
+ * the total is smaller than the position. Each number is isolated rather than the whole string, so
+ * the order is fixed by the marks and not by the digits.
+ */
+internal fun formatTimes(positionMs: Int, durationMs: Int): String =
+    "\u2066${formatPosition(positionMs)}\u2069 / \u2066${formatPosition(durationMs)}\u2069"
+
 internal fun fractionToMillis(fraction: Float, durationMs: Int): Int =
     (fraction.coerceIn(0f, 1f) * durationMs).roundToInt()
 
@@ -76,7 +87,10 @@ fun PlaybackBar(
                     modifier = Modifier.testTag("playback_ayah_label"),
                 )
                 Text(
-                    text = "${formatPosition(positionMs)} / ${formatPosition(durationMs)}",
+                    // Isolated left-to-right: without the isolate the bidi algorithm swaps the two
+                    // number groups inside an RTL line, so a reader sees "0:05 / 0:04" when the
+                    // position is four seconds of a five second ayah.
+                    text = formatTimes(positionMs, durationMs),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("playback_times"),
