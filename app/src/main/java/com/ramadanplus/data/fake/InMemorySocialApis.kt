@@ -7,6 +7,8 @@ import com.ramadanplus.data.model.FriendAcceptance
 import com.ramadanplus.data.model.FriendRequest
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupMember
+import com.ramadanplus.data.model.GroupRoleChange
+import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.PublicUser
 import java.util.Locale
@@ -229,6 +231,96 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
             backend.groupsById[groupId] = renamed
             DataResult.Success(view(renamed, me))
         }
+
+    override suspend fun invite(groupId: String, userIds: List<String>): DataResult<InviteOutcome> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            if (stored.members.none { it.userId == me }) return@synchronized notFound("group")
+            val wanted = userIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (wanted.isEmpty()) return@synchronized validation("at least one person is required")
+            // The deployed service creates an invite only for an existing friend and answers an
+            // empty created list for everyone else, with no error. The fake does the same so the
+            // UI is written against the behaviour it will actually meet.
+            val created = wanted
+                .filter { backend.users.containsKey(it) && backend.areFriends(me, it) }
+                .map { userId ->
+                    val invite = InMemoryBackend.StoredInvite(
+                        id = backend.nextId("inv"),
+                        groupId = groupId,
+                        userId = userId,
+                        status = "pending",
+                        createdAt = backend.now(),
+                    )
+                    backend.invites[invite.id] = invite
+                    invite.id
+                }
+            DataResult.Success(InviteOutcome(created))
+        }
+
+    override suspend fun acceptInvite(inviteId: String): DataResult<Group> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val invite = backend.invites[inviteId] ?: return@synchronized notFound("invite")
+        if (invite.userId != me) return@synchronized notFound("invite")
+        if (invite.status != "pending") return@synchronized conflict("invite already handled")
+        val stored = backend.groupsById[invite.groupId] ?: return@synchronized notFound("group")
+        invite.status = "accepted"
+        if (stored.members.none { it.userId == me }) {
+            stored.members += GroupMember(
+                userId = me,
+                displayName = backend.users.getValue(me).displayName,
+                avatarUrl = null,
+                role = "member",
+                joinedAt = backend.now(),
+                points = backend.balanceOf(me),
+            )
+            backend.conversations.values
+                .filter { it.type == "group" && it.groupId == stored.group.id }
+                .forEach { it.memberIds += me }
+        }
+        DataResult.Success(view(stored, me))
+    }
+
+    override suspend fun kick(groupId: String, userId: String): DataResult<Unit> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+        val mine = stored.members.firstOrNull { it.userId == me }
+            ?: return@synchronized notFound("group")
+        if (mine.role != "owner" && mine.role != "admin") {
+            return@synchronized forbidden("you do not have permission in this group")
+        }
+        val target = stored.members.firstOrNull { it.userId == userId }
+            ?: return@synchronized notFound("member")
+        if (target.role == "owner") return@synchronized forbidden("the owner cannot be removed")
+        stored.members.removeAll { it.userId == userId }
+        backend.conversations.values
+            .filter { it.type == "group" && it.groupId == groupId }
+            .forEach { it.memberIds -= userId }
+        DataResult.Success(Unit)
+    }
+
+    override suspend fun setMemberRole(
+        groupId: String,
+        userId: String,
+        role: String,
+    ): DataResult<GroupRoleChange> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val wanted = role.trim().lowercase(Locale.US)
+        if (wanted != "admin" && wanted != "member") {
+            return@synchronized validation("a role is admin or member")
+        }
+        val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+        val mine = stored.members.firstOrNull { it.userId == me }
+            ?: return@synchronized notFound("group")
+        if (mine.role != "owner") return@synchronized forbidden("you do not have permission in this group")
+        val index = stored.members.indexOfFirst { it.userId == userId }
+        if (index < 0) return@synchronized notFound("member")
+        if (stored.members[index].role == "owner") {
+            return@synchronized forbidden("the owner's role cannot be changed")
+        }
+        stored.members[index] = stored.members[index].copy(role = wanted)
+        DataResult.Success(GroupRoleChange(userId, wanted))
+    }
 
     override suspend fun leave(groupId: String): DataResult<Unit> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()

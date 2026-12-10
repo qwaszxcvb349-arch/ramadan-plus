@@ -162,6 +162,43 @@ class InMemoryFriendsAndGroupsTest {
     }
 
     @Test
+    fun `an invite to a friend can be accepted, promoted and kicked`() = runBlocking {
+        val ahmed = backend.addAccount("أحمد")
+        val sara = backend.addAccount("سارة")
+        backend.signInAs(ahmed.id)
+        val group = groups.create("أهل القرآن").value()
+
+        // Not friends yet: the server creates no invite and answers an empty list, with no error.
+        assertTrue(groups.invite(group.id, listOf(sara.id)).value().created.isEmpty())
+
+        val request = friends.request(userId = sara.id).value()
+        backend.signInAs(sara.id)
+        friends.accept(request.id).value()
+
+        backend.signInAs(ahmed.id)
+        val invite = groups.invite(group.id, listOf(sara.id)).value()
+        assertTrue(invite.sent)
+
+        backend.signInAs(sara.id)
+        assertEquals(2, groups.acceptInvite(invite.created.single()).value().memberCount)
+        assertEquals("conflict", groups.acceptInvite(invite.created.single()).errorCode())
+
+        backend.signInAs(ahmed.id)
+        assertEquals("admin", groups.setMemberRole(group.id, sara.id, "admin").value().role)
+        assertEquals("validation_failed", groups.setMemberRole(group.id, sara.id, "boss").errorCode())
+
+        backend.signInAs(sara.id)
+        assertEquals("forbidden", groups.kick(group.id, ahmed.id).errorCode())
+
+        backend.signInAs(ahmed.id)
+        groups.kick(group.id, sara.id).value()
+        assertEquals(1, groups.members(group.id).value().items.size)
+
+        backend.signInAs(sara.id)
+        assertEquals("not_found", groups.group(group.id).errorCode())
+    }
+
+    @Test
     fun `every anonymous call creates a fresh guest, as the live service does`() = runBlocking {
         val first = backend.accounts.anonymous(device).value()
         val second = backend.accounts.anonymous(device).value()

@@ -287,6 +287,41 @@ class HttpApisTest {
     }
 
     @Test
+    fun `group invites, accepts, kicks and role changes use the documented paths`() = runBlocking {
+        val groupJson = """{"id":"grp_1","name":"أهل القرآن","owner_id":"usr_1","my_role":"member","member_count":2,"join_code":"ABC123","conversation_id":"cnv_9"}"""
+        server.respond("POST", "/v1/groups/grp_1/invites", 201, """{"created":["inv_1"]}""")
+        server.respond("POST", "/v1/groups/invites/inv_1/accept", 200, groupJson)
+        server.respond("DELETE", "/v1/groups/grp_1/members/usr_2", 204, "")
+        server.respond("PATCH", "/v1/groups/grp_1/members/usr_2", 200, """{"user_id":"usr_2","role":"admin"}""")
+
+        val outcome = data.groups.invite("grp_1", listOf("usr_2")).value()
+        assertTrue(outcome.sent)
+        assertEquals(listOf("inv_1"), outcome.created)
+        val sent = Json.parse(server.requestsTo("POST", "/v1/groups/grp_1/invites").single().body)
+        assertEquals(listOf("usr_2"), sent.array("user_ids").map { (it as JsonValue.Str).value })
+
+        val joined = data.groups.acceptInvite("inv_1").value()
+        assertEquals("grp_1", joined.id)
+        assertEquals("cnv_9", joined.conversationId)
+
+        data.groups.kick("grp_1", "usr_2").value()
+        assertEquals(1, server.requestsTo("DELETE", "/v1/groups/grp_1/members/usr_2").size)
+
+        val change = data.groups.setMemberRole("grp_1", "usr_2", "ADMIN").value()
+        assertEquals("usr_2", change.userId)
+        assertEquals("admin", change.role)
+    }
+
+    @Test
+    fun `an invite that created nothing is reported as not sent`() = runBlocking {
+        server.respond("POST", "/v1/groups/grp_1/invites", 201, """{"created":[]}""")
+
+        val outcome = data.groups.invite("grp_1", listOf("usr_2")).value()
+        assertTrue("a 201 with an empty created list means no invite was sent", !outcome.sent)
+        assertEquals("validation_failed", data.groups.setMemberRole("grp_1", "usr_2", "boss").errorCode())
+    }
+
+    @Test
     fun `a call without a configured host is never attempted`() = runBlocking {
         val unconfigured = RamadanPlusData.http(BackendConfig.NotConfigured)
         assertEquals("not_configured", unconfigured.points.snapshot().errorCode())

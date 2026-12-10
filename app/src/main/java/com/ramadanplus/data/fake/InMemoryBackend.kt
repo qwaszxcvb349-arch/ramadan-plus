@@ -57,6 +57,7 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     internal val friendships = LinkedHashSet<String>()
     internal val requests = LinkedHashMap<String, StoredRequest>()
     internal val groupsById = LinkedHashMap<String, StoredGroup>()
+    internal val invites = LinkedHashMap<String, StoredInvite>()
     internal val conversations = LinkedHashMap<String, StoredConversation>()
     internal val messageByClientId = HashMap<String, Message>()
     internal val sentGifts = mutableListOf<UserGift>()
@@ -275,6 +276,14 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
         val group: Group,
         val members: MutableList<GroupMember>,
         var joinCode: String,
+    )
+
+    internal class StoredInvite(
+        val id: String,
+        val groupId: String,
+        val userId: String,
+        var status: String,
+        val createdAt: String,
     )
 
     internal class StoredConversation(

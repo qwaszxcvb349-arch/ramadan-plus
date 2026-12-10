@@ -559,3 +559,36 @@ data class AssistantHistoryItem(
         )
     }
 }
+
+// --- group membership changes --------------------------------------------------------------
+
+/**
+ * `POST /groups/{id}/invites`. The live service answers `{created:[invite_id, ...]}`.
+ *
+ * An empty [created] with a 201 means **no invite was sent**. The deployed service silently drops
+ * an invite to someone who is not a friend, to an id that does not exist and to yourself, all
+ * with the same empty list (verified 2026-12-10). The screen must say the invite was not sent,
+ * never that it was.
+ */
+data class InviteOutcome(val created: List<String>) {
+    val sent: Boolean get() = created.isNotEmpty()
+
+    companion object {
+        fun read(json: JsonValue): InviteOutcome = InviteOutcome(
+            created = json.array("created").mapNotNull { (it as? JsonValue.Str)?.value },
+        )
+    }
+}
+
+/**
+ * `PATCH /groups/{id}/members/{user_id}`. The live service answers only `{user_id, role}`, not a
+ * whole member, so this is not a [GroupMember]: there is no display name or points in it.
+ */
+data class GroupRoleChange(val userId: String, val role: String) {
+    companion object {
+        fun read(json: JsonValue): GroupRoleChange = GroupRoleChange(
+            userId = json.requiredString("user_id"),
+            role = json.string("role") ?: "",
+        )
+    }
+}

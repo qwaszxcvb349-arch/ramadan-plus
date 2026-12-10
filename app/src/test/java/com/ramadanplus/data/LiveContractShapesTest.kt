@@ -11,6 +11,8 @@ import com.ramadanplus.data.model.FriendRequest
 import com.ramadanplus.data.model.GiftOffer
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupMember
+import com.ramadanplus.data.model.GroupRoleChange
+import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.MeProfile
 import com.ramadanplus.data.model.Message
 import com.ramadanplus.data.model.Page
@@ -35,6 +37,10 @@ import org.junit.Test
 class LiveContractShapesTest {
 
     private fun json(text: String): JsonValue = Json.parse(text)
+
+    private val INVITE_CREATED = """{"created":["01M9GZ9MKPQP74S330CK4KCG5J"]}"""
+    private val INVITE_DROPPED = """{"created":[]}"""
+    private val ROLE_CHANGED = """{"user_id":"01M9GZAJXQXZXF7WDX080K0B3C","role":"admin"}"""
 
     private val REQUEST_CREATED = """{"id": "01M9GYXEQXFNP9KGKVB5V647S2", "from_user_id": "01M9GYX7VY8R548HQ7DW8JMVWE", "to_user_id": "01M9GYXCTZBV1JCVKAK6KAY702", "status": "pending", "message": "رمضان كريم", "created_at": "2026-12-10T21:49:25.117Z"}"""
 
@@ -214,6 +220,23 @@ class LiveContractShapesTest {
         assertEquals("at-redacted", tokens.accessToken)
         assertEquals("rt-redacted", tokens.refreshToken)
         assertEquals("2026-12-10T22:19:56.000Z", tokens.accessExpiresAt)
+    }
+
+    @Test
+    fun `an invite answers the ids it created, and an empty list when it created none`() {
+        val sent = InviteOutcome.read(json(INVITE_CREATED))
+        assertTrue(sent.sent)
+        assertEquals(listOf("01M9GZ9MKPQP74S330CK4KCG5J"), sent.created)
+
+        // The live service answers this exact body for a non-friend, an unknown id and yourself.
+        assertTrue("an empty created list means no invite was sent", !InviteOutcome.read(json(INVITE_DROPPED)).sent)
+    }
+
+    @Test
+    fun `a role change answers only the user and the role`() {
+        val change = GroupRoleChange.read(json(ROLE_CHANGED))
+        assertEquals("01M9GZAJXQXZXF7WDX080K0B3C", change.userId)
+        assertEquals("admin", change.role)
     }
 
     @Test
