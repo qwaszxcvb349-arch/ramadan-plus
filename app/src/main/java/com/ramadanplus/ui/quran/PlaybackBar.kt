@@ -188,7 +188,10 @@ fun PlaybackBar(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
                     Box(contentAlignment = Alignment.TopEnd) {
                         BarButton(
                             tag = "playback_repeat",
@@ -334,10 +337,21 @@ private fun DrawScope.drawRepeat(active: Boolean) {
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height * 0.2f, size.height * 0.2f),
         style = Stroke(width = stroke),
     )
+    // A solid head at the top right, with the loop's edge masked under it so the shape reads as an
+    // arrow going round. The first version's head was a hairline triangle that vanished at this
+    // size, which made the control look like a plain rounded box.
+    val headW = size.width * 0.36f
+    val headH = size.height * 0.34f
+    val headLeft = size.width * 0.5f
+    drawRect(
+        color = BarSurface,
+        topLeft = androidx.compose.ui.geometry.Offset(headLeft - stroke, inset - stroke * 1.5f),
+        size = androidx.compose.ui.geometry.Size(headW + stroke * 2f, stroke * 3f),
+    )
     val head = Path().apply {
-        moveTo(size.width * 0.34f, size.height * 0.02f)
-        lineTo(size.width * 0.62f, size.height * 0.02f)
-        lineTo(size.width * 0.48f, size.height * 0.3f)
+        moveTo(headLeft, inset - headH / 2f)
+        lineTo(headLeft + headW, inset)
+        lineTo(headLeft, inset + headH / 2f)
         close()
     }
     drawPath(head, color = colour)

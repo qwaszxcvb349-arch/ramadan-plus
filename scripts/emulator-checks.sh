@@ -8,6 +8,21 @@
 # file, run as a single command, keeps its own state.
 set -uo pipefail
 
+# Tap a control by its Arabic content description, using the device's own view hierarchy. The
+# controls are drawn shapes, so there is no text to tap and image coordinates are not device pixels.
+tap_desc() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  BOUNDS=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep "$1" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+  if [ -z "$BOUNDS" ]; then
+    echo "--- no control matching $1 ---"
+    return 1
+  fi
+  set -- $(echo "$BOUNDS" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  sleep 2
+}
+
+
 # The emulator's own launcher can ANR under a headless run and its dialog lands on top of the
 # screenshot, which reads as a broken app. Suppress system error dialogs.
 adb shell settings put global hide_error_dialogs 1 || true
@@ -61,7 +76,11 @@ adb exec-out screencap -p > screenshot-quran-reader.png
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 1 --ei openAyah 2
 sleep 6
+# Show the repeat badge on screen rather than assuming it draws: repeat goes to two, the capture is
+# taken, and the control is put back to one afterwards.
+tap_desc "تكرار الآية مرة واحدة" || true
 adb exec-out screencap -p > screenshot-quran-playing.png
+tap_desc "تكرار الآية 2 مرات" || true
 
 # Ayat al-Kursi is long enough to show the progress line part way through with a real total.
 adb shell am force-stop com.ramadanplus
