@@ -292,7 +292,10 @@ sleep 3
   adb shell dumpsys media_session | grep -A 12 "com.ramadanplus" | head -40
 } > evidence-sleep-session-controls.txt 2>&1 || true
 
-# The notification itself, with its controls, in the shade.
+# The notification itself, with its controls, in the shade. The display has to be on first: with the
+# screen off, screencap returns a black frame, which is exactly what the first attempt produced.
+adb shell input keyevent KEYCODE_WAKEUP
+sleep 2
 adb shell cmd statusbar expand-notifications || true
 sleep 2
 adb exec-out screencap -p > screenshot-sleep-3-notification.png

@@ -20,18 +20,15 @@ sealed interface AwardResult {
  * The app never owns the authoritative total: the same logic runs in the Worker against the
  * server ledger. The local copy shows the user an immediate, honest number.
  *
- * [levelStep] is a product decision the specification does not fix. 500 is a documented
- * default, not a claim about his intent; PROJECT_STATE.md lists it for him to confirm.
+ * Levels follow [LEVEL_THRESHOLDS], the table the backend contract publishes. The first version
+ * stepped a level every 500 points, which disagreed with the server: at 400 points the app said
+ * level 1 where the server says level 3, and at 1000 the app said 3 against the server's 5. Two
+ * screens telling one person different levels is the kind of thing that reads as the app lying.
  */
 class PointsEngine(
-    private val levelStep: Int = DEFAULT_LEVEL_STEP,
     private val awardedActionIds: MutableSet<String> = mutableSetOf(),
 ) {
     private val ledger = mutableListOf<PointEntry>()
-
-    init {
-        require(levelStep > 0) { "levelStep must be positive" }
-    }
 
     val total: Int get() = ledger.sumOf { it.points }
 
@@ -39,11 +36,29 @@ class PointsEngine(
 
     fun entries(): List<PointEntry> = ledger.toList()
 
-    fun levelFor(points: Int): Int = points / levelStep + 1
+    /** The level for a total: the highest threshold it has reached, counting from level one. */
+    fun levelFor(points: Int): Int {
+        val safe = points.coerceAtLeast(0)
+        var level = 1
+        for (index in LEVEL_THRESHOLDS.indices) {
+            if (safe >= LEVEL_THRESHOLDS[index]) level = index + 1
+        }
+        return level
+    }
 
-    fun pointsIntoLevel(): Int = total % levelStep
+    /** Points earned since the current level began. */
+    fun pointsIntoLevel(): Int {
+        val safe = total.coerceAtLeast(0)
+        return safe - LEVEL_THRESHOLDS[levelFor(safe) - 1]
+    }
 
-    fun pointsToNextLevel(): Int = levelStep - pointsIntoLevel()
+    /** Points still needed for the next level, or zero at the top level, where there is none. */
+    fun pointsToNextLevel(): Int {
+        val safe = total.coerceAtLeast(0)
+        val level = levelFor(safe)
+        if (level >= LEVEL_THRESHOLDS.size) return 0
+        return LEVEL_THRESHOLDS[level] - safe
+    }
 
     fun award(actionId: String, kind: AwardKind, atEpochMillis: Long): AwardResult {
         if (actionId.isBlank()) return AwardResult.Rejected("actionId is required")
@@ -65,6 +80,11 @@ class PointsEngine(
     }
 
     companion object {
-        const val DEFAULT_LEVEL_STEP = 500
+        /**
+         * The server's level thresholds, lowest first. Level N starts at entry N-1, so 0 is level
+         * one, 100 is level two, and 10000 is the top level, thirteen.
+         */
+        val LEVEL_THRESHOLDS: IntArray =
+            intArrayOf(0, 100, 300, 600, 1000, 1500, 2200, 3000, 4000, 5200, 6600, 8200, 10000)
     }
 }

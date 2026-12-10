@@ -46,26 +46,64 @@ class PointsEngineTest {
     }
 
     @Test
-    fun `levels start at one and step every 500 points`() {
-        val engine = PointsEngine(levelStep = 500)
-        assertEquals(1, engine.level)
-        engine.award("a1", AwardKind.KhatmaCompletion, 1)
-        engine.award("a2", AwardKind.KhatmaCompletion, 2)
-        engine.award("a3", AwardKind.KhatmaCompletion, 3)
-        assertEquals(600, engine.total)
-        assertEquals(2, engine.level)
+    fun `levels follow the server threshold table`() {
+        val engine = PointsEngine()
+        // The boundaries the app and the server used to disagree on, both sides of each.
+        assertEquals(1, engine.levelFor(0))
+        assertEquals(1, engine.levelFor(99))
+        assertEquals(2, engine.levelFor(100))
+        assertEquals(2, engine.levelFor(299))
+        assertEquals(3, engine.levelFor(300))
+        assertEquals(3, engine.levelFor(599))
+        assertEquals(4, engine.levelFor(600))
+        assertEquals(4, engine.levelFor(999))
+        assertEquals(5, engine.levelFor(1000))
+        assertEquals(6, engine.levelFor(1500))
+        assertEquals(12, engine.levelFor(8200))
+        assertEquals(13, engine.levelFor(10000))
+        // Above the top threshold the level stops rather than running away.
+        assertEquals(13, engine.levelFor(50_000))
+        // A negative total is not a level zero.
+        assertEquals(1, engine.levelFor(-10))
+    }
+
+    @Test
+    fun `progress inside a level is measured from that level's threshold`() {
+        val engine = PointsEngine()
+        engine.restore(
+            listOf(
+                PointEntry("a1", AwardKind.KhatmaCompletion, 200, 1),
+                PointEntry("a2", AwardKind.KhatmaCompletion, 200, 2),
+            ),
+        )
+        assertEquals(400, engine.total)
+        assertEquals(3, engine.level)
         assertEquals(100, engine.pointsIntoLevel())
-        assertEquals(400, engine.pointsToNextLevel())
+        assertEquals(200, engine.pointsToNextLevel())
+    }
+
+    @Test
+    fun `the top level has nothing left to reach`() {
+        val engine = PointsEngine()
+        engine.restore(listOf(PointEntry("a1", AwardKind.KhatmaCompletion, 10_000, 1)))
+        assertEquals(13, engine.level)
+        assertEquals(0, engine.pointsToNextLevel())
     }
 
     @Test
     fun `level up is reported exactly when it happens`() {
-        val engine = PointsEngine(levelStep = 100)
+        val engine = PointsEngine()
+        // 200 points reaches level 2, and that is a level up from one.
         val r1 = engine.award("a1", AwardKind.KhatmaCompletion, 1)
-        assertEquals(3, (r1 as AwardResult.Awarded).level)
+        assertEquals(2, (r1 as AwardResult.Awarded).level)
         assertTrue(r1.levelUp)
+        // 205 is still level 2.
         val r2 = engine.award("a2", AwardKind.QuranPage, 2)
         assertFalse((r2 as AwardResult.Awarded).levelUp)
+        // 405 crosses the 300 threshold into level 3.
+        val r3 = engine.award("a3", AwardKind.KhatmaCompletion, 3)
+        assertEquals(3, (r3 as AwardResult.Awarded).level)
+        assertTrue(r3.levelUp)
     }
 
     @Test
