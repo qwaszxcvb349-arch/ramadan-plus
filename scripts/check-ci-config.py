@@ -33,6 +33,9 @@ WORKFLOW = ".github/workflows/ci.yml"
 
 # The device lock: a constant, so every branch joins the same queue.
 DEVICE_LOCK = "android-emulator-device"
+# The whole device concurrency block, pinned exactly: the lock is the one part of this pipeline where
+# a small edit quietly destroys results, so it is compared as a dict, not field by field.
+DEVICE_CONCURRENCY = {"group": DEVICE_LOCK, "cancel-in-progress": False}
 # The per-branch group that must stay: different branches never cancel each other.
 BRANCH_GROUP = "ci-${{ github.ref }}"
 # Pushes replace their branch's older run; a manual dispatch is never cancelled by a later push.
@@ -211,6 +214,11 @@ def evaluate(doc):
         f"cancel-in-progress={dconc.get('cancel-in-progress')!r}",
     )
     check(
+        "the device lock block is exactly as designed, no key added or lost",
+        dconc == DEVICE_CONCURRENCY,
+        f"concurrency block is {dconc!r}, expected {DEVICE_CONCURRENCY!r}",
+    )
+    check(
         "the device job name says it is a queue",
         "queue" in str(device.get("name", "")).lower(),
         f"name={device.get('name')!r}",
@@ -259,6 +267,12 @@ def mutate_lock_per_branch(doc):
 
 def mutate_lock_cancels(doc):
     doc["jobs"]["device"]["concurrency"]["cancel-in-progress"] = True
+    return doc
+
+
+def mutate_lock_extra_key(doc):
+    """A stray key in the lock block: the kind of edit that silently changes the queue."""
+    doc["jobs"]["device"]["concurrency"]["queue"] = "single"
     return doc
 
 
@@ -340,6 +354,7 @@ MUTATIONS = [
     ("jobs merged back into one", mutate_merge_jobs),
     ("device lock keyed on the branch", mutate_lock_per_branch),
     ("device lock cancels instead of waiting", mutate_lock_cancels),
+    ("device lock block gains a stray key", mutate_lock_extra_key),
     ("unit test step dropped", mutate_drop_unit_tests),
     ("unit tests narrowed to the app module", mutate_narrow_unit_tests),
     ("unit test step allowed to fail", mutate_allow_test_failure),
