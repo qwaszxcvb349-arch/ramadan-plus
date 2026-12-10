@@ -1,0 +1,74 @@
+package com.ramadanplus.core.prayer
+
+import java.time.Instant
+import kotlin.math.abs
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Checks the offline calculation against published timetables.
+ *
+ * Expected values were fetched from the AlAdhan timetable API (api.aladhan.com) for
+ * 2026-12-10 and converted to UTC. They are the published civil times for each city,
+ * so a mismatch means our calculation drifts from what people there actually see.
+ */
+class PrayerScheduleTest {
+
+    private fun assertNear(expectedUtc: String, actualMillis: Long, label: String, toleranceMinutes: Double) {
+        val expected = Instant.parse(expectedUtc).toEpochMilli()
+        val offBy = abs(actualMillis - expected) / 60_000.0
+        assertTrue("$label off by $offBy min (expected $expectedUtc)", offBy <= toleranceMinutes)
+    }
+
+    @Test fun cairoMatchesPublishedTimetable() {
+        val s = PrayerCalculator.forDate(30.0444, 31.2357, 2026, 12, 10, CalculationConvention.EGYPTIAN)
+        assertNear("2026-12-10T03:08:00Z", s.fajr, "Cairo Fajr", 2.0)
+        assertNear("2026-12-10T04:40:00Z", s.sunrise, "Cairo Sunrise", 2.0)
+        assertNear("2026-12-10T09:48:00Z", s.dhuhr, "Cairo Dhuhr", 2.0)
+        assertNear("2026-12-10T12:37:00Z", s.asr, "Cairo Asr", 2.0)
+        assertNear("2026-12-10T14:56:00Z", s.maghrib, "Cairo Maghrib", 2.0)
+        assertNear("2026-12-10T16:18:00Z", s.isha, "Cairo Isha", 2.0)
+    }
+
+    @Test fun alexandriaMatchesPublishedTimetable() {
+        val s = PrayerCalculator.forDate(31.2001, 29.9187, 2026, 12, 10, CalculationConvention.EGYPTIAN)
+        assertNear("2026-12-10T03:14:00Z", s.fajr, "Alexandria Fajr", 2.0)
+        assertNear("2026-12-10T04:48:00Z", s.sunrise, "Alexandria Sunrise", 2.0)
+        assertNear("2026-12-10T09:53:00Z", s.dhuhr, "Alexandria Dhuhr", 2.0)
+        assertNear("2026-12-10T12:40:00Z", s.asr, "Alexandria Asr", 2.0)
+        assertNear("2026-12-10T14:58:00Z", s.maghrib, "Alexandria Maghrib", 2.0)
+        assertNear("2026-12-10T16:22:00Z", s.isha, "Alexandria Isha", 2.0)
+    }
+
+    @Test fun makkahMatchesPublishedTimetable() {
+        val s = PrayerCalculator.forDate(21.4225, 39.8262, 2026, 12, 10, CalculationConvention.UMM_AL_QURA)
+        assertNear("2026-12-10T02:26:00Z", s.fajr, "Makkah Fajr", 3.0)
+        assertNear("2026-12-10T03:48:00Z", s.sunrise, "Makkah Sunrise", 3.0)
+        assertNear("2026-12-10T09:13:00Z", s.dhuhr, "Makkah Dhuhr", 3.0)
+        assertNear("2026-12-10T12:18:00Z", s.asr, "Makkah Asr", 3.0)
+        assertNear("2026-12-10T14:39:00Z", s.maghrib, "Makkah Maghrib", 3.0)
+        assertNear("2026-12-10T16:09:00Z", s.isha, "Makkah Isha", 3.0)
+    }
+
+    @Test fun nextPrayerIsTheFirstOneAfterNow() {
+        val s = PrayerCalculator.forDate(30.0444, 31.2357, 2026, 12, 10)
+        val justAfterDhuhr = s.dhuhr + 60_000
+        val next = s.nextAfter(justAfterDhuhr)
+        assertNotNull(next)
+        assertTrue("expected Asr after Dhuhr", next!!.name == PrayerName.ASR)
+        assertTrue("before Fajr the next prayer is Fajr", s.nextAfter(s.fajr - 3_600_000)!!.name == PrayerName.FAJR)
+        assertTrue("after Isha the day is over", s.nextAfter(s.isha + 60_000) == null)
+    }
+
+    @Test fun prayerOrderIsChronological() {
+        val s = PrayerCalculator.forDate(30.0444, 31.2357, 2026, 12, 10)
+        val times = s.all().map { it.epochMillis }
+        assertTrue("prayer times must increase through the day", times == times.sorted())
+    }
+
+    @Test fun qiblaFromCairoPointsToMakkah() {
+        val direction = PrayerCalculator.qiblaDirection(30.0444, 31.2357)
+        assertTrue("Cairo qibla is roughly ESE, got $direction", direction in 130.0..142.0)
+    }
+}
