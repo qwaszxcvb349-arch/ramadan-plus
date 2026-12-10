@@ -40,6 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -242,7 +245,7 @@ fun PrayerTimesScreen() {
                 if (next != null) {
                     Text(
                         text = "${clockTime(next.atMillis)} · يتبقى ${formatCountdown(millisUntil(next.atMillis, now))}",
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = clockStyle(18f),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.testTag("prayer_countdown"),
                     )
@@ -250,7 +253,7 @@ fun PrayerTimesScreen() {
                 if (iqamaNext != null) {
                     Text(
                         text = "إقامة ${PrayerNames.arabic(iqamaNext.name)} ${clockTime(iqamaNext.atMillis)} · بعد ${formatCountdown(millisUntil(iqamaNext.atMillis, now))}",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = clockStyle(16f, FontWeight.Medium),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 4.dp).testTag("prayer_iqama_countdown"),
                     )
@@ -287,7 +290,7 @@ fun PrayerTimesScreen() {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = clockTime(prayer.epochMillis),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = clockStyle(20f),
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.testTag("prayer_time_${prayer.name.name}"),
                     )
@@ -295,7 +298,7 @@ fun PrayerTimesScreen() {
                     if (offset != null) {
                         Text(
                             text = "الإقامة ${clockTime(iqamaMillis(prayer.epochMillis, offset))}",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = clockStyle(14f, FontWeight.Medium),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.testTag("iqama_time_${prayer.name.name}"),
                         )
@@ -656,6 +659,25 @@ internal fun clockTime(epochMillis: Long, zone: TimeZone = TimeZone.getDefault()
     format.timeZone = zone
     return arabicDigits(format.format(Date(epochMillis)))
 }
+
+/**
+ * The style every clock string on this screen is drawn in.
+ *
+ * Arabic-Indic five is a hollow circle and zero is a dot, so in a column of times the two read
+ * alike at body size: ١٤:٥٥ was read as ١٤:٠٠ by two people looking at a real screenshot. The
+ * digits are the right ones for an Arabic screen and are not changed; what changes is that a clock
+ * string is now larger than the text around it and its digits carry a little tracking, so the
+ * minutes are read rather than assumed. Tracking on digits is safe where it is not on Arabic
+ * letters: numerals do not join.
+ */
+@Composable
+private fun clockStyle(sizeSp: Float, weight: FontWeight = FontWeight.SemiBold): TextStyle =
+    MaterialTheme.typography.bodyLarge.copy(
+        fontSize = sizeSp.sp,
+        lineHeight = (sizeSp * 1.5f).sp,
+        fontWeight = weight,
+        letterSpacing = 1.sp,
+    )
 
 private fun exactAlarmsAllowed(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
