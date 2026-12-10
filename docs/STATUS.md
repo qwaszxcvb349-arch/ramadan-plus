@@ -23,3 +23,19 @@
 - The picker's top row is the reciter already chosen; without it, entering a mode meant scrolling a
   44-row list to confirm a selection that was already made.
 - Not yet proven by a run: the kids page picture and the repeat-after-me log line.
+
+## 2026-12-11 00:20 EET
+- Prayer times screen in the worship tab: today's six times (five prayers plus sunrise) for a chosen
+  city, the next prayer counting down, and the adhan switch. Calculated on the device with the
+  Egyptian General Authority angles, so it works with no network. The city is a fixed list of 16
+  Egyptian cities, coordinates taken from the Wikipedia summary endpoint, and the screen says the
+  times are for the chosen city rather than the phone's location.
+- Adhan engine: one exact AlarmManager alarm for the next prayer, chained from the receiver, rebuilt
+  on boot and on every app start, with an inexact fallback that the log and the screen both admit to.
+- The adhan has no voice. The notification is high importance with the phone's own sound, and the
+  screen says in Arabic that an adhan recording is not bundled because it needs a licence. Any
+  recording added later needs its licence checked first, the way the font was.
+- Tests: AdhanPlannerTest (JVM, which prayer rings next, sunrise never rings, rolls to tomorrow after
+  Isha), PrayerTimesTest and AdhanNotificationTest (device; the second sets a real alarm a few
+  seconds out and asserts the notification actually appears).
+- Not yet proven by a run: the prayer screen pictures and the alarm-fired notification.

@@ -1,5 +1,7 @@
 package com.ramadanplus.prayer
 
+import com.ramadanplus.core.prayer.PrayerName
+
 /**
  * A place the app can compute prayer times for.
  *

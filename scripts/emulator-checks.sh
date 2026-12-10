@@ -91,6 +91,21 @@ tap_text "أجزاء" || true
 sleep 2
 adb exec-out screencap -p > screenshot-quran-juz.png
 
+# The worship tab is the prayer times now: today's five times, the next one counting down, and the
+# city choice. Everything is computed on the device, so none of this needs the network.
+tap_text "العبادات" || true
+sleep 3
+adb exec-out screencap -p > screenshot-prayer-times.png
+tap_text "تغيير" || true
+sleep 2
+adb exec-out screencap -p > screenshot-prayer-cities.png
+tap_text "قنا" || true
+sleep 3
+adb exec-out screencap -p > screenshot-prayer-qena.png
+# What the alarm chain actually did, from the app's own log: which prayer, what time, exact or not.
+grep -iE 'RamadanAdhan' logcat.txt | tail -20 > evidence-adhan.txt || true
+cat evidence-adhan.txt || true
+
 # Kids mode: the written page with the recitation on, the repeat counter and the repeat-after-me
 # gap. The picker opens on the teaching recitation, so the run taps the row that keeps it.
 adb shell am force-stop com.ramadanplus
