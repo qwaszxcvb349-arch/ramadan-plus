@@ -31,7 +31,7 @@ class ReciterCatalogueTest {
         val alafasy = ReciterCatalogue.byId("alafasy")
         assertNotNull(alafasy)
         assertEquals("https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3", alafasy!!.audioUrl(262))
-        assertTrue(ReciterCatalogue.usable.all { it.source == AudioSource.CDN })
+        assertTrue(ReciterCatalogue.termsRead.all { it.source == AudioSource.CDN })
     }
 
     @Test fun everyayahEntriesUseZeroPaddedPaths() {

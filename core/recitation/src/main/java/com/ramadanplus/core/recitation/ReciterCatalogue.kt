@@ -96,8 +96,17 @@ object ReciterCatalogue {
         Reciter("husary_muallim", "محمود خليل الحصري (المعلم)", "مصر", AudioSource.EVERYAYAH, "Husary_Muallim_128kbps", 128, "002255", 12),
     )
 
-    /** Entries safe to offer: only sources whose terms have been read. */
-    val usable: List<Reciter> = all.filter { it.source == AudioSource.CDN }
+    /**
+     * Everything the picker offers.
+     *
+     * The everyayah entries are here because the product owner explicitly approved them after
+     * being told that source publishes no terms (docs/DECISIONS.md, 2026-12-10). That is a
+     * decision, not a licence: if the app ever becomes commercial, the audio layer is revisited.
+     */
+    val usable: List<Reciter> = all
+
+    /** Entries whose source publishes terms that were actually read. */
+    val termsRead: List<Reciter> = all.filter { it.source == AudioSource.CDN }
 
     fun byId(id: String): Reciter? = all.firstOrNull { it.id == id }
 }
