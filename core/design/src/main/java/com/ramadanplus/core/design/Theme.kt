@@ -10,7 +10,12 @@ import androidx.compose.ui.graphics.Color
 private val OnDarkPrimary = Color(0xFFF3F6FB)
 private val OnDarkSecondary = Color(0xFFA9B7CC)
 
-private val DarkColors = darkColorScheme(
+/**
+ * The night scheme: navy behind everything, gold as the accent, cream text.
+ *
+ * Public so a screen that must stay on navy can ask for it, instead of copying the colours.
+ */
+val NightScheme = darkColorScheme(
     primary = GoldSoft,
     onPrimary = NavyDeep,
     secondary = GoldDeep,
@@ -25,7 +30,13 @@ private val DarkColors = darkColorScheme(
     error = AlertRed,
 )
 
-private val LightColors = lightColorScheme(
+/**
+ * The scheme the Quran screens were approved on: cream behind everything, gold as the accent, ink
+ * for text, white cards on the cream.
+ *
+ * Public so a screen that must stay cream can ask for it, and so a test can measure its contrast.
+ */
+val CreamScheme = lightColorScheme(
     primary = GoldDeep,
     onPrimary = CreamSurface,
     secondary = GoldSoft,
@@ -41,8 +52,10 @@ private val LightColors = lightColorScheme(
 )
 
 /**
- * Navy-night and soft-gold theme with a light counterpart (spec Phase 2).
- * The app is Arabic and RTL; layout direction is set once at the activity level.
+ * Navy-night and soft-gold theme with a cream counterpart (spec Phase 2). It follows the system's
+ * dark setting, which is how the approved screens were photographed.
+ *
+ * The app is Arabic and RTL; layout direction is set once at the activity level, not here.
  */
 @Composable
 fun RamadanPlusTheme(
@@ -50,7 +63,7 @@ fun RamadanPlusTheme(
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = if (darkTheme) NightScheme else CreamScheme,
         typography = RamadanTypography,
         content = content,
     )

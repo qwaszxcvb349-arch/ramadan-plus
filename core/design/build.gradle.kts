@@ -22,4 +22,8 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
+
+    // The palette, the type scale, the spacing and the bar's arithmetic are plain values and plain
+    // functions on purpose: they are asserted here, on the JVM, with no device and no emulator.
+    testImplementation(libs.junit)
 }
