@@ -1,0 +1,203 @@
+package com.ramadanplus.ui.home
+
+import java.util.Calendar
+import java.util.TimeZone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * What the home screen shows, decided without a device: the builder is pure, so every block is
+ * checked against values a real store would report.
+ */
+class HomeStateBuilderTest {
+
+    private val cairo: TimeZone = TimeZone.getTimeZone("Africa/Cairo")
+    private val now: Long = Calendar.getInstance(cairo).apply {
+        clear()
+        set(2026, Calendar.DECEMBER, 10, 21, 0, 0)
+    }.timeInMillis
+
+    private fun at(hour: Int, minute: Int, day: Int = 11): Long = Calendar.getInstance(cairo).apply {
+        clear()
+        set(2026, Calendar.DECEMBER, day, hour, minute, 0)
+    }.timeInMillis
+
+    private fun sources(
+        prayer: PrayerTimesSource = PrayerTimesSource { null },
+        khatma: KhatmaProgressSource = KhatmaProgressSource { null },
+        points: PointsSource = PointsSource { null },
+        deed: DeedSource = DeedSource { null },
+    ): HomeSources = HomeSources(prayer = prayer, khatma = khatma, points = points, deed = deed)
+
+    @Test
+    fun anEmptyWiringReportsEveryStoreAsMissingAndShowsNoNumber() {
+        val state = HomeStateBuilder.build(now, cairo, HomeSources.none())
+
+        assertEquals("الخميس ١٠ ديسمبر", state.dateLineAr)
+        assertTrue(state.prayer is PrayerCard.NotConnected)
+        assertTrue(state.khatma is KhatmaCard.NotConnected)
+        assertTrue(state.points is PointsCard.NotConnected)
+        assertTrue(state.deed is DeedCard.NotConnected)
+        assertEquals(
+            listOf(HomeStore.PrayerTimes, HomeStore.Khatma, HomeStore.Points, HomeStore.Deeds),
+            state.missingStores(),
+        )
+    }
+
+    @Test
+    fun theNextPrayerIsShownWithItsClockTime() {
+        val fajr = UpcomingPrayer("الفجر", at(5, 4))
+        val state = HomeStateBuilder.build(
+            now,
+            cairo,
+            sources(prayer = PrayerTimesSource { PrayerLookup.Upcoming(fajr) }),
+        )
+
+        val card = state.prayer as PrayerCard.Next
+        assertEquals("الفجر", card.time.labelAr)
+        assertEquals(at(5, 4), card.time.atEpochMillis)
+        assertEquals("٥:٠٤ ص", card.time.clockAr)
+        assertEquals(
+            listOf(HomeStore.Khatma, HomeStore.Points, HomeStore.Deeds),
+            state.missingStores(),
+        )
+    }
+
+    @Test
+    fun aFinishedDayOffersTomorrowsFajrWhenTheScheduleKnowsIt() {
+        val tomorrow = UpcomingPrayer("الفجر", at(5, 6, day = 12))
+        val withFajr = HomeStateBuilder.build(
+            now,
+            cairo,
+            sources(prayer = PrayerTimesSource { PrayerLookup.DayComplete(tomorrow) }),
+        )
+        val done = withFajr.prayer as PrayerCard.DayDone
+        assertEquals("٥:٠٦ ص", done.fajrTomorrow?.clockAr)
+
+        val withoutFajr = HomeStateBuilder.build(
+            now,
+            cairo,
+            sources(prayer = PrayerTimesSource { PrayerLookup.DayComplete(null) }),
+        )
+        assertNull((withoutFajr.prayer as PrayerCard.DayDone).fajrTomorrow)
+    }
+
+    @Test
+    fun aScheduleWithNoCoordinatesAsksForTheLocationInsteadOfInventingTimes() {
+        val state = HomeStateBuilder.build(
+            now,
+            cairo,
+            sources(prayer = PrayerTimesSource { PrayerLookup.NoLocation }),
+        )
+
+        assertEquals(PrayerCard.NeedsLocation, state.prayer)
+        assertEquals(
+            listOf(HomeStore.Location, HomeStore.Khatma, HomeStore.Points, HomeStore.Deeds),
+            state.missingStores(),
+        )
+    }
+
+    @Test
+    fun khatmaShowsPagesReadOutOfTheBundledDivision() {
+        val progress = KhatmaProgress(
+            pagesRead = 123,
+            pageCount = 604,
+            lastSurahNameAr = "البقرة",
+            lastAyah = 5,
+            lastPage = 3,
+        )
+        val state = HomeStateBuilder.build(now, cairo, sources(khatma = { progress }))
+
+        val card = state.khatma as KhatmaCard.Reading
+        assertEquals("١٢٣ من ٦٠٤ صفحة", card.pagesTextAr)
+        assertEquals(123f / 604f, card.fraction, 0.0001f)
+        assertEquals("البقرة ٥", card.lastPlaceAr)
+        assertEquals(
+            listOf(HomeStore.PrayerTimes, HomeStore.Points, HomeStore.Deeds),
+            state.missingStores(),
+        )
+    }
+
+    @Test
+    fun aReaderWhoHasOpenedNothingSeesTheStartLineRatherThanAPlace() {
+        val progress = KhatmaProgress(0, 604, lastSurahNameAr = null, lastAyah = 0, lastPage = 0)
+        val state = HomeStateBuilder.build(now, cairo, sources(khatma = { progress }))
+
+        val card = state.khatma as KhatmaCard.Reading
+        assertEquals("٠ من ٦٠٤ صفحة", card.pagesTextAr)
+        assertNull(card.lastPlaceAr)
+        assertEquals(0f, card.fraction, 0.0f)
+    }
+
+    @Test
+    fun aStoreThatOverReportsPagesCannotPushTheBarPastTheEnd() {
+        val progress = KhatmaProgress(900, 604, lastSurahNameAr = null, lastAyah = 0, lastPage = 0)
+        val state = HomeStateBuilder.build(now, cairo, sources(khatma = { progress }))
+
+        val card = state.khatma as KhatmaCard.Reading
+        assertEquals(604, card.pagesRead)
+        assertEquals(1f, card.fraction, 0.0f)
+    }
+
+    @Test
+    fun pointsShowTheLevelTheTotalAndWhatIsLeftForTheNextOne() {
+        val snapshot = PointsSnapshot(total = 480, level = 3, intoLevel = 480, step = 500)
+        val state = HomeStateBuilder.build(now, cairo, sources(points = { snapshot }))
+
+        val card = state.points as PointsCard.Earned
+        assertEquals("٤٨٠ نقطة", card.totalTextAr)
+        assertEquals("المستوى ٣", card.levelTextAr)
+        assertEquals("باقي ٢٠ نقطة للمستوى ٤", card.toNextTextAr)
+        assertEquals(480f / 500f, card.fraction, 0.0001f)
+    }
+
+    @Test
+    fun aLevelStepOfZeroIsClampedInsteadOfDividingByZero() {
+        val snapshot = PointsSnapshot(total = 0, level = 1, intoLevel = 0, step = 0)
+        val state = HomeStateBuilder.build(now, cairo, sources(points = { snapshot }))
+
+        val card = state.points as PointsCard.Earned
+        assertEquals("المستوى ١", card.levelTextAr)
+        assertEquals(0f, card.fraction, 0.0f)
+    }
+
+    @Test
+    fun theDayDeedCarriesItsDayNumberAndTheStoresText() {
+        val deed = DailyDeed(
+            textAr = "أفطر صائمًا",
+            dayNumber = 12,
+            totalDays = 30,
+            done = false,
+        )
+        val state = HomeStateBuilder.build(now, cairo, sources(deed = { deed }))
+
+        val card = state.deed as DeedCard.Today
+        assertEquals("أفطر صائمًا", card.textAr)
+        assertEquals("اليوم ١٢ من ٣٠", card.dayTextAr)
+        assertEquals(false, card.done)
+    }
+
+    @Test
+    fun aDeedDayOutsideTheMonthIsClampedToItsBounds() {
+        val deed = DailyDeed(textAr = "اذكر الله", dayNumber = 40, totalDays = 30, done = null)
+        val state = HomeStateBuilder.build(now, cairo, sources(deed = { deed }))
+
+        assertEquals("اليوم ٣٠ من ٣٠", (state.deed as DeedCard.Today).dayTextAr)
+    }
+
+    @Test
+    fun everyBlockIsFedIndependentlySoOneMissingStoreDoesNotBlankTheRest() {
+        val progress = KhatmaProgress(302, 604, "الكهف", 10, 293)
+        val state = HomeStateBuilder.build(now, cairo, sources(khatma = { progress }))
+
+        val card = state.khatma as KhatmaCard.Reading
+        assertEquals("٣٠٢ من ٦٠٤ صفحة", card.pagesTextAr)
+        assertEquals("الكهف ١٠", card.lastPlaceAr)
+        assertEquals(
+            listOf(HomeStore.PrayerTimes, HomeStore.Points, HomeStore.Deeds),
+            state.missingStores(),
+        )
+    }
+}
