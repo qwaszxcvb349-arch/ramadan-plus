@@ -48,7 +48,7 @@ import com.ramadanplus.playback.PlaybackState
 import com.ramadanplus.playback.QuranPlaybackHolder
 
 /** The colour the ayah being recited is marked with, and the word inside it when timings exist. */
-private val AyahHighlight = Color(0x33C9A227)
+internal val AyahHighlight = Color(0x33C9A227)
 private val WordHighlight = Color(0xFFFFE082)
 
 /**
