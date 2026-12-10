@@ -32,10 +32,19 @@ class NavigationShellTest {
 
     @Test
     fun tappingEachTabOpensItsScreen() {
-        listOf("quran", "worship", "challenges", "account", "home").forEach { route ->
+        // The worship tab now opens the prayer times, so its root tag is the screen's own rather
+        // than screen_worship. The rest still carry one tag per destination.
+        val rootFor = mapOf(
+            "quran" to "screen_quran",
+            "worship" to "screen_prayer_times",
+            "challenges" to "screen_challenges",
+            "account" to "screen_account",
+            "home" to "screen_home",
+        )
+        rootFor.forEach { (route, root) ->
             rule.onNodeWithTag("tab_$route").performClick()
             rule.waitForIdle()
-            rule.onNodeWithTag("screen_$route").assertExists()
+            rule.onNodeWithTag(root).assertExists()
         }
     }
 
