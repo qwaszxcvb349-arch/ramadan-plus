@@ -35,6 +35,8 @@ WORKFLOW = ".github/workflows/ci.yml"
 DEVICE_LOCK = "android-emulator-device"
 # The per-branch group that must stay: different branches never cancel each other.
 BRANCH_GROUP = "ci-${{ github.ref }}"
+# Pushes replace their branch's older run; a manual dispatch is never cancelled by a later push.
+BRANCH_CANCEL = "${{ github.event_name != 'workflow_dispatch' }}"
 
 BUILD_TASK = ":app:assembleDebug"
 TEST_TASK = "testDebugUnitTest"
@@ -105,8 +107,13 @@ def evaluate(doc):
     conc = doc.get("concurrency") or {}
     check(
         "workflow concurrency stays one group per branch",
-        conc.get("group") == BRANCH_GROUP and conc.get("cancel-in-progress") is True,
-        f"group={conc.get('group')!r} cancel-in-progress={conc.get('cancel-in-progress')!r}",
+        conc.get("group") == BRANCH_GROUP,
+        f"group={conc.get('group')!r}",
+    )
+    check(
+        "a push replaces that branch's older run, a dispatch is never cancelled",
+        conc.get("cancel-in-progress") == BRANCH_CANCEL,
+        f"cancel-in-progress={conc.get('cancel-in-progress')!r} (expected {BRANCH_CANCEL!r})",
     )
 
     t = triggers(doc)
@@ -289,6 +296,18 @@ def mutate_branch_group_constant(doc):
     return doc
 
 
+def mutate_cancel_every_run(doc):
+    """A push would kill a deliberate device dispatch again."""
+    doc["concurrency"]["cancel-in-progress"] = True
+    return doc
+
+
+def mutate_cancel_nothing(doc):
+    """Nothing cancels: every push would queue a second run on its own branch."""
+    doc["concurrency"]["cancel-in-progress"] = False
+    return doc
+
+
 def mutate_push_main_only(doc):
     """Push limited to main again: stream branches would produce no build at all."""
     triggers(doc)["push"]["branches"] = ["main"]
@@ -326,6 +345,8 @@ MUTATIONS = [
     ("unit test step allowed to fail", mutate_allow_test_failure),
     ("a test task excluded", mutate_exclude_tests),
     ("per-branch group replaced by a constant", mutate_branch_group_constant),
+    ("a push cancels a deliberate dispatch again", mutate_cancel_every_run),
+    ("nothing cancels any more", mutate_cancel_nothing),
     ("push limited to main again", mutate_push_main_only),
     ("device job name loses the queue", mutate_rename_job),
     ("device job no longer waits for the build", mutate_drop_needs),
