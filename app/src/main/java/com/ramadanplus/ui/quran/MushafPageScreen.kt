@@ -130,9 +130,13 @@ fun MushafPageScreen(
         if (printedPage != null) {
             PrintedPageBody(
                 page = printedPage,
+                slots = printedSlots(
+                    printedPage,
+                    surahName = { n -> repository.surahs().firstOrNull { it.number == n }?.nameAr ?: "$n" },
+                    basmala = repository.ayah(1, 1)?.text.orEmpty(),
+                ),
                 playingAyah = state.ayah?.number,
                 playingSurah = state.surahNumber,
-                currentWord = state.currentWord,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         } else {

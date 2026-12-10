@@ -1,13 +1,15 @@
 package com.ramadanplus.ui.quran
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,52 +20,120 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ramadanplus.core.quran.PrintedPage
+import com.ramadanplus.core.quran.PrintedWord
+
+/** A line the printed page keeps for a surah header or its basmala. */
+data class PrintedSlot(val text: String, val isHeader: Boolean)
 
 /**
- * The printed mushaf page: 15 lines, each word of a line spread across the width so every line
- * ends flush, the way the book does. A line number with no words (a surah header slot) is left as
- * empty space, because the printed page leaves it for the header.
- *
- * The recited ayah is marked yellow, as on the running-text view.
+ * Where the surah header and basmala slots sit on a page: the printed page leaves them just above
+ * the first ayah of a surah, so the basmala is the line directly above and the header the one above
+ * that. Al-Fatiha has only a header (its basmala is ayah 1) and At-Tawbah has only a header too.
+ */
+internal fun printedSlots(
+    page: PrintedPage,
+    surahName: (Int) -> String,
+    basmala: String,
+): Map<Int, PrintedSlot> {
+    val slots = mutableMapOf<Int, PrintedSlot>()
+    for ((line, words) in page.lines) {
+        val first = words.firstOrNull { it.ayah == 1 && it.position == 1 } ?: continue
+        val header = if (first.surah == 1 || first.surah == 9) line - 1 else line - 2
+        if (first.surah != 1 && first.surah != 9 && line - 1 >= 1 && page.lines[line - 1] == null) {
+            slots[line - 1] = PrintedSlot(basmala, isHeader = false)
+        }
+        if (header >= 1 && page.lines[header] == null) {
+            slots[header] = PrintedSlot("سورة " + surahName(first.surah), isHeader = true)
+        }
+    }
+    return slots
+}
+
+/**
+ * The printed mushaf page: 15 lines. The words of a line are spread so it ends flush at both
+ * edges, and the gap between two words of the recited ayah is filled too, so the marking is one
+ * band along the line instead of a box per word.
  */
 @Composable
 fun PrintedPageBody(
     page: PrintedPage,
+    slots: Map<Int, PrintedSlot>,
     playingSurah: Int,
     playingAyah: Int?,
-    currentWord: Int?,
     modifier: Modifier = Modifier,
 ) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val base = LocalTextStyle.current
     BoxWithConstraints(modifier = modifier.testTag("mushaf_printed")) {
-        val density = LocalDensity.current
         val lineHeight = maxHeight / PrintedPage.LINES
-        // About 23 characters of width per sp of font on a line of ~50 letters; the picture decides
-        // whether this is right, not the arithmetic.
-        val fontSp = (maxWidth.value / 21.5f).coerceIn(12f, 26f)
+        val widthPx = with(density) { (maxWidth - 20.dp).toPx() }
+
+        fun styleFor(word: PrintedWord, sp: Float) = base.merge(
+            TextStyle(fontSize = sp.sp, fontWeight = if (word.isAyahEnd) FontWeight.Bold else FontWeight.Normal),
+        )
+        fun label(word: PrintedWord) = if (word.isAyahEnd) "\u06DD" + word.text else word.text
+        fun natural(words: List<PrintedWord>, sp: Float): Float =
+            words.sumOf { measurer.measure(label(it), styleFor(it, sp), maxLines = 1, softWrap = false).size.width.toDouble() }.toFloat()
+
+        // The largest size at which the widest line still fits with room for the gaps.
+        val trialSp = (maxWidth.value / 20f).coerceIn(12f, 26f)
+        val fontSp = (trialSp * (widthPx / (page.lines.values.maxOf { natural(it, trialSp) } * 1.04f)))
+            .coerceAtMost(trialSp).coerceAtLeast(10f)
+
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
                 for (number in 1..PrintedPage.LINES) {
                     val words = page.lines[number].orEmpty()
+                    val slot = slots[number]
+                    if (words.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(lineHeight),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (slot != null) {
+                                Text(
+                                    text = slot.text,
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = (fontSp * if (slot.isHeader) 1.1f else 1f).sp),
+                                    color = if (slot.isHeader) Color(0xFF8A6D1F) else MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.testTag(if (slot.isHeader) "printed_surah_header" else "printed_basmala"),
+                                )
+                            }
+                        }
+                        continue
+                    }
+                    val gapPx = ((widthPx - natural(words, fontSp)) / (words.size - 1).coerceAtLeast(1)).coerceAtLeast(0f)
+                    val gap = with(density) { gapPx.toDp() }
                     Row(
                         modifier = Modifier.fillMaxWidth().height(lineHeight),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        words.forEach { word ->
+                        words.forEachIndexed { index, word ->
                             val active = playingAyah == word.ayah && playingSurah == word.surah
+                            if (index > 0) {
+                                val previousActive = words[index - 1].let { playingAyah == it.ayah && playingSurah == it.surah }
+                                Box(
+                                    modifier = Modifier.width(gap).height(lineHeight * 0.7f)
+                                        .let { if (active && previousActive) it.background(AyahHighlight) else it },
+                                )
+                            }
                             Text(
-                                text = if (word.isAyahEnd) "\u06DD" + word.text else word.text,
-                                fontSize = fontSp.sp,
+                                text = label(word),
+                                style = styleFor(word, fontSp),
                                 maxLines = 1,
                                 softWrap = false,
-                                overflow = TextOverflow.Clip,
-                                fontWeight = if (word.isAyahEnd) FontWeight.Bold else FontWeight.Normal,
+                                // Visible, so the small marks above a word are not cut at the row.
+                                overflow = TextOverflow.Visible,
                                 color = if (word.isAyahEnd) Color(0xFF8A6D1F) else MaterialTheme.colorScheme.onBackground,
                                 modifier = if (active) Modifier.background(AyahHighlight) else Modifier,
                             )
