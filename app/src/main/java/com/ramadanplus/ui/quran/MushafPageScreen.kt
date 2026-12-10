@@ -97,6 +97,18 @@ fun MushafPageScreen(
         pageAyahs.firstOrNull()?.let { playback.play(reciter, it.surah, it) }
     }
 
+    // Same reason as the reader: the page's recitation has to outlive the screen.
+    LaunchedEffect(state.status, audio) {
+        if (!audio) return@LaunchedEffect
+        when (state.status) {
+            com.ramadanplus.playback.PlaybackState.Status.Loading,
+            com.ramadanplus.playback.PlaybackState.Status.Playing,
+            com.ramadanplus.playback.PlaybackState.Status.Paused ->
+                com.ramadanplus.playback.QuranPlaybackService.start(context)
+            else -> com.ramadanplus.playback.QuranPlaybackService.stop(context)
+        }
+    }
+
     // A page keeps going by itself: when an ayah and its repeats end, the next ayah of the page
     // starts, and after the last one the next page opens and starts its first ayah. Without this the
     // singleton player would still hold the reading screen's callback and play on from there.

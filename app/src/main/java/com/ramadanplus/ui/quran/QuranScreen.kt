@@ -111,6 +111,8 @@ fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage
             reciterId = reciterId,
             startAyah = initialAyah,
             audio = chosen.hasAudio,
+            // Audio-only opens with the text out of the way; reading and the capture deep link show it.
+            textVisible = chosen != QuranMode.AUDIO_ONLY,
             onPickReciter = { pickingReciter = true },
             onBack = { openSurah = null },
         )

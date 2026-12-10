@@ -77,6 +77,40 @@ class QuranPlayback(
             player?.let { applySpeed(it) }
         }
 
+    private var sleepJob: Job? = null
+    private val _sleepRemainingMs = MutableStateFlow<Long?>(null)
+
+    /** Time left on the sleep timer, or null when none is set. */
+    val sleepRemainingMs: StateFlow<Long?> = _sleepRemainingMs.asStateFlow()
+
+    /**
+     * Stops playback after [minutes]. The countdown lives on the player rather than on a screen, so
+     * it keeps running with the app in the background or the screen off, and the foreground service
+     * is what keeps the process alive to finish it.
+     */
+    fun setSleepTimer(minutes: Int?) {
+        sleepJob?.cancel()
+        sleepJob = null
+        if (minutes == null || minutes <= 0) {
+            _sleepRemainingMs.value = null
+            Log.i(TAG, "sleep timer cleared")
+            return
+        }
+        val total = minutes * 60_000L
+        _sleepRemainingMs.value = total
+        Log.i(TAG, "sleep timer set for $minutes min")
+        sleepJob = scope.launch {
+            var left = total
+            while (left > 0) {
+                delay(1000)
+                left -= 1000
+                _sleepRemainingMs.value = left
+            }
+            Log.i(TAG, "sleep timer elapsed after $minutes min; stopping")
+            stop()
+        }
+    }
+
     /**
      * Called when an ayah finishes and its repeats are done, instead of going idle.
      *
@@ -239,6 +273,9 @@ class QuranPlayback(
 
     fun stop() {
         generation += 1
+        sleepJob?.cancel()
+        sleepJob = null
+        _sleepRemainingMs.value = null
         stopPlayer()
         timings = emptyList()
         _state.value = PlaybackState()

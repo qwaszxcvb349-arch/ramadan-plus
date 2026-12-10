@@ -103,6 +103,9 @@ class PlaybackBarOnDeviceTest {
         openFatiha()
         // Near the top of the text rather than the node's centre: the node fills the screen
         // height, so its centre is empty space under the last line.
+        // Audio-only starts with the text hidden, so the text has to be brought back before it can
+        // be tapped. That switch is part of the mode, not a test hook.
+        rule.onNodeWithTag("reader_toggle_text").performClick()
         rule.onNodeWithTag("ayah_flow").performTouchInput { click(Offset(width * 0.85f, 30f)) }
         rule.waitUntil(timeoutMillis = 10_000) { barLabel().contains("آية") }
     }

@@ -3,7 +3,9 @@ package com.ramadanplus.ui.quran
 import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,7 +48,9 @@ import com.ramadanplus.core.quran.SurahLayout
 import com.ramadanplus.core.recitation.Reciter
 import com.ramadanplus.core.recitation.ReciterCatalogue
 import com.ramadanplus.playback.PlaybackState
+import com.ramadanplus.playback.QuranPlayback
 import com.ramadanplus.playback.QuranPlaybackHolder
+import com.ramadanplus.playback.QuranPlaybackService
 
 /** The colour the ayah being recited is marked with, and the word inside it when timings exist. */
 internal val AyahHighlight = Color(0x33C9A227)
@@ -69,6 +74,9 @@ fun QuranReaderScreen(
     startAyah: Int? = null,
     // Reading mode is silent: no bar, no repeat control, no tap to play, and no reciter line.
     audio: Boolean = true,
+    // Audio-only mode starts with the text out of the way. The switch stays on screen, so it is
+    // one tap back rather than hidden for good.
+    textVisible: Boolean = true,
     onPickReciter: () -> Unit = {},
     onBack: () -> Unit,
 ) {
@@ -95,6 +103,22 @@ fun QuranReaderScreen(
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var repeatCount by remember { mutableStateOf(1) }
     var speed by remember { mutableStateOf(1f) }
+    var showText by remember { mutableStateOf(textVisible) }
+    // Shuffle stays inside this surah, and the screen says so: a Quran app that jumps between
+    // unrelated ayahs with no explanation reads as broken.
+    var shuffle by remember { mutableStateOf(false) }
+    val sleepRemaining by playback.sleepRemainingMs.collectAsState()
+
+    // The recitation has to outlive the screen. A foreground service holds the process and puts
+    // the controls in the notification while something is playing.
+    LaunchedEffect(state.status) {
+        when (state.status) {
+            PlaybackState.Status.Loading,
+            PlaybackState.Status.Playing,
+            PlaybackState.Status.Paused -> QuranPlaybackService.start(context)
+            else -> QuranPlaybackService.stop(context)
+        }
+    }
     // The follow switch lives up here so a tap or a play press can turn it back on.
     var followPlayback by remember { mutableStateOf(true) }
     var autoScrolling by remember { mutableStateOf(false) }
@@ -142,7 +166,11 @@ fun QuranReaderScreen(
         if (!audio) return@LaunchedEffect
         playback.onAyahFinished = {
             val current = playback.state.value.ayah
-            val next = current?.let { AyahNavigation.next(flowAyahs, it) }
+            val next = if (shuffle && flowAyahs.size > 1) {
+                flowAyahs.filter { it.number != current?.number }.random()
+            } else {
+                current?.let { AyahNavigation.next(flowAyahs, it) }
+            }
             if (next != null) {
                 playback.play(reciter, surahNumber, next)
             } else {
@@ -211,6 +239,36 @@ fun QuranReaderScreen(
             }
         }
 
+        if (audio) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = shuffle,
+                    onClick = { shuffle = !shuffle },
+                    label = { Text("خلط") },
+                    modifier = Modifier.testTag("shuffle_chip"),
+                )
+                TextButton(
+                    onClick = { showText = !showText },
+                    modifier = Modifier.testTag("reader_toggle_text"),
+                ) {
+                    Text(if (showText) "إخفاء النص" else "إظهار النص")
+                }
+                if (shuffle) {
+                    Text(
+                        text = "الخلط داخل ${surah?.nameAr ?: "السورة"} فقط",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("shuffle_note"),
+                    )
+                }
+            }
+            SleepTimerRow(playback, sleepRemaining)
+        }
+
         if (audio && !reciter.hasWordTimings) {
             Text(
                 text = "هذا القارئ لا ينشر توقيت الكلمات، لذا يُظلَّل الآية كاملة.",
@@ -245,6 +303,21 @@ fun QuranReaderScreen(
         // Learning mode: the ayahs flow as one continuous block of running text, each ending in
         // its own number, and each still tappable to play it. The bar below takes its own space,
         // so the last ayah can always scroll clear of it.
+        if (!showText) {
+            // Audio-only: no page and no running text, just the ayah being recited.
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = state.ayah?.text ?: "اضغط تشغيل لتبدأ التلاوة",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("audio_only_ayah"),
+                )
+            }
+        } else {
         Text(
             text = flow.text,
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 48.sp),
@@ -266,6 +339,7 @@ fun QuranReaderScreen(
                 }
                 .testTag("ayah_flow"),
         )
+        }
 
         if (audio) {
             PlaybackBar(
@@ -312,6 +386,46 @@ fun QuranReaderScreen(
                         AyahNavigation.next(flowAyahs, current)?.let { playAyah(it) }
                     }
                 },
+            )
+        }
+    }
+}
+
+/** The sleep timer presets the owner asked for, and the time left while one is running. */
+@Composable
+private fun SleepTimerRow(playback: QuranPlayback, remainingMs: Long?) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("sleep_timer_row"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "مؤقت النوم",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            listOf(5, 10, 15, 25, 30, 35).forEach { minutes ->
+                AssistChip(
+                    onClick = { playback.setSleepTimer(minutes) },
+                    label = { Text("${arabicIndic(minutes)} د") },
+                    modifier = Modifier.testTag("sleep_$minutes"),
+                )
+            }
+            AssistChip(
+                onClick = { playback.setSleepTimer(null) },
+                label = { Text("إيقاف") },
+                modifier = Modifier.testTag("sleep_off"),
+            )
+        }
+        if (remainingMs != null) {
+            val minutesLeft = (remainingMs / 60_000L).toInt()
+            val secondsLeft = ((remainingMs / 1_000L) % 60).toInt()
+            Text(
+                text = "يتبقى ${arabicIndic(minutesLeft)} د ${arabicIndic(secondsLeft)} ث",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("sleep_remaining"),
             )
         }
     }
