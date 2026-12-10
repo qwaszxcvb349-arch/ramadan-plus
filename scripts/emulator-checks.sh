@@ -57,10 +57,18 @@ sleep 10
 adb exec-out screencap -p > screenshot-quran-reader.png
 
 # Open ayah 2 directly so the playing screenshot is not a gamble on a tap landing on a word.
+# Ayah 1:2 is about 5.6 seconds, so the capture has to happen mid-ayah: a longer sleep catches the
+# bar after the recitation has finished and returned to idle, which is honest but shows nothing.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 1 --ei openAyah 2
-sleep 12
+sleep 6
 adb exec-out screencap -p > screenshot-quran-playing.png
+
+# Ayat al-Kursi is long enough to show the progress line part way through with a real total.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei openAyah 255
+sleep 10
+adb exec-out screencap -p > screenshot-quran-progress.png
 
 # Tapping the reciter line opens the picker; capture it too.
 adb shell input tap 540 230
