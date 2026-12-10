@@ -1,0 +1,160 @@
+package com.ramadanplus.ui.quran
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ramadanplus.core.quran.Ayah
+import com.ramadanplus.core.quran.BundledQuranRepository
+import com.ramadanplus.core.quran.MushafPages
+import com.ramadanplus.playback.QuranPlaybackHolder
+import com.ramadanplus.core.recitation.Reciter
+import com.ramadanplus.core.recitation.ReciterCatalogue
+
+/**
+ * The written mushaf page: one page of the 604-page division, its ayahs as running text, and the
+ * recited ayah marked yellow as the reciter moves through them.
+ *
+ * The division comes from Tanzil's metadata and needs no account, so this works offline. The
+ * printed layout, when it comes, is a second renderer behind this same view - the page, its ayahs
+ * and the highlight do not change, only how the lines are drawn.
+ */
+@Composable
+fun MushafPageScreen(
+    initialPage: Int,
+    reciterId: String,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val pages = remember {
+        val lines = context.assets.open("quran/pages.txt").bufferedReader(Charsets.UTF_8).use { it.readLines() }
+        MushafPages.parse(lines)
+    }
+    val repository = remember { BundledQuranRepository(context) }
+    var page by remember { mutableStateOf(initialPage.coerceIn(1, pages.pageCount)) }
+    val reciter: Reciter = remember(reciterId) {
+        ReciterCatalogue.byId(reciterId) ?: ReciterCatalogue.usable.first()
+    }
+    val playback = remember { QuranPlaybackHolder.playback }
+    val state by playback.state.collectAsStateWithLifecycle()
+
+    val pageAyahs: List<Ayah> = remember(page, pages) {
+        val (from, to) = pages.rangeOf(page)
+        buildList {
+            for (surah in from.first..to.first) {
+                val first = if (surah == from.first) from.second else 1
+                val last = if (surah == to.first) to.second else Int.MAX_VALUE
+                repository.ayahs(surah).filter { it.number in first..last }.forEach { add(it) }
+            }
+        }
+    }
+    val flow = remember(pageAyahs, state.ayah?.number, state.currentWord) {
+        buildAyahFlow(pageAyahs, state.ayah?.number, state.currentWord)
+    }
+
+    // Opening a page starts its first ayah, so the page arrives with the recitation already going
+    // and the yellow marking moving down it - which is what the mode is for.
+    LaunchedEffect(page) {
+        pageAyahs.firstOrNull()?.let { playback.play(reciter, it.surah, it) }
+    }
+
+    val surahNames = pageAyahs.map { it.surah }.distinct().joinToString(" · ") { surah ->
+        repository.surahs().firstOrNull { it.number == surah }?.nameAr ?: "سورة $surah"
+    }
+
+    Column(modifier = Modifier.fillMaxSize().testTag("screen_mushaf_page")) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            TextButton(onClick = onBack, modifier = Modifier.testTag("mushaf_back")) {
+                Text("رجوع")
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = surahNames,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = "صفحة $page من ${pages.pageCount} · ${reciter.nameArabic}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("mushaf_page_label"),
+                )
+            }
+            TextButton(
+                onClick = { playback.stop() },
+                modifier = Modifier.testTag("mushaf_stop"),
+            ) {
+                Text("إنهاء")
+            }
+        }
+
+        Text(
+            text = flow.text,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 48.sp),
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Justify,
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .testTag("mushaf_page_text"),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Pages run right to left like the book: the next page is the one on the left.
+            TextButton(
+                onClick = { if (page < pages.pageCount) page += 1 },
+                modifier = Modifier.testTag("mushaf_next_page"),
+            ) {
+                Text("الصفحة التالية")
+            }
+            TextButton(
+                onClick = {
+                    when {
+                        state.isPlaying -> playback.pause()
+                        state.isPaused -> playback.resume()
+                        else -> pageAyahs.firstOrNull()?.let { playback.play(reciter, it.surah, it) }
+                    }
+                },
+                modifier = Modifier.testTag("mushaf_play_pause"),
+            ) {
+                Text(if (state.isPlaying) "إيقاف مؤقت" else "تشغيل")
+            }
+            TextButton(
+                onClick = { if (page > 1) page -= 1 },
+                modifier = Modifier.testTag("mushaf_previous_page"),
+            ) {
+                Text("الصفحة السابقة")
+            }
+        }
+    }
+}

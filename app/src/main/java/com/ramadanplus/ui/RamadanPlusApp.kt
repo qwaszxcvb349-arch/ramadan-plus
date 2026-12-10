@@ -46,14 +46,14 @@ private fun iconFor(destination: TopDestination): ImageVector = when (destinatio
  * playback bar's controls.
  */
 @Composable
-fun RamadanPlusApp(initialQuranSurah: Int? = null, initialQuranAyah: Int? = null) {
+fun RamadanPlusApp(initialQuranSurah: Int? = null, initialQuranAyah: Int? = null, initialQuranPage: Int? = null) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination
 
     // A deep link that names a surah opens the Quran tab on that surah.
-    androidx.compose.runtime.LaunchedEffect(initialQuranSurah) {
-        if (initialQuranSurah != null) {
+    androidx.compose.runtime.LaunchedEffect(initialQuranSurah, initialQuranPage) {
+        if (initialQuranSurah != null || initialQuranPage != null) {
             navController.navigate(TopDestination.Quran.route) { launchSingleTop = true }
         }
     }
@@ -95,7 +95,7 @@ fun RamadanPlusApp(initialQuranSurah: Int? = null, initialQuranAyah: Int? = null
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(TopDestination.Home.route) { HomeScreen() }
-            composable(TopDestination.Quran.route) { QuranScreen(initialSurah = initialQuranSurah, initialAyah = initialQuranAyah) }
+            composable(TopDestination.Quran.route) { QuranScreen(initialSurah = initialQuranSurah, initialAyah = initialQuranAyah, initialPage = initialQuranPage) }
             composable(TopDestination.Worship.route) { WorshipScreen() }
             composable(TopDestination.Challenges.route) { ChallengesScreen() }
             composable(TopDestination.Account.route) { AccountScreen() }

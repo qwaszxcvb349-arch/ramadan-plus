@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
                     RamadanPlusApp(
                         initialQuranSurah = intent.getStringExtra("openSurah")?.toIntOrNull(),
                         initialQuranAyah = intent.getIntExtra("openAyah", 0).takeIf { it > 0 },
+                        initialQuranPage = intent.getIntExtra("openPage", 0).takeIf { it > 0 },
                     )
                 }
             }

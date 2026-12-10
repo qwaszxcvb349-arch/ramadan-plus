@@ -117,6 +117,13 @@ adb shell input tap "$TAP_X" "$TAP_Y"
 sleep 3
 adb exec-out screencap -p > screenshot-quran-paused.png
 
+# The written mushaf page. Page 3 starts at Al-Baqara 6, so the picture shows a page that is not
+# the start of a surah, with the recitation already marking its way down the page.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 3
+sleep 12
+adb exec-out screencap -p > screenshot-mushaf-page.png
+
 # Tapping the reciter line opens the picker; capture it too.
 adb shell input tap 540 230
 sleep 4
