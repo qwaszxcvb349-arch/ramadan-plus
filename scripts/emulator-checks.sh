@@ -124,6 +124,12 @@ adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 3
 sleep 12
 adb exec-out screencap -p > screenshot-mushaf-page.png
 
+# Page 2 holds the start of Al-Baqara, so it shows the surah header and basmala slots.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 2
+sleep 12
+adb exec-out screencap -p > screenshot-mushaf-surah-start.png
+
 # Tapping the reciter line opens the picker; capture it too.
 adb shell input tap 540 230
 sleep 4
