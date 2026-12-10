@@ -46,7 +46,12 @@ private fun iconFor(destination: TopDestination): ImageVector = when (destinatio
  * playback bar's controls.
  */
 @Composable
-fun RamadanPlusApp(initialQuranSurah: Int? = null, initialQuranAyah: Int? = null, initialQuranPage: Int? = null) {
+fun RamadanPlusApp(
+    initialQuranSurah: Int? = null,
+    initialQuranAyah: Int? = null,
+    initialQuranPage: Int? = null,
+    initialWorship: Boolean = false,
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination
@@ -55,6 +60,12 @@ fun RamadanPlusApp(initialQuranSurah: Int? = null, initialQuranAyah: Int? = null
     androidx.compose.runtime.LaunchedEffect(initialQuranSurah, initialQuranPage) {
         if (initialQuranSurah != null || initialQuranPage != null) {
             navController.navigate(TopDestination.Quran.route) { launchSingleTop = true }
+        }
+    }
+    // The adhan notification opens the prayer times, not just the app.
+    androidx.compose.runtime.LaunchedEffect(initialWorship) {
+        if (initialWorship) {
+            navController.navigate(TopDestination.Worship.route) { launchSingleTop = true }
         }
     }
 

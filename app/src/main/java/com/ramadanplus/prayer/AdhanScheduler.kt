@@ -1,0 +1,94 @@
+package com.ramadanplus.prayer
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import com.ramadanplus.core.prayer.PrayerCalculator
+import com.ramadanplus.core.prayer.PrayerName
+import com.ramadanplus.core.prayer.PrayerSchedule
+import java.util.Calendar
+import java.util.TimeZone
+
+/**
+ * Puts one alarm in the system for the next prayer, and the receiver puts the following one in when
+ * it fires, so the chain keeps itself alive without a background service.
+ *
+ * Exact alarms need a permission the person grants on Android 12 and up. When it is missing the
+ * alarm is still set, inexactly, and the log and the screen both say so: a prayer notification that
+ * arrives ten minutes late is worse than one that admits it may.
+ */
+object AdhanScheduler {
+
+    const val ACTION_ADHAN = "com.ramadanplus.action.ADHAN"
+    const val EXTRA_NAME = "prayer_name"
+    const val EXTRA_AT = "prayer_at"
+    private const val REQUEST_CODE = 4401
+    private const val TAG = "RamadanAdhan"
+
+    fun scheduleNext(context: Context, nowMillis: Long = System.currentTimeMillis()) {
+        if (!PrayerCityStore(context).adhanEnabled()) {
+            cancel(context)
+            Log.i(TAG, "adhan is off; no alarm set")
+            return
+        }
+        val alarm = nextAlarm(context, nowMillis)
+        if (alarm == null) {
+            Log.w(TAG, "no next prayer could be computed; nothing scheduled")
+            return
+        }
+        set(context, alarm.name, alarm.atMillis)
+    }
+
+    /** Used by the device check to exercise the same path with a nearer time. */
+    fun scheduleAt(context: Context, name: PrayerName, atMillis: Long) = set(context, name, atMillis)
+
+    fun nextAlarm(context: Context, nowMillis: Long = System.currentTimeMillis()): AdhanPlanner.Alarm? {
+        val city = PrayerCityStore(context).city()
+        val calendar = Calendar.getInstance(TimeZone.getDefault())
+        val today = scheduleFor(city, calendar)
+        calendar.add(Calendar.DAY_OF_MONTH, 1)
+        val tomorrow = scheduleFor(city, calendar)
+        return AdhanPlanner.next(today, tomorrow, nowMillis)
+    }
+
+    fun cancel(context: Context) {
+        val manager = context.getSystemService(AlarmManager::class.java)
+        manager.cancel(pending(context, PrayerName.FAJR, 0L))
+    }
+
+    private fun scheduleFor(city: PrayerCity, calendar: Calendar): PrayerSchedule = PrayerCalculator.forDate(
+        city.latitude,
+        city.longitude,
+        calendar.get(Calendar.YEAR),
+        calendar.get(Calendar.MONTH) + 1,
+        calendar.get(Calendar.DAY_OF_MONTH),
+    )
+
+    private fun set(context: Context, name: PrayerName, atMillis: Long) {
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
+        val intent = pending(context, name, atMillis)
+        if (exact) {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, intent)
+        } else {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, intent)
+        }
+        Log.i(TAG, "adhan for ${name.name} at $atMillis exact=$exact now=${System.currentTimeMillis()}")
+    }
+
+    private fun pending(context: Context, name: PrayerName, atMillis: Long): PendingIntent {
+        val intent = Intent(context, AdhanReceiver::class.java)
+            .setAction(ACTION_ADHAN)
+            .putExtra(EXTRA_NAME, name.name)
+            .putExtra(EXTRA_AT, atMillis)
+        return PendingIntent.getBroadcast(
+            context,
+            REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+}

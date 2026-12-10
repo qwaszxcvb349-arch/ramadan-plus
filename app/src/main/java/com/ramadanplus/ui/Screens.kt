@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ramadanplus.ui.about.AboutPage
+import com.ramadanplus.ui.worship.PrayerTimesScreen
 import com.ramadanplus.ui.about.AboutScreen
 import com.ramadanplus.ui.about.AccountScreenContent
 
@@ -67,12 +68,12 @@ fun HomeScreen() = ShellScreen(
     testTag = "screen_home",
 )
 
+/**
+ * The worship tab. It opens on the prayer times, which are real and computed on the device. The
+ * adhkar and the tasbih are still to come and are not drawn as empty controls.
+ */
 @Composable
-fun WorshipScreen() = ShellScreen(
-    title = "العبادات",
-    phaseLine = "قيد البناء. المرحلة 5 و6: مواقيت الصلاة والأذان، أذكار الصباح والمساء، الأدعية، والسبحة.",
-    testTag = "screen_worship",
-)
+fun WorshipScreen() = PrayerTimesScreen()
 
 @Composable
 fun ChallengesScreen() = ShellScreen(

@@ -43,6 +43,7 @@ dependencies {
     implementation(project(":core:design"))
     implementation(project(":core:quran"))
     implementation(project(":core:points"))
+    implementation(project(":core:prayer"))
     implementation(project(":core:recitation"))
 
     implementation(libs.androidx.core.ktx)

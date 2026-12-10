@@ -1,0 +1,60 @@
+package com.ramadanplus.prayer
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.ramadanplus.MainActivity
+import com.ramadanplus.core.prayer.PrayerName
+
+/**
+ * The adhan notification.
+ *
+ * There is no adhan recording bundled: an adhan voice is someone's recitation and shipping one
+ * needs a licence this project does not have. The notification uses the phone's own alarm sound and
+ * the screen says exactly that, rather than playing something that is not an adhan and calling it one.
+ */
+object AdhanNotifier {
+
+    const val CHANNEL_ID = "adhan"
+    private const val NOTIFICATION_ID = 7711
+    private const val TAG = "RamadanAdhan"
+
+    fun show(context: Context, name: PrayerName) {
+        val manager = NotificationManagerCompat.from(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "تنبيه وقت كل صلاة"
+                enableVibration(true)
+            }
+            manager.createNotificationChannel(channel)
+        }
+        val arabic = PrayerNames.arabic(name)
+        val open = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_WORSHIP, true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("حان وقت صلاة $arabic")
+            .setContentText("الله أكبر. حان الآن وقت الصلاة.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        if (!manager.areNotificationsEnabled()) {
+            Log.w(TAG, "notification not shown: notifications are disabled for this app")
+            return
+        }
+        manager.notify(NOTIFICATION_ID, notification)
+        Log.i(TAG, "notification posted for ${name.name}")
+    }
+}
