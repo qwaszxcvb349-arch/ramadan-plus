@@ -120,6 +120,13 @@ class QuranPlayback(
      */
     var onAyahFinished: (() -> Unit)? = null
 
+    /**
+     * What a skip from the notification or a headset button should do. The screen that owns the
+     * selection sets these; with nothing set, a skip does nothing rather than guessing.
+     */
+    var onSkipNext: (() -> Unit)? = null
+    var onSkipPrevious: (() -> Unit)? = null
+
     fun play(reciter: Reciter, surahNumber: Int, ayah: Ayah) {
         val current = _state.value
         if (current.ayah?.number == ayah.number &&

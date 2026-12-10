@@ -126,6 +126,7 @@ jobs:
           name: emulator-screenshots
           path: |
             screenshot-*.png
+            evidence-*.txt
             logcat.txt
           if-no-files-found: warn
 

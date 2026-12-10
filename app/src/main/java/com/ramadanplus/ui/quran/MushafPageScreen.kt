@@ -122,6 +122,16 @@ fun MushafPageScreen(
     // singleton player would still hold the reading screen's callback and play on from there.
     LaunchedEffect(pageAyahs, reciter, page, audio) {
         if (!audio) return@LaunchedEffect
+        playback.onSkipNext = {
+            val current = playback.state.value.ayah
+            val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current?.number }
+            pageAyahs.getOrNull(index + 1)?.let { playback.play(reciter, it.surah, it) }
+        }
+        playback.onSkipPrevious = {
+            val current = playback.state.value.ayah
+            val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current?.number }
+            pageAyahs.getOrNull(index - 1)?.let { playback.play(reciter, it.surah, it) }
+        }
         playback.onAyahFinished = {
             val current = playback.state.value.ayah
             val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current.number }

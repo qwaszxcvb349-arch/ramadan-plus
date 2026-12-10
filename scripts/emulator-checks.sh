@@ -63,6 +63,9 @@ fi
 # connectedDebugAndroidTest uninstalls the app when it finishes, which is why the first run's
 # screenshots were of the launcher: reinstall before launching.
 ./gradlew :app:installDebug --stacktrace
+# The emulator grants nothing by default. The notification controls are part of what this run has to
+# prove, so the permission is granted the way a person grants it on first launch.
+adb shell pm grant com.ramadanplus android.permission.POST_NOTIFICATIONS || true
 adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 8
 echo "--- focused window (must be com.ramadanplus) ---"
@@ -207,6 +210,54 @@ adb exec-out screencap -p > screenshot-about-credits.png
 adb shell input tap 540 230
 sleep 4
 adb exec-out screencap -p > screenshot-reciter-picker.png
+
+# --- The sleep timer and screen-off playback, deliberately ---
+# This is the promise of the audio-only mode, so it gets its own run rather than a countdown picture
+# with a silent player: play a real ayah, set five minutes, turn the screen off, use the session's
+# own skip and play/pause from outside the app, and wait the five minutes out.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei openAyah 255
+sleep 12
+adb exec-out screencap -p > screenshot-sleep-1-playing.png
+
+tap_text "٥ د" || true
+sleep 2
+adb exec-out screencap -p > screenshot-sleep-2-timer-set.png
+{
+  echo "--- media session while the recitation plays and the timer runs ---"
+  adb shell dumpsys media_session | grep -A 12 "com.ramadanplus" | head -40
+} > evidence-sleep-session-playing.txt 2>&1 || true
+
+# Screen off. The audio has to keep going, which is the whole reason the service exists.
+adb shell input keyevent KEYCODE_POWER
+sleep 20
+{
+  echo "--- media session with the screen off, 20 s in ---"
+  adb shell dumpsys media_session | grep -A 12 "com.ramadanplus" | head -40
+  echo "--- audio players ---"
+  adb shell dumpsys audio | grep -i "com.ramadanplus" | head -10
+} > evidence-sleep-session-screen-off.txt 2>&1 || true
+
+# The session's own controls, from outside the app: a media key is what the lock screen sends.
+adb shell input keyevent KEYCODE_MEDIA_NEXT
+sleep 4
+adb shell input keyevent KEYCODE_MEDIA_PLAY_PAUSE
+sleep 2
+adb shell input keyevent KEYCODE_MEDIA_PLAY_PAUSE
+sleep 3
+# Wake the screen to photograph the lock screen's controls; the app is not in front at all.
+adb shell input keyevent KEYCODE_POWER
+sleep 3
+adb exec-out screencap -p > screenshot-sleep-3-lock-screen.png
+
+# Wait the five minutes out from the moment the timer was set, then look for the player's own
+# stopped state and the timer's log line.
+sleep 330
+{
+  echo "--- media session after the five minutes ---"
+  adb shell dumpsys media_session | grep -A 12 "com.ramadanplus" | head -40
+} > evidence-sleep-session-after.txt 2>&1 || true
+adb exec-out screencap -p > screenshot-sleep-4-after-timer.png
 
 # The log stays on through the screenshot phase: the deep link and the play tap are part of what
 # these captures are supposed to prove, and a silent player is invisible in a picture.

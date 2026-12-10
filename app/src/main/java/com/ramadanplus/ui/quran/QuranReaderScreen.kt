@@ -184,8 +184,30 @@ fun QuranReaderScreen(
     // Keep going through the surah: when an ayah ends and its repeats are done, the next one
     // starts. This does not touch followPlayback - the recitation moving on is not him asking for
     // the text to follow, so a hand scroll still holds until he taps or presses play.
+    fun playNext() {
+        val current = playback.state.value.ayah
+        if (current == null) {
+            flowAyahs.firstOrNull()?.let { playAyah(it) }
+        } else {
+            AyahNavigation.next(flowAyahs, current)?.let { playAyah(it) }
+        }
+    }
+
+    fun playPrevious() {
+        val current = playback.state.value.ayah
+        if (current == null) {
+            flowAyahs.firstOrNull()?.let { playAyah(it) }
+        } else {
+            AyahNavigation.previous(flowAyahs, current)?.let { playAyah(it) }
+        }
+    }
+
     LaunchedEffect(flowAyahs, reciter, surahNumber, audio) {
         if (!audio) return@LaunchedEffect
+        // The notification and a headset button reach the player directly, so the selection they
+        // skip through is the one this screen is showing.
+        playback.onSkipNext = { playNext() }
+        playback.onSkipPrevious = { playPrevious() }
         playback.onAyahFinished = {
             val current = playback.state.value.ayah
             val next = if (shuffle && flowAyahs.size > 1) {
@@ -392,22 +414,8 @@ fun QuranReaderScreen(
                     }
                 },
                 onStop = { playback.stop() },
-                onPrevious = {
-                    val current = state.ayah
-                    if (current == null) {
-                        flowAyahs.firstOrNull()?.let { playAyah(it) }
-                    } else {
-                        AyahNavigation.previous(flowAyahs, current)?.let { playAyah(it) }
-                    }
-                },
-                onNext = {
-                    val current = state.ayah
-                    if (current == null) {
-                        flowAyahs.firstOrNull()?.let { playAyah(it) }
-                    } else {
-                        AyahNavigation.next(flowAyahs, current)?.let { playAyah(it) }
-                    }
-                },
+                onPrevious = { playPrevious() },
+                onNext = { playNext() },
             )
         }
     }

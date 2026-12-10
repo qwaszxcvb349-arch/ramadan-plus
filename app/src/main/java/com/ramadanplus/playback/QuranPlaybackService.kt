@@ -58,6 +58,16 @@ class QuranPlaybackService : Service() {
                     Log.i(TAG, "session onStop")
                     playback.stop()
                 }
+
+                override fun onSkipToNext() {
+                    Log.i(TAG, "session onSkipToNext")
+                    playback.onSkipNext?.invoke()
+                }
+
+                override fun onSkipToPrevious() {
+                    Log.i(TAG, "session onSkipToPrevious")
+                    playback.onSkipPrevious?.invoke()
+                }
             })
             isActive = true
         }
@@ -95,6 +105,8 @@ class QuranPlaybackService : Service() {
             }
 
             ACTION_STOP -> playback.stop()
+            ACTION_NEXT -> playback.onSkipNext?.invoke()
+            ACTION_PREVIOUS -> playback.onSkipPrevious?.invoke()
         }
         return START_STICKY
     }
@@ -133,7 +145,9 @@ class QuranPlaybackService : Service() {
                     PlatformPlaybackState.ACTION_PLAY or
                         PlatformPlaybackState.ACTION_PAUSE or
                         PlatformPlaybackState.ACTION_STOP or
-                        PlatformPlaybackState.ACTION_PLAY_PAUSE,
+                        PlatformPlaybackState.ACTION_PLAY_PAUSE or
+                        PlatformPlaybackState.ACTION_SKIP_TO_NEXT or
+                        PlatformPlaybackState.ACTION_SKIP_TO_PREVIOUS,
                 )
                 .setState(platform, state.positionMs.toLong(), 1f)
                 .build(),
@@ -170,6 +184,18 @@ class QuranPlaybackService : Service() {
             Intent(this, QuranPlaybackService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val next = PendingIntent.getService(
+            this,
+            3,
+            Intent(this, QuranPlaybackService::class.java).setAction(ACTION_NEXT),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val previous = PendingIntent.getService(
+            this,
+            4,
+            Intent(this, QuranPlaybackService::class.java).setAction(ACTION_PREVIOUS),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val toggleLabel = if (state.isPlaying) "إيقاف مؤقت" else "تشغيل"
         val icon = Icon.createWithResource(this, R.mipmap.ic_launcher_foreground)
         return Notification.Builder(this, CHANNEL_ID)
@@ -179,12 +205,14 @@ class QuranPlaybackService : Service() {
             .setContentIntent(open)
             .setOngoing(state.isPlaying)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .addAction(Notification.Action.Builder(icon, "السابقة", previous).build())
             .addAction(Notification.Action.Builder(icon, toggleLabel, toggle).build())
+            .addAction(Notification.Action.Builder(icon, "التالية", next).build())
             .addAction(Notification.Action.Builder(icon, "إنهاء", stop).build())
             .setStyle(
                 Notification.MediaStyle()
                     .setMediaSession(session.sessionToken)
-                    .setShowActionsInCompactView(0, 1),
+                    .setShowActionsInCompactView(1, 2),
             )
             .build()
     }
@@ -195,6 +223,8 @@ class QuranPlaybackService : Service() {
         private const val NOTIFICATION_ID = 101
         const val ACTION_TOGGLE = "com.ramadanplus.playback.TOGGLE"
         const val ACTION_STOP = "com.ramadanplus.playback.STOP"
+        const val ACTION_NEXT = "com.ramadanplus.playback.NEXT"
+        const val ACTION_PREVIOUS = "com.ramadanplus.playback.PREVIOUS"
 
         /** Brings the service up while something is playing, so the audio outlives the screen. */
         fun start(context: Context) {
