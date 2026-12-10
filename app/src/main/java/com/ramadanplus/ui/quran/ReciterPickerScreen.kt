@@ -45,8 +45,8 @@ fun ReciterPickerScreen(
     var query by remember { mutableStateOf("") }
     val results = remember(query) { ReciterSearch.filter(ReciterCatalogue.usable, query) }
     val groups = remember(results) { results.groupBy { it.countryArabic } }
-    val orderedCountries = CountryOrder.filter { groups.containsKey(it) } +
-        groups.keys.filter { it != null && it !in CountryOrder }.sorted()
+    val orderedCountries: List<String> = CountryOrder.filter { groups.containsKey(it) } +
+        groups.keys.filterNotNull().filter { it !in CountryOrder }.sorted()
 
     Column(modifier = Modifier.fillMaxSize().testTag("screen_reciter_picker")) {
         Row(
