@@ -2,6 +2,7 @@ package com.ramadanplus.ui.about
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,16 @@ fun AboutScreen(page: AboutPage, onBack: () -> Unit) {
         AboutPage.Terms -> termsSections
     }
     Column(modifier = Modifier.fillMaxSize().testTag(page.tag)) {
+        // Back sits above the text, not under it: these pages are long enough that a button at the
+        // end would mean scrolling through the whole terms to leave.
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onBack, modifier = Modifier.testTag("about_back")) {
+                Text("رجوع")
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -79,9 +90,6 @@ fun AboutScreen(page: AboutPage, onBack: () -> Unit) {
                 }
             }
             HorizontalDivider()
-            TextButton(onClick = onBack, modifier = Modifier.testTag("about_back")) {
-                Text("رجوع")
-            }
         }
     }
 }
