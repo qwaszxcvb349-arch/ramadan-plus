@@ -106,6 +106,19 @@ adb exec-out screencap -p > screenshot-prayer-qena.png
 grep -iE 'RamadanAdhan' logcat.txt | tail -20 > evidence-adhan.txt || true
 cat evidence-adhan.txt || true
 
+# The challenges tab is the worship loop: the day's deed with its check-off, the Fajr record with its
+# run and badges, and the points and level. Captured before the deed is ticked, so the picture shows
+# the untouched state a person meets first.
+tap_text "التحديات" || true
+sleep 3
+adb exec-out screencap -p > screenshot-deeds.png
+
+# Back to home: the glance screen reads the stores on resume, so this capture is what a person sees
+# when they return to the tab rather than a first-frame placeholder.
+tap_text "الرئيسية" || true
+sleep 3
+adb exec-out screencap -p > screenshot-home-return.png
+
 # Kids mode: the written page with the recitation on, the repeat counter and the repeat-after-me
 # gap. The picker opens on the teaching recitation, so the run taps the row that keeps it.
 adb shell am force-stop com.ramadanplus
