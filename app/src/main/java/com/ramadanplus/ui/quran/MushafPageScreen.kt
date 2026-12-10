@@ -92,6 +92,22 @@ fun MushafPageScreen(
         pageAyahs.firstOrNull()?.let { playback.play(reciter, it.surah, it) }
     }
 
+    // A page keeps going by itself: when an ayah and its repeats end, the next ayah of the page
+    // starts, and after the last one the next page opens and starts its first ayah. Without this the
+    // singleton player would still hold the reading screen's callback and play on from there.
+    LaunchedEffect(pageAyahs, reciter, page) {
+        playback.onAyahFinished = {
+            val current = playback.state.value.ayah
+            val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current.number }
+            val next = pageAyahs.getOrNull(index + 1)
+            when {
+                index >= 0 && next != null -> playback.play(reciter, next.surah, next)
+                page < pages.pageCount -> page += 1
+                else -> playback.stop()
+            }
+        }
+    }
+
     val surahNames = pageAyahs.map { it.surah }.distinct().joinToString(" · ") { surah ->
         repository.surahs().firstOrNull { it.number == surah }?.nameAr ?: "سورة $surah"
     }

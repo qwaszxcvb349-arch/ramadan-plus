@@ -123,12 +123,36 @@ adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 3
 sleep 12
 adb exec-out screencap -p > screenshot-mushaf-page.png
+# Twenty seconds on, the recitation has moved down the page: a second picture shows the marking on
+# a later ayah, which is the proof that it follows the player across lines.
+sleep 22
+adb exec-out screencap -p > screenshot-mushaf-page-later.png
 
 # Page 2 holds the start of Al-Baqara, so it shows the surah header and basmala slots.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 2
 sleep 12
 adb exec-out screencap -p > screenshot-mushaf-surah-start.png
+
+# The About credits screen, reached by the tabs and the row, as a person would.
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  B=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep "text=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+  if [ -z "$B" ]; then echo "--- no text $1 ---"; return 1; fi
+  set -- $(echo "$B" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  sleep 2
+}
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity
+sleep 4
+tap_text "حسابي" || true
+tap_text "الاعتمادات والمصادر" || true
+SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
+W=${SIZE%x*}; H=${SIZE#*x}
+adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 400
+sleep 2
+adb exec-out screencap -p > screenshot-about-credits.png
 
 # Tapping the reciter line opens the picker; capture it too.
 adb shell input tap 540 230

@@ -1,6 +1,7 @@
 package com.ramadanplus.ui.quran
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -91,8 +92,16 @@ fun PrintedPageBody(
             .coerceAtMost(trialSp).coerceAtLeast(10f)
 
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-                for (number in 1..PrintedPage.LINES) {
+            // Pages 1 and 2 are short, and the book sets their lines in the middle of the page
+            // rather than at the top. Every other page fills its 15 lines, so nothing moves there.
+            val used = (page.lines.keys + slots.keys)
+            val centre = page.page <= 2 && used.isNotEmpty()
+            val rows = if (centre) used.min()..used.max() else 1..PrintedPage.LINES
+            Column(
+                modifier = Modifier.fillMaxWidth().then(if (centre) Modifier.height(maxHeight) else Modifier).padding(horizontal = 10.dp),
+                verticalArrangement = if (centre) Arrangement.Center else Arrangement.Top,
+            ) {
+                for (number in rows) {
                     val words = page.lines[number].orEmpty()
                     val slot = slots[number]
                     if (words.isEmpty()) {
