@@ -20,7 +20,10 @@ class AboutScreensTest {
 
     @Test
     fun everyAboutPageOpensFromTheAccountTabAndReturns() {
+        // The tab starts a navigation, which lands a frame later than the click; without this wait
+        // the assertion runs against the screen that is still leaving and the test fails on timing.
         rule.onNodeWithTag("tab_account").performClick()
+        rule.waitForIdle()
         rule.onNodeWithTag("screen_account").assertExists()
         listOf(
             "about_row_credits" to "screen_credits",
