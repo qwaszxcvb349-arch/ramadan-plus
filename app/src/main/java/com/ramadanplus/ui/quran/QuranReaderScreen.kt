@@ -130,6 +130,21 @@ fun QuranReaderScreen(
         playback.play(reciter, surahNumber, ayah)
     }
 
+    // Keep going through the surah: when an ayah ends and its repeats are done, the next one
+    // starts. This does not touch followPlayback - the recitation moving on is not him asking for
+    // the text to follow, so a hand scroll still holds until he taps or presses play.
+    LaunchedEffect(flowAyahs, reciter, surahNumber) {
+        playback.onAyahFinished = {
+            val current = playback.state.value.ayah
+            val next = current?.let { AyahNavigation.next(flowAyahs, it) }
+            if (next != null) {
+                playback.play(reciter, surahNumber, next)
+            } else {
+                playback.stop()
+            }
+        }
+    }
+
     // Opening a specific ayah (deep link) starts it once the screen is up, and only once.
     var startedFromLink by remember { mutableStateOf(false) }
     LaunchedEffect(surahNumber, startAyah) {

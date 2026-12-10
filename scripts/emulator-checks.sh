@@ -69,19 +69,16 @@ adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei ope
 sleep 10
 adb exec-out screencap -p > screenshot-quran-progress.png
 
-# Follow the recitation past the first screen. Al-Baqara from ayah 1 played for most of a minute
-# moves the playing ayah below the fold, so the after capture only shows the text in place if the
-# reader actually followed it. Two captures, before and after, so the movement is visible rather
-# than assumed: the deep link does not always start the recitation, so the play button is pressed
-# between them.
+# Play Al-Baqara from its first ayah and let it run. Ayah 1 lasts about six seconds, so a capture
+# twenty seconds in only shows a later ayah playing if the recitation advanced on its own - the
+# defect this checks is that it used to stop dead after one ayah.
+#
+# Note the coordinate space: screencap images are scaled down, input tap uses device pixels. Taps
+# in image coordinates land somewhere else entirely.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei openAyah 1
-sleep 8
-adb exec-out screencap -p > screenshot-quran-follow-before.png
-# Play sits in the middle of the transport row under the text.
-adb shell input tap 430 1319
-sleep 45
-adb exec-out screencap -p > screenshot-quran-follow.png
+sleep 20
+adb exec-out screencap -p > screenshot-quran-advance.png
 
 # Tapping the reciter line opens the picker; capture it too.
 adb shell input tap 540 230

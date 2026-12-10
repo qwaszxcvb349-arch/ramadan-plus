@@ -67,6 +67,15 @@ class QuranPlayback(
 
     var repeatCount: Int = 1
 
+    /**
+     * Called when an ayah finishes and its repeats are done, instead of going idle.
+     *
+     * The screen uses it to start the next ayah: a listener who presses play on a surah expects it
+     * to keep going, and stopping dead after one ayah is not a finished feature. When this is null
+     * the player just goes idle, as it did before.
+     */
+    var onAyahFinished: (() -> Unit)? = null
+
     fun play(reciter: Reciter, surahNumber: Int, ayah: Ayah) {
         val current = _state.value
         if (current.ayah?.number == ayah.number &&
@@ -136,7 +145,13 @@ class QuranPlayback(
                 repeatsLeft -= 1
                 startPlayer(url, thisGeneration)
             } else {
-                finish()
+                val advance = onAyahFinished
+                if (advance != null) {
+                    Log.i(TAG, "finished the last repeat, asking for the next ayah")
+                    advance()
+                } else {
+                    finish()
+                }
             }
         }
         media.setOnErrorListener { _, what, extra ->
