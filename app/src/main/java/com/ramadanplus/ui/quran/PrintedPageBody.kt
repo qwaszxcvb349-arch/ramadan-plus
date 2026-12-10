@@ -84,7 +84,7 @@ fun PrintedPageBody(
     // licence (core/quran/src/main/assets/fonts/UthmanicHafs-LICENSE.txt).
     val hafs = androidx.compose.runtime.remember {
         androidx.compose.ui.text.font.FontFamily(
-            androidx.compose.ui.text.font.Font(context.assets, "fonts/UthmanicHafs1Ver18.ttf"),
+            androidx.compose.ui.text.font.Font("fonts/UthmanicHafs1Ver18.ttf", context.assets),
         )
     }
     val base = LocalTextStyle.current.merge(TextStyle(fontFamily = hafs))
