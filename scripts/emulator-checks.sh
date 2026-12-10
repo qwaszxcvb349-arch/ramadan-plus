@@ -30,7 +30,7 @@ curl -s -o /dev/null -w 'audio.qurancdn.com %{http_code} %{content_type} %{size_
   'https://audio.qurancdn.com/Alafasy/mp3/001002.mp3' || true
 
 echo "--- player and audio state from the device log ---"
-grep -iE 'MediaPlayer|ExoPlayer|AudioTrack|AudioFlinger|AudioSystem|qurancdn|NuPlayer' logcat.txt | tail -100 || true
+grep -iE 'RamadanPlayback|MediaPlayer|ExoPlayer|AudioTrack|AudioFlinger|AudioSystem|qurancdn|NuPlayer' logcat.txt | tail -150 || true
 
 if [ "$TEST_EXIT" -ne 0 ]; then
   echo "instrumented tests failed with exit $TEST_EXIT; not taking screenshots of a broken build"

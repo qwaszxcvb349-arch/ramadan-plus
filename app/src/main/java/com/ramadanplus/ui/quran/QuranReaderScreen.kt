@@ -2,6 +2,7 @@ package com.ramadanplus.ui.quran
 
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +60,12 @@ private val WordHighlight = Color(0xFFFFE082)
 
 /** Shown when the ayah file cannot be fetched or played, so a tap never fails silently. */
 private const val PlaybackFailed = "تعذر تشغيل التلاوة. تحقق من الاتصال بالإنترنت ثم أعد المحاولة."
+
+/**
+ * Playback is logged because a screenshot cannot tell a silent emulator from a broken player, and
+ * because the CI run reads these lines next to the system's own player log.
+ */
+internal const val PlaybackLogTag = "RamadanPlayback"
 
 /**
  * Learning mode: real, selectable Tanzil text laid out as one continuous page, with the Basmala on
@@ -128,6 +135,13 @@ fun QuranReaderScreen(
     }
 
     fun playAyah(ayah: Ayah) {
+        if (playingAyah?.number == ayah.number && (loading || playing || paused)) {
+            // Tapping the ayah already sounding must not restart it: every restart tears down the
+            // player and resets the position, which is how a bar ends up stuck at a stale time.
+            Log.i(PlaybackLogTag, "ignored duplicate start of ayah ${ayah.number}")
+            return
+        }
+        Log.i(PlaybackLogTag, "start requested: surah $surahNumber ayah ${ayah.number} reciter ${reciter.id}")
         scope.launch {
             error = null
             notice = null
@@ -151,11 +165,14 @@ fun QuranReaderScreen(
                         loading = false
                     },
                     onFinished = {
+                        Log.i(PlaybackLogTag, "finished ayah ${ayah.number}")
                         playing = false
                         paused = false
                         loading = false
+                        playingAyah = null
                     },
                     onFailed = {
+                        Log.w(PlaybackLogTag, "player failed for ayah ${ayah.number}")
                         playing = false
                         paused = false
                         loading = false
@@ -166,15 +183,23 @@ fun QuranReaderScreen(
                     notice = "تعذر جلب توقيت الكلمات، التظليل الآن على مستوى الآية."
                 }
             } catch (failure: Exception) {
+                Log.w(PlaybackLogTag, "could not load ayah ${ayah.number}: ${failure.message}")
                 loading = false
                 error = PlaybackFailed
             }
         }
     }
 
-    // Opening a specific ayah (deep link) starts it once the screen is up.
+    // Opening a specific ayah (deep link) starts it once the screen is up, and only once: if this
+    // composable is re-created the ayah must not restart underneath the reader.
+    var startedFromLink by remember { mutableStateOf(false) }
     LaunchedEffect(surahNumber, startAyah) {
         val wanted = startAyah ?: return@LaunchedEffect
+        if (startedFromLink) {
+            Log.i(PlaybackLogTag, "deep link start ignored, already started")
+            return@LaunchedEffect
+        }
+        startedFromLink = true
         flowAyahs.firstOrNull { it.number == wanted }?.let { playAyah(it) }
     }
 
@@ -425,6 +450,7 @@ private class AyahPlayer {
         onFinished: () -> Unit,
         onFailed: () -> Unit,
     ) {
+        Log.i(PlaybackLogTag, "play($url) repeats=$repeats")
         release()
         start(url, (repeats - 1).coerceAtLeast(0), onPrepared, onFinished, onFailed)
     }
@@ -446,19 +472,22 @@ private class AyahPlayer {
         )
         media.setOnPreparedListener {
             durationMs = it.duration
+            Log.i(PlaybackLogTag, "prepared: duration=${it.duration}ms")
             it.start()
             isPlaying = true
             isPaused = false
             onPrepared()
         }
         media.setOnCompletionListener {
+            Log.i(PlaybackLogTag, "completion, repeatsLeft=$repeatsLeft")
             if (repeatsLeft > 0) start(url, repeatsLeft - 1, onPrepared, onFinished, onFailed) else {
                 isPlaying = false
                 isPaused = false
                 onFinished()
             }
         }
-        media.setOnErrorListener { _, _, _ ->
+        media.setOnErrorListener { _, what, extra ->
+            Log.w(PlaybackLogTag, "MediaPlayer error what=$what extra=$extra url=$url")
             isPlaying = false
             isPaused = false
             onFailed()
@@ -512,6 +541,7 @@ private class AyahPlayer {
     }
 
     fun release() {
+        Log.i(PlaybackLogTag, "release", Throwable("release requested from here"))
         try {
             player?.release()
         } catch (failure: Exception) {
