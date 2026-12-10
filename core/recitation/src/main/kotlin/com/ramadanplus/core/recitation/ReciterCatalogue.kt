@@ -1,0 +1,92 @@
+package com.ramadanplus.core.recitation
+
+/**
+ * Where a reciter's per-ayah audio comes from.
+ *
+ * [CDN] is cdn.islamic.network (AlQuran Cloud). Its terms were read on 2026-12-10: free, no key,
+ * per-ayah audio, personal and educational use, recitations stay the reciters' copyright.
+ * [EVERYAYAH] is everyayah.com, which publishes no terms at all, so those entries are catalogued
+ * but must not be offered to users until the product owner accepts that.
+ */
+enum class AudioSource { CDN, EVERYAYAH }
+
+/**
+ * One reciter in the picker. Every entry here was verified by fetching real audio on 2026-12-10;
+ * [verifiedAyah] is the ayah whose file was downloaded and confirmed to be audio/mpeg.
+ */
+data class Reciter(
+    val id: String,
+    val nameArabic: String,
+    val countryArabic: String,
+    val source: AudioSource,
+    val folder: String,
+    val bitrateKbps: Int,
+    val verifiedAyah: String,
+) {
+    /** Ayah number in the Quran (1..6236) used by the CDN, e.g. 2:255 is 262. */
+    fun audioUrl(ayahNumber: Int): String = when (source) {
+        AudioSource.CDN -> "https://cdn.islamic.network/quran/audio/$bitrateKbps/$folder/$ayahNumber.mp3"
+        AudioSource.EVERYAYAH -> "https://everyayah.com/data/$folder/" + ayahPath(ayahNumber) + ".mp3"
+    }
+}
+
+/** Tanzil/everyayah style path for an ayah number: surah and ayah zero-padded to 3 digits. */
+fun ayahPath(ayahNumber: Int): String {
+    val surah = SURAH_START_AYAH.indexOfLast { it <= ayahNumber } + 1
+    val ayah = ayahNumber - SURAH_START_AYAH[surah - 1] + 1
+    return "%03d%03d".format(surah, ayah)
+}
+
+/** First ayah number of each surah, 1-based, derived from the standard ayah counts. */
+val SURAH_START_AYAH: IntArray = run {
+    val counts = intArrayOf(
+        7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,
+        227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,
+        96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,
+        19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6,
+    )
+    IntArray(counts.size) { i -> if (i == 0) 1 else 1 + counts.take(i).sum() }
+}
+
+object ReciterCatalogue {
+    val all: List<Reciter> = listOf(
+        Reciter("alafasy", "مشاري العفاسي", "الكويت", AudioSource.CDN, "ar.alafasy", 128, "262"),
+        Reciter("abdulbasit_murattal", "عبد الباسط عبد الصمد (مرتل)", "مصر", AudioSource.CDN, "ar.abdulbasitmurattal", 64, "262"),
+        Reciter("abdulbasit_mujawwad", "عبد الباسط عبد الصمد (مجود)", "مصر", AudioSource.CDN, "ar.abdulsamad", 64, "262"),
+        Reciter("sudais", "عبد الرحمن السديس", "السعودية", AudioSource.CDN, "ar.abdurrahmaansudais", 64, "262"),
+        Reciter("basfar", "عبد الله بصفر", "السعودية", AudioSource.CDN, "ar.abdullahbasfar", 64, "262"),
+        Reciter("shaatree", "أبو بكر الشاطري", "اليمن", AudioSource.CDN, "ar.shaatree", 128, "262"),
+        Reciter("ajamy", "أحمد بن علي العجمي", "السعودية", AudioSource.CDN, "ar.ahmedajamy", 128, "262"),
+        Reciter("husary", "محمود خليل الحصري", "مصر", AudioSource.CDN, "ar.husary", 128, "262"),
+        Reciter("husary_mujawwad", "محمود خليل الحصري (مجود)", "مصر", AudioSource.CDN, "ar.husarymujawwad", 128, "262"),
+        Reciter("hudhaify", "علي الحذيفي", "السعودية", AudioSource.CDN, "ar.hudhaify", 128, "262"),
+        Reciter("maher", "ماهر المعيقلي", "السعودية", AudioSource.CDN, "ar.mahermuaiqly", 128, "262"),
+        Reciter("minshawi", "محمد صديق المنشاوي (مرتل)", "مصر", AudioSource.CDN, "ar.minshawi", 128, "262"),
+        Reciter("minshawi_mujawwad", "محمد صديق المنشاوي (مجود)", "مصر", AudioSource.CDN, "ar.minshawimujawwad", 64, "262"),
+        Reciter("ayyoub", "محمد أيوب", "السعودية", AudioSource.CDN, "ar.muhammadayyoub", 128, "262"),
+        Reciter("jibreel", "محمد جبريل", "مصر", AudioSource.CDN, "ar.muhammadjibreel", 128, "262"),
+        Reciter("shuraym", "سعود الشريم", "السعودية", AudioSource.CDN, "ar.saoodshuraym", 64, "262"),
+        Reciter("sowaid", "أيمن سويد", "سوريا", AudioSource.CDN, "ar.aymanswoaid", 64, "262"),
+        Reciter("dosari", "ياسر الدوسري", "السعودية", AudioSource.EVERYAYAH, "Yasser_Ad-Dussary_128kbps", 128, "002255"),
+        Reciter("qatami", "ناصر القطامي", "السعودية", AudioSource.EVERYAYAH, "Nasser_Alqatami_128kbps", 128, "002255"),
+        Reciter("juhaynee", "عبد الله عواد الجهني", "السعودية", AudioSource.EVERYAYAH, "Abdullaah_3awwaad_Al-Juhaynee_128kbps", 128, "002255"),
+        Reciter("ghamdi", "سعد الغامدي", "السعودية", AudioSource.EVERYAYAH, "Ghamadi_40kbps", 40, "002255"),
+        Reciter("sahl_yassin", "سهل ياسين", "السعودية", AudioSource.EVERYAYAH, "Sahl_Yassin_128kbps", 128, "002255"),
+        Reciter("budair", "صلاح البدير", "السعودية", AudioSource.EVERYAYAH, "Salah_Al_Budair_128kbps", 128, "002255"),
+        Reciter("matroud", "عبد الله المطرود", "السعودية", AudioSource.EVERYAYAH, "Abdullah_Matroud_128kbps", 128, "002255"),
+        Reciter("qasim", "محسن القاسم", "السعودية", AudioSource.EVERYAYAH, "Muhsin_Al_Qasim_192kbps", 192, "002255"),
+        Reciter("akhdar", "إبراهيم الأخضر", "السعودية", AudioSource.EVERYAYAH, "Ibrahim_Akhdar_32kbps", 32, "002255"),
+        Reciter("fares", "فارس عباد", "اليمن", AudioSource.EVERYAYAH, "Fares_Abbad_64kbps", 64, "002255"),
+        Reciter("tablawy", "محمد الطبلاوي", "مصر", AudioSource.EVERYAYAH, "Mohammad_al_Tablaway_128kbps", 128, "002255"),
+        Reciter("mustafa_ismail", "مصطفى إسماعيل", "مصر", AudioSource.EVERYAYAH, "Mustafa_Ismail_48kbps", 48, "002255"),
+        Reciter("banna", "محمود علي البنا", "مصر", AudioSource.EVERYAYAH, "mahmoud_ali_al_banna_32kbps", 32, "002255"),
+        Reciter("neana", "أحمد نعينع", "مصر", AudioSource.EVERYAYAH, "Ahmed_Neana_128kbps", 128, "002255"),
+        Reciter("suesy", "علي حجاج السويسي", "مصر", AudioSource.EVERYAYAH, "Ali_Hajjaj_AlSuesy_128kbps", 128, "002255"),
+        Reciter("mansoori", "كريم منصوري", "إيران", AudioSource.EVERYAYAH, "Karim_Mansoori_40kbps", 40, "002255"),
+        Reciter("parhizgar", "شهريار پرهيزكار", "إيران", AudioSource.EVERYAYAH, "Parhizgar_48kbps", 48, "002255"),
+        Reciter("husary_muallim", "محمود خليل الحصري (المعلم)", "مصر", AudioSource.EVERYAYAH, "Husary_Muallim_128kbps", 128, "002255"),
+    )
+
+    val usable: List<Reciter> = all.filter { it.source == AudioSource.CDN }
+    fun byId(id: String): Reciter? = all.firstOrNull { it.id == id }
+}
