@@ -91,3 +91,14 @@ Two wording questions this raises, both for the owner and neither settled here:
   showing the weekday and the date instead. The plan position is what the data holds.
 - The 45-deed catalogue is a first draft written to the size the plan needs and needs the owner's
   reading before it ships (already noted in DeedCatalogueTest).
+
+## 2026-12-11 The adhan label, and what it is really saying (OPEN, for the owner)
+The prayer screen says "الأذان: مفعل" and, a line below, that no adhan recording is bundled and the
+notification uses the phone's alarm sound. Both sentences are true, and together they read as
+"enabled and playing an adhan" when the behaviour is "enabled and playing an alarm".
+
+The behaviour is not changing: nothing is bundled because no recording with a licence we can rely
+on has been found, and the notification uses the phone's own sound. What is open is the label, and
+it belongs on the same list as the audio question itself so the owner meets both at once rather
+than being surprised on the first Fajr. If a CC0 file or a commissioned recording lands, the label
+becomes true without further work.
