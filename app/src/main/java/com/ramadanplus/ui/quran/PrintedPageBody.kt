@@ -97,7 +97,9 @@ fun PrintedPageBody(
         fun styleFor(word: PrintedWord, sp: Float) = base.merge(
             TextStyle(fontSize = sp.sp, fontWeight = if (word.isAyahEnd) FontWeight.Bold else FontWeight.Normal),
         )
-        fun label(word: PrintedWord) = if (word.isAyahEnd) "\u06DD" + word.text else word.text
+        // The King Fahd font draws the ayah-end medallion around the digits itself; adding U+06DD
+        // as well drew a second circle (seen on the emulator), so the word text is used as is.
+        fun label(word: PrintedWord) = word.text
         fun natural(words: List<PrintedWord>, sp: Float): Float =
             words.sumOf { measurer.measure(label(it), styleFor(it, sp), maxLines = 1, softWrap = false).size.width.toDouble() }.toFloat()
 
