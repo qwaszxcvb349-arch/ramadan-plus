@@ -112,13 +112,17 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             ./gradlew :app:connectedDebugAndroidTest --stacktrace
-            adb shell am start -n com.ramadanplus/.MainActivity
+            # connectedDebugAndroidTest uninstalls the app when it finishes, which is why the
+            # first run's screenshots were of the launcher: reinstall before launching.
+            ./gradlew :app:installDebug --stacktrace
+            adb shell am start -W -n com.ramadanplus/.MainActivity
             sleep 8
+            echo "--- focused window (must be com.ramadanplus) ---"
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
             adb exec-out screencap -p > screenshot-home.png
-            adb shell input tap 100 100 || true
             adb shell am force-stop com.ramadanplus
-            adb shell am start -n com.ramadanplus/.MainActivity
-            sleep 5
+            adb shell am start -W -n com.ramadanplus/.MainActivity
+            sleep 6
             adb exec-out screencap -p > screenshot-relaunch.png
 
       - name: Upload screenshots
