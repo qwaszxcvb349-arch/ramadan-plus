@@ -72,7 +72,10 @@ fun DeedsScreenContent(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "عمل اليوم",
+                // The tab that opens this screen says التحديات, and a person who taps one word and
+                // lands on another has to work out whether they are in the right place. The card
+                // inside keeps عمل اليوم, which is the name of the thing it holds.
+                text = "التحديات",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -323,13 +326,9 @@ private fun FajrCard(
                     modifier = Modifier.testTag("fajr_badge_earned"),
                 )
             }
-            state.fajr.nextBadge?.let { badge ->
-                Text(
-                    text = "باقي " + arabicDigits(state.fajr.daysToNextBadge) + " يومًا على " + badge.titleAr,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            // No summary line here about the next badge: every chip above already says how many
+            // days it has left, so a line under the shelf saying the same thing twice read as a
+            // bug. The state keeps nextBadge for whatever needs it; this screen does not repeat it.
             Text(
                 text = "التسجيل بأمانتك، والتطبيق لا يتحقق من أداء الصلاة، ولا عقوبة على تفويت يوم.",
                 style = MaterialTheme.typography.bodySmall,

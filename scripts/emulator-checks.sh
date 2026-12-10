@@ -413,6 +413,13 @@ grep -iE 'RamadanPlayback' logcat.txt | tail -60 || true
   echo "clock before: $(adb shell date 2>&1)"
   echo "zone before: $(adb shell getprop persist.sys.timezone 2>&1)"
 } > evidence-fixed-clock.txt 2>&1 || true
+# The app's data is wiped before this capture. By this point the run has deep-linked into البقرة,
+# turned pages and tapped through the reader, and every one of those is real reading progress: the
+# home card came back claiming six pages read and a bookmark at البقرة ٢٦٤ that nobody had read. A
+# picture that shows progress the app did not earn is the one thing these captures cannot do, so
+# this capture is a clean install, and it says so in the file beside it.
+adb shell pm clear com.ramadanplus >> evidence-fixed-clock.txt 2>&1 || true
+echo "the app's data was cleared before this capture: nothing on these screens is progress from this run" >> evidence-fixed-clock.txt 2>&1 || true
 adb shell settings put global auto_time 0 || true
 adb shell settings put global auto_time_zone 0 || true
 FIXED_EPOCH=$(TZ=Africa/Cairo date -d "$(TZ=Africa/Cairo date +%Y-%m-%d) 09:00:00" +%s 2>/dev/null || echo "")
