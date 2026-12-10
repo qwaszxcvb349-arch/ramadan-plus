@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.ramadanplus.core.quran.Ayah
 import com.ramadanplus.core.quran.BundledQuranRepository
 import com.ramadanplus.core.quran.Surah
+import com.ramadanplus.core.quran.SurahLayout
 import com.ramadanplus.core.recitation.AyahAudio
 import com.ramadanplus.core.recitation.NetworkRecitationSource
 import com.ramadanplus.core.recitation.Reciter
@@ -82,6 +83,14 @@ fun QuranReaderScreen(
 
     val surah: Surah? = remember(surahNumber) { repository.surahs().firstOrNull { it.number == surahNumber } }
     val ayahs: List<Ayah> = remember(surahNumber) { repository.ayahs(surahNumber) }
+    // The Basmala is shown once, as its own centred line, and never inside the flowing text.
+    val canonicalBasmala: String = remember { repository.ayah(1, 1)?.text.orEmpty() }
+    val basmala: String? = remember(surahNumber, ayahs) {
+        SurahLayout.headerBasmala(surahNumber, ayahs, canonicalBasmala)
+    }
+    val flowAyahs: List<Ayah> = remember(surahNumber, ayahs) {
+        SurahLayout.flowAyahs(surahNumber, ayahs, canonicalBasmala)
+    }
     val reciter: Reciter = remember(reciterId) { ReciterCatalogue.byId(reciterId) ?: ReciterCatalogue.usable.first() }
 
     var playingAyah by remember { mutableStateOf<Int?>(null) }
@@ -168,8 +177,17 @@ fun QuranReaderScreen(
 
         // Learning mode: the ayahs flow as one continuous block of running text, each ending in
         // its own number, and each still tappable to play it.
-        val flow = remember(ayahs, playingAyah, currentWord) {
-            buildAyahFlow(ayahs, playingAyah, currentWord)
+        basmala?.let { text ->
+            Text(
+                text = "\uFD3F $text \uFD3E",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("basmala_header"),
+            )
+        }
+        val flow = remember(flowAyahs, playingAyah, currentWord) {
+            buildAyahFlow(flowAyahs, playingAyah, currentWord)
         }
         Text(
             text = flow.text,
@@ -181,7 +199,7 @@ fun QuranReaderScreen(
                 .fillMaxSize()
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                .pointerInput(flow, ayahs) {
+                .pointerInput(flow, flowAyahs) {
                     detectTapGestures { position ->
                         val offset = layout?.getOffsetForPosition(position) ?: return@detectTapGestures
                         flow.ayahAt(offset)?.let { playAyah(it) }
