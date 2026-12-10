@@ -29,6 +29,8 @@ data class PlaybackState(
     val durationMs: Int = 0,
     val currentWord: Int? = null,
     val notice: String? = null,
+    /** Kids mode is holding quiet so the child can say the ayah back. */
+    val listeningForRepeat: Boolean = false,
 ) {
     enum class Status { Idle, Loading, Playing, Paused, Failed }
 
@@ -66,6 +68,26 @@ class QuranPlayback(
     private var generation: Int = 0
 
     var repeatCount: Int = 1
+
+    /**
+     * Repeat after me, for the kids mode: when an ayah and its repeats are done, stay quiet for as
+     * long as that ayah took and then play the same ayah again, so a child can say it back.
+     *
+     * The gap is measured from the ayah that just finished rather than being a guessed number of
+     * seconds, and it is capped, because a long ayah would otherwise leave a child waiting in
+     * silence for half a minute.
+     */
+    var repeatAfterMe: Boolean = false
+        set(value) {
+            field = value
+            if (!value) {
+                gapJob?.cancel()
+                gapJob = null
+                _state.value = _state.value.copy(listeningForRepeat = false)
+            }
+            Log.i(TAG, "repeat after me " + (if (value) "on" else "off"))
+        }
+    private var gapJob: Job? = null
 
     /**
      * Playback speed, 0.75x to 1.5x. It lives on the player rather than the MediaPlayer, so moving
@@ -137,6 +159,8 @@ class QuranPlayback(
             return
         }
         generation += 1
+        gapJob?.cancel()
+        gapJob = null
         val thisGeneration = generation
         this.reciter = reciter
         this.surahNumber = surahNumber
@@ -196,6 +220,23 @@ class QuranPlayback(
             if (repeatsLeft > 0) {
                 repeatsLeft -= 1
                 startPlayer(url, thisGeneration)
+            } else if (repeatAfterMe) {
+                // Kids mode: hold quiet for the length of the ayah, then say it again.
+                val gapMs = _state.value.durationMs.coerceIn(1500, 8000).toLong()
+                val ayahNumber = _state.value.ayah?.number
+                Log.i(TAG, "repeat after me: gap $gapMs ms then replay $surahNumber:$ayahNumber")
+                _state.value = _state.value.copy(
+                    status = PlaybackState.Status.Paused,
+                    listeningForRepeat = true,
+                )
+                gapJob?.cancel()
+                gapJob = scope.launch {
+                    delay(gapMs)
+                    if (thisGeneration != generation) return@launch
+                    Log.i(TAG, "repeat after me: replaying $surahNumber:$ayahNumber")
+                    _state.value = _state.value.copy(listeningForRepeat = false)
+                    startPlayer(url, thisGeneration)
+                }
             } else {
                 val advance = onAyahFinished
                 if (advance != null) {
@@ -280,6 +321,8 @@ class QuranPlayback(
 
     fun stop() {
         generation += 1
+        gapJob?.cancel()
+        gapJob = null
         sleepJob?.cancel()
         sleepJob = null
         _sleepRemainingMs.value = null

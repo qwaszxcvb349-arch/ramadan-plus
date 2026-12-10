@@ -68,6 +68,37 @@ class QuranScreenTest {
         rule.onNodeWithTag("screen_mushaf_page").assertExists()
     }
 
+    // Kids mode used to be a screen that said it was not built. It is the written page now, with
+    // the recitation on, and it starts on the teaching recitation.
+    @Test
+    fun kidsModeAsksForTheReciterThenOpensTheWrittenPage() {
+        rule.onNodeWithTag("tab_quran").performClick()
+        rule.onNodeWithTag("mode_kids").performClick()
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithTag("screen_reciter_picker").fetchSemanticsNodes().isNotEmpty()
+        }
+        // The list is lazy, so the row is filtered into existence before it can be tapped.
+        rule.onNodeWithTag("reciter_search").performTextInput("الحصري")
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithTag("reciter_husary_muallim").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("reciter_husary_muallim").performClick()
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithTag("surah_1").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("surah_1").performClick()
+        rule.waitUntil(timeoutMillis = 15_000) {
+            rule.onAllNodesWithTag("screen_mushaf_page").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("kids_repeat").assertExists()
+        rule.onNodeWithTag("kids_repeat_after_me").assertExists()
+        rule.onNodeWithTag("kids_repeat_after_me").performClick()
+        rule.onNodeWithTag("kids_repeat_hint").assertExists()
+        // The player is a process singleton, so the gap is switched back off before the test ends
+        // rather than left on for whatever runs next.
+        rule.onNodeWithTag("kids_repeat_after_me").performClick()
+    }
+
     @Test
     fun quranTabShowsTheBundledMushafIndex() {
         rule.onNodeWithTag("tab_quran").performClick()

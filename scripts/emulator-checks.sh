@@ -91,7 +91,32 @@ tap_text "أجزاء" || true
 sleep 2
 adb exec-out screencap -p > screenshot-quran-juz.png
 
+# Kids mode: the written page with the recitation on, the repeat counter and the repeat-after-me
+# gap. The picker opens on the teaching recitation, so the run taps the row that keeps it.
 adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity
+sleep 6
+tap_text "القرآن" || true
+sleep 2
+tap_text "وضع الأطفال" || true
+sleep 3
+adb exec-out screencap -p > screenshot-kids-reciter.png
+tap_text "متابعة" || true
+sleep 3
+tap_text "الفاتحة" || true
+sleep 12
+adb exec-out screencap -p > screenshot-kids-page.png
+# Repeat after me on: the log has to show the same ayah played again after a silence, with no tap
+# in between. A picture alone cannot tell a gap from a stuck player.
+tap_text "تلقين" || true
+sleep 3
+adb exec-out screencap -p > screenshot-kids-repeat-after-me.png
+sleep 30
+adb exec-out screencap -p > screenshot-kids-repeat-after-me-later.png
+grep -iE 'repeat after me' logcat.txt | tail -20 > evidence-kids-repeat.txt || true
+cat evidence-kids-repeat.txt || true
+adb shell am force-stop com.ramadanplus
+
 adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 1
 sleep 10
 adb exec-out screencap -p > screenshot-quran-reader.png

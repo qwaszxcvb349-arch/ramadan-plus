@@ -39,9 +39,9 @@ import com.ramadanplus.core.quran.Surah
 /**
  * The three modes the owner described, and nothing else.
  *
- * Reading has no audio at all. The audio mode asks for the reciter first and then what to read.
- * Kids mode is not built yet, so it says so on its own screen rather than opening something that
- * only looks finished.
+ * Reading has no audio at all. Both audio modes ask for the reciter first and then what to read.
+ * Kids mode is the written page with the recitation on, plus the repeat counter and a repeat-after-me
+ * gap, and it starts on the teaching recitation.
  */
 enum class QuranMode(val labelAr: String, val descriptionAr: String) {
     READING("وضع القراءة", "قراءة فقط، بلا صوت"),
@@ -72,20 +72,20 @@ fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage
     var openSurah by remember(initialSurah) { mutableStateOf(initialSurah) }
     var pageOpen by remember(initialPage) { mutableStateOf(initialPage) }
     var askingPage by remember { mutableStateOf(false) }
+    // Kids mode works from the written page, so a surah there opens its page rather than the reader.
+    var kidsSurah by remember { mutableStateOf<Int?>(null) }
 
     val chosen = mode
     if (chosen == null) {
         QuranModeChooser(
             onPick = { picked ->
                 mode = picked
-                // Only the audio mode asks for a reciter before anything else; reading has no reciter.
-                pickingReciter = picked == QuranMode.AUDIO_ONLY
+                // Both audio modes ask for a reciter first; reading has none. Kids mode starts on the
+                // teaching recitation, which is the slowed one a child can follow.
+                pickingReciter = picked.hasAudio
+                if (picked == QuranMode.KIDS) reciterId = "husary_muallim"
             },
         )
-        return
-    }
-    if (chosen == QuranMode.KIDS) {
-        KidsModeNotice(onBack = { mode = null })
         return
     }
     if (pickingReciter) {
@@ -97,6 +97,18 @@ fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage
                 // entered half way.
                 if (openSurah == null && pageOpen == null) mode = null else pickingReciter = false
             },
+        )
+        return
+    }
+    val kidsReading = kidsSurah
+    if (chosen == QuranMode.KIDS && kidsReading != null) {
+        MushafPageScreen(
+            initialPage = 1,
+            initialSurah = kidsReading,
+            reciterId = reciterId,
+            audio = true,
+            kids = true,
+            onBack = { kidsSurah = null },
         )
         return
     }
@@ -125,7 +137,7 @@ fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage
         return
     }
     QuranSurahIndex(
-        onOpenSurah = { openSurah = it },
+        onOpenSurah = { if (chosen == QuranMode.KIDS) kidsSurah = it else openSurah = it },
         onOpenPage = { pageOpen = it },
         onAskPage = { askingPage = true },
         onBackToModes = { mode = null },
@@ -178,43 +190,9 @@ private fun QuranModeChooser(onPick: (QuranMode) -> Unit) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (entry == QuranMode.KIDS) {
-                        Text(
-                            text = "قيد البناء",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.testTag("mode_kids_pending"),
-                        )
-                    }
                 }
             }
         }
-    }
-}
-
-/** Kids mode is not built. This screen says what it will be and carries no controls that pretend. */
-@Composable
-private fun KidsModeNotice(onBack: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("screen_kids_notice")) {
-        TextButton(onClick = onBack, modifier = Modifier.testTag("kids_notice_back")) { Text("رجوع") }
-        Text(
-            text = "وضع الأطفال",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(vertical = 12.dp),
-        )
-        Text(
-            text = "هذا الوضع لم يُبنَ بعد. سيكون صوتًا وصورة معًا للصغار: تكرار الآية، والتلقين بعد القارئ، " +
-                "وصورة المصحف مع تظليل ما يُقرأ.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = "لا شيء يعمل هنا الآن، ولذلك لا أزرار.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp),
-        )
     }
 }
 

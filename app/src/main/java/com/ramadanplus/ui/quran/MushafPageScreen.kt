@@ -54,6 +54,9 @@ fun MushafPageScreen(
     reciterId: String,
     // Reading mode shows the page and plays nothing: no autoplay, no marking, no transport.
     audio: Boolean = true,
+    // Kids mode opens the page of a surah rather than a page number, and adds the repeat controls.
+    initialSurah: Int? = null,
+    kids: Boolean = false,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -62,7 +65,11 @@ fun MushafPageScreen(
         MushafPages.parse(lines)
     }
     val repository = remember { BundledQuranRepository(context) }
-    var page by remember { mutableStateOf(initialPage.coerceIn(1, pages.pageCount)) }
+    var page by remember {
+        mutableStateOf(
+            if (initialSurah != null) pages.pageOf(initialSurah, 1) else initialPage.coerceIn(1, pages.pageCount),
+        )
+    }
     val reciter: Reciter = remember(reciterId) {
         ReciterCatalogue.byId(reciterId) ?: ReciterCatalogue.usable.first()
     }
@@ -76,6 +83,17 @@ fun MushafPageScreen(
         marked = progress.bookmarks().contains(page)
     }
     val state by playback.state.collectAsStateWithLifecycle()
+
+    // Kids mode: the repeat counter and the repeat-after-me gap are the two things that make the
+    // page usable by a child, so they are on the screen rather than behind a menu. Leaving the mode
+    // puts the player back the way the other modes expect to find it.
+    var repeatCount by remember { mutableStateOf(playback.repeatCount) }
+    var repeatAfterMe by remember { mutableStateOf(false) }
+    LaunchedEffect(repeatCount) { playback.repeatCount = repeatCount }
+    LaunchedEffect(repeatAfterMe) { playback.repeatAfterMe = repeatAfterMe }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { playback.repeatAfterMe = false }
+    }
 
     val pageAyahs: List<Ayah> = remember(page, pages) {
         val (from, to) = pages.rangeOf(page)
@@ -225,6 +243,41 @@ fun MushafPageScreen(
                 )
             }
 
+        }
+
+        if (kids) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                androidx.compose.material3.FilterChip(
+                    selected = repeatCount > 1,
+                    onClick = { repeatCount = if (repeatCount >= 5) 1 else repeatCount + 1 },
+                    label = { Text("تكرار $repeatCount") },
+                    modifier = Modifier.testTag("kids_repeat"),
+                )
+                androidx.compose.material3.FilterChip(
+                    selected = repeatAfterMe,
+                    onClick = { repeatAfterMe = !repeatAfterMe },
+                    label = { Text("تلقين") },
+                    modifier = Modifier.testTag("kids_repeat_after_me"),
+                )
+            }
+            Text(
+                text = when {
+                    state.listeningForRepeat -> "اسمع، ثم أعد أنت"
+                    repeatAfterMe -> "يقرأ الآية، يسكت، ثم يعيدها لتقولها بعده"
+                    else -> "اضغط تلقين ليقرأ الآية ثم يسكت لتعيدها"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .testTag("kids_repeat_hint"),
+            )
         }
 
         Row(

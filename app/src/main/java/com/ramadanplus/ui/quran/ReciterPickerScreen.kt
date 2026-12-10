@@ -74,6 +74,40 @@ fun ReciterPickerScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("reciter_search"),
         )
 
+        // The reciter already chosen, at the top, so entering a mode is not a scroll through 44
+        // rows to confirm what was already selected.
+        val current = ReciterCatalogue.byId(selectedId)
+        if (current != null && query.isBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelect(current.id) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .testTag("reciter_keep"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "المختار حاليًا",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = current.nameArabic,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                Text(
+                    text = "متابعة",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        }
+
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             orderedCountries.forEach { country ->
                 val inCountry = groups[country].orEmpty()

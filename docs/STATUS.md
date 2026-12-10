@@ -12,4 +12,14 @@
 - Word tap on the printed page: tapping a word plays its ayah. Proven on a real page in run 48628040007 (log shows 2:12 starting after the tap).
 - Ayah-end medallions drew a double circle because U+06DD was added in front of the digits; f503998 uses the word text as is. Not yet photographed.
 - The yellow band had white seams between words because each word and each gap carried its own background box; 52b08aa gives a run of the recited ayah one background behind the whole run. Not yet photographed.
-- Still missing for the three modes: the mode chooser screen, the khatma flow and a way in to the page view from the UI, the kids mode, and the foreground service plus media session with the sleep timer and shuffle for audio-only.
+- All three modes are built: the chooser, reading with the khatma flow and the page view reachable from inside the app, audio-only with the foreground service, media session, sleep timer and shuffle, and kids mode (below).
+
+## 2026-12-11 00:05 EET
+- Kids mode built: the teaching recitation (Husary Muallim) is preselected, the reciter picker shows
+  the current choice at the top, a surah opens its written page with the recitation on, and the page
+  carries a repeat counter (1 to 5) and a repeat-after-me control. Repeat after me holds quiet for as
+  long as the ayah took (capped at 8 s) and then plays the same ayah again, so a child can say it
+  back. Leaving the mode turns the gap off, so it cannot leak into the other modes.
+- The picker's top row is the reciter already chosen; without it, entering a mode meant scrolling a
+  44-row list to confirm a selection that was already made.
+- Not yet proven by a run: the kids page picture and the repeat-after-me log line.
