@@ -1,0 +1,89 @@
+package com.ramadanplus.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+
+/**
+ * Scaffold screens. Each top-level destination has its own composable so later phases
+ * replace one screen at a time. Nothing here invents data: each screen states the phase
+ * that fills it, which is the honest state of a shell build.
+ */
+@Composable
+private fun ShellScreen(
+    title: String,
+    phaseLine: String,
+    testTag: String,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
+            .testTag(testTag),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+            ),
+        ) {
+            Text(
+                text = phaseLine,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Start,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun HomeScreen() = ShellScreen(
+    title = "الرئيسية",
+    phaseLine = "هذه الشاشة قيد البناء. ستضم في المرحلة 2: الملف الشخصي، تهنئة رمضان، الصلاة القادمة والعد التنازلي، المستوى والنقاط، الأصدقاء، تقدم الختمة، ودعاء متغير.",
+    testTag = "screen_home",
+)
+
+@Composable
+fun QuranScreen() = ShellScreen(
+    title = "القرآن",
+    phaseLine = "قيد البناء. المرحلة 4: المصحف كاملًا بنص تنزيل الموثق، الاستماع، العلامات، الملاحظات، وخطة الختمة.",
+    testTag = "screen_quran",
+)
+
+@Composable
+fun WorshipScreen() = ShellScreen(
+    title = "العبادات",
+    phaseLine = "قيد البناء. المرحلة 5 و6: مواقيت الصلاة والأذان، أذكار الصباح والمساء، الأدعية، والسبحة.",
+    testTag = "screen_worship",
+)
+
+@Composable
+fun ChallengesScreen() = ShellScreen(
+    title = "التحديات",
+    phaseLine = "قيد البناء. المرحلة 7 و8: عمل اليوم، رجال الفجر، وتحديات المجموعات.",
+    testTag = "screen_challenges",
+)
+
+@Composable
+fun AccountScreen() = ShellScreen(
+    title = "حسابي",
+    phaseLine = "قيد البناء. المرحلة 3: تسجيل الدخول، الاسم واسم المستخدم، النقاط والأوسمة، والإعدادات.",
+    testTag = "screen_account",
+)
