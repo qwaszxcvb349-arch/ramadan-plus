@@ -1,0 +1,20 @@
+# ARCHITECTURE
+
+Full architecture lives in the project's planning documents (PROJECT_ARCHITECTURE.md, DATABASE_SCHEMA.md, API_SPECIFICATION.md). This file records what the code actually does today.
+
+## Modules
+
+| Module | Purpose | State |
+|---|---|---|
+| `:core:model` | Pure Kotlin models shared by everything (`TopDestination`, `AppInfo`) | exists |
+| `:core:design` | Theme: navy/gold colour scheme (light + dark), Arabic-first type scale | exists |
+| `:app` | Activity, navigation shell, screens, tests | exists |
+| `:core:data`, `:core:network`, `:feature:*` | repositories, Firebase, feature screens | not created yet |
+
+## Rules the code follows from the start
+
+1. **RTL once.** `LocalLayoutDirection` is provided as `Rtl` at the activity, so no screen re-implements direction handling.
+2. **One composable per destination.** Each of the five destinations has its own function, so a phase replaces one screen without touching the shell.
+3. **No fake data in a screen.** A screen that is not built says which phase builds it.
+4. **Repository boundary.** Firebase will be reached only through repository interfaces in `:core:data`, never from a screen or a ViewModel directly.
+5. **Server-owned numbers.** Points, levels, unread counts and membership counts are written only by the Cloudflare Worker, never by the app.
