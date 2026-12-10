@@ -121,6 +121,13 @@ jobs:
     # branch's device job joins the same queue and only one of them holds the emulator at a time.
     # A job that finds the lock taken waits (cancel-in-progress: false) instead of running
     # alongside it, so a device result is always a run with the emulator to itself.
+    #
+    # Only one run can WAIT per group: a run that arrives while another is waiting cancels that
+    # waiter, and the cancelled run looks exactly like a deliberate cancellation in the UI. Two
+    # device dispatches on different branches did this to each other on 2026-12-10 (runs 48663192274
+    # and 48663454472) - nothing was corrupted, but two branches silently lost their device result.
+    # So dispatch one device run at a time, and keep this block pinned: scripts/check-ci-config.py
+    # compares it key for key, because a small edit here destroys results without failing anything.
     concurrency:
       group: android-emulator-device
       cancel-in-progress: false
