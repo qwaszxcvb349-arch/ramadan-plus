@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,6 +43,12 @@ class PlaybackBarOnDeviceTest {
         rule.onNodeWithTag("mode_audio_only").performClick()
         rule.waitUntil(timeoutMillis = 10_000) {
             rule.onAllNodesWithTag("screen_reciter_picker").fetchSemanticsNodes().isNotEmpty()
+        }
+        // The picker is a lazy list of 44 reciters, so the wanted row is not composed until the list
+        // is filtered down to it. Tapping it directly found no node in run 48631398661.
+        rule.onNodeWithTag("reciter_search").performTextInput("العفاسي")
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithTag("reciter_alafasy").fetchSemanticsNodes().isNotEmpty()
         }
         rule.onNodeWithTag("reciter_alafasy").performClick()
         rule.waitUntil(timeoutMillis = 10_000) {
