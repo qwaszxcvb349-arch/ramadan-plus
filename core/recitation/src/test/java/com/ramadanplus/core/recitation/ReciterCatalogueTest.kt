@@ -2,7 +2,9 @@ package com.ramadanplus.core.recitation
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,11 +79,36 @@ class ReciterCatalogueTest {
         assertTrue(ReciterCatalogue.byId("dosari")!!.hasWordTimings.not())
     }
 
-    @Test fun sourceFallsBackToAyahLevelWhenTheTimingServiceFails() = runBlocking {
+    @Test fun theAudioLocationIsBundledForEveryTimingRecitation() {
+        for (id in 1..12) {
+            assertNotNull("recitation $id has no bundled audio base", timingAudioUrl(id, 2, 255))
+        }
+        assertEquals("https://audio.qurancdn.com/Alafasy/mp3/002255.mp3", timingAudioUrl(7, 2, 255))
+        assertEquals("https://audio.qurancdn.com/AbdulBaset/Mujawwad/mp3/001001.mp3", timingAudioUrl(1, 1, 1))
+        assertEquals(
+            "https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/114006.mp3",
+            timingAudioUrl(6, 114, 6),
+        )
+        assertNull("an unknown recitation has no bundled location", timingAudioUrl(99, 1, 1))
+        for (reciter in ReciterCatalogue.all.filter { it.hasWordTimings }) {
+            val url = reciter.ayahAudioUrl(2, 255)
+            assertFalse("${reciter.id} still resolves its audio through the API", url.contains("api.quran.com"))
+            assertEquals(url, reciter.ayahAudioUrl(2, 255))
+        }
+    }
+
+    @Test fun aReciterWithoutTimingsPlaysFromItsOwnSource() {
+        val reciter = ReciterCatalogue.byId("dosari")!!
+        assertEquals("https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/002255.mp3", reciter.ayahAudioUrl(2, 255))
+        val cdn = ReciterCatalogue.byId("basfar")!!
+        assertEquals("https://cdn.islamic.network/quran/audio/64/ar.abdullahbasfar/262.mp3", cdn.ayahAudioUrl(2, 255))
+    }
+
+    @Test fun offlineStillPlaysTheRecordingTheTimingsBelongTo() = runBlocking {
         val source = NetworkRecitationSource(httpGet = { throw java.io.IOException("offline") })
         val reciter = ReciterCatalogue.byId("alafasy")!!
         val audio = source.load(reciter, 2, 255)
-        assertEquals("https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3", audio.url)
+        assertEquals("https://audio.qurancdn.com/Alafasy/mp3/002255.mp3", audio.url)
         assertTrue("timings must degrade to empty, not throw", audio.wordTimings.isEmpty())
     }
 

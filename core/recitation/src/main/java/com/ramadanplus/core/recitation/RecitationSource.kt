@@ -33,30 +33,30 @@ interface RecitationSource {
 /**
  * Loads per-ayah audio, and word timings where they exist.
  *
- * For a reciter with [Reciter.quranComRecitationId] it asks Quran.com for the verse's audio and
- * segments, so the timings always belong to the recording being played. Any failure falls back to
- * the reciter's own per-ayah file with no timings, which is why the screen never depends on it.
+ * The audio location is resolved locally ([timingAudioUrl]), so playback never waits on a network
+ * call to find the file. Quran.com is asked only for the segments, which are per-ayah data that
+ * cannot be bundled; if that call fails the same recording still plays with no word timings, and
+ * the screen falls back to highlighting the whole ayah.
  */
 class NetworkRecitationSource(
     private val httpGet: (String) -> String = ::httpGetDefault,
 ) : RecitationSource {
 
     override suspend fun load(reciter: Reciter, surah: Int, ayah: Int): AyahAudio {
-        val fallback = AyahAudio(reciter.audioUrl(globalAyahNumber(surah, ayah)))
-        val recitationId = reciter.quranComRecitationId ?: return fallback
-        return try {
-            val body = httpGet("https://api.quran.com/api/v4/verses/by_key/$surah:$ayah?audio=$recitationId")
-            parse(body) ?: fallback
+        val url = reciter.ayahAudioUrl(surah, ayah)
+        val recitationId = reciter.quranComRecitationId ?: return AyahAudio(url)
+        val timings = try {
+            parseTimings(httpGet("https://api.quran.com/api/v4/verses/by_key/$surah:$ayah?audio=$recitationId"))
         } catch (error: Exception) {
-            fallback
+            emptyList()
         }
+        return AyahAudio(url, timings)
     }
 
-    private fun parse(body: String): AyahAudio? {
-        val audio = JSONObject(body).optJSONObject("verse")?.optJSONObject("audio") ?: return null
-        val url = absoluteUrl(audio.optString("url")) ?: return null
+    private fun parseTimings(body: String): List<WordTiming> {
+        val audio = JSONObject(body).optJSONObject("verse")?.optJSONObject("audio") ?: return emptyList()
         val segments = audio.optJSONArray("segments") ?: JSONArray()
-        val timings = buildList {
+        return buildList {
             for (i in 0 until segments.length()) {
                 val segment = segments.optJSONArray(i) ?: continue
                 if (segment.length() < 4) continue
@@ -67,16 +67,6 @@ class NetworkRecitationSource(
                 if (from < 0 || to <= from || start < 0 || end <= start) continue
                 for (word in from until to) add(WordTiming(word, start, end))
             }
-        }
-        return AyahAudio(url, timings)
-    }
-
-    private fun absoluteUrl(raw: String): String? {
-        if (raw.isBlank()) return null
-        return when {
-            raw.startsWith("https://") -> raw
-            raw.startsWith("//") -> "https:$raw"
-            else -> "https://audio.qurancdn.com/" + raw.trimStart('/')
         }
     }
 }

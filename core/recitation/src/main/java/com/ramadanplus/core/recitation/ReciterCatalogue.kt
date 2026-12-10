@@ -30,7 +30,16 @@ data class Reciter(
 ) {
     val hasWordTimings: Boolean get() = quranComRecitationId != null
 
-    /** Fallback per-ayah audio URL, used when the timing service is unavailable. */
+    /**
+     * The ayah's audio for this reciter. When the reciter has word timings this is the recording
+     * those timings belong to, worked out locally; otherwise it is the reciter's own source.
+     */
+    fun ayahAudioUrl(surah: Int, ayah: Int): String {
+        val timingUrl = quranComRecitationId?.let { timingAudioUrl(it, surah, ayah) }
+        return timingUrl ?: audioUrl(globalAyahNumber(surah, ayah))
+    }
+
+    /** Per-ayah audio URL from this reciter's own source. */
     fun audioUrl(ayahNumber: Int): String = when (source) {
         AudioSource.CDN -> "https://cdn.islamic.network/quran/audio/$bitrateKbps/$folder/$ayahNumber.mp3"
         AudioSource.EVERYAYAH -> "https://everyayah.com/data/$folder/" + ayahPath(ayahNumber) + ".mp3"

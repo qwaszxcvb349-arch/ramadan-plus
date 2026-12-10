@@ -11,3 +11,20 @@ This is not a licence and must not be described as one. It is the owner's decisi
 facts in front of him. Consequence to carry forward: if RAMADAN+ ever becomes commercial, the
 whole audio layer is revisited - everyayah reciters first, then the Quran.com word timings, whose
 terms are non-commercial only.
+## 2026-12-10 - The audio file's location is bundled, not looked up
+
+The twelve recitations that publish word timings had their ayah file resolved by asking
+`api.quran.com/api/v4` for it on every ayah. The current Quran Foundation documentation points new
+applications at a different host that requires a client id and access token, so that endpoint is a
+dependency that could disappear under us, and it also put a network round trip in front of every
+tap.
+
+The location turned out to be fixed: a per-recitation folder plus the surah and ayah zero-padded to
+three digits each. All twelve were checked on 2026-12-10 against three ayahs (1:1, 2:255, 114:6),
+and six of the resulting files were fetched directly and returned `audio/mpeg` with a 200. The
+folders now live in `TIMING_AUDIO_BASE` and are resolved locally, so playback never waits on that
+endpoint and a timing outage cannot swap in a different recording than the timings belong to.
+
+The API is still called for one thing only: the word segments themselves. Those are per-ayah data
+(6236 ayahs across twelve recitations) that cannot reasonably be bundled, and when the call fails
+the same recording plays with the whole ayah highlighted instead of the current word.
