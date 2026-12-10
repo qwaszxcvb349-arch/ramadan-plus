@@ -1,0 +1,296 @@
+package com.ramadanplus.data.fake
+
+import com.ramadanplus.data.api.AccountsApi
+import com.ramadanplus.data.api.AssistantApi
+import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.api.DevicesApi
+import com.ramadanplus.data.api.FriendsApi
+import com.ramadanplus.data.api.GiftsApi
+import com.ramadanplus.data.api.GroupsApi
+import com.ramadanplus.data.api.PointsApi
+import com.ramadanplus.data.model.Conversation
+import com.ramadanplus.data.model.Device
+import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.GroupMember
+import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.PointsTransaction
+import com.ramadanplus.data.model.PublicUser
+import com.ramadanplus.data.model.User
+import com.ramadanplus.data.model.UserGift
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * An in-memory backend that follows the frozen v1 contract, so the app can be built, run and
+ * tested before the deployed service exists.
+ *
+ * It is a real implementation of the eight interfaces, not a recorder: it assigns message `seq`
+ * numbers, keeps the points ledger and rejects a replayed award, enforces "friends only" on
+ * direct chat, and refuses a non-member a group. What it does not do is anything a server does
+ * outside the contract: there is no network, nothing is persisted, and the assistant answers
+ * from a fixed script with no model behind it.
+ *
+ * It holds one signed-in session at a time, like a single phone, and [signInAs] switches it so a
+ * test can be two people in turn.
+ */
+class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis) {
+
+    internal val lock = Any()
+    internal var currentUserId: String? = null
+        private set
+
+    private var idCounter = 0
+
+    internal val users = LinkedHashMap<String, User>()
+    internal val passwords = HashMap<String, String>()
+    internal val emails = HashMap<String, String>()
+    internal val usernames = HashMap<String, String>()
+    internal val friendCodes = HashMap<String, String>()
+    internal val googleIdentities = HashMap<String, String>()
+    internal val guestDevices = HashMap<String, String>()
+    internal val accessTokens = HashMap<String, String>()
+    internal val refreshTokens = HashMap<String, String>()
+    internal val devicesByUser = LinkedHashMap<String, MutableList<Device>>()
+    internal val friendships = LinkedHashSet<String>()
+    internal val requests = LinkedHashMap<String, StoredRequest>()
+    internal val groupsById = LinkedHashMap<String, StoredGroup>()
+    internal val conversations = LinkedHashMap<String, StoredConversation>()
+    internal val messageByClientId = HashMap<String, Message>()
+    internal val sentGifts = mutableListOf<UserGift>()
+    internal val pointsLedger = LinkedHashMap<String, MutableList<PointsTransaction>>()
+    internal val assistantQuestions = mutableListOf<com.ramadanplus.data.model.AssistantHistoryItem>()
+
+    val accounts: AccountsApi = InMemoryAccountsApi(this)
+    val devices: DevicesApi = InMemoryDevicesApi(this)
+    val friends: FriendsApi = InMemoryFriendsApi(this)
+    val groups: GroupsApi = InMemoryGroupsApi(this)
+    val chat: ChatApi = InMemoryChatApi(this)
+    val gifts: GiftsApi = InMemoryGiftsApi(this)
+    val points: PointsApi = InMemoryPointsApi(this)
+    val assistant: AssistantApi = InMemoryAssistantApi(this)
+
+    // --- helpers the fake and the tests share -------------------------------------------------
+
+    /** Creates an account without going through an auth call, and returns it. */
+    fun addAccount(
+        displayName: String,
+        username: String? = null,
+        email: String? = null,
+        password: String? = null,
+    ): User = synchronized(lock) {
+        val id = nextId("usr")
+        val user = User(
+            id = id,
+            displayName = displayName,
+            username = username,
+            avatarUrl = null,
+            bio = null,
+            level = 1,
+            points = 0,
+            pointsToNextLevel = nextLevelAt(0),
+            badgesCount = 0,
+            friendCode = newFriendCode(),
+            accountType = if (email != null) "email" else "anonymous",
+            createdAt = now(),
+        )
+        users[id] = user
+        username?.let { usernames[it] = id }
+        email?.let {
+            emails[it.lowercase(Locale.US)] = id
+            passwords[id] = hash(password ?: "", id)
+        }
+        user
+    }
+
+    /** Switches the fake's single session to [userId], as signing in would. */
+    fun signInAs(userId: String) {
+        synchronized(lock) {
+            require(users.containsKey(userId)) { "no such account: $userId" }
+            currentUserId = userId
+        }
+    }
+
+    fun signOutOfEverything() {
+        synchronized(lock) { currentUserId = null }
+    }
+
+    /** Makes two accounts friends without going through the request flow. */
+    fun befriend(first: String, second: String) {
+        synchronized(lock) {
+            friendships += friendKey(first, second)
+            val direct = directConversationId(first, second)
+            if (direct == null) createDirectConversation(first, second)
+        }
+    }
+
+    /** The direct conversation between two accounts, or null. */
+    fun conversationBetween(first: String, second: String): String? = synchronized(lock) {
+        directConversationId(first, second)
+    }
+
+    fun messagesIn(conversationId: String): List<Message> = synchronized(lock) {
+        conversations[conversationId]?.messages?.toList() ?: emptyList()
+    }
+
+    fun balanceOf(userId: String): Int = synchronized(lock) { ledgerFor(userId).sumOf { it.amount } }
+
+    internal fun groupOf(groupId: String): StoredGroup? = synchronized(lock) { groupsById[groupId] }
+
+    // --- internals ----------------------------------------------------------------------------
+
+    internal fun nextId(prefix: String): String {
+        idCounter++
+        return prefix + "_" + idCounter.toString().padStart(6, '0')
+    }
+
+    internal fun now(): String = isoTime(clock())
+
+    internal fun futureTime(millisAhead: Long): String = isoTime(clock() + millisAhead)
+
+    internal fun meOrNull(): String? = currentUserId
+
+    internal fun requireUser(userId: String): User? = users[userId]
+
+    internal fun publicUser(userId: String): PublicUser? {
+        val user = users[userId] ?: return null
+        val viewer = currentUserId
+        return PublicUser(
+            id = user.id,
+            displayName = user.displayName,
+            username = user.username,
+            avatarUrl = user.avatarUrl,
+            bio = user.bio,
+            level = user.level,
+            badges = emptyList(),
+            isFriend = viewer != null && areFriends(viewer, user.id),
+            friendRequestState = viewer?.let { pendingState(it, user.id) },
+        )
+    }
+
+    internal fun friendKey(first: String, second: String): String =
+        if (first <= second) "$first|$second" else "$second|$first"
+
+    internal fun areFriends(first: String, second: String): Boolean =
+        friendships.contains(friendKey(first, second))
+
+    internal fun pendingState(viewer: String, other: String): String? {
+        val request = requests.values.firstOrNull {
+            it.status == "pending" &&
+                ((it.from == viewer && it.to == other) || (it.from == other && it.to == viewer))
+        } ?: return null
+        return if (request.from == viewer) "outgoing_pending" else "incoming_pending"
+    }
+
+    internal fun newFriendCode(): String {
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val builder = StringBuilder("RM")
+        repeat(4) { builder.append(alphabet[(idCounter * 7 + it * 13 + 5) % alphabet.length]) }
+        return builder.toString()
+    }
+
+    internal fun newOpaqueToken(prefix: String): String = prefix + "_" + nextId("tok").substringAfter('_')
+
+    internal fun hash(password: String, salt: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest((salt + password).toByteArray(Charsets.UTF_8))
+        val out = StringBuilder(digest.size * 2)
+        for (byte in digest) {
+            val value = byte.toInt() and 0xFF
+            out.append(Character.forDigit(value shr 4, 16)).append(Character.forDigit(value and 0x0F, 16))
+        }
+        return out.toString()
+    }
+
+    internal fun ledgerFor(userId: String): MutableList<PointsTransaction> =
+        pointsLedger.getOrPut(userId) { mutableListOf() }
+
+    internal fun levelFor(balance: Int): Int = LEVEL_THRESHOLDS.count { it <= balance }
+
+    internal fun nextLevelAt(balance: Int): Int = LEVEL_THRESHOLDS.firstOrNull { it > balance } ?: balance
+
+    internal fun userWithCounters(userId: String): User {
+        val user = users.getValue(userId)
+        val balance = ledgerFor(userId).sumOf { it.amount }
+        return user.copy(
+            points = balance,
+            level = levelFor(balance),
+            pointsToNextLevel = (nextLevelAt(balance) - balance).coerceAtLeast(0),
+        )
+    }
+
+    internal fun directConversationId(first: String, second: String): String? =
+        conversations.values.firstOrNull {
+            it.type == "direct" && it.memberIds == setOf(first, second)
+        }?.id
+
+    internal fun createDirectConversation(first: String, second: String): StoredConversation {
+        val stored = StoredConversation(
+            id = nextId("cnv"),
+            type = "direct",
+            groupId = null,
+            memberIds = linkedSetOf(first, second),
+            createdAt = now(),
+        )
+        conversations[stored.id] = stored
+        return stored
+    }
+
+    internal fun conversationView(stored: StoredConversation, viewer: String): Conversation {
+        val peer = if (stored.type == "direct") stored.memberIds.firstOrNull { it != viewer } else null
+        val lastRead = stored.lastRead[viewer] ?: 0L
+        val unread = stored.messages.count { it.seq > lastRead && it.senderId != viewer }
+        return Conversation(
+            id = stored.id,
+            type = stored.type,
+            groupId = stored.groupId,
+            groupName = stored.groupId?.let { groupsById[it]?.group?.name },
+            peer = peer?.let { publicUser(it) },
+            unreadCount = unread,
+            myLastReadSeq = lastRead,
+            lastMessage = stored.messages.lastOrNull(),
+            createdAt = stored.createdAt,
+        )
+    }
+
+    internal fun isoTime(millis: Long): String {
+        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+        format.timeZone = TimeZone.getTimeZone("UTC")
+        return format.format(Date(millis))
+    }
+
+    // --- stored shapes ------------------------------------------------------------------------
+
+    internal class StoredRequest(
+        val id: String,
+        val from: String,
+        val to: String,
+        var status: String,
+        val message: String?,
+        val createdAt: String,
+    )
+
+    internal class StoredGroup(
+        val group: Group,
+        val members: MutableList<GroupMember>,
+        var joinCode: String,
+    )
+
+    internal class StoredConversation(
+        val id: String,
+        val type: String,
+        val groupId: String?,
+        val memberIds: MutableSet<String>,
+        val createdAt: String,
+    ) {
+        val messages = mutableListOf<Message>()
+        val lastRead = HashMap<String, Long>()
+        var nextSeq = 1L
+    }
+
+    internal companion object {
+        /** The level thresholds from the contract (section 7), not a local invention. */
+        val LEVEL_THRESHOLDS = intArrayOf(0, 100, 300, 600, 1000, 1500, 2200, 3000, 4000, 5200, 6600, 8200, 10000)
+    }
+}

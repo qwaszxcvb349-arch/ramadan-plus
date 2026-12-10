@@ -1,0 +1,240 @@
+package com.ramadanplus.data.fake
+
+import com.ramadanplus.data.DataError
+import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.api.AccountsApi
+import com.ramadanplus.data.api.DevicesApi
+import com.ramadanplus.data.model.AuthSession
+import com.ramadanplus.data.model.Counters
+import com.ramadanplus.data.model.Device
+import com.ramadanplus.data.model.DeviceInfo
+import com.ramadanplus.data.model.MeProfile
+import com.ramadanplus.data.model.Page
+import com.ramadanplus.data.model.PublicUser
+import com.ramadanplus.data.model.Tokens
+import com.ramadanplus.data.model.User
+import java.util.Locale
+
+/** The contract's auth and profile behaviour, in memory. */
+internal class InMemoryAccountsApi(private val backend: InMemoryBackend) : AccountsApi {
+
+    override suspend fun anonymous(device: DeviceInfo): DataResult<AuthSession> =
+        synchronized(backend.lock) {
+            if (device.deviceId.isBlank()) return@synchronized validation("a device id is required")
+            // One guest account per device: signing in again on the same phone continues the same
+            // account instead of stacking a new one on every launch.
+            backend.guestDevices[device.deviceId]?.let { known ->
+                backend.users[known]?.let { return@synchronized signIn(it) }
+            }
+            val user = backend.addAccount(displayName = "ضيف")
+            backend.guestDevices[device.deviceId] = user.id
+            backend.devicesByUser[user.id] = mutableListOf(deviceRow(device))
+            signIn(user)
+        }
+
+    override suspend fun google(idToken: String, device: DeviceInfo): DataResult<AuthSession> =
+        synchronized(backend.lock) {
+            if (idToken.isBlank()) return@synchronized validation("a Google ID token is required")
+            val known = backend.googleIdentities[idToken]
+            if (known != null) {
+                val existing = backend.users[known] ?: return@synchronized notFound("account")
+                return@synchronized signIn(existing)
+            }
+            val created = backend.addAccount(displayName = "حساب Google")
+            backend.users[created.id] = created.copy(accountType = "google")
+            backend.googleIdentities[idToken] = created.id
+            backend.devicesByUser[created.id] = mutableListOf(deviceRow(device))
+            signIn(backend.users.getValue(created.id))
+        }
+
+    override suspend fun registerEmail(
+        email: String,
+        password: String,
+        displayName: String,
+        device: DeviceInfo,
+    ): DataResult<AuthSession> = synchronized(backend.lock) {
+        if (email.isBlank()) return@synchronized validation("an email address is required")
+        if (password.length < MIN_PASSWORD_LENGTH) {
+            return@synchronized validation("the password must be at least $MIN_PASSWORD_LENGTH characters")
+        }
+        if (displayName.isBlank()) return@synchronized validation("a display name is required")
+        if (backend.emails.containsKey(email.lowercase(Locale.US))) {
+            return@synchronized conflict("that email already has an account")
+        }
+        val user = backend.addAccount(displayName = displayName.trim(), email = email, password = password)
+        backend.devicesByUser[user.id] = mutableListOf(deviceRow(device))
+        signIn(user)
+    }
+
+    override suspend fun loginEmail(
+        email: String,
+        password: String,
+        device: DeviceInfo,
+    ): DataResult<AuthSession> = synchronized(backend.lock) {
+        val userId = backend.emails[email.lowercase(Locale.US)]
+            ?: return@synchronized DataResult.Failure(DataError.Unauthorized("wrong email or password"))
+        val stored = backend.passwords[userId]
+        if (stored == null || stored != backend.hash(password, userId)) {
+            return@synchronized DataResult.Failure(DataError.Unauthorized("wrong email or password"))
+        }
+        val user = backend.users[userId] ?: return@synchronized notFound("account")
+        backend.devicesByUser.getOrPut(userId) { mutableListOf() } += deviceRow(device)
+        signIn(user)
+    }
+
+    override suspend fun linkGoogle(idToken: String): DataResult<User> = synchronized(backend.lock) {
+        if (idToken.isBlank()) return@synchronized validation("a Google ID token is required")
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val owner = backend.googleIdentities[idToken]
+        if (owner != null && owner != me) return@synchronized conflict("that Google account belongs to another user")
+        backend.googleIdentities[idToken] = me
+        val user = backend.users.getValue(me)
+        val upgraded = user.copy(accountType = if (user.accountType == "anonymous") "google" else user.accountType)
+        backend.users[me] = upgraded
+        DataResult.Success(upgraded)
+    }
+
+    override suspend fun logout(allDevices: Boolean): DataResult<Unit> = synchronized(backend.lock) {
+        val me = backend.meOrNull()
+        if (me != null) {
+            backend.refreshTokens.entries.removeAll { it.value == me }
+            if (allDevices) backend.accessTokens.entries.removeAll { it.value == me }
+        }
+        backend.signOutOfEverything()
+        DataResult.Success(Unit)
+    }
+
+    override suspend fun me(): DataResult<MeProfile> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val user = backend.userWithCounters(me)
+        val friendCount = backend.friendships.count { it.startsWith("$me|") || it.endsWith("|$me") }
+        DataResult.Success(MeProfile(user = user, counters = Counters(friendCount, 0, 0)))
+    }
+
+    override suspend fun updateProfile(displayName: String?, bio: String?): DataResult<User> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            if (displayName != null && displayName.isBlank()) return@synchronized validation("a display name cannot be empty")
+            val user = backend.users.getValue(me)
+            val updated = user.copy(
+                displayName = displayName?.trim() ?: user.displayName,
+                bio = bio ?: user.bio,
+            )
+            backend.users[me] = updated
+            DataResult.Success(backend.userWithCounters(me))
+        }
+
+    override suspend fun setUsername(username: String): DataResult<User> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val candidate = username.trim().lowercase(Locale.US)
+        val problem = usernameProblem(candidate, me)
+        if (problem != null) return@synchronized DataResult.Failure(problem)
+        val user = backend.users.getValue(me)
+        user.username?.let { backend.usernames.remove(it) }
+        backend.usernames[candidate] = me
+        backend.users[me] = user.copy(username = candidate)
+        DataResult.Success(backend.userWithCounters(me))
+    }
+
+    override suspend fun usernameAvailable(username: String): DataResult<Boolean> =
+        synchronized(backend.lock) {
+            DataResult.Success(usernameProblem(username.trim().lowercase(Locale.US), viewer = null) == null)
+        }
+
+    override suspend fun user(userId: String): DataResult<PublicUser> = synchronized(backend.lock) {
+        backend.publicUser(userId)?.let { DataResult.Success(it) } ?: notFound("user")
+    }
+
+    override suspend fun searchUsers(query: String): DataResult<Page<PublicUser>> =
+        synchronized(backend.lock) {
+            val trimmed = query.trim()
+            if (trimmed.length < MIN_SEARCH_LENGTH) {
+                return@synchronized validation("search needs at least $MIN_SEARCH_LENGTH characters")
+            }
+            val needle = trimmed.lowercase(Locale.US)
+            val matches = backend.users.values
+                .filter { user ->
+                    user.username?.lowercase(Locale.US)?.startsWith(needle) == true ||
+                        user.displayName.lowercase(Locale.US).contains(needle)
+                }
+                .mapNotNull { backend.publicUser(it.id) }
+            DataResult.Success(Page(matches, nextCursor = null))
+        }
+
+    private fun signIn(user: User): DataResult<AuthSession> {
+        backend.signInAs(user.id)
+        val access = backend.newOpaqueToken("at")
+        val refresh = backend.newOpaqueToken("rt")
+        backend.accessTokens[access] = user.id
+        backend.refreshTokens[refresh] = user.id
+        val tokens = Tokens(
+            accessToken = access,
+            accessExpiresAt = backend.futureTime(ACCESS_TOKEN_LIFETIME_MILLIS),
+            refreshToken = refresh,
+            refreshExpiresAt = backend.futureTime(REFRESH_TOKEN_LIFETIME_MILLIS),
+        )
+        return DataResult.Success(
+            AuthSession(user = backend.userWithCounters(user.id), tokens = tokens),
+        )
+    }
+
+    private fun deviceRow(device: DeviceInfo): Device = Device(
+        id = device.deviceId,
+        platform = device.platform,
+        deviceName = device.deviceName,
+        locale = device.locale,
+        createdAt = backend.now(),
+    )
+
+    private fun usernameProblem(candidate: String, viewer: String?): DataError? = when {
+        candidate.length < MIN_USERNAME_LENGTH || candidate.length > MAX_USERNAME_LENGTH ->
+            DataError.Validation("a username is 3 to 20 characters")
+        !USERNAME_PATTERN.matches(candidate) ->
+            DataError.Validation("a username uses a-z, 0-9 and _ only")
+        candidate in RESERVED_USERNAMES -> DataError.Conflict("that username is reserved")
+        backend.usernames[candidate]?.let { it != viewer } == true -> DataError.Conflict("that username is taken")
+        else -> null
+    }
+
+    private companion object {
+        const val MIN_PASSWORD_LENGTH = 8
+        const val MIN_SEARCH_LENGTH = 2
+        const val MIN_USERNAME_LENGTH = 3
+        const val MAX_USERNAME_LENGTH = 20
+        const val ACCESS_TOKEN_LIFETIME_MILLIS = 60L * 60L * 1000L
+        const val REFRESH_TOKEN_LIFETIME_MILLIS = 30L * 24L * 60L * 60L * 1000L
+        val USERNAME_PATTERN = Regex("^[a-z0-9_]+$")
+        val RESERVED_USERNAMES = setOf("admin", "ramadan", "support", "quran", "ramadanplus")
+    }
+}
+
+/** `POST /devices`, `GET /auth/devices`, `DELETE /auth/devices/{id}`, in memory. */
+internal class InMemoryDevicesApi(private val backend: InMemoryBackend) : DevicesApi {
+
+    override suspend fun register(device: DeviceInfo): DataResult<Device> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val row = Device(
+            id = device.deviceId,
+            platform = device.platform,
+            deviceName = device.deviceName,
+            locale = device.locale,
+            createdAt = backend.now(),
+        )
+        val list = backend.devicesByUser.getOrPut(me) { mutableListOf() }
+        list.removeAll { it.id == row.id }
+        list += row
+        DataResult.Success(row)
+    }
+
+    override suspend fun list(cursor: String?): DataResult<Page<Device>> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        DataResult.Success(Page(backend.devicesByUser[me]?.toList() ?: emptyList(), nextCursor = null))
+    }
+
+    override suspend fun remove(deviceId: String): DataResult<Unit> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val list = backend.devicesByUser[me] ?: return@synchronized notFound("device")
+        if (!list.removeAll { it.id == deviceId }) return@synchronized notFound("device")
+        DataResult.Success(Unit)
+    }
+}

@@ -1,0 +1,231 @@
+package com.ramadanplus.data.fake
+
+import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.api.GiftsApi
+import com.ramadanplus.data.model.Conversation
+import com.ramadanplus.data.model.GiftOffer
+import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.Page
+import com.ramadanplus.data.model.UserGift
+
+/**
+ * The contract's chat behaviour, in memory.
+ *
+ * It keeps the two properties the app must never fake for itself: `seq` is assigned here, per
+ * conversation and gap free, and the same `clientId` twice returns the first message instead of
+ * creating a second one. A direct conversation is friends-only, and a non-member gets
+ * `not_found` rather than a refusal that would confirm the conversation exists.
+ */
+internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
+
+    override suspend fun directConversation(userId: String): DataResult<Conversation> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            if (userId == me) return@synchronized validation("a direct conversation needs another person")
+            if (!backend.users.containsKey(userId)) return@synchronized notFound("user")
+            if (!backend.areFriends(me, userId)) {
+                return@synchronized forbidden("you can only message accepted friends")
+            }
+            val stored = backend.directConversationId(me, userId)?.let { backend.conversations.getValue(it) }
+                ?: backend.createDirectConversation(me, userId)
+            DataResult.Success(backend.conversationView(stored, me))
+        }
+
+    override suspend fun groupConversation(groupId: String): DataResult<Conversation> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val group = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            if (group.members.none { it.userId == me }) return@synchronized notFound("group")
+            val stored = backend.conversations.values.firstOrNull { it.type == "group" && it.groupId == groupId }
+                ?: return@synchronized notFound("conversation")
+            DataResult.Success(backend.conversationView(stored, me))
+        }
+
+    override suspend fun conversations(cursor: String?): DataResult<Page<Conversation>> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val mine = backend.conversations.values
+                .filter { me in it.memberIds }
+                .sortedByDescending { it.messages.lastOrNull()?.seq ?: 0L }
+                .map { backend.conversationView(it, me) }
+            DataResult.Success(Page(mine, nextCursor = null))
+        }
+
+    override suspend fun conversation(conversationId: String): DataResult<Conversation> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.conversations[conversationId] ?: return@synchronized notFound("conversation")
+            if (me !in stored.memberIds) return@synchronized notFound("conversation")
+            DataResult.Success(backend.conversationView(stored, me))
+        }
+
+    override suspend fun messages(
+        conversationId: String,
+        cursor: String?,
+        limit: Int,
+    ): DataResult<Page<Message>> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.conversations[conversationId] ?: return@synchronized notFound("conversation")
+        if (me !in stored.memberIds) return@synchronized notFound("conversation")
+
+        val before = cursor?.removePrefix(CURSOR_PREFIX)?.toLongOrNull()
+        if (cursor != null && before == null) return@synchronized validation("that cursor is not valid")
+        val newestFirst = stored.messages.sortedByDescending { it.seq }
+        val page = newestFirst.filter { before == null || it.seq < before }.take(limit.coerceIn(1, ChatApi.MAX_PAGE_SIZE))
+        val oldestOnPage = page.lastOrNull()?.seq
+        val hasMore = oldestOnPage != null && newestFirst.any { it.seq < oldestOnPage }
+        DataResult.Success(
+            Page(page, nextCursor = if (hasMore) CURSOR_PREFIX + oldestOnPage else null),
+        )
+    }
+
+    override suspend fun send(
+        conversationId: String,
+        clientId: String,
+        body: String,
+        replyToMessageId: String?,
+    ): DataResult<Message> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        if (clientId.isBlank()) return@synchronized validation("a client message id is required")
+        if (body.isBlank()) return@synchronized validation("a message cannot be empty")
+        val stored = backend.conversations[conversationId] ?: return@synchronized notFound("conversation")
+        if (me !in stored.memberIds) return@synchronized notFound("conversation")
+
+        val key = "$conversationId|$clientId"
+        backend.messageByClientId[key]?.let { existing ->
+            // The same client id is the same message: a retry after a timeout must not duplicate it.
+            return@synchronized DataResult.Success(existing)
+        }
+        if (stored.type == "direct") {
+            val peer = stored.memberIds.firstOrNull { it != me }
+            if (peer == null || !backend.areFriends(me, peer)) {
+                return@synchronized forbidden("you can only message accepted friends")
+            }
+        }
+
+        val message = Message(
+            id = backend.nextId("msg"),
+            conversationId = conversationId,
+            seq = stored.nextSeq++,
+            senderId = me,
+            senderName = backend.users.getValue(me).displayName,
+            type = "text",
+            body = body,
+            replyToMessageId = replyToMessageId,
+            state = "sent",
+            createdAt = backend.now(),
+            deletedAt = null,
+        )
+        stored.messages += message
+        backend.messageByClientId[key] = message
+        DataResult.Success(message)
+    }
+
+    override suspend fun markRead(conversationId: String, upToSeq: Long): DataResult<Unit> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.conversations[conversationId] ?: return@synchronized notFound("conversation")
+            if (me !in stored.memberIds) return@synchronized notFound("conversation")
+            val current = stored.lastRead[me] ?: 0L
+            stored.lastRead[me] = maxOf(current, upToSeq)
+            DataResult.Success(Unit)
+        }
+
+    override suspend fun deleteMessage(messageId: String): DataResult<Unit> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        for (stored in backend.conversations.values) {
+            val index = stored.messages.indexOfFirst { it.id == messageId }
+            if (index < 0) continue
+            val message = stored.messages[index]
+            if (message.senderId != me) return@synchronized forbidden("only the sender can delete a message")
+            stored.messages[index] = message.copy(body = null, deletedAt = backend.now())
+            return@synchronized DataResult.Success(Unit)
+        }
+        notFound("message")
+    }
+
+    private companion object {
+        const val CURSOR_PREFIX = "seq:"
+    }
+}
+
+/**
+ * The contract's gift behaviour, in memory.
+ *
+ * The catalogue is a fixed list on purpose: in production the list belongs to the server, and
+ * this fake must not be mistaken for it. Gifts cost nothing; the contract says they are symbolic.
+ */
+internal class InMemoryGiftsApi(private val backend: InMemoryBackend) : GiftsApi {
+
+    override suspend fun catalogue(): DataResult<List<GiftOffer>> = DataResult.Success(CATALOGUE)
+
+    override suspend fun send(
+        toUserId: String,
+        giftId: String,
+        message: String?,
+        conversationId: String?,
+    ): DataResult<UserGift> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        if (!backend.users.containsKey(toUserId)) return@synchronized notFound("user")
+        if (!backend.areFriends(me, toUserId)) return@synchronized forbidden("gifts are for friends")
+        if (CATALOGUE.none { it.id == giftId }) return@synchronized notFound("gift")
+
+        val gift = UserGift(
+            id = backend.nextId("gft"),
+            giftId = giftId,
+            fromUserId = me,
+            toUserId = toUserId,
+            message = message,
+            conversationId = conversationId,
+            createdAt = backend.now(),
+        )
+        backend.sentGifts += gift
+
+        if (conversationId != null) {
+            val stored = backend.conversations[conversationId]
+            if (stored != null && me in stored.memberIds) {
+                stored.messages += Message(
+                    id = backend.nextId("msg"),
+                    conversationId = conversationId,
+                    seq = stored.nextSeq++,
+                    senderId = me,
+                    senderName = backend.users.getValue(me).displayName,
+                    type = "gift",
+                    body = message,
+                    replyToMessageId = null,
+                    state = "sent",
+                    createdAt = backend.now(),
+                    deletedAt = null,
+                )
+            }
+        }
+        DataResult.Success(gift)
+    }
+
+    override suspend fun received(cursor: String?): DataResult<Page<UserGift>> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        DataResult.Success(Page(backend.sentGifts.filter { it.toUserId == me }, nextCursor = null))
+    }
+
+    override suspend fun sent(cursor: String?): DataResult<Page<UserGift>> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        DataResult.Success(Page(backend.sentGifts.filter { it.fromUserId == me }, nextCursor = null))
+    }
+
+    override suspend fun thank(giftId: String): DataResult<Unit> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val gift = backend.sentGifts.firstOrNull { it.id == giftId } ?: return@synchronized notFound("gift")
+        if (gift.toUserId != me) return@synchronized notFound("gift")
+        DataResult.Success(Unit)
+    }
+
+    private companion object {
+        val CATALOGUE = listOf(
+            GiftOffer("gift_rose", "وردة", "🌹", "وردة رمضانية", "flowers"),
+            GiftOffer("gift_lantern", "فانوس", "🏮", "فانوس رمضان", "ramadan"),
+            GiftOffer("gift_dates", "تمر", "🌴", "طبق تمر للإفطار", "food"),
+            GiftOffer("gift_dua", "دعاء", "🤲", "دعاء لك بالخير", "words"),
+        )
+    }
+}

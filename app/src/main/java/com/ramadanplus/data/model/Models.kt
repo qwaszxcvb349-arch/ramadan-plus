@@ -1,0 +1,509 @@
+package com.ramadanplus.data.model
+
+import com.ramadanplus.core.points.AwardKind
+import com.ramadanplus.data.json.JsonValue
+import com.ramadanplus.data.json.array
+import com.ramadanplus.data.json.boolean
+import com.ramadanplus.data.json.int
+import com.ramadanplus.data.json.long
+import com.ramadanplus.data.json.nested
+import com.ramadanplus.data.json.objectOrNull
+import com.ramadanplus.data.json.requiredString
+import com.ramadanplus.data.json.string
+
+/**
+ * The shapes the app exchanges with the backend, as frozen in
+ * `ramadan-plus-backend/docs/API_SPECIFICATION.md` (v1, 2026-12-10).
+ *
+ * Times stay ISO-8601 UTC strings exactly as the server sends them. The server's clock is the
+ * only authority for ordering, so nothing here converts a timestamp into a local number that a
+ * device clock could then be compared against.
+ */
+
+// --- accounts ------------------------------------------------------------------------------
+
+/**
+ * A session's tokens. Both are secrets: they are never logged, never put in an error and never
+ * written to a file. [toString] redacts them so an accidental interpolation into a log line or a
+ * crash report cannot leak a live session.
+ */
+data class Tokens(
+    val accessToken: String,
+    val accessExpiresAt: String,
+    val refreshToken: String,
+    val refreshExpiresAt: String,
+    val tokenType: String = "Bearer",
+) {
+    override fun toString(): String =
+        "Tokens(accessToken=<redacted>, refreshToken=<redacted>, type=$tokenType, accessExpiresAt=$accessExpiresAt)"
+
+    companion object {
+        fun read(json: JsonValue): Tokens = Tokens(
+            accessToken = json.requiredString("access_token"),
+            accessExpiresAt = json.string("access_expires_at") ?: "",
+            refreshToken = json.requiredString("refresh_token"),
+            refreshExpiresAt = json.string("refresh_expires_at") ?: "",
+            tokenType = json.string("token_type") ?: "Bearer",
+        )
+    }
+}
+
+/** The signed-in user, as `GET /me` and the auth calls return it. */
+data class User(
+    val id: String,
+    val displayName: String,
+    val username: String?,
+    val avatarUrl: String?,
+    val bio: String?,
+    val level: Int,
+    val points: Int,
+    val pointsToNextLevel: Int,
+    val badgesCount: Int,
+    val friendCode: String?,
+    val accountType: String,
+    val createdAt: String,
+) {
+    companion object {
+        fun read(json: JsonValue): User = User(
+            id = json.requiredString("id"),
+            displayName = json.string("display_name") ?: "",
+            username = json.string("username"),
+            avatarUrl = json.string("avatar_url"),
+            bio = json.string("bio"),
+            level = json.int("level"),
+            points = json.int("points"),
+            pointsToNextLevel = json.int("points_to_next_level"),
+            badgesCount = json.int("badges_count"),
+            friendCode = json.string("friend_code"),
+            accountType = json.string("account_type") ?: "anonymous",
+            createdAt = json.string("created_at") ?: "",
+        )
+    }
+}
+
+/** What other people may see. Never email, phone, settings or points transactions. */
+data class PublicUser(
+    val id: String,
+    val displayName: String,
+    val username: String?,
+    val avatarUrl: String?,
+    val bio: String?,
+    val level: Int,
+    val badges: List<String>,
+    val isFriend: Boolean,
+    val friendRequestState: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): PublicUser = PublicUser(
+            id = json.requiredString("id"),
+            displayName = json.string("display_name") ?: "",
+            username = json.string("username"),
+            avatarUrl = json.string("avatar_url"),
+            bio = json.string("bio"),
+            level = json.int("level"),
+            badges = json.array("badges").mapNotNull { (it as? JsonValue.Str)?.value },
+            isFriend = json.boolean("is_friend"),
+            friendRequestState = json.string("friend_request_state"),
+        )
+    }
+}
+
+data class Counters(val friends: Int, val fajrDays: Int, val khatmaPages: Int) {
+    companion object {
+        fun read(json: JsonValue): Counters = Counters(
+            friends = json.int("friends"),
+            fajrDays = json.int("fajr_days"),
+            khatmaPages = json.int("khatma_pages"),
+        )
+    }
+}
+
+/** `GET /me`: the user plus the counters the profile screen shows. */
+data class MeProfile(val user: User, val counters: Counters) {
+    companion object {
+        fun read(json: JsonValue): MeProfile = MeProfile(
+            user = User.read(json),
+            counters = json.nested("counters")?.let { Counters.read(it) } ?: Counters(0, 0, 0),
+        )
+    }
+}
+
+/** What the app sends to identify the device it is calling from. */
+data class DeviceInfo(
+    val deviceId: String,
+    val deviceName: String,
+    val platform: String = "android",
+    val fcmToken: String? = null,
+    val locale: String = "ar",
+)
+
+data class Device(
+    val id: String,
+    val platform: String,
+    val deviceName: String?,
+    val locale: String?,
+    val createdAt: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): Device = Device(
+            id = json.string("id") ?: json.requiredString("device_id"),
+            platform = json.string("platform") ?: "android",
+            deviceName = json.string("device_name"),
+            locale = json.string("locale"),
+            createdAt = json.string("created_at"),
+        )
+    }
+}
+
+/** A signed-in session: who it is, and the tokens that prove it. */
+data class AuthSession(val user: User, val tokens: Tokens, val created: Boolean = false) {
+    companion object {
+        fun read(json: JsonValue): AuthSession = AuthSession(
+            user = User.read(json.nested("user") ?: json),
+            tokens = Tokens.read(json.nested("tokens") ?: json),
+            created = json.boolean("created"),
+        )
+    }
+}
+
+// --- friends -------------------------------------------------------------------------------
+
+/**
+ * A friend request. The contract names the object but does not spell out its fields, so every
+ * field except [id] is read defensively and may be absent.
+ */
+data class FriendRequest(
+    val id: String,
+    val status: String,
+    val message: String?,
+    val from: PublicUser?,
+    val to: PublicUser?,
+    val createdAt: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): FriendRequest = FriendRequest(
+            id = json.requiredString("id"),
+            status = json.string("status") ?: "pending",
+            message = json.string("message"),
+            from = json.nested("from")?.let { PublicUser.read(it) },
+            to = json.nested("to")?.let { PublicUser.read(it) },
+            createdAt = json.string("created_at"),
+        )
+    }
+}
+
+/** `POST /friends/requests/{id}/accept`: the new friend and the direct conversation it created. */
+data class FriendAcceptance(val friend: PublicUser, val conversationId: String) {
+    companion object {
+        fun read(json: JsonValue): FriendAcceptance = FriendAcceptance(
+            friend = PublicUser.read(json.nested("friend") ?: json),
+            conversationId = json.string("conversation_id") ?: "",
+        )
+    }
+}
+
+// --- groups --------------------------------------------------------------------------------
+
+data class Group(
+    val id: String,
+    val name: String,
+    val description: String?,
+    val avatarUrl: String?,
+    val memberCount: Int,
+    val myRole: String,
+    val joinCode: String?,
+    val lastMessageAt: String?,
+    val createdAt: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): Group = Group(
+            id = json.requiredString("id"),
+            name = json.string("name") ?: "",
+            description = json.string("description"),
+            avatarUrl = json.string("avatar_url"),
+            memberCount = json.int("member_count"),
+            myRole = json.string("my_role") ?: "member",
+            joinCode = json.string("join_code"),
+            lastMessageAt = json.string("last_message_at"),
+            createdAt = json.string("created_at"),
+        )
+    }
+}
+
+data class GroupMember(
+    val userId: String,
+    val displayName: String,
+    val avatarUrl: String?,
+    val role: String,
+    val joinedAt: String?,
+    val points: Int,
+) {
+    companion object {
+        fun read(json: JsonValue): GroupMember = GroupMember(
+            userId = json.string("user_id") ?: json.requiredString("id"),
+            displayName = json.string("display_name") ?: "",
+            avatarUrl = json.string("avatar_url"),
+            role = json.string("role") ?: "member",
+            joinedAt = json.string("joined_at"),
+            points = json.int("points"),
+        )
+    }
+}
+
+// --- chat ----------------------------------------------------------------------------------
+
+/**
+ * A conversation. [unreadCount] and [myLastReadSeq] are the server's numbers; the app never
+ * counts unread messages itself, because a second device would disagree.
+ */
+data class Conversation(
+    val id: String,
+    val type: String,
+    val groupId: String?,
+    val groupName: String?,
+    val peer: PublicUser?,
+    val unreadCount: Int,
+    val myLastReadSeq: Long,
+    val lastMessage: Message?,
+    val createdAt: String?,
+) {
+    val isGroup: Boolean get() = type == "group"
+
+    companion object {
+        fun read(json: JsonValue): Conversation = Conversation(
+            id = json.requiredString("id"),
+            type = json.string("type") ?: "direct",
+            groupId = json.string("group_id"),
+            groupName = json.objectOrNull("group")?.string("name"),
+            peer = json.nested("peer")?.let { PublicUser.read(it) },
+            unreadCount = json.int("unread_count"),
+            myLastReadSeq = json.long("my_last_read_seq"),
+            lastMessage = json.nested("last_message")?.let { Message.read(it) },
+            createdAt = json.string("created_at"),
+        )
+    }
+}
+
+/**
+ * One message.
+ *
+ * [seq] is the per-conversation, gap-free number the server assigns. It is the only ordering
+ * the app may use: [createdAt] is a timestamp, and a device clock is never trusted for order.
+ */
+data class Message(
+    val id: String,
+    val conversationId: String,
+    val seq: Long,
+    val senderId: String,
+    val senderName: String,
+    val type: String,
+    val body: String?,
+    val replyToMessageId: String?,
+    val state: String,
+    val createdAt: String,
+    val deletedAt: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): Message {
+            val sender = json.objectOrNull("sender")
+            return Message(
+                id = json.requiredString("id"),
+                conversationId = json.string("conversation_id") ?: "",
+                seq = json.long("seq"),
+                senderId = sender?.string("user_id") ?: "",
+                senderName = sender?.string("display_name") ?: "",
+                type = json.string("type") ?: "text",
+                body = json.string("body"),
+                replyToMessageId = json.string("reply_to_message_id"),
+                state = json.string("state") ?: "sent",
+                createdAt = json.string("created_at") ?: "",
+                deletedAt = json.string("deleted_at"),
+            )
+        }
+    }
+}
+
+/** One page of a cursor-paginated list: `{ "items": [...], "next_cursor": "..." | null }`. */
+data class Page<T>(val items: List<T>, val nextCursor: String?) {
+    val isLast: Boolean get() = nextCursor == null
+
+    companion object {
+        fun <T> read(json: JsonValue, item: (JsonValue) -> T): Page<T> =
+            Page(items = json.array("items").map(item), nextCursor = json.string("next_cursor"))
+    }
+}
+
+// --- gifts ---------------------------------------------------------------------------------
+
+/** A gift in the server-owned catalogue. The app never hardcodes this list or its names. */
+data class GiftOffer(
+    val id: String,
+    val nameAr: String,
+    val emoji: String,
+    val descriptionAr: String?,
+    val category: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): GiftOffer = GiftOffer(
+            id = json.requiredString("id"),
+            nameAr = json.string("name_ar") ?: "",
+            emoji = json.string("emoji") ?: "",
+            descriptionAr = json.string("description_ar"),
+            category = json.string("category"),
+        )
+    }
+}
+
+/** A gift that was actually sent. Symbolic, not currency: no points change hands. */
+data class UserGift(
+    val id: String,
+    val giftId: String,
+    val fromUserId: String,
+    val toUserId: String,
+    val message: String?,
+    val conversationId: String?,
+    val createdAt: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): UserGift = UserGift(
+            id = json.requiredString("id"),
+            giftId = json.string("gift_id") ?: "",
+            fromUserId = json.string("from_user_id") ?: "",
+            toUserId = json.string("to_user_id") ?: "",
+            message = json.string("message"),
+            conversationId = json.string("conversation_id"),
+            createdAt = json.string("created_at"),
+        )
+    }
+}
+
+// --- points --------------------------------------------------------------------------------
+
+/**
+ * The kinds of points event the contract accepts, and the award each one is worth *on the
+ * server*. The app posts the kind and a stable `source_id` and nothing else: it never sends an
+ * amount, so a modified or buggy client cannot invent points.
+ *
+ * The amounts come from [AwardKind] in `:core:points` so the local ledger and the server's table
+ * have one source in this codebase; `PointsEventKindTest` asserts they still match the contract.
+ */
+enum class PointsEventKind(val wire: String, val award: AwardKind) {
+    QuranPage("quran_page", AwardKind.QuranPage),
+    MorningAdhkar("morning_adhkar", AwardKind.MorningAdhkar),
+    EveningAdhkar("evening_adhkar", AwardKind.EveningAdhkar),
+    DailyDeed("daily_deed", AwardKind.DailyDeed),
+    WirdComplete("wird_complete", AwardKind.WardCompletion),
+    FajrRecord("fajr_record", AwardKind.Fajr),
+    KhatmaComplete("khatma_complete", AwardKind.KhatmaCompletion),
+    ;
+
+    companion object {
+        fun fromWire(wire: String): PointsEventKind? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/** `GET /points`. Every number here is the server's; the app displays them, it does not derive them. */
+data class PointsSnapshot(
+    val balance: Int,
+    val level: Int,
+    val levelNameAr: String?,
+    val nextLevelAt: Int,
+    val earnedToday: Int,
+    val streakDays: Int,
+) {
+    companion object {
+        fun read(json: JsonValue): PointsSnapshot = PointsSnapshot(
+            balance = json.int("balance"),
+            level = json.int("level"),
+            levelNameAr = json.string("level_name_ar"),
+            nextLevelAt = json.int("next_level_at"),
+            earnedToday = json.int("earned_today"),
+            streakDays = json.int("streak_days"),
+        )
+    }
+}
+
+/**
+ * `POST /points/events`. [awarded] is what the server decided to credit; a replay of the same
+ * kind and source id comes back as [duplicate] with `awarded = 0`.
+ */
+data class PointsAward(val awarded: Int, val balance: Int, val duplicate: Boolean) {
+    companion object {
+        fun read(json: JsonValue): PointsAward = PointsAward(
+            awarded = json.int("awarded"),
+            balance = json.int("balance"),
+            duplicate = json.boolean("duplicate"),
+        )
+    }
+}
+
+data class PointsTransaction(
+    val id: String,
+    val kind: String,
+    val amount: Int,
+    val balanceAfter: Int,
+    val sourceId: String?,
+    val createdAt: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): PointsTransaction = PointsTransaction(
+            id = json.requiredString("id"),
+            kind = json.string("kind") ?: "",
+            amount = json.int("amount"),
+            balanceAfter = json.int("balance_after"),
+            sourceId = json.string("source_id"),
+            createdAt = json.string("created_at"),
+        )
+    }
+}
+
+// --- assistant -----------------------------------------------------------------------------
+
+data class AssistantSource(val title: String, val url: String) {
+    companion object {
+        fun read(json: JsonValue): AssistantSource = AssistantSource(
+            title = json.string("title") ?: "",
+            url = json.string("url") ?: "",
+        )
+    }
+}
+
+/**
+ * One answer from the assistant. [confidence] and [disclaimerAr] are part of the contract and
+ * belong on screen: the server answers from grounded sources, refuses to issue fatwas and says
+ * when a question needs a qualified scholar.
+ */
+data class AssistantAnswer(
+    val answer: String,
+    val sources: List<AssistantSource>,
+    val confidence: String,
+    val disclaimerAr: String?,
+    val requestId: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): AssistantAnswer = AssistantAnswer(
+            answer = json.string("answer") ?: "",
+            sources = json.array("sources").map { AssistantSource.read(it) },
+            confidence = json.string("confidence") ?: "limited",
+            disclaimerAr = json.string("disclaimer_ar"),
+            requestId = json.string("request_id"),
+        )
+    }
+}
+
+/** One past question in the user's own history. */
+data class AssistantHistoryItem(
+    val id: String,
+    val question: String,
+    val answer: String?,
+    val createdAt: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): AssistantHistoryItem = AssistantHistoryItem(
+            id = json.string("id") ?: json.string("request_id") ?: "",
+            question = json.string("question") ?: "",
+            answer = json.string("answer"),
+            createdAt = json.string("created_at"),
+        )
+    }
+}

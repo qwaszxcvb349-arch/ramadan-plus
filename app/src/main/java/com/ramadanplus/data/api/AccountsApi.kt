@@ -1,0 +1,58 @@
+package com.ramadanplus.data.api
+
+import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.model.AuthSession
+import com.ramadanplus.data.model.DeviceInfo
+import com.ramadanplus.data.model.MeProfile
+import com.ramadanplus.data.model.Page
+import com.ramadanplus.data.model.PublicUser
+import com.ramadanplus.data.model.User
+
+/**
+ * Accounts: the three ways in (guest, Google, email), the profile, usernames and user search.
+ * Contract: sections 2 and 4 of `API_SPECIFICATION.md`.
+ *
+ * A guest account can be upgraded to Google or email without losing data, so the app never has
+ * to force a sign-in before the first screen works.
+ */
+interface AccountsApi {
+
+    /** `POST /auth/anonymous`: a guest account tied to this device. */
+    suspend fun anonymous(device: DeviceInfo): DataResult<AuthSession>
+
+    /** `POST /auth/google`: the ID token from Google Sign-In. */
+    suspend fun google(idToken: String, device: DeviceInfo): DataResult<AuthSession>
+
+    suspend fun registerEmail(
+        email: String,
+        password: String,
+        displayName: String,
+        device: DeviceInfo,
+    ): DataResult<AuthSession>
+
+    suspend fun loginEmail(email: String, password: String, device: DeviceInfo): DataResult<AuthSession>
+
+    /** `POST /auth/link/google`: attaches a Google identity to the current account. */
+    suspend fun linkGoogle(idToken: String): DataResult<User>
+
+    /** `POST /auth/logout`. The client drops its tokens whether or not the server answers. */
+    suspend fun logout(allDevices: Boolean = false): DataResult<Unit>
+
+    /** `GET /me`: the user plus friend, Fajr and khatma counters. */
+    suspend fun me(): DataResult<MeProfile>
+
+    /** `PATCH /me`. Null fields are left untouched. */
+    suspend fun updateProfile(displayName: String? = null, bio: String? = null): DataResult<User>
+
+    /** `PUT /me/username`. Rules are the server's: 3-20 chars, `[a-z0-9_]`, not reserved. */
+    suspend fun setUsername(username: String): DataResult<User>
+
+    /** `GET /usernames/check`. */
+    suspend fun usernameAvailable(username: String): DataResult<Boolean>
+
+    /** `GET /users/{id}`: the public view, never email, phone or settings. */
+    suspend fun user(userId: String): DataResult<PublicUser>
+
+    /** `GET /users/search?q=`: username prefix or display name, at least two characters. */
+    suspend fun searchUsers(query: String): DataResult<Page<PublicUser>>
+}
