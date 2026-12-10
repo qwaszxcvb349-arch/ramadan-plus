@@ -1,6 +1,7 @@
 package com.ramadanplus.ui.quran
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -70,6 +71,7 @@ fun PrintedPageBody(
     slots: Map<Int, PrintedSlot>,
     playingSurah: Int,
     playingAyah: Int?,
+    onWordTap: (surah: Int, ayah: Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
@@ -144,7 +146,9 @@ fun PrintedPageBody(
                                 // Visible, so the small marks above a word are not cut at the row.
                                 overflow = TextOverflow.Visible,
                                 color = if (word.isAyahEnd) Color(0xFF8A6D1F) else MaterialTheme.colorScheme.onBackground,
-                                modifier = if (active) Modifier.background(AyahHighlight) else Modifier,
+                                modifier = (if (active) Modifier.background(AyahHighlight) else Modifier)
+                                    .clickable { onWordTap(word.surah, word.ayah) }
+                                    .testTag("printed_word_${word.surah}_${word.ayah}_${word.position}"),
                             )
                         }
                     }

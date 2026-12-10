@@ -134,6 +134,15 @@ adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 2
 sleep 12
 adb exec-out screencap -p > screenshot-mushaf-surah-start.png
 
+# Page 1 (Al-Fatiha, seven short ayahs) plays to its end; after that the next page must open by
+# itself. The log shows the first ayah of page 2 starting, and the picture shows page 2.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 1
+sleep 14
+adb exec-out screencap -p > screenshot-mushaf-page1.png
+sleep 85
+adb exec-out screencap -p > screenshot-mushaf-after-page1.png
+
 # The About credits screen, reached by the tabs and the row, as a person would.
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true

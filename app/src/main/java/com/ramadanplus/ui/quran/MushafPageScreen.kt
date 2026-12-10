@@ -153,6 +153,10 @@ fun MushafPageScreen(
                 ),
                 playingAyah = state.ayah?.number,
                 playingSurah = state.surahNumber,
+                onWordTap = { surah, ayah ->
+                    pageAyahs.firstOrNull { it.surah == surah && it.number == ayah }
+                        ?.let { playback.play(reciter, surah, it) }
+                },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         } else {
