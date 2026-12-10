@@ -12,8 +12,11 @@ name: ci
 # the code compiles and the unit tests pass, nothing about a device; green device job means the
 # instrumented suite ran with the emulator to itself.
 on:
+  # Every branch, not just main: a stream branch pushes its own work and needs its own build
+  # evidence before it reaches main. The device job is what stays gated (see its `if:` below), so
+  # this costs one build per push and no emulator time.
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 

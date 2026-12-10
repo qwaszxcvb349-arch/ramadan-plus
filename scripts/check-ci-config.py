@@ -112,9 +112,14 @@ def evaluate(doc):
     t = triggers(doc)
     push_branches = (t.get("push") or {}).get("branches") or []
     check(
-        "triggers are still push-to-main, pull requests and manual dispatch",
-        "main" in push_branches and "pull_request" in t and "workflow_dispatch" in t,
-        f"push.branches={push_branches!r} triggers={sorted(map(str, t))}",
+        "a push to any branch runs the build job",
+        push_branches == ["**"] or "**" in push_branches,
+        f"push.branches={push_branches!r}: a stream branch would build nothing",
+    )
+    check(
+        "triggers still include pull requests and manual dispatch",
+        "pull_request" in t and "workflow_dispatch" in t,
+        f"triggers={sorted(map(str, t))}",
     )
 
     check(
@@ -284,6 +289,12 @@ def mutate_branch_group_constant(doc):
     return doc
 
 
+def mutate_push_main_only(doc):
+    """Push limited to main again: stream branches would produce no build at all."""
+    triggers(doc)["push"]["branches"] = ["main"]
+    return doc
+
+
 def mutate_rename_job(doc):
     doc["jobs"]["device"]["name"] = "emulator + instrumented tests"
     return doc
@@ -315,6 +326,7 @@ MUTATIONS = [
     ("unit test step allowed to fail", mutate_allow_test_failure),
     ("a test task excluded", mutate_exclude_tests),
     ("per-branch group replaced by a constant", mutate_branch_group_constant),
+    ("push limited to main again", mutate_push_main_only),
     ("device job name loses the queue", mutate_rename_job),
     ("device job no longer waits for the build", mutate_drop_needs),
     ("device job runs on every push", mutate_device_on_every_push),
