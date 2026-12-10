@@ -94,7 +94,9 @@ class PlaybackBarOnDeviceTest {
         // the line happens to break, and after the ayah markers were glued to their ayahs the same
         // point landed in the gap between two ayahs and nothing played. Tapping the text is covered
         // by its own test; this one is about a real duration and a moving position.
+        android.util.Log.i("RamadanPlayback", "TEST performing its one click on play_pause")
         rule.onNodeWithTag("playback_play_pause").performClick()
+        android.util.Log.i("RamadanPlayback", "TEST click returned")
         // A total greater than zero is the assertion the first version of this test was missing:
         // it only checked that the text was no longer "0:00 / 0:00", which a moving position with a
         // zero total satisfied, so a player that never reported a duration passed.
