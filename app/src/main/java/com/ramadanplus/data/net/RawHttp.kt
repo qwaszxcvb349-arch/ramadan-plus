@@ -37,6 +37,32 @@ internal fun rawExchange(
         val url = URL(request.url)
         val secure = url.protocol.equals("https", true)
         val host = url.host
+
+        // A bearer token must never leave the device in the clear, and this socket does not go
+        // through Android's cleartext policy the way HttpURLConnection does, so the rule is
+        // enforced here: https, or a loopback address for the test harness. Checked before any
+        // socket exists, so a refused request has no chance to write a header anywhere.
+        if (!secure && !isLoopback(host)) {
+            return DataResult.Failure(
+                DataError.Transport(
+                    reason = "$label refused: plain http is not allowed",
+                    cause = "cleartext",
+                ),
+            )
+        }
+        // A line break inside a header name or value would end that header and start another one,
+        // which is how a request gets split. Nothing that reaches here should contain one.
+        request.headers.forEach { (name, value) ->
+            if (name.any(::isLineBreak) || value.any(::isLineBreak)) {
+                return DataResult.Failure(
+                    DataError.Transport(
+                        reason = "$label refused: a header contains a line break",
+                        cause = "header injection",
+                    ),
+                )
+            }
+        }
+
         val port = if (url.port != -1) url.port else if (secure) 443 else 80
         val target = (url.path.ifEmpty { "/" }) + (url.query?.let { "?$it" } ?: "")
 
@@ -105,14 +131,25 @@ internal fun rawExchange(
         DataResult.Failure(
             DataError.Transport(reason = "$label did not complete", cause = io.message ?: io.javaClass.simpleName),
         )
+    } catch (failure: Exception) {
+        // URL() throws IllegalArgumentException for a malformed url, and a bad response can throw
+        // from the parsers below. Both are transport failures, not reasons to take the app down.
+        DataResult.Failure(
+            DataError.Transport(reason = "$label failed", cause = failure.message ?: failure.javaClass.simpleName),
+        )
     } finally {
         try {
             socket?.close()
-        } catch (ignored: IOException) {
+        } catch (ignored: Exception) {
             // Already gone.
         }
     }
 }
+
+private fun isLineBreak(character: Char): Boolean = character == '\r' || character == '\n'
+
+private fun isLoopback(host: String): Boolean =
+    host == "127.0.0.1" || host == "::1" || host.equals("localhost", true)
 
 private fun readLine(input: InputStream): String? {
     val builder = StringBuilder()
