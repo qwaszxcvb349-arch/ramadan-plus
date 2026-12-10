@@ -37,9 +37,24 @@ import com.ramadanplus.core.quran.Surah
 fun QuranScreen(initialSurah: Int? = null) {
     // Opening straight into a surah is what the recitation screen needs; the list is the default.
     var openSurah by remember(initialSurah) { mutableStateOf(initialSurah) }
+    var reciterId by remember { mutableStateOf("alafasy") }
+    var pickingReciter by remember { mutableStateOf(false) }
     val reading = openSurah
+    if (pickingReciter) {
+        ReciterPickerScreen(
+            selectedId = reciterId,
+            onSelect = { picked -> reciterId = picked; pickingReciter = false },
+            onBack = { pickingReciter = false },
+        )
+        return
+    }
     if (reading != null) {
-        QuranReaderScreen(surahNumber = reading, onBack = { openSurah = null })
+        QuranReaderScreen(
+            surahNumber = reading,
+            reciterId = reciterId,
+            onPickReciter = { pickingReciter = true },
+            onBack = { openSurah = null },
+        )
         return
     }
     val context = LocalContext.current

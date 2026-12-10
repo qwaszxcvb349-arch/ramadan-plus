@@ -117,6 +117,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            # The emulator's own launcher can ANR under a headless run and its dialog lands on top
+            # of the screenshot, which reads as a broken app. Suppress system error dialogs.
+            adb shell settings put global hide_error_dialogs 1 || true
+            adb shell settings put secure anr_show_background 0 || true
             ./gradlew :app:connectedDebugAndroidTest --stacktrace
             # connectedDebugAndroidTest uninstalls the app when it finishes, which is why the
             # first run's screenshots were of the launcher: reinstall before launching.
@@ -138,6 +142,10 @@ jobs:
             adb shell input tap 540 400
             sleep 6
             adb exec-out screencap -p > screenshot-quran-playing.png
+            # Tapping the reciter line opens the picker; capture it too.
+            adb shell input tap 540 230
+            sleep 4
+            adb exec-out screencap -p > screenshot-reciter-picker.png
 
       - name: Upload screenshots
         if: always()

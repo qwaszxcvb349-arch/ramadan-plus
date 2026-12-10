@@ -69,6 +69,7 @@ private val WordHighlight = Color(0xFFFFE082)
 fun QuranReaderScreen(
     surahNumber: Int,
     reciterId: String = "alafasy",
+    onPickReciter: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -125,14 +126,17 @@ fun QuranReaderScreen(
             TextButton(onClick = { player.release(); onBack() }, modifier = Modifier.testTag("reader_back")) {
                 Text("رجوع")
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.clickable(onClick = onPickReciter).testTag("reader_reciter"),
+            ) {
                 Text(
                     text = surah?.nameAr ?: "سورة $surahNumber",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "وضع التعلم · ${reciter.nameArabic} · ${reciter.countryArabic}",
+                    text = listOfNotNull("وضع التعلم", reciter.nameArabic, reciter.countryArabic).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

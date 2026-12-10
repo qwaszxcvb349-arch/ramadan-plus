@@ -20,7 +20,8 @@ enum class AudioSource { CDN, EVERYAYAH }
 data class Reciter(
     val id: String,
     val nameArabic: String,
-    val countryArabic: String,
+    /** Null when no source grounds this reciter's country. The picker then shows no country. */
+    val countryArabic: String? = null,
     val source: AudioSource,
     val folder: String,
     val bitrateKbps: Int,
@@ -94,6 +95,16 @@ object ReciterCatalogue {
         Reciter("mansoori", "كريم منصوري", "إيران", AudioSource.EVERYAYAH, "Karim_Mansoori_40kbps", 40, "002255", null),
         Reciter("parhizgar", "شهريار پرهيزكار", "إيران", AudioSource.EVERYAYAH, "Parhizgar_48kbps", 48, "002255", null),
         Reciter("husary_muallim", "محمود خليل الحصري (المعلم)", "مصر", AudioSource.EVERYAYAH, "Husary_Muallim_128kbps", 128, "002255", 12),
+        // Verified audio, but no source grounds the country, so it stays null rather than guessed.
+        Reciter("rifai", "هاني الرفاعي", null, AudioSource.CDN, "ar.hanirifai", 64, "262", 5),
+        Reciter("ali_jaber", "علي جابر", null, AudioSource.EVERYAYAH, "Ali_Jaber_64kbps", 64, "002255"),
+        Reciter("tunaiji", "خليفة الطنيجي", null, AudioSource.EVERYAYAH, "khalefa_al_tunaiji_64kbps", 64, "002255"),
+        Reciter("bukhatir", "صلاح بوخاطر", null, AudioSource.EVERYAYAH, "Salaah_AbdulRahman_Bukhatir_128kbps", 128, "002255"),
+        Reciter("alili", "عزيز عليلي", null, AudioSource.EVERYAYAH, "aziz_alili_128kbps", 128, "002255"),
+        Reciter("salamah", "ياسر سلامة", null, AudioSource.EVERYAYAH, "Yaser_Salamah_128kbps", 128, "002255"),
+        Reciter("alaqimy", "أكرم العلاقمي", null, AudioSource.EVERYAYAH, "Akram_AlAlaqimy_128kbps", 128, "002255"),
+        Reciter("qahtanee", "خالد القحطاني", null, AudioSource.EVERYAYAH, "Khaalid_Abdullaah_al-Qahtaanee_192kbps", 192, "002255"),
+        Reciter("warsh_dosary", "إبراهيم الدوسري (ورش)", null, AudioSource.EVERYAYAH, "warsh/warsh_ibrahim_aldosary_128kbps", 128, "002255"),
     )
 
     /**

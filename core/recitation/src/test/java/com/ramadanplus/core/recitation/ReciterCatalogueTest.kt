@@ -12,6 +12,25 @@ class ReciterCatalogueTest {
         assertTrue("expected at least 25 reciters, got ${ReciterCatalogue.all.size}", ReciterCatalogue.all.size >= 25)
     }
 
+    @Test fun everyVerifiedReciterIsOfferedEvenWithoutAGroundedCountry() {
+        // The picker needs the name, not the nationality: a reciter whose country no source
+        // grounds is offered with no country label rather than left out or given a guess.
+        assertEquals(44, ReciterCatalogue.all.size)
+        val ungrounded = ReciterCatalogue.all.filter { it.countryArabic == null }
+        assertEquals("the nine reciters with no grounded country", 9, ungrounded.size)
+        assertTrue(ungrounded.all { it.nameArabic.isNotBlank() })
+    }
+
+    @Test fun searchFindsRecitersByArabicNameWithoutDiacriticsOrHamza() {
+        assertTrue(ReciterSearch.matches(ReciterCatalogue.byId("husary")!!, "الحصري"))
+        assertTrue(ReciterSearch.matches(ReciterCatalogue.byId("husary")!!, "محمود خليل"))
+        assertTrue(ReciterSearch.matches(ReciterCatalogue.byId("abdulbasit_murattal")!!, "عبد الباسط"))
+        assertTrue(ReciterSearch.matches(ReciterCatalogue.byId("dosari")!!, "الدوسري"))
+        assertTrue("alef without hamza must match", ReciterSearch.matches(ReciterCatalogue.byId("sowaid")!!, "ايمن سويد"))
+        assertTrue(ReciterSearch.matches(ReciterCatalogue.byId("shaatree")!!, "الشاطري"))
+        assertTrue("no false positive", !ReciterSearch.matches(ReciterCatalogue.byId("husary")!!, "المنشاوي"))
+    }
+
     @Test fun idsAreUnique() {
         val ids = ReciterCatalogue.all.map { it.id }
         assertEquals("duplicate reciter ids", ids.size, ids.distinct().size)
@@ -20,7 +39,8 @@ class ReciterCatalogueTest {
     @Test fun everyEntryIsFilledIn() {
         ReciterCatalogue.all.forEach {
             assertTrue("blank name for ${it.id}", it.nameArabic.isNotBlank())
-            assertTrue("blank country for ${it.id}", it.countryArabic.isNotBlank())
+            // Country is optional on purpose: null means no source grounds it, blank would be a bug.
+            assertTrue("blank country for ${it.id}", it.countryArabic == null || it.countryArabic.isNotBlank())
             assertTrue("blank folder for ${it.id}", it.folder.isNotBlank())
             assertTrue("blank verified ayah for ${it.id}", it.verifiedAyah.isNotBlank())
             assertTrue("bad bitrate for ${it.id}", it.bitrateKbps in 16..320)
@@ -52,7 +72,7 @@ class ReciterCatalogueTest {
 
     @Test fun wordTimingsOnlyForRecitationsThatPublishThem() {
         val withTimings = ReciterCatalogue.all.filter { it.hasWordTimings }
-        assertEquals("the eleven recitations verified to return segments", 11, withTimings.size)
+        assertEquals("the twelve recitations verified to return segments", 12, withTimings.size)
         assertTrue(withTimings.all { it.quranComRecitationId != null })
         assertTrue(ReciterCatalogue.byId("dosari")!!.hasWordTimings.not())
     }
