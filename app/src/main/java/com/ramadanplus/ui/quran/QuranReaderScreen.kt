@@ -328,7 +328,10 @@ internal fun buildAyahFlow(
     ayahs.forEachIndexed { index, ayah ->
         val start = builder.length
         builder.append(ayah.text)
-        builder.append(" ")
+        // A non-breaking space, not a plain one: the ayah number belongs to the ayah it closes, and
+        // a plain space lets the marker wrap alone onto the next line, where it sits directly in
+        // front of the next ayah and reads as that ayah's number.
+        builder.append("\u00A0")
         builder.pushStyle(SpanStyle(color = Color(0xFF8A6D1F), fontWeight = FontWeight.Bold))
         builder.append("\u06DD" + arabicIndic(ayah.number))
         builder.pop()

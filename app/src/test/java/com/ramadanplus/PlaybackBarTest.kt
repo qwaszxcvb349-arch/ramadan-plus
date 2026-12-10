@@ -1,6 +1,7 @@
 package com.ramadanplus
 
 import com.ramadanplus.core.quran.Ayah
+import com.ramadanplus.ui.quran.arabicIndic
 import com.ramadanplus.ui.quran.buildAyahFlow
 import com.ramadanplus.ui.quran.formatPosition
 import com.ramadanplus.ui.quran.isolate
@@ -8,7 +9,9 @@ import com.ramadanplus.ui.quran.nextSpeed
 import com.ramadanplus.ui.quran.speedLabel
 import com.ramadanplus.ui.quran.fractionToMillis
 import com.ramadanplus.ui.quran.progressFraction
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackBarTest {
@@ -44,6 +47,31 @@ class PlaybackBarTest {
         assertEquals("1.0×", speedLabel(1f))
         assertEquals("1.25×", speedLabel(1.25f))
         assertEquals("1.5×", speedLabel(1.5f))
+    }
+
+    @Test
+    fun `the highlight covers exactly the ayah the bar names, and its number cannot wrap away`() {
+        val ayahs = listOf(
+            Ayah(surah = 2, number = 1, text = "الم"),
+            Ayah(surah = 2, number = 2, text = "ذلك الكتاب لا ريب فيه"),
+            Ayah(surah = 2, number = 3, text = "الذين يؤمنون بالغيب"),
+        )
+        val flow = buildAyahFlow(ayahs, playingAyah = 3, currentWord = null)
+        // The bar shows the number of the playing ayah, and the highlight must be that same ayah,
+        // not the one before it: a learner who pauses reads the label and the colour as one fact.
+        val highlighted = flow.text.spanStyles.filter { it.item.background == Color(0x33C9A227) }
+        assertEquals("exactly one ayah is highlighted", 1, highlighted.size)
+        val (start, end, ayah) = flow.ranges[2]
+        assertEquals(3, ayah.number)
+        assertEquals(start, highlighted[0].start)
+        assertEquals(end, highlighted[0].end)
+
+        // Every marker is glued to the ayah it closes, so a wrapped marker cannot appear at the
+        // start of the next ayah's line looking like that ayah's number.
+        ayahs.forEach { each ->
+            val marker = "\u06DD" + arabicIndic(each.number)
+            assertTrue("marker for ${each.number} is not glued", flow.text.text.contains("\u00A0" + marker))
+        }
     }
 
     @Test
