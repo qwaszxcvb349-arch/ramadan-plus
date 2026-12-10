@@ -24,9 +24,21 @@ Choosing either audio mode then asks for the reciter and then the visual, in tha
 mode has no reciter and no audio, so it skips both. That is the only reading of his flow that is
 consistent with three modes being chosen first.
 
-Still open, and nobody is building on it until it comes back: **what "الصورة" means** - the page or
-layout style he reads in, or the reciter's own picture. If it is a page layout, children's mode
-depends on the mushaf work; if it is a picture, it does not.
+**What "الصورة" means**, settled by him on 2026-12-10 at 16:00 through the main agent: the written
+mushaf page, in full, with the reciter playing and the recited ayah marked yellow and advancing. Not
+a picture of the reciter. The page view is built once and the modes differ only in what is switched
+on around it.
+
+## Repeat and continuous play
+
+Settled by the main agent on 2026-12-10 at 17:17: **repeat N means that ayah N times, then the next
+ayah.** It is not a loop that holds one ayah forever, and the counter in the reader shows N. The
+shuffle and repeat controls of the audio-only mode are a separate control for that mode, not this
+one.
+
+When an ayah finishes and its repeats are done, the recitation moves to the next ayah on its own,
+and stops cleanly at the end of the surah rather than rolling into the next surah. Advancing does
+not switch the text follow back on: a hand scroll holds until he taps an ayah or presses play.
 
 ## What audio-only has to get right
 
