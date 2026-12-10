@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import com.ramadanplus.ui.worship.arabicDigits
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -76,7 +77,7 @@ fun DeedsScreenContent(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = state.weekdayAr + " · " + state.day.iso(),
+                text = state.weekdayAr + " · " + arabicDigits(state.day.iso()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -135,7 +136,7 @@ private fun PointsCard(state: WorshipState) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = state.totalPoints.toString(),
+                    text = arabicDigits(state.totalPoints),
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.testTag("points_total"),
@@ -147,7 +148,7 @@ private fun PointsCard(state: WorshipState) {
                 )
             }
             Text(
-                text = "المستوى " + state.level.toString(),
+                text = "المستوى " + arabicDigits(state.level),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag("level_value"),
@@ -156,7 +157,7 @@ private fun PointsCard(state: WorshipState) {
                 text = if (state.topLevel) {
                     "أنت في أعلى مستوى"
                 } else {
-                    "باقي " + state.pointsToNextLevel.toString() + " نقطة للمستوى التالي"
+                    "باقي " + arabicDigits(state.pointsToNextLevel) + " نقطة للمستوى التالي"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -217,7 +218,7 @@ private fun DeedCard(
                 )
             }
             Text(
-                text = "+" + AwardKind.DailyDeed.points.toString() + " نقطة عند الإنجاز",
+                text = "+" + arabicDigits(AwardKind.DailyDeed.points) + " نقطة عند الإنجاز",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -289,19 +290,19 @@ private fun FajrCard(
                 )
             }
             Text(
-                text = "+" + AwardKind.Fajr.points.toString() + " نقطة لكل تسجيل يومي",
+                text = "+" + arabicDigits(AwardKind.Fajr.points) + " نقطة لكل تسجيل يومي",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             Text(
-                text = "أيام متتابعة: " + state.fajr.streak.toString(),
+                text = "أيام متتابعة: " + arabicDigits(state.fajr.streak),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag("fajr_streak"),
             )
             Text(
-                text = "أيام المشاركة: " + state.fajr.totalDays.toString(),
+                text = "أيام المشاركة: " + arabicDigits(state.fajr.totalDays),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("fajr_total_days"),
@@ -324,7 +325,7 @@ private fun FajrCard(
             }
             state.fajr.nextBadge?.let { badge ->
                 Text(
-                    text = "باقي " + state.fajr.daysToNextBadge.toString() + " يومًا على " + badge.titleAr,
+                    text = "باقي " + arabicDigits(state.fajr.daysToNextBadge) + " يومًا على " + badge.titleAr,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -365,7 +366,7 @@ private fun BadgeLine(badge: FajrBadge, fajr: FajrState) {
             )
         }
         Text(
-            text = if (earned) "تم" else "باقي " + maxOf(0, badge.days - fajr.longestRun).toString() + " يوم",
+            text = if (earned) "تم" else "باقي " + arabicDigits(maxOf(0, badge.days - fajr.longestRun)) + " يوم",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
