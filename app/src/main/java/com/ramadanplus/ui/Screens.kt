@@ -61,13 +61,6 @@ fun HomeScreen() = ShellScreen(
 )
 
 @Composable
-fun QuranScreen() = ShellScreen(
-    title = "القرآن",
-    phaseLine = "قيد البناء. المرحلة 4: المصحف كاملًا بنص تنزيل الموثق، الاستماع، العلامات، الملاحظات، وخطة الختمة.",
-    testTag = "screen_quran",
-)
-
-@Composable
 fun WorshipScreen() = ShellScreen(
     title = "العبادات",
     phaseLine = "قيد البناء. المرحلة 5 و6: مواقيت الصلاة والأذان، أذكار الصباح والمساء، الأدعية، والسبحة.",
