@@ -43,11 +43,15 @@ class PlaybackBarOnDeviceTest {
         rule.onNodeWithTag("playback_ayah_label").fetchSemanticsNode()
             .config[SemanticsProperties.Text].joinToString(" ") { it.text }
 
-    private fun barTimes(): String =
-        rule.onNodeWithTag("playback_times").fetchSemanticsNode()
-            .config[SemanticsProperties.Text].joinToString(" ") { it.text }
-            // The bar isolates the times so bidi cannot swap them; the isolate marks are not digits.
-            .replace("\u2066", "").replace("\u2069", "")
+    // Position and total are two nodes on one row now, each isolated so bidi cannot reorder its
+    // digits; the isolate marks are not digits, so they come off before parsing.
+    private fun barTimes(): String {
+        fun read(tag: String): String =
+            rule.onNodeWithTag(tag).fetchSemanticsNode()
+                .config[SemanticsProperties.Text].joinToString(" ") { it.text }
+                .replace("\u2066", "").replace("\u2069", "")
+        return read("playback_position") + " / " + read("playback_total")
+    }
 
     /** The bar's "position / total" text as milliseconds. */
     private fun times(): Pair<Int, Int> {
