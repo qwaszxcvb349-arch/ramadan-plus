@@ -105,7 +105,19 @@ notice on a Cairo device; a notice naming both offsets on a UTC device.
 The Maghrib row is not a bug either. It reads ١٤:٥٥ with an iqama of ١٥:٠٠, which is the +5 minutes
 the settings show. In this font ٥ (five) is a hollow circle and ٠ (zero) is a dot, so at the row's
 size ٥٥ reads as ٠٠ to anyone looking quickly. Both readings were checked at 6x before this was
-written. Legibility of the digit pair is a design question, not an arithmetic one, and it is open.
+written. Legibility of the digit pair was a design question, not an arithmetic one. It is settled without
+touching the font and without leaving the Arabic-Indic figures: the clock string is now set larger
+than the text around it, in the same font and the same figures, and at row size ٥ and ٠ are
+clearly different glyphs. The proof is a capture at real size and one at font scale 1.3 on a 360dp
+screen with a long city name.
 
 The CI emulator is now pinned to Africa/Cairo for the whole run, and evidence-timezone.txt records
 what the device's zone and clock were before and after.
+
+The run also takes one fixed-clock capture. Every other picture is taken after Isha, when the home
+card correctly reads that the day's prayers are over and the prayer screen has nothing left to
+count down to; that is true at one in the morning and it is not the state a person sees at
+breakfast. So the run moves the device clock to 09:00 Africa/Cairo on its own date, relaunches the
+app, and photographs the home card and the prayer screen. Those files are named `fixed-clock-` and
+evidence-fixed-clock.txt records the clock before and after and says plainly whether the setting
+took, so a fixed capture cannot be read as a live one.
