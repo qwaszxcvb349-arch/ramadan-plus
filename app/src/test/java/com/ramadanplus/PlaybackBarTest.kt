@@ -23,8 +23,8 @@ class PlaybackBarTest {
     @Test
     fun `the times are isolated so bidi cannot swap position and total`() {
         // Each number is wrapped in LRI ... PDI, so an RTL paragraph cannot reorder them.
-        assertEquals("\u20660:04\u2069 / \u20660:05\u2069", formatTimes(4_000, 5_590))
-        assertEquals("\u20660:00\u2069 / \u20660:51\u2069", formatTimes(0, 51_000))
+        assertEquals("\u2066\u20660:04\u2069 / \u20660:05\u2069\u2069", formatTimes(4_000, 5_590))
+        assertEquals("\u2066\u20660:00\u2069 / \u20660:51\u2069\u2069", formatTimes(0, 51_000))
     }
 
     @Test

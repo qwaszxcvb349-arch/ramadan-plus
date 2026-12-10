@@ -32,13 +32,14 @@ internal fun progressFraction(positionMs: Int, durationMs: Int): Float =
 /**
  * Position and total, each number isolated left-to-right (LRI ... PDI).
  *
- * The isolates are load bearing: in an RTL paragraph the bidi algorithm treats the two numbers as
- * separate runs and swaps them, so "0:04 / 0:05" reaches the reader as "0:05 / 0:04" and looks like
- * the total is smaller than the position. Each number is isolated rather than the whole string, so
- * the order is fixed by the marks and not by the digits.
+ * Two layers of isolation, both load bearing. The inner ones keep each number's own digits in
+ * order. The outer one holds the pair left to right: without it the Arabic paragraph direction
+ * lays the two numbers out right to left, and "0:04 / 0:05" reaches the reader as "0:05 / 0:04",
+ * which looks like the total is smaller than the position. A player's readout is position then
+ * total whichever language the rest of the screen is in.
  */
 internal fun formatTimes(positionMs: Int, durationMs: Int): String =
-    "\u2066${formatPosition(positionMs)}\u2069 / \u2066${formatPosition(durationMs)}\u2069"
+    "\u2066\u2066${formatPosition(positionMs)}\u2069 / \u2066${formatPosition(durationMs)}\u2069\u2069"
 
 internal fun fractionToMillis(fraction: Float, durationMs: Int): Int =
     (fraction.coerceIn(0f, 1f) * durationMs).roundToInt()
