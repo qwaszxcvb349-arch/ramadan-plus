@@ -4,15 +4,15 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -29,10 +29,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -73,7 +76,8 @@ fun QuranReaderScreen(
     val source = remember { NetworkRecitationSource() }
     val player = remember { AyahPlayer() }
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
+    val scrollState = rememberScrollState()
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
     val surah: Surah? = remember(surahNumber) { repository.surahs().firstOrNull { it.number == surahNumber } }
     val ayahs: List<Ayah> = remember(surahNumber) { repository.ayahs(surahNumber) }
@@ -128,7 +132,7 @@ fun QuranReaderScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "${reciter.nameArabic} · ${reciter.countryArabic}",
+                    text = "وضع التعلم · ${reciter.nameArabic} · ${reciter.countryArabic}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -158,43 +162,82 @@ fun QuranReaderScreen(
             )
         }
 
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-            items(ayahs, key = { it.number }) { ayah ->
-                val isPlaying = playingAyah == ayah.number
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { playAyah(ayah) }
-                        .background(if (isPlaying) AyahHighlight else Color.Transparent)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .testTag("ayah_${ayah.number}"),
-                ) {
-                    Text(
-                        text = highlight(ayah.text, if (isPlaying) currentWord else null),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 26.sp, lineHeight = 44.sp),
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = if (isPlaying) "يُتلى الآن" else "اضغط للتلاوة",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = "${surahNumber}:${ayah.number}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+        // Learning mode: the ayahs flow as one continuous block of running text, each ending in
+        // its own number, and each still tappable to play it.
+        val flow = remember(ayahs, playingAyah, currentWord) {
+            buildAyahFlow(ayahs, playingAyah, currentWord)
+        }
+        Text(
+            text = flow.text,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 48.sp),
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Justify,
+            onTextLayout = { layout = it },
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .pointerInput(flow, ayahs) {
+                    detectTapGestures { position ->
+                        val offset = layout?.getOffsetForPosition(position) ?: return@detectTapGestures
+                        flow.ayahAt(offset)?.let { playAyah(it) }
                     }
+                }
+                .testTag("ayah_flow"),
+        )
+    }
+}
+
+/** One continuous run of ayahs, with the offset range each ayah occupies. */
+internal data class AyahFlow(
+    val text: AnnotatedString,
+    val ranges: List<Triple<Int, Int, Ayah>>,
+) {
+    fun ayahAt(offset: Int): Ayah? = ranges.firstOrNull { offset in it.first until it.second }?.third
+}
+
+/** Arabic-Indic digits, so an ayah number reads as a number in the mushaf rather than a Latin one. */
+internal fun arabicIndic(number: Int): String = number.toString().map { digit ->
+    "٠١٢٣٤٥٦٧٨٩"[digit - '0']
+}.joinToString("")
+
+/**
+ * Lays the ayahs out as one continuous text, each followed by its number in ornate brackets.
+ * The number is styled differently so it cannot be mistaken for part of the verse.
+ */
+internal fun buildAyahFlow(
+    ayahs: List<Ayah>,
+    playingAyah: Int?,
+    currentWord: Int?,
+): AyahFlow {
+    val builder = AnnotatedString.Builder()
+    val ranges = mutableListOf<Triple<Int, Int, Ayah>>()
+    ayahs.forEachIndexed { index, ayah ->
+        val start = builder.length
+        builder.append(ayah.text)
+        builder.append(" ")
+        builder.pushStyle(SpanStyle(color = Color(0xFF8A6D1F), fontWeight = FontWeight.Bold))
+        builder.append("\u06DD" + arabicIndic(ayah.number))
+        builder.pop()
+        builder.append(if (index == ayahs.lastIndex) "" else " ")
+        val end = builder.length
+        ranges += Triple(start, end, ayah)
+        if (playingAyah == ayah.number) {
+            builder.addStyle(SpanStyle(background = AyahHighlight), start, end)
+            val word = currentWord
+            if (word != null) {
+                val words = ayah.text.split(" ")
+                if (word in words.indices) {
+                    var wordStart = start
+                    for (i in 0 until word) wordStart += words[i].length + 1
+                    val wordEnd = (wordStart + words[word].length).coerceAtMost(start + ayah.text.length)
+                    builder.addStyle(SpanStyle(background = WordHighlight, fontWeight = FontWeight.SemiBold), wordStart, wordEnd)
                 }
             }
         }
     }
+    return AyahFlow(builder.toAnnotatedString(), ranges)
 }
-
 /**
  * Marks one word of the ayah, or returns the plain text when there is no word to mark.
  * Word index 0 is the first space-separated word of the ayah as stored in the Tanzil text.
