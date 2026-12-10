@@ -25,7 +25,7 @@ object SurahLayout {
         surah == 1 -> ayahs.firstOrNull()?.text
         else -> {
             val first = ayahs.firstOrNull()?.text ?: return null
-            if (first.startsWith(canonicalBasmala)) canonicalBasmala else null
+            basmalaPrefix(first, canonicalBasmala)
         }
     }
 
@@ -36,16 +36,33 @@ object SurahLayout {
      * keep their own numbers (2 to 7). Other surahs keep every ayah, with the Basmala prefix
      * removed from the first one. At-Tawbah is returned untouched.
      */
+    /**
+     * The Basmala as this surah's first ayah actually spells it, or null if it does not start
+     * with one.
+     *
+     * A plain prefix check is not enough: At-Tin and Al-Qadr print the Basmala with a shadda on
+     * the ba (بِّسم), so the letters match while the marks do not. The comparison therefore ignores
+     * diacritics, and the text that is returned keeps this surah's own spelling.
+     */
+    private fun basmalaPrefix(firstAyah: String, canonicalBasmala: String): String? {
+        if (canonicalBasmala.isEmpty() || firstAyah.length < canonicalBasmala.length) return null
+        if (firstAyah.startsWith(canonicalBasmala)) return canonicalBasmala
+        val head = firstAyah.substring(0, canonicalBasmala.length)
+        return if (fold(head) == fold(canonicalBasmala)) head else null
+    }
+
+    /** Drops the marks that vary between printings, so the letters can be compared. */
+    private fun fold(text: String): String = text.filter { char ->
+        char !in '\u064B'..'\u0652' && char != '\u0670' && char != '\u0640'
+    }
+
     fun flowAyahs(surah: Int, ayahs: List<Ayah>, canonicalBasmala: String): List<Ayah> = when {
         surah == SURAH_WITHOUT_BASMALA -> ayahs
         surah == 1 -> ayahs.drop(1)
         else -> {
             val first = ayahs.firstOrNull() ?: return emptyList()
-            if (!first.text.startsWith(canonicalBasmala)) {
-                ayahs
-            } else {
-                listOf(first.copy(text = first.text.removePrefix(canonicalBasmala).trimStart())) + ayahs.drop(1)
-            }
+            val prefix = basmalaPrefix(first.text, canonicalBasmala) ?: return ayahs
+            listOf(first.copy(text = first.text.substring(prefix.length).trimStart())) + ayahs.drop(1)
         }
     }
 }

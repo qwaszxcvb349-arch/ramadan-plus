@@ -64,6 +64,23 @@ class SurahLayoutTest {
     }
 
     @Test
+    fun `at-tin and al-qadr keep their own basmala spelling`() {
+        // These two print the basmala with a shadda on the ba, so a plain prefix check missed it
+        // and the basmala would have been duplicated inside the flow.
+        listOf(95, 97).forEach { surah ->
+            val ayahs = quran.ayahs(surah)
+            val header = SurahLayout.headerBasmala(surah, ayahs, canonicalBasmala)
+            assertNotNull("surah $surah must have a header", header)
+            assertTrue("surah $surah keeps its own spelling", header!!.startsWith("بِّسْمِ"))
+            val flow = SurahLayout.flowAyahs(surah, ayahs, canonicalBasmala)
+            assertFalse(
+                "surah $surah must not repeat the basmala in the flow",
+                flow.first().text.startsWith(header),
+            )
+        }
+    }
+
+    @Test
     fun `every surah except at-tawbah has exactly one basmala header`() {
         (1..114).forEach { surah ->
             val ayahs = quran.ayahs(surah)
