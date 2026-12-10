@@ -1,0 +1,59 @@
+package com.ramadanplus.core.design
+
+/**
+ * The colours the owner approved on the Quran screens, as plain ARGB integers.
+ *
+ * They are integers, not `Color`s, on purpose: a palette is checkable without a device, and a
+ * plain JVM test can hold each value still and measure the contrast between a pair. [Color.kt]
+ * turns each one into the `Color` the screens draw with.
+ *
+ * Nothing here is a new colour. Every value was read out of code that is already on his phone:
+ * cream, gold and navy come from this module, and the player bar, the ayah highlight and the
+ * ayah-number gold come from the Quran screens, which had them as private literals scattered
+ * across three files (`PlaybackBar.kt`, `QuranReaderScreen.kt`, `PrintedPageBody.kt`). Moving them
+ * here changes no pixel; it gives them one home.
+ */
+object RamadanPalette {
+
+    // Paper. The cream the approved screens are drawn on.
+    val CreamBackground: Int = 0xFFF7F3EA.toInt()
+    val CreamSurface: Int = 0xFFFFFFFF.toInt()
+    val CreamLine: Int = 0xFFE4DCCB.toInt()
+
+    // Ink on paper.
+    val InkPrimary: Int = 0xFF16202E.toInt()
+    val InkSecondary: Int = 0xFF4A5568.toInt()
+
+    // Gold: soft for large areas, deep for text on cream, bright for light on navy.
+    val GoldSoft: Int = 0xFFD9B979.toInt()
+    val GoldBright: Int = 0xFFF0D9A4.toInt()
+    val GoldDeep: Int = 0xFFA98A4B.toInt()
+
+    /** The gold on the player bar's played track, and the base of the ayah highlight. */
+    val GoldAccent: Int = 0xFFC9A227.toInt()
+
+    // Night: the dark counterpart.
+    val NavyDeep: Int = 0xFF0B1526.toInt()
+    val NavySurface: Int = 0xFF12203A.toInt()
+    val NavySurfaceHigh: Int = 0xFF1A2C4A.toInt()
+    val NavyLine: Int = 0xFF24395C.toInt()
+
+    // States.
+    val SuccessGreen: Int = 0xFF2E7D5B.toInt()
+    val AlertRed: Int = 0xFFB3453B.toInt()
+
+    // Reading.
+    /** The band behind the ayah being recited: the accent gold at 20% over cream. */
+    val AyahHighlight: Int = 0x33C9A227
+    /** The single word inside that band, when the reciter publishes word timings. */
+    val WordHighlight: Int = 0xFFFFE082.toInt()
+    /** The ayah-end medallion and the number inside it. */
+    val AyahNumberGold: Int = 0xFF8A6D1F.toInt()
+
+    // The Water Glass player bar: charcoal, cream icons, gold for what has been played.
+    val PlayerBarSurface: Int = 0xFF4A4A4A.toInt()
+    val PlayerBarIcon: Int = 0xFFFFF3D6.toInt()
+    val PlayerBarGold: Int = GoldAccent
+    val PlayerBarTrack: Int = 0xFF6E6E6E.toInt()
+    val PlayerBarMuted: Int = 0xFF9E9E9E.toInt()
+}

@@ -7,44 +7,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Arabic-first type scale. System font family for now: a bundled Arabic typeface
- * (e.g. IBM Plex Sans Arabic, OFL) is a Phase 2 design decision, not a guess to hardcode.
+ * Arabic-first type scale for the whole app, built from the numbers in [TypeScale].
+ *
+ * The system font family for now: a bundled Arabic typeface is a licensing decision (which face,
+ * under which licence, shipped how), not something to hardcode here. The Quran's own faces stay in
+ * the Quran module, next to their licence files.
  */
+private fun TypeStep.asTextStyle(): TextStyle = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight(weight),
+    fontSize = sizeSp.sp,
+    lineHeight = lineHeightSp.sp,
+    letterSpacing = 0.sp,
+)
+
 val RamadanTypography = Typography(
-    displaySmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 30.sp,
-        lineHeight = 40.sp,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 34.sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 20.sp,
-        lineHeight = 28.sp,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 26.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 22.sp,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-    ),
+    displaySmall = TypeScale.displaySmall.asTextStyle(),
+    headlineMedium = TypeScale.headlineMedium.asTextStyle(),
+    headlineSmall = TypeScale.headlineSmall.asTextStyle(),
+    titleLarge = TypeScale.titleLarge.asTextStyle(),
+    titleMedium = TypeScale.titleMedium.asTextStyle(),
+    bodyLarge = TypeScale.bodyLarge.asTextStyle(),
+    bodyMedium = TypeScale.bodyMedium.asTextStyle(),
+    bodySmall = TypeScale.bodySmall.asTextStyle(),
+    labelLarge = TypeScale.labelLarge.asTextStyle(),
+    labelMedium = TypeScale.labelMedium.asTextStyle(),
+    labelSmall = TypeScale.labelSmall.asTextStyle(),
 )
