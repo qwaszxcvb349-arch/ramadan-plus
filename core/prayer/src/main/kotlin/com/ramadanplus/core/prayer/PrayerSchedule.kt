@@ -1,21 +1,26 @@
 package com.ramadanplus.core.prayer
 
 import com.batoulapps.adhan.CalculationMethod
+import com.batoulapps.adhan.CalculationParameters
 import com.batoulapps.adhan.Coordinates
 import com.batoulapps.adhan.PrayerTimes
 import com.batoulapps.adhan.Qibla
 import com.batoulapps.adhan.data.DateComponents
 
 /**
- * Which calculation convention to use. The default is the Egyptian General Authority of Survey,
- * which is the convention used for prayer timetables in Egypt.
+ * Which calculation convention to use.
+ *
+ * [EGYPTIAN] is spelled out here rather than taken from the library preset on purpose: the
+ * library's Egyptian preset uses 20/18 degrees, while the Egyptian General Authority of Survey
+ * angles that Egyptian timetables are published with are 19.5/17.5. Using the preset put us
+ * several minutes off the published times, which the Cairo and Alexandria tests caught.
  */
-enum class CalculationConvention(internal val method: CalculationMethod) {
-    EGYPTIAN(CalculationMethod.EGYPTIAN),
-    UMM_AL_QURA(CalculationMethod.UMM_AL_QURA),
-    MUSLIM_WORLD_LEAGUE(CalculationMethod.MUSLIM_WORLD_LEAGUE),
-    KARACHI(CalculationMethod.KARACHI),
-    NORTH_AMERICA(CalculationMethod.NORTH_AMERICA),
+enum class CalculationConvention(internal val parameters: CalculationParameters) {
+    EGYPTIAN(CalculationParameters(19.5, 17.5, CalculationMethod.OTHER)),
+    UMM_AL_QURA(CalculationMethod.UMM_AL_QURA.parameters),
+    MUSLIM_WORLD_LEAGUE(CalculationMethod.MUSLIM_WORLD_LEAGUE.parameters),
+    KARACHI(CalculationMethod.KARACHI.parameters),
+    NORTH_AMERICA(CalculationMethod.NORTH_AMERICA.parameters),
 }
 
 enum class PrayerName { FAJR, SUNRISE, DHUHR, ASR, MAGHRIB, ISHA }
@@ -59,7 +64,7 @@ object PrayerCalculator {
         convention: CalculationConvention = CalculationConvention.EGYPTIAN,
     ): PrayerSchedule {
         val coordinates = Coordinates(latitude, longitude)
-        val times = PrayerTimes(coordinates, DateComponents(year, month, day), convention.method.parameters)
+        val times = PrayerTimes(coordinates, DateComponents(year, month, day), convention.parameters)
         return PrayerSchedule(
             fajr = times.fajr.time,
             sunrise = times.sunrise.time,

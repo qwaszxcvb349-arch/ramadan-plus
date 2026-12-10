@@ -9,7 +9,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 total = failed = 0
-files = sorted(glob.glob("*/build/test-results/testDebugUnitTest/TEST-*.xml"))
+patterns = ["*/build/test-results/testDebugUnitTest/TEST-*.xml", "*/*/build/test-results/testDebugUnitTest/TEST-*.xml"]
+files = sorted({f for p in patterns for f in glob.glob(p)})
 if not files:
     print("No unit test results found - nothing ran.")
     sys.exit(1)
