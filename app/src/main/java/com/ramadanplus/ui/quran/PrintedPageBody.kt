@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -144,27 +145,39 @@ fun PrintedPageBody(
                         modifier = Modifier.fillMaxWidth().height(lineHeight),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        words.forEachIndexed { index, word ->
-                            val active = playingAyah == word.ayah && playingSurah == word.surah
-                            if (index > 0) {
-                                val previousActive = words[index - 1].let { playingAyah == it.ayah && playingSurah == it.surah }
-                                Box(
-                                    modifier = Modifier.width(gap).height(lineHeight * 0.7f)
-                                        .let { if (active && previousActive) it.background(AyahHighlight) else it },
-                                )
+                        // Words are grouped into runs of the same state, and a run of the recited
+                        // ayah gets ONE background behind all its words and the gaps between them,
+                        // so the band has no seams where one word's box ends and the next begins.
+                        val runs = mutableListOf<MutableList<PrintedWord>>()
+                        words.forEach { word ->
+                            val isActive = playingAyah == word.ayah && playingSurah == word.surah
+                            val last = runs.lastOrNull()
+                            val lastActive = last?.first()?.let { playingAyah == it.ayah && playingSurah == it.surah }
+                            if (last != null && lastActive == isActive) last += word else runs += mutableListOf(word)
+                        }
+                        runs.forEachIndexed { runIndex, run ->
+                            val active = run.first().let { playingAyah == it.ayah && playingSurah == it.surah }
+                            if (runIndex > 0) Spacer(Modifier.width(gap))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = if (active) Modifier.height(lineHeight * 0.8f).background(AyahHighlight) else Modifier,
+                            ) {
+                                run.forEachIndexed { index, word ->
+                                    if (index > 0) Spacer(Modifier.width(gap))
+                                    Text(
+                                        text = label(word),
+                                        style = styleFor(word, fontSp),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        // Visible, so the small marks above a word are not cut at the row.
+                                        overflow = TextOverflow.Visible,
+                                        color = if (word.isAyahEnd) Color(0xFF8A6D1F) else MaterialTheme.colorScheme.onBackground,
+                                        modifier = Modifier
+                                            .clickable { onWordTap(word.surah, word.ayah) }
+                                            .testTag("printed_word_${word.surah}_${word.ayah}_${word.position}"),
+                                    )
+                                }
                             }
-                            Text(
-                                text = label(word),
-                                style = styleFor(word, fontSp),
-                                maxLines = 1,
-                                softWrap = false,
-                                // Visible, so the small marks above a word are not cut at the row.
-                                overflow = TextOverflow.Visible,
-                                color = if (word.isAyahEnd) Color(0xFF8A6D1F) else MaterialTheme.colorScheme.onBackground,
-                                modifier = (if (active) Modifier.background(AyahHighlight) else Modifier)
-                                    .clickable { onWordTap(word.surah, word.ayah) }
-                                    .testTag("printed_word_${word.surah}_${word.ayah}_${word.position}"),
-                            )
                         }
                     }
                 }
