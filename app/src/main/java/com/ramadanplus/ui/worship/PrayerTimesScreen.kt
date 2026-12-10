@@ -60,6 +60,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.delay
 
 /**
@@ -209,6 +210,19 @@ fun PrayerTimesScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("prayer_city_source"),
                 )
+                // Only when the device is not on the city's own clock, which is never the case for
+                // a phone in Egypt. On a device in another zone the times are still the right
+                // instants printed on the device's clock, and this line says so instead of leaving
+                // a two-hour gap for the person to puzzle over.
+                val zoneNotice = remember(now) { PrayerClock.zoneNotice(TimeZone.getDefault(), now) }
+                if (zoneNotice != null) {
+                    Text(
+                        text = zoneNotice,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("prayer_zone_notice"),
+                    )
+                }
             }
             Text(
                 text = "تغيير",
@@ -631,9 +645,15 @@ private fun IqamaDialog(
 private fun scheduleFor(city: PrayerCity, nowMillis: Long, dayOffset: Int = 0): PrayerSchedule =
     PrayerDay.scheduleFor(city, nowMillis, dayOffset)
 
-/** The prayer times as the person's own clock shows them, with Arabic-Indic digits. */
-private fun clockTime(epochMillis: Long): String {
+/**
+ * The prayer times as the person's own clock shows them, with Arabic-Indic digits.
+ *
+ * The zone is a parameter rather than a hidden default so the rule in [PrayerClock] can be tested:
+ * one instant, two zones, two clock strings, and the difference between them is exactly the offset.
+ */
+internal fun clockTime(epochMillis: Long, zone: TimeZone = TimeZone.getDefault()): String {
     val format = SimpleDateFormat("HH:mm", Locale.US)
+    format.timeZone = zone
     return arabicDigits(format.format(Date(epochMillis)))
 }
 

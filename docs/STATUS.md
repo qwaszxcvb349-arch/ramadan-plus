@@ -79,3 +79,33 @@
   drawn.
 - Device evidence for this batch comes from a workflow_dispatch on device/prepush-home-deeds, not
   from a push to main, because the device job only runs on main or on dispatch.
+
+## 2026-12-11 00:30 EET, which clock the prayer times are printed on (RULE)
+The screen showed Cairo's Fajr as ٠٣:٠٨ when Cairo's own clock says ٠٥:٠٨. Nothing was
+miscalculated. The CI emulator runs on UTC (the runner is UTC and the emulator inherits it), and the
+app prints the correct instants on the device's clock.
+
+The rule, written here so it does not get decided twice:
+
+  The app computes absolute instants for the chosen city's coordinates. Every screen prints those
+  instants on the device's own clock, the same clock as the countdown and the status bar beside
+  them. No line is ever printed on one clock while another line is printed on a different one. When
+  the device's zone is not the city's zone, the prayer screen says so in one line under the city
+  name instead of leaving a two-hour gap to be discovered.
+
+Why this way round: a person reads "الفجر ٠٥:٠٨" and compares it with their own watch. The instants
+are the same either way; the only question is which clock prints them, and the clock beside the
+number has to be the one the person is holding. A traveller whose phone is on another zone sees the
+same instants on their own clock, which is correct, and now with the notice that says why the
+numbers differ from a Cairo timetable.
+
+Held by PrayerClockTest: one instant, two zones, clock strings differing by exactly the offset; no
+notice on a Cairo device; a notice naming both offsets on a UTC device.
+
+The Maghrib row is not a bug either. It reads ١٤:٥٥ with an iqama of ١٥:٠٠, which is the +5 minutes
+the settings show. In this font ٥ (five) is a hollow circle and ٠ (zero) is a dot, so at the row's
+size ٥٥ reads as ٠٠ to anyone looking quickly. Both readings were checked at 6x before this was
+written. Legibility of the digit pair is a design question, not an arithmetic one, and it is open.
+
+The CI emulator is now pinned to Africa/Cairo for the whole run, and evidence-timezone.txt records
+what the device's zone and clock were before and after.

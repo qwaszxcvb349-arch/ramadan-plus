@@ -37,6 +37,27 @@ tap_text() {
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell settings put secure anr_show_background 0 || true
 
+# The device's own time zone, recorded before anything runs. The runner is on UTC and the emulator
+# inherits it, so without this the prayer screen prints Cairo's times on a UTC clock and a correct
+# timetable reads as a two-hour error. Every city in the catalogue is Egyptian, so the whole run is
+# pinned to Africa/Cairo and the pictures show what a phone in Egypt shows.
+{
+  echo "--- device clock before the run ---"
+  adb shell getprop persist.sys.timezone
+  adb shell date
+} > evidence-timezone.txt 2>&1 || true
+adb root >/dev/null 2>&1 || true
+adb wait-for-device || true
+sleep 3
+adb shell setprop persist.sys.timezone Africa/Cairo || true
+sleep 3
+{
+  echo "--- after pinning the zone to Africa/Cairo ---"
+  adb shell getprop persist.sys.timezone
+  adb shell date
+} >> evidence-timezone.txt 2>&1 || true
+cat evidence-timezone.txt || true
+
 # Record the device's own audio and player state while the tests run: a silent emulator and a
 # broken player look identical in a screenshot and completely different in the log.
 adb logcat -c || true
