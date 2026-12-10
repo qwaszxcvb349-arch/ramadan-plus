@@ -9,8 +9,13 @@ cdn.islamic.network, whose terms were read and allow personal and educational us
 
 This is not a licence and must not be described as one. It is the owner's decision, taken with the
 facts in front of him. Consequence to carry forward: if RAMADAN+ ever becomes commercial, the
-whole audio layer is revisited - everyayah reciters first, then the Quran.com word timings, whose
-terms are non-commercial only.
+whole audio layer is revisited - everyayah reciters first, because they publish nothing at all.
+
+Note, added 2026-12-10: the Quran Foundation developer terms were re-read and now allow paid apps,
+subscriptions, advertising and donations, with conditions (see docs/CREDITS.md). The earlier
+statement in this file that their word timings are "non-commercial only" is out of date. What
+remains the owner's to decide is whether to run a Developer Console account, add the in-app credit
+line, and publish the privacy policy and terms of use that those terms require.
 ## 2026-12-10 - The audio file's location is bundled, not looked up
 
 The twelve recitations that publish word timings had their ayah file resolved by asking

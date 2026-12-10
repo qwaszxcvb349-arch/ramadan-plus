@@ -42,13 +42,38 @@ publishes no terms, and approved shipping the reciters that exist only there any
 decision made on his word, not a licence. It is recorded here so the choice is visible, and it is
 to be revisited for the whole audio layer if the app ever becomes commercial.
 
-### Word-level timings
+### 3. Quran Foundation (word timings, and the recordings they belong to)
 
-Quran.com's public API returns per-ayah audio with word-level segments for recitation ids 1-12.
-Quran.com's end-user licence limits that content to personal, non-commercial use. Where those
-timings are used, they are paired with Quran.com's own recording of that reciter, never with an
-everyayah copy, so the highlight cannot drift. The app degrades to ayah-level highlighting when
-the timings are unavailable.
+Quran Foundation's public API returns per-ayah segments for recitation ids 1-12. Those timings are
+always paired with the recording they were measured against, which is why the app resolves that
+file locally (see `TIMING_AUDIO_BASE`) instead of letting a timing failure swap in an everyayah
+copy. Without the segments the app highlights the whole ayah.
+
+Terms re-read on 2026-12-10 at api-docs.quran.com/legal/developer-terms (last updated 2026-11-20).
+This replaces the earlier note in this file that their content was "non-commercial only": the
+current terms allow a developer to charge for an application, sell subscriptions or in-app
+purchases, show advertising and accept donations, provided Quran Foundation content is shown only
+as part of the app's end-user experience, is not sold, sublicensed or redistributed as data, and
+the app complies with the terms.
+
+What that means for this app, in their words where it is specific:
+
+- Recordings streamed straight from their audio hosts (audio.qurancdn.com, quranicaudio.com) are
+  their content whether or not the API was used. Credit Quran Foundation and the reciter, do not
+  rehost them, and keep downloaded files no longer than one week unless the end-user offline
+  download conditions are met. This app streams and stores nothing, so the one-week rule does not
+  bite yet.
+- Font files and mushaf page images obtained from their APIs or documented CDN URLs may be cached
+  or bundled if the developer keeps an active Developer Console account and credits Quran
+  Foundation in a reasonably accessible place in the app or its credits, and only as part of the
+  app, never as a separate download or asset package.
+- Putting their content or raw API data into a public repository or downloadable data file counts
+  as redistribution. The repository therefore holds none of it: no text, no audio, no segments,
+  no fonts.
+- The app itself must publish a privacy policy and terms of use.
+
+Open, and the product owner's to decide: creating the Developer Console account, the in-app credit
+line, and the privacy policy and terms pages. None of the three exists yet.
 
 ### Reciters and where each one comes from
 
