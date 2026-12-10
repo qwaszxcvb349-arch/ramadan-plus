@@ -1,5 +1,16 @@
 name: ci
 
+# Two jobs, split by what they actually need.
+#
+#   build  - compile the app and run every unit test. No device, so it is cheap and it runs on
+#            every branch push and every pull request.
+#   device - the instrumented run on an emulator. This repo has one emulator, so the job takes a
+#            repo-wide lock (the `concurrency:` block inside the job) and waits for it instead of
+#            running beside another branch's device job.
+#
+# The job names say which side of that line a result came from: green "build + unit tests" means
+# the code compiles and the unit tests pass, nothing about a device; green device job means the
+# instrumented suite ran with the emulator to itself.
 on:
   push:
     branches: [main]
@@ -9,17 +20,27 @@ on:
 permissions:
   contents: read
 
+# One group per branch, as before: a new push on the same branch replaces its own older run, and a
+# run on another branch never cancels this one.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: build + unit tests
+    name: "build + unit tests [no device]"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      # Cheap and first: if a later edit merges the jobs back together, keys the device lock on the
+      # branch, or drops a test task, the run says so before spending minutes on Gradle.
+      - name: Check the CI layout still holds
+        run: |
+          python3 -c 'import yaml' 2>/dev/null \
+            || python3 -m pip install --quiet --disable-pip-version-check pyyaml
+          python3 scripts/check-ci-config.py
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -30,6 +51,7 @@ jobs:
       # The runner image already ships an Android SDK, but sdkmanager is not on PATH and
       # android-actions/setup-android@v3 fails on it (`sdkmanager tools` no longer exists).
       # So: find the SDK that is already there and install only what this build needs.
+      # The device job runs this same block; scripts/check-ci-config.py fails if the two drift.
       - name: Ensure Android SDK packages
         run: |
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -46,6 +68,8 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
+      # No module filter on purpose: testDebugUnitTest runs the unit tests of every module
+      # (:app and each :core module), which is what this job is for.
       - name: Unit tests (every module)
         run: ./gradlew testDebugUnitTest --stacktrace
 
@@ -70,13 +94,35 @@ jobs:
             */build/test-results/testDebugUnitTest
           if-no-files-found: warn
 
-  emulator:
-    name: emulator + instrumented tests
+  device:
+    name: "emulator + instrumented tests [device queue: serialised, one emulator]"
     runs-on: ubuntu-latest
     timeout-minutes: 45
     needs: build
+
+    # Deliberate runs only: main, or someone pressing "Run workflow". Branch pushes and pull
+    # requests get the build job and never join the device queue, so several streams pushing at
+    # once do not turn into several emulator runs and a burned minute budget.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+
+    # THE DEVICE LOCK. The group is a constant on purpose: it is not keyed on the branch, so every
+    # branch's device job joins the same queue and only one of them holds the emulator at a time.
+    # A job that finds the lock taken waits (cancel-in-progress: false) instead of running
+    # alongside it, so a device result is always a run with the emulator to itself.
+    concurrency:
+      group: android-emulator-device
+      cancel-in-progress: false
+
     steps:
       - uses: actions/checkout@v4
+
+      - name: Where this run sits in the device queue
+        run: |
+          echo "queue: android-emulator-device - one emulator, one device run at a time"
+          echo "this run: ${{ github.run_id }} attempt ${{ github.run_attempt }} on ${{ github.ref }}"
+          echo "holding the lock for the whole job; no other branch's device job can run beside it"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -84,9 +130,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # The runner image already ships an Android SDK, but sdkmanager is not on PATH and
-      # android-actions/setup-android@v3 fails on it (`sdkmanager tools` no longer exists).
-      # So: find the SDK that is already there and install only what this build needs.
+      # Same block as the build job, on purpose: scripts/check-ci-config.py fails if the two drift.
       - name: Ensure Android SDK packages
         run: |
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
