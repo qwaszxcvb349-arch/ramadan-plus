@@ -121,3 +121,9 @@ breakfast. So the run moves the device clock to 09:00 Africa/Cairo on its own da
 app, and photographs the home card and the prayer screen. Those files are named `fixed-clock-` and
 evidence-fixed-clock.txt records the clock before and after and says plainly whether the setting
 took, so a fixed capture cannot be read as a live one.
+
+The status bar needed its own fix. Setting `persist.sys.timezone` makes the app print Cairo's hours,
+because the app is started after it, but SystemUI was started before it and keeps the zone it booted
+with, so it went on drawing a UTC clock. Every picture until now carried a status bar two hours
+behind the screen beside it, which is exactly the confusion the 24-hour clock was meant to end. The
+run now tells the alarm service the zone and restarts SystemUI before anything is captured.

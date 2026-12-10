@@ -51,6 +51,15 @@ adb wait-for-device || true
 sleep 3
 adb shell setprop persist.sys.timezone Africa/Cairo || true
 sleep 3
+# The property is read by apps started after it, which is why the prayer screen prints Cairo's hours.
+# SystemUI started before this line and keeps the zone it booted with until something tells it the
+# zone changed, so the status bar went on drawing a UTC clock: every picture carried a clock two
+# hours behind the app's own screens, which is the opposite of what the pictures are for. Tell the
+# alarm service, which is what broadcasts the change, and restart SystemUI so it reads the zone
+# again either way. A few seconds without a status bar, minutes before anything is captured.
+adb shell cmd alarm set-timezone Africa/Cairo >> evidence-timezone.txt 2>&1 || true
+adb shell pkill -f com.android.systemui >> evidence-timezone.txt 2>&1 || true
+sleep 10
 {
   echo "--- after pinning the zone to Africa/Cairo ---"
   adb shell getprop persist.sys.timezone
@@ -428,7 +437,7 @@ FIXED_HOUR=$(adb shell date +%H 2>&1 | tr -d '\r')
 cat evidence-fixed-clock.txt || true
 adb shell am force-stop com.ramadanplus || true
 adb shell am start -W -n com.ramadanplus/.MainActivity || true
-sleep 8
+sleep 15
 adb exec-out screencap -p > screenshot-fixed-clock-home.png
 tap_text "العبادات" || true
 sleep 3
