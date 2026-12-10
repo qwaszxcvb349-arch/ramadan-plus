@@ -23,6 +23,15 @@ tap_desc() {
 }
 
 
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  B=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep "text=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+  if [ -z "$B" ]; then echo "--- no text $1 ---"; return 1; fi
+  set -- $(echo "$B" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  sleep 2
+}
+
 # The emulator's own launcher can ANR under a headless run and its dialog lands on top of the
 # screenshot, which reads as a broken app. Suppress system error dialogs.
 adb shell settings put global hide_error_dialogs 1 || true
@@ -65,16 +74,9 @@ adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 6
 adb exec-out screencap -p > screenshot-relaunch.png
 
-# The Quran tab opens on the three modes, not on a reader: capture that first screen.
-tap_id() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  B=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep "resource-id=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
-  if [ -z "$B" ]; then echo "--- no node with id $1 ---"; return 1; fi
-  set -- $(echo "$B" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
-  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
-  sleep 2
-}
-tap_id tab_quran || true
+# The Quran tab opens on the three modes, not on a reader: capture that first screen. Test tags are
+# only exposed as resource ids inside the printed page, so the tab is tapped by its Arabic label.
+tap_text "القرآن" || true
 sleep 2
 adb exec-out screencap -p > screenshot-quran-modes.png
 
@@ -174,14 +176,6 @@ sleep 85
 adb exec-out screencap -p > screenshot-mushaf-after-page1.png
 
 # The About credits screen, reached by the tabs and the row, as a person would.
-tap_text() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  B=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep "text=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
-  if [ -z "$B" ]; then echo "--- no text $1 ---"; return 1; fi
-  set -- $(echo "$B" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
-  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
-  sleep 2
-}
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 4
