@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.ramadanplus.core.quran.Ayah
 import com.ramadanplus.core.quran.AyahNavigation
 import com.ramadanplus.core.quran.BundledQuranRepository
+import com.ramadanplus.core.quran.MushafAssets
 import com.ramadanplus.core.quran.Surah
 import com.ramadanplus.core.quran.SurahLayout
 import com.ramadanplus.core.recitation.Reciter
@@ -100,6 +101,9 @@ fun QuranReaderScreen(
         ReciterCatalogue.byId(reciterId) ?: ReciterCatalogue.usable.first()
     }
 
+    val progress = remember { ReadingProgressStore(context) }
+    val pages = remember { MushafAssets.pages(context) }
+
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var repeatCount by remember { mutableStateOf(1) }
     var speed by remember { mutableStateOf(1f) }
@@ -124,6 +128,24 @@ fun QuranReaderScreen(
     var autoScrolling by remember { mutableStateOf(false) }
     val flow = remember(flowAyahs, state.ayah?.number, state.currentWord) {
         buildAyahFlow(flowAyahs, state.ayah?.number, state.currentWord)
+    }
+
+    // Where he stopped has to be his real place, not the top of the surah. With audio the recitation
+    // says where he is; in reading mode the first ayah on screen does.
+    LaunchedEffect(state.ayah?.number) {
+        val ayah = state.ayah ?: return@LaunchedEffect
+        val page = pages.pageOf(surahNumber, ayah.number)
+        progress.savePosition(surahNumber, ayah.number, page)
+        progress.markVisited(page)
+    }
+    LaunchedEffect(scrollState.value, layout, audio) {
+        if (audio) return@LaunchedEffect
+        val measured = layout ?: return@LaunchedEffect
+        val line = measured.getLineForVerticalPosition(scrollState.value.toFloat() + 1f)
+        val ayah = flow.ayahAt(measured.getLineStart(line)) ?: return@LaunchedEffect
+        val page = pages.pageOf(surahNumber, ayah.number)
+        progress.savePosition(surahNumber, ayah.number, page)
+        progress.markVisited(page)
     }
 
     // Follow the recitation: when playback moves to another ayah, bring it into view - centred, and

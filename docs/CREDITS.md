@@ -6,6 +6,7 @@ about reuse. Read this before shipping the audio layer anywhere new.
 ## Quran text
 
 Tanzil Uthmani, version 1.1, bundled verbatim in `core/quran/src/main/assets/quran/quran_uthmani.txt`
+Tanzil Quran Metadata v1.0, the page division in `quran/pages.txt` and the juz division in `quran/juzs.txt`, CC BY 3.0
 (sha256 `bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8`).
 
 Terms (tanzil.net/docs/text_license, read 2026-12-10): CC BY 3.0. The text must be used verbatim,

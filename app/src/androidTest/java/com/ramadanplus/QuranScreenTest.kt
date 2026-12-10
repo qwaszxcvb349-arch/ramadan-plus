@@ -32,6 +32,26 @@ class QuranScreenTest {
 
     // The written page used to be reachable only through a deep link the tests use; from inside the
     // app there was no way to it at all.
+    // The khatma screen: progress, the juz index, and a juz that opens the page it starts on.
+    @Test
+    fun theJuzIndexOpensThePageItStartsOn() {
+        rule.onNodeWithTag("tab_quran").performClick()
+        rule.onNodeWithTag("mode_reading").performClick()
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithTag("reading_progress").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("reading_progress").assertExists()
+        rule.onNodeWithTag("index_juzs").performClick()
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithTag("juz_1").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("juz_1").performClick()
+        rule.waitUntil(timeoutMillis = 15_000) {
+            rule.onAllNodesWithTag("screen_mushaf_page").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("screen_mushaf_page").assertExists()
+    }
+
     @Test
     fun theWrittenPageOpensFromInsideTheApp() {
         rule.onNodeWithTag("tab_quran").performClick()

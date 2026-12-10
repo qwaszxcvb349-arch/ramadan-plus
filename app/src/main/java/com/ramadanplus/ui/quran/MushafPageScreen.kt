@@ -67,6 +67,14 @@ fun MushafPageScreen(
         ReciterCatalogue.byId(reciterId) ?: ReciterCatalogue.usable.first()
     }
     val playback = remember { QuranPlaybackHolder.playback }
+    val progress = remember { ReadingProgressStore(context) }
+    var marked by remember(page) { mutableStateOf(progress.bookmarks().contains(page)) }
+    LaunchedEffect(page) {
+        val (start, _) = pages.rangeOf(page)
+        progress.savePosition(start.first, start.second, page)
+        progress.markVisited(page)
+        marked = progress.bookmarks().contains(page)
+    }
     val state by playback.state.collectAsStateWithLifecycle()
 
     val pageAyahs: List<Ayah> = remember(page, pages) {
@@ -240,6 +248,12 @@ fun MushafPageScreen(
                 modifier = Modifier.testTag("mushaf_previous_page"),
             ) {
                 Text("الصفحة السابقة")
+            }
+            TextButton(
+                onClick = { marked = progress.toggleBookmark(page) },
+                modifier = Modifier.testTag("mushaf_bookmark"),
+            ) {
+                Text(if (marked) "محفوظة" else "علامة")
             }
         }
     }

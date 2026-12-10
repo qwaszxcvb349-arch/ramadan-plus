@@ -12,12 +12,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramadanplus.core.quran.BundledQuranRepository
+import com.ramadanplus.core.quran.MushafAssets
 import com.ramadanplus.core.quran.Surah
 
 /**
@@ -123,6 +126,7 @@ fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage
     }
     QuranSurahIndex(
         onOpenSurah = { openSurah = it },
+        onOpenPage = { pageOpen = it },
         onAskPage = { askingPage = true },
         onBackToModes = { mode = null },
     )
@@ -215,17 +219,38 @@ private fun KidsModeNotice(onBack: () -> Unit) {
 }
 
 /**
- * The surah index, read from the Tanzil text that ships in the APK. No placeholder rows: if the
- * text is missing the screen says so. The written mushaf page is reachable from here, which is the
- * only way in from inside the app.
+ * The khatma screen: what he has read, where he stopped, and three ways to pick what to read - the
+ * surah list, the 30 juz, or a page number.
+ *
+ * The surah text comes from the Tanzil text that ships in the APK. Progress is the pages he has
+ * actually opened, kept on the device, so it is a count and not an estimate.
  */
 @Composable
-private fun QuranSurahIndex(onOpenSurah: (Int) -> Unit, onAskPage: () -> Unit, onBackToModes: () -> Unit) {
+private fun QuranSurahIndex(
+    onOpenSurah: (Int) -> Unit,
+    onOpenPage: (Int) -> Unit,
+    onAskPage: () -> Unit,
+    onBackToModes: () -> Unit,
+) {
     val context = LocalContext.current
     val viewModel: QuranViewModel = viewModel(
         factory = QuranViewModel.Factory(BundledQuranRepository(context)),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val progress = remember { ReadingProgressStore(context) }
+    val pages = remember { MushafAssets.pages(context) }
+    val juzs = remember { MushafAssets.juzs(context) }
+    var showJuz by remember { mutableStateOf(false) }
+    var last by remember { mutableStateOf(progress.lastPosition()) }
+    var visited by remember { mutableStateOf(progress.visitedPages()) }
+    var marks by remember { mutableStateOf(progress.bookmarks()) }
+    // Coming back from a surah or a page has to show the new position, so the stored values are
+    // re-read whenever this screen is composed again.
+    LaunchedEffect(Unit) {
+        last = progress.lastPosition()
+        visited = progress.visitedPages()
+        marks = progress.bookmarks()
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("screen_quran_index")) {
         Row(
@@ -240,34 +265,122 @@ private fun QuranSurahIndex(onOpenSurah: (Int) -> Unit, onAskPage: () -> Unit, o
                 Text("المصحف بالصفحات")
             }
         }
-        when (val current = state) {
-            is QuranUiState.Loading -> {
-                CircularProgressIndicator(modifier = Modifier.padding(24.dp))
-            }
 
-            is QuranUiState.Failed -> {
-                Text(
-                    text = current.message,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(24.dp),
-                )
+        val ready = state as? QuranUiState.Ready
+        last?.let { position ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .clickable { onOpenSurah(position.surah) }
+                    .testTag("continue_reading"),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(
+                        text = "متابعة القراءة",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    val name = ready?.surahs?.firstOrNull { it.number == position.surah }?.nameAr
+                        ?: "سورة ${position.surah}"
+                    Text(
+                        text = "$name · آية ${arabicIndic(position.ayah)} · صفحة ${arabicIndic(position.page)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
+        }
 
-            is QuranUiState.Ready -> {
-                Text(
-                    text = "المصحف — ${current.surahs.size} سورة",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(vertical = 16.dp),
-                )
-                LazyColumn(modifier = Modifier.testTag("surah_list")) {
-                    items(current.surahs, key = { it.number }) { surah ->
-                        SurahRow(surah, onClick = { onOpenSurah(surah.number) })
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Text(
+            text = "تقدمك: ${arabicIndic(visited.size)} من ${arabicIndic(pages.pageCount)} صفحة",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(vertical = 8.dp).testTag("reading_progress"),
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !showJuz,
+                onClick = { showJuz = false },
+                label = { Text("سور") },
+                modifier = Modifier.testTag("index_suras"),
+            )
+            FilterChip(
+                selected = showJuz,
+                onClick = { showJuz = true },
+                label = { Text("أجزاء") },
+                modifier = Modifier.testTag("index_juzs"),
+            )
+        }
+
+        if (showJuz) {
+            LazyColumn(modifier = Modifier.testTag("juz_list")) {
+                items((1..juzs.count).toList(), key = { it }) { juz ->
+                    val (surah, ayah) = juzs.startOf(juz)
+                    val page = pages.pageOf(surah, ayah)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenPage(page) }
+                            .padding(vertical = 12.dp)
+                            .testTag("juz_$juz"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "الجزء ${arabicIndic(juz)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "صفحة ${arabicIndic(page)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                }
+            }
+        } else {
+            when (val current = state) {
+                is QuranUiState.Loading -> {
+                    CircularProgressIndicator(modifier = Modifier.padding(24.dp))
+                }
+
+                is QuranUiState.Failed -> {
+                    Text(
+                        text = current.message,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(24.dp),
+                    )
+                }
+
+                is QuranUiState.Ready -> {
+                    Text(
+                        text = "المصحف — ${current.surahs.size} سورة",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
+                    LazyColumn(modifier = Modifier.testTag("surah_list")) {
+                        items(current.surahs, key = { it.number }) { surah ->
+                            SurahRow(surah, onClick = { onOpenSurah(surah.number) })
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        }
                     }
                 }
             }
+        }
+
+        if (marks.isNotEmpty()) {
+            Text(
+                text = "العلامات: " + marks.sorted().joinToString(" · ") { "صفحة ${arabicIndic(it)}" },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp).testTag("bookmarks_line"),
+            )
         }
     }
 }

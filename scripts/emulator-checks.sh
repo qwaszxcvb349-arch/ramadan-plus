@@ -80,6 +80,14 @@ tap_text "القرآن" || true
 sleep 2
 adb exec-out screencap -p > screenshot-quran-modes.png
 
+# Reading mode is the khatma screen: progress, where he stopped, the surah list and the juz list.
+tap_text "وضع القراءة" || true
+sleep 3
+adb exec-out screencap -p > screenshot-quran-khatma.png
+tap_text "أجزاء" || true
+sleep 2
+adb exec-out screencap -p > screenshot-quran-juz.png
+
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 1
 sleep 10
