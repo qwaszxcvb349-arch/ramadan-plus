@@ -58,6 +58,11 @@ sleep 3
 } >> evidence-timezone.txt 2>&1 || true
 cat evidence-timezone.txt || true
 
+# 24-hour clock. The emulator's default 12-hour form shows 22:25 as "10:25", and a screenshot of
+# the home card at that hour reads as a prayer-card bug rather than a clock format. Every picture
+# from here on shows the hour the way the app's own screens do.
+adb shell settings put system time_12_24 24 || true
+
 # Record the device's own audio and player state while the tests run: a silent emulator and a
 # broken player look identical in a screenshot and completely different in the log.
 adb logcat -c || true
@@ -133,6 +138,13 @@ cat evidence-adhan.txt || true
 tap_text "التحديات" || true
 sleep 3
 adb exec-out screencap -p > screenshot-deeds.png
+# Scrolled to the bottom: the badge shelf sits under the fold, and "it scrolls" is a claim that
+# needs a picture rather than an argument.
+adb shell input swipe 540 1700 540 700 300 || true
+sleep 1
+adb shell input swipe 540 1700 540 700 300 || true
+sleep 2
+adb exec-out screencap -p > screenshot-deeds-bottom.png
 
 # Back to home: the glance screen reads the stores on resume, so this capture is what a person sees
 # when they return to the tab rather than a first-frame placeholder.
