@@ -57,6 +57,9 @@ import kotlinx.coroutines.withContext
 private val AyahHighlight = Color(0x33C9A227)
 private val WordHighlight = Color(0xFFFFE082)
 
+/** Shown when the ayah file cannot be fetched or played, so a tap never fails silently. */
+private const val PlaybackFailed = "تعذر تشغيل التلاوة. تحقق من الاتصال بالإنترنت ثم أعد المحاولة."
+
 /**
  * Learning mode: real, selectable Tanzil text laid out as one continuous page, with the Basmala on
  * its own line above it, and a playback bar underneath.
@@ -68,6 +71,7 @@ private val WordHighlight = Color(0xFFFFE082)
 fun QuranReaderScreen(
     surahNumber: Int,
     reciterId: String = "alafasy",
+    startAyah: Int? = null,
     onPickReciter: () -> Unit = {},
     onBack: () -> Unit,
 ) {
@@ -96,51 +100,114 @@ fun QuranReaderScreen(
     var currentWord by remember { mutableStateOf<Int?>(null) }
     var repeatCount by remember { mutableStateOf(1) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
     var positionMs by remember { mutableStateOf(0) }
     var durationMs by remember { mutableStateOf(0) }
+    // These are Compose state, not reads of the player: the bar has to redraw when they change.
+    var playing by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) { onDispose { player.release() } }
 
-    // Follows the recording while it plays; does nothing when the ayah has no word timings.
-    LaunchedEffect(playingAyah, timings) {
-        while (playingAyah != null && (player.isPlaying || player.isPaused)) {
+    // Follows the recording while an ayah is selected: position, the word being recited, and
+    // whether it is actually sounding. Runs even before playback starts, so a tap shows the
+    // selected ayah and a failed load is reported instead of silently doing nothing.
+    LaunchedEffect(playingAyah) {
+        while (playingAyah != null) {
+            playing = player.isPlaying
+            paused = player.isPaused
             positionMs = player.positionMs()
+            if (player.durationMs > 0) durationMs = player.durationMs
             currentWord = timings.firstOrNull { positionMs in it.startMs..it.endMs }?.wordIndex
             delay(80)
         }
-        if (!player.isPlaying && !player.isPaused) currentWord = null
+        playing = false
+        paused = false
+        currentWord = null
     }
 
     fun playAyah(ayah: Ayah) {
         scope.launch {
+            error = null
             notice = null
             paused = false
+            playing = false
+            loading = true
             positionMs = 0
             durationMs = 0
-            val audio: AyahAudio = withContext(Dispatchers.IO) { source.load(reciter, surahNumber, ayah.number) }
-            timings = audio.wordTimings
+            timings = emptyList()
+            currentWord = null
             playingAyah = ayah
-            player.play(
-                url = audio.url,
-                repeats = repeatCount,
-                onPrepared = { durationMs = player.durationMs },
-                onFinished = { playingAyah = null; paused = false },
-            )
-            if (audio.wordTimings.isEmpty() && reciter.hasWordTimings) {
-                notice = "تعذر جلب توقيت الكلمات، التظليل الآن على مستوى الآية."
+            try {
+                val audio: AyahAudio = withContext(Dispatchers.IO) { source.load(reciter, surahNumber, ayah.number) }
+                timings = audio.wordTimings
+                player.play(
+                    url = audio.url,
+                    repeats = repeatCount,
+                    onPrepared = {
+                        durationMs = player.durationMs
+                        playing = true
+                        loading = false
+                    },
+                    onFinished = {
+                        playing = false
+                        paused = false
+                        loading = false
+                    },
+                    onFailed = {
+                        playing = false
+                        paused = false
+                        loading = false
+                        error = PlaybackFailed
+                    },
+                )
+                if (audio.wordTimings.isEmpty() && reciter.hasWordTimings) {
+                    notice = "تعذر جلب توقيت الكلمات، التظليل الآن على مستوى الآية."
+                }
+            } catch (failure: Exception) {
+                loading = false
+                error = PlaybackFailed
             }
         }
     }
 
+    // Opening a specific ayah (deep link) starts it once the screen is up.
+    LaunchedEffect(surahNumber, startAyah) {
+        val wanted = startAyah ?: return@LaunchedEffect
+        flowAyahs.firstOrNull { it.number == wanted }?.let { playAyah(it) }
+    }
+
     fun seekTo(fraction: Float) {
         val current = playingAyah ?: return
+        if (durationMs <= 0) return
         val target = fractionToMillis(fraction, durationMs)
         when (val decision = AyahNavigation.resolveSeek(flowAyahs, current, target, durationMs)) {
-            is AyahNavigation.Seek.Within -> player.seekTo(decision.positionMs)
+            is AyahNavigation.Seek.Within -> {
+                player.seekTo(decision.positionMs)
+                positionMs = decision.positionMs
+            }
             is AyahNavigation.Seek.MoveTo -> playAyah(decision.ayah)
-            AyahNavigation.Seek.End -> { player.stop(); playingAyah = null; paused = false }
+            AyahNavigation.Seek.End -> {
+                player.stop()
+                playingAyah = null
+                playing = false
+                paused = false
+                positionMs = 0
+                durationMs = 0
+            }
         }
+    }
+
+    fun stopPlayback() {
+        player.stop()
+        playingAyah = null
+        playing = false
+        paused = false
+        loading = false
+        positionMs = 0
+        durationMs = 0
+        currentWord = null
     }
 
     Column(modifier = Modifier.fillMaxSize().testTag("screen_quran_reader")) {
@@ -187,8 +254,16 @@ fun QuranReaderScreen(
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+        error?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("playback_error"),
             )
         }
 
@@ -232,19 +307,43 @@ fun QuranReaderScreen(
             ayahNumber = playingAyah?.number,
             positionMs = positionMs,
             durationMs = durationMs,
-            isPlaying = player.isPlaying,
+            isPlaying = playing,
             isPaused = paused,
+            loading = loading,
             onSeek = { fraction -> seekTo(fraction) },
             onPlayPause = {
                 when {
-                    player.isPlaying -> { player.pause(); paused = true }
-                    player.isPaused -> { player.resume(); paused = false }
-                    playingAyah != null -> { player.resume(); paused = false }
+                    playing -> {
+                        player.pause()
+                        playing = false
+                        paused = true
+                    }
+                    paused -> {
+                        player.resume()
+                        playing = true
+                        paused = false
+                    }
+                    // Nothing selected yet: start from the first ayah of the surah.
+                    else -> flowAyahs.firstOrNull()?.let { playAyah(it) }
                 }
             },
-            onStop = { player.stop(); playingAyah = null; paused = false; positionMs = 0; durationMs = 0 },
-            onPrevious = { playingAyah?.let { current -> AyahNavigation.previous(flowAyahs, current)?.let { playAyah(it) } } },
-            onNext = { playingAyah?.let { current -> AyahNavigation.next(flowAyahs, current)?.let { playAyah(it) } } },
+            onStop = { stopPlayback() },
+            onPrevious = {
+                val current = playingAyah
+                if (current == null) {
+                    flowAyahs.firstOrNull()?.let { playAyah(it) }
+                } else {
+                    AyahNavigation.previous(flowAyahs, current)?.let { playAyah(it) }
+                }
+            },
+            onNext = {
+                val current = playingAyah
+                if (current == null) {
+                    flowAyahs.firstOrNull()?.let { playAyah(it) }
+                } else {
+                    AyahNavigation.next(flowAyahs, current)?.let { playAyah(it) }
+                }
+            },
         )
     }
 }
@@ -313,12 +412,24 @@ private class AyahPlayer {
     var durationMs: Int = 0
         private set
 
-    fun play(url: String, repeats: Int, onPrepared: () -> Unit, onFinished: () -> Unit) {
+    fun play(
+        url: String,
+        repeats: Int,
+        onPrepared: () -> Unit,
+        onFinished: () -> Unit,
+        onFailed: () -> Unit,
+    ) {
         release()
-        start(url, (repeats - 1).coerceAtLeast(0), onPrepared, onFinished)
+        start(url, (repeats - 1).coerceAtLeast(0), onPrepared, onFinished, onFailed)
     }
 
-    private fun start(url: String, repeatsLeft: Int, onPrepared: () -> Unit, onFinished: () -> Unit) {
+    private fun start(
+        url: String,
+        repeatsLeft: Int,
+        onPrepared: () -> Unit,
+        onFinished: () -> Unit,
+        onFailed: () -> Unit,
+    ) {
         val media = MediaPlayer()
         player = media
         media.setAudioAttributes(
@@ -335,7 +446,7 @@ private class AyahPlayer {
             onPrepared()
         }
         media.setOnCompletionListener {
-            if (repeatsLeft > 0) start(url, repeatsLeft - 1, onPrepared, onFinished) else {
+            if (repeatsLeft > 0) start(url, repeatsLeft - 1, onPrepared, onFinished, onFailed) else {
                 isPlaying = false
                 isPaused = false
                 onFinished()
@@ -344,16 +455,16 @@ private class AyahPlayer {
         media.setOnErrorListener { _, _, _ ->
             isPlaying = false
             isPaused = false
-            onFinished()
+            onFailed()
             true
         }
         try {
             media.setDataSource(url)
             media.prepareAsync()
-        } catch (error: Exception) {
+        } catch (failure: Exception) {
             isPlaying = false
             isPaused = false
-            onFinished()
+            onFailed()
         }
     }
 
@@ -379,14 +490,14 @@ private class AyahPlayer {
         val media = player ?: return
         try {
             media.seekTo(positionMs.coerceAtLeast(0))
-        } catch (error: IllegalStateException) {
+        } catch (failure: IllegalStateException) {
             // not prepared yet; the drag is dropped rather than crashing the reader
         }
     }
 
     fun positionMs(): Int = try {
         if (isPlaying || isPaused) player?.currentPosition ?: 0 else 0
-    } catch (error: IllegalStateException) {
+    } catch (failure: IllegalStateException) {
         0
     }
 
@@ -397,7 +508,7 @@ private class AyahPlayer {
     fun release() {
         try {
             player?.release()
-        } catch (error: Exception) {
+        } catch (failure: Exception) {
             // already released
         }
         player = null

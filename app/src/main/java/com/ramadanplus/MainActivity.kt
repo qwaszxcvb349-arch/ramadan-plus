@@ -18,7 +18,10 @@ class MainActivity : ComponentActivity() {
             RamadanPlusTheme {
                 // The app is Arabic-first: RTL is the default direction, not a per-screen choice.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    RamadanPlusApp(initialQuranSurah = intent.getStringExtra("openSurah")?.toIntOrNull())
+                    RamadanPlusApp(
+                        initialQuranSurah = intent.getStringExtra("openSurah")?.toIntOrNull(),
+                        initialQuranAyah = intent.getIntExtra("openAyah", 0).takeIf { it > 0 },
+                    )
                 }
             }
         }

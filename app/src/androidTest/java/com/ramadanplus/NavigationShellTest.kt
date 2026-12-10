@@ -1,6 +1,7 @@
 package com.ramadanplus
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,8 +40,10 @@ class NavigationShellTest {
         }
     }
 
+    // The assistant button is hidden until Phase 14 gives it something to do: a button that
+    // does nothing is a placeholder, and it used to cover the reader's playback controls.
     @Test
-    fun assistantButtonExists() {
-        rule.onNodeWithTag("fab_assistant").assertExists()
+    fun theAssistantButtonIsHiddenUntilItHasSomethingToDo() {
+        rule.onNodeWithTag("fab_assistant").assertDoesNotExist()
     }
 }

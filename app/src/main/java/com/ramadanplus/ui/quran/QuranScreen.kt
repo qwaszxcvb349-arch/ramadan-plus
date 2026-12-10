@@ -34,7 +34,7 @@ import com.ramadanplus.core.quran.Surah
  * if the text is missing the screen says so.
  */
 @Composable
-fun QuranScreen(initialSurah: Int? = null) {
+fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null) {
     // Opening straight into a surah is what the recitation screen needs; the list is the default.
     var openSurah by remember(initialSurah) { mutableStateOf(initialSurah) }
     var reciterId by remember { mutableStateOf("alafasy") }
@@ -52,6 +52,7 @@ fun QuranScreen(initialSurah: Int? = null) {
         QuranReaderScreen(
             surahNumber = reading,
             reciterId = reciterId,
+            startAyah = initialAyah,
             onPickReciter = { pickingReciter = true },
             onBack = { openSurah = null },
         )

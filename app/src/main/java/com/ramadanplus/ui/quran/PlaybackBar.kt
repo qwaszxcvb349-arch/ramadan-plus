@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +45,7 @@ fun PlaybackBar(
     durationMs: Int,
     isPlaying: Boolean,
     isPaused: Boolean,
+    loading: Boolean,
     onSeek: (fraction: Float) -> Unit,
     onPlayPause: () -> Unit,
     onStop: () -> Unit,
@@ -51,6 +53,11 @@ fun PlaybackBar(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val label = when {
+        loading -> "$surahName · جارٍ التحميل"
+        ayahNumber != null -> "$surahName · آية $ayahNumber"
+        else -> "$surahName · لم تبدأ التلاوة"
+    }
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,
@@ -63,7 +70,7 @@ fun PlaybackBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (ayahNumber != null) "$surahName · آية $ayahNumber" else "$surahName · لم تبدأ التلاوة",
+                    text = label,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.testTag("playback_ayah_label"),
@@ -78,6 +85,11 @@ fun PlaybackBar(
             Slider(
                 value = progressFraction(positionMs, durationMs),
                 onValueChange = onSeek,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
                 modifier = Modifier.fillMaxWidth().testTag("playback_slider"),
             )
             Row(

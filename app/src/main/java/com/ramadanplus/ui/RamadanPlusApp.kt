@@ -3,12 +3,10 @@ package com.ramadanplus.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -40,12 +38,15 @@ private fun iconFor(destination: TopDestination): ImageVector = when (destinatio
 }
 
 /**
- * Navigation shell: five top-level destinations behind a bottom bar, with the smart
- * assistant as a floating button (spec Phase 2). The Water Glass treatment of the bar
- * and the 3D ornaments are design work for the next step, not faked here.
+ * Navigation shell: five top-level destinations behind a bottom bar. The Water Glass treatment
+ * of the bar and the 3D ornaments are design work for the next step, not faked here.
+ *
+ * The assistant button that used to float here is gone until Phase 14 gives it something to do:
+ * a button that does nothing when tapped is a placeholder, and it also sat on top of the
+ * playback bar's controls.
  */
 @Composable
-fun RamadanPlusApp(initialQuranSurah: Int? = null) {
+fun RamadanPlusApp(initialQuranSurah: Int? = null, initialQuranAyah: Int? = null) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination
@@ -87,16 +88,6 @@ fun RamadanPlusApp(initialQuranSurah: Int? = null) {
                 }
             }
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                modifier = Modifier.testTag("fab_assistant"),
-                onClick = { /* Phase 14: opens the Ramadan assistant. */ },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Icon(Icons.Filled.Face, contentDescription = "المساعد الذكي")
-            }
-        },
     ) { innerPadding ->
         NavHost(
             navController = navController,
@@ -104,7 +95,7 @@ fun RamadanPlusApp(initialQuranSurah: Int? = null) {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(TopDestination.Home.route) { HomeScreen() }
-            composable(TopDestination.Quran.route) { QuranScreen(initialSurah = initialQuranSurah) }
+            composable(TopDestination.Quran.route) { QuranScreen(initialSurah = initialQuranSurah, initialAyah = initialQuranAyah) }
             composable(TopDestination.Worship.route) { WorshipScreen() }
             composable(TopDestination.Challenges.route) { ChallengesScreen() }
             composable(TopDestination.Account.route) { AccountScreen() }
