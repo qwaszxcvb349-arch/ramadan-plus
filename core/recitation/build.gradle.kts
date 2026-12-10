@@ -15,6 +15,7 @@ android {
 }
 
 dependencies {
+    api(project(":core:quran"))
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

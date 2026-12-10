@@ -1,5 +1,7 @@
 package com.ramadanplus.core.recitation
 
+import com.ramadanplus.core.quran.SurahStarts
+
 /**
  * Where a reciter's per-ayah audio comes from.
  *
@@ -53,19 +55,16 @@ fun ayahPath(ayahNumber: Int): String {
     return "%03d%03d".format(surah, ayah)
 }
 
-/** First ayah number of each surah, derived from the standard ayah counts. */
-val SURAH_START_AYAH: IntArray = run {
-    val counts = intArrayOf(
-        7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,
-        227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,
-        96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,
-        19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6,
-    )
-    IntArray(counts.size) { i -> if (i == 0) 1 else 1 + counts.take(i).sum() }
-}
+/**
+ * First ayah number of each surah, from the one table in core:quran.
+ *
+ * Kept as a name here because callers across the app already read it, but it is the same array the
+ * mushaf page division uses, so the two can never disagree.
+ */
+val SURAH_START_AYAH: IntArray get() = SurahStarts.firstAyah
 
 /** Global ayah number (1..6236) for a surah and an ayah inside it. */
-fun globalAyahNumber(surah: Int, ayah: Int): Int = SURAH_START_AYAH[surah - 1] + ayah - 1
+fun globalAyahNumber(surah: Int, ayah: Int): Int = SurahStarts.global(surah, ayah)
 
 object ReciterCatalogue {
     val all: List<Reciter> = listOf(

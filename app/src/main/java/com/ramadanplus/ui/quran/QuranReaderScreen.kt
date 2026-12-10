@@ -117,9 +117,9 @@ fun QuranReaderScreen(
         val viewportTop = scrollState.value
         val viewportBottom = viewportTop + scrollState.viewportSize
         if (top >= viewportTop && bottom <= viewportBottom) return@LaunchedEffect
-        val centred = top - (scrollState.viewportSize - (bottom - top)) / 2
+        val centred = top - (scrollState.viewportSize - (bottom - top)) / 2f
         autoScrolling = true
-        scrollState.animateScrollTo(centred.coerceAtLeast(0))
+        scrollState.animateScrollTo(centred.toInt().coerceAtLeast(0))
         autoScrolling = false
     }
     LaunchedEffect(repeatCount) { playback.repeatCount = repeatCount }
