@@ -134,6 +134,10 @@ jobs:
             adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 1
             sleep 10
             adb exec-out screencap -p > screenshot-quran-reader.png
+            # Tap the first ayah so the screenshot shows the highlight and the recited word.
+            adb shell input tap 540 400
+            sleep 6
+            adb exec-out screencap -p > screenshot-quran-playing.png
 
       - name: Upload screenshots
         if: always()
