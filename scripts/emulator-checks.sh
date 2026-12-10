@@ -140,6 +140,31 @@ tap_text "الرئيسية" || true
 sleep 3
 adb exec-out screencap -p > screenshot-home-return.png
 
+# The prayer row under the conditions that break a row: the largest system font Android offers
+# (1.3, which is also the accessibility maximum on API 34), a 360dp-wide screen, and a long city
+# name. A bigger clock string is a new problem if it truncates or wraps, and Ahmed's phone is a
+# mid-range device, not this emulator's large screen.
+adb shell settings put system font_scale 1.3
+adb shell wm density 480
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity
+sleep 6
+tap_text "العبادات" || true
+sleep 3
+adb exec-out screencap -p > screenshot-prayer-large-font.png
+tap_text "تغيير" || true
+sleep 2
+adb shell input swipe 540 1700 540 900 300 || true
+sleep 1
+adb shell input swipe 540 1700 540 900 300 || true
+sleep 1
+tap_text "الإسماعيلية" || true
+sleep 3
+adb exec-out screencap -p > screenshot-prayer-large-font-long-city.png
+adb shell settings put system font_scale 1.0
+adb shell wm density reset
+adb shell am force-stop com.ramadanplus
+
 # Kids mode: the written page with the recitation on, the repeat counter and the repeat-after-me
 # gap. The picker opens on the teaching recitation, so the run taps the row that keeps it.
 adb shell am force-stop com.ramadanplus
