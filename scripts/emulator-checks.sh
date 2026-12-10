@@ -22,7 +22,6 @@ LOGCAT_PID=$!
 ./gradlew :app:connectedDebugAndroidTest --stacktrace
 TEST_EXIT=$?
 
-kill "$LOGCAT_PID" 2>/dev/null || true
 
 echo "--- audio hosts from the runner ---"
 curl -s -o /dev/null -w 'api.quran.com %{http_code}\n' 'https://api.quran.com/api/v4/verses/by_key/1:1?audio=7' || true
@@ -88,6 +87,12 @@ adb exec-out screencap -p > screenshot-quran-follow.png
 adb shell input tap 540 230
 sleep 4
 adb exec-out screencap -p > screenshot-reciter-picker.png
+
+# The log stays on through the screenshot phase: the deep link and the play tap are part of what
+# these captures are supposed to prove, and a silent player is invisible in a picture.
+kill "$LOGCAT_PID" 2>/dev/null || true
+echo "--- player state through the screenshots ---"
+grep -iE 'RamadanPlayback' logcat.txt | tail -60 || true
 
 echo "--- screenshots ---"
 ls -l screenshot-*.png
