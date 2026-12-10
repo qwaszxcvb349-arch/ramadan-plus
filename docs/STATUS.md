@@ -61,3 +61,21 @@
   device_id called twice creates a second account, so the app must never call anonymous on launch
   when it already holds a session, or the person loses their account.
 - Test fix: the worship tab's root tag is screen_prayer_times now, and NavigationShellTest follows it.
+
+## 2026-12-11 00:30 EET, the merges and the home screen
+- stream/design, stream/home and stream/worship-loop are merged into main's local line, in that
+  order, and the home screen now reads real stores instead of four interfaces with three nulls:
+  the next prayer (same city resolution and same sunrise rule as the adhan alarm), the khatma from
+  the reading store, and the points and the day's deed from the worship loop's own controller.
+- The worship loop was written before the level threshold table landed and threaded a levelStep
+  through its controller and screen state. Both are gone; the level comes from the engine, and the
+  deeds screen and the home card say "أعلى مستوى" at the top of the table instead of promising a
+  next level that does not exist. Two worship tests asserted the old 500-point step's answer and
+  now assert the table's (750 points -> level 4, a 200-point khatma -> level 2).
+- The challenges tab opens the deeds screen, so its root tag is screen_deeds and the navigation
+  test follows it. That is a tag rename, which the build job cannot see: it is the reason the
+  device dispatch on the branch exists before main moves.
+- The shell screen has no callers left and is deleted. A tab with nothing real behind it is not
+  drawn.
+- Device evidence for this batch comes from a workflow_dispatch on device/prepush-home-deeds, not
+  from a push to main, because the device job only runs on main or on dispatch.
