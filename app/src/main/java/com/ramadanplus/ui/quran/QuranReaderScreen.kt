@@ -353,7 +353,13 @@ internal data class AyahFlow(
     val text: AnnotatedString,
     val ranges: List<Triple<Int, Int, Ayah>>,
 ) {
-    fun ayahAt(offset: Int): Ayah? = ranges.firstOrNull { offset in it.first until it.second }?.third
+    /**
+     * The ayah a tap at [offset] belongs to. The offset can land past the end of the text (a tap
+     * in the empty space under the last line), and it can land on the separator after an ayah, so
+     * this takes the last ayah that starts at or before the tap rather than a strict range test:
+     * a tap under the text used to resolve to nothing and the tap was silently dropped.
+     */
+    fun ayahAt(offset: Int): Ayah? = ranges.lastOrNull { offset >= it.first }?.third
 }
 
 /** Arabic-Indic digits, so an ayah number reads as a number in the mushaf rather than a Latin one. */

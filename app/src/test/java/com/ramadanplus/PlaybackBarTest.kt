@@ -1,5 +1,7 @@
 package com.ramadanplus
 
+import com.ramadanplus.core.quran.Ayah
+import com.ramadanplus.ui.quran.buildAyahFlow
 import com.ramadanplus.ui.quran.formatPosition
 import com.ramadanplus.ui.quran.fractionToMillis
 import com.ramadanplus.ui.quran.progressFraction
@@ -22,6 +24,24 @@ class PlaybackBarTest {
         assertEquals(0.5f, progressFraction(5_000, 10_000), 0.001f)
         assertEquals("no duration yet means no progress", 0f, progressFraction(5_000, 0), 0.001f)
         assertEquals("never past the end", 1f, progressFraction(20_000, 10_000), 0.001f)
+    }
+
+    @Test
+    fun `a tap resolves to the ayah it landed in`() {
+        val ayahs = listOf(
+            Ayah(surah = 1, number = 2, text = "الحمد لله رب العالمين"),
+            Ayah(surah = 1, number = 3, text = "الرحمن الرحيم"),
+        )
+        val flow = buildAyahFlow(ayahs, playingAyah = null, currentWord = null)
+        assertEquals(2, flow.ayahAt(0)?.number)
+        assertEquals("inside the first ayah", 2, flow.ayahAt(5)?.number)
+        assertEquals("on the boundary after it", 3, flow.ayahAt(flow.ranges[1].first)?.number)
+        assertEquals(
+            "a tap under the last line still belongs to the last ayah",
+            3,
+            flow.ayahAt(flow.text.length + 500)?.number,
+        )
+        assertEquals("the very end of the text", 3, flow.ayahAt(flow.text.length)?.number)
     }
 
     @Test

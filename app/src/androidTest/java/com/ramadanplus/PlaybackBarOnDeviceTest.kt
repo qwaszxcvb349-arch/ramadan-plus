@@ -1,5 +1,6 @@
 package com.ramadanplus
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -61,7 +62,9 @@ class PlaybackBarOnDeviceTest {
     @Test
     fun tappingAnAyahSelectsItInTheBar() {
         openFatiha()
-        rule.onNodeWithTag("ayah_flow").performTouchInput { click(center) }
+        // Near the top of the text rather than the node's centre: the node fills the screen
+        // height, so its centre is empty space under the last line.
+        rule.onNodeWithTag("ayah_flow").performTouchInput { click(Offset(width * 0.85f, 30f)) }
         rule.waitUntil(timeoutMillis = 10_000) { barLabel().contains("آية") }
     }
 
@@ -69,7 +72,9 @@ class PlaybackBarOnDeviceTest {
     fun theSelectedAyahStartsSoundingWhenTheHostIsReachable() {
         assumeTrue("no route to the recitation hosts from this device", hostsReachable())
         openFatiha()
-        rule.onNodeWithTag("ayah_flow").performTouchInput { click(center) }
+        // Near the top of the text rather than the node's centre: the node fills the screen
+        // height, so its centre is empty space under the last line.
+        rule.onNodeWithTag("ayah_flow").performTouchInput { click(Offset(width * 0.85f, 30f)) }
         rule.waitUntil(timeoutMillis = 30_000) { barTimes() != "0:00 / 0:00" }
         rule.onNodeWithTag("playback_error").assertDoesNotExist()
     }
