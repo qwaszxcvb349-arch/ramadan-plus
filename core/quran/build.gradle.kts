@@ -17,4 +17,6 @@ android {
 
 dependencies {
     testImplementation(libs.junit)
+    // Unit tests run against the real org.json, not the Android stub that throws.
+    testImplementation(libs.org.json)
 }

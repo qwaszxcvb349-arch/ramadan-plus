@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ramadanplus.core.quran.Ayah
 import com.ramadanplus.core.quran.BundledQuranRepository
 import com.ramadanplus.core.quran.MushafPages
+import com.ramadanplus.core.quran.PrintedPage
 import com.ramadanplus.playback.QuranPlaybackHolder
 import com.ramadanplus.core.recitation.Reciter
 import com.ramadanplus.core.recitation.ReciterCatalogue
@@ -72,6 +74,13 @@ fun MushafPageScreen(
                 repository.ayahs(surah).filter { it.number in first..last }.forEach { add(it) }
             }
         }
+    }
+    // The printed layout is fetched for the page being opened; null while loading or when it
+    // cannot be had, and then the Tanzil running text below is what shows, without an error.
+    val store = remember { PrintedPageStore(context) }
+    val printed by produceState<PrintedPage?>(initialValue = null, page) {
+        value = null
+        value = store.load(page)
     }
     val flow = remember(pageAyahs, state.ayah?.number, state.currentWord) {
         buildAyahFlow(pageAyahs, state.ayah?.number, state.currentWord)
@@ -117,25 +126,37 @@ fun MushafPageScreen(
             }
         }
 
-        // The scroll window is cut to a whole number of lines, so its bottom edge never slices a
-        // line in half and leaves floating diacritics above the control row.
-        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val density = LocalDensity.current
-            val linePx = with(density) { 48.sp.toPx() }
-            val availablePx = with(density) { maxHeight.toPx() }
-            val whole = (kotlin.math.floor(availablePx / linePx) * linePx).coerceAtLeast(linePx)
-            Text(
-                text = flow.text,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 48.sp),
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Justify,
-                modifier = Modifier
-                    .height(with(density) { whole.toDp() })
-                    .clipToBounds()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
-                    .testTag("mushaf_page_text"),
+        val printedPage = printed
+        if (printedPage != null) {
+            PrintedPageBody(
+                page = printedPage,
+                playingAyah = state.ayah?.number,
+                playingSurah = state.surahNumber,
+                currentWord = state.currentWord,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             )
+        } else {
+            // The scroll window is cut to a whole number of lines, so its bottom edge never slices a
+            // line in half and leaves floating diacritics above the control row.
+            BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                val density = LocalDensity.current
+                val linePx = with(density) { 48.sp.toPx() }
+                val availablePx = with(density) { maxHeight.toPx() }
+                val whole = (kotlin.math.floor(availablePx / linePx) * linePx).coerceAtLeast(linePx)
+                Text(
+                    text = flow.text,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 48.sp),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Justify,
+                    modifier = Modifier
+                        .height(with(density) { whole.toDp() })
+                        .clipToBounds()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .testTag("mushaf_page_text"),
+                )
+            }
+
         }
 
         Row(
