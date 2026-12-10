@@ -17,6 +17,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,11 +25,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -116,6 +119,11 @@ fun PlaybackBar(
         else -> "$surahName · لم تبدأ التلاوة"
     }
     Surface(color = BarSurface, modifier = modifier.fillMaxWidth().testTag("playback_bar")) {
+        // The bar is laid out left to right even though the app is Arabic: the pictures put the
+        // position on the left, the total on the right, previous before play before next, repeat on
+        // the left and speed on the right. An RTL container mirrors every one of those. The Arabic
+        // inside each Text still reads right to left on its own.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Text(
                 text = label,
@@ -224,6 +232,7 @@ fun PlaybackBar(
                     ) { drawSliders() }
                 }
             }
+        }
         }
     }
 }
