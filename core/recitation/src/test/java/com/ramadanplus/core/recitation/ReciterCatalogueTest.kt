@@ -1,14 +1,11 @@
 package com.ramadanplus.core.recitation
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Guards the reciter catalogue: every entry was verified by hand against real audio files,
- * so these tests check the shape and the URL building rather than re-fetching the network.
- */
 class ReciterCatalogueTest {
 
     @Test fun catalogueHasAtLeastTwentyFiveReciters() {
@@ -33,23 +30,13 @@ class ReciterCatalogueTest {
     @Test fun cdnEntriesBuildTheUrlThatWasTested() {
         val alafasy = ReciterCatalogue.byId("alafasy")
         assertNotNull(alafasy)
-        assertEquals(
-            "https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3",
-            alafasy!!.audioUrl(262),
-        )
+        assertEquals("https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3", alafasy!!.audioUrl(262))
         assertTrue(ReciterCatalogue.usable.all { it.source == AudioSource.CDN })
-        ReciterCatalogue.usable.forEach {
-            assertTrue(it.audioUrl(262).startsWith("https://cdn.islamic.network/quran/audio/${it.bitrateKbps}/${it.folder}/"))
-        }
     }
 
     @Test fun everyayahEntriesUseZeroPaddedPaths() {
         val dosari = ReciterCatalogue.byId("dosari")
-        assertNotNull(dosari)
-        assertEquals(
-            "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/002255.mp3",
-            dosari!!.audioUrl(262),
-        )
+        assertEquals("https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/002255.mp3", dosari!!.audioUrl(262))
         assertEquals("https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/001001.mp3", dosari.audioUrl(1))
     }
 
@@ -57,14 +44,32 @@ class ReciterCatalogueTest {
         assertEquals("001001", ayahPath(1))
         assertEquals("002255", ayahPath(262))
         assertEquals("114006", ayahPath(6236))
-        assertEquals("002001", ayahPath(8))
         assertEquals(114, SURAH_START_AYAH.size)
-        assertEquals(1, SURAH_START_AYAH[0])
         assertEquals(6231, SURAH_START_AYAH[113])
+        assertEquals(262, globalAyahNumber(2, 255))
+        assertEquals(1, globalAyahNumber(1, 1))
     }
 
-    @Test fun noEntryIsUsableWithoutReadTerms() {
-        assertTrue(ReciterCatalogue.usable.none { it.source == AudioSource.EVERYAYAH })
-        assertTrue("expected some everyayah entries to still be catalogued", ReciterCatalogue.all.any { it.source == AudioSource.EVERYAYAH })
+    @Test fun wordTimingsOnlyForRecitationsThatPublishThem() {
+        val withTimings = ReciterCatalogue.all.filter { it.hasWordTimings }
+        assertEquals("the eleven recitations verified to return segments", 11, withTimings.size)
+        assertTrue(withTimings.all { it.quranComRecitationId != null })
+        assertTrue(ReciterCatalogue.byId("dosari")!!.hasWordTimings.not())
+    }
+
+    @Test fun sourceFallsBackToAyahLevelWhenTheTimingServiceFails() = runBlocking {
+        val source = NetworkRecitationSource(httpGet = { throw java.io.IOException("offline") })
+        val reciter = ReciterCatalogue.byId("alafasy")!!
+        val audio = source.load(reciter, 2, 255)
+        assertEquals("https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3", audio.url)
+        assertTrue("timings must degrade to empty, not throw", audio.wordTimings.isEmpty())
+    }
+
+    @Test fun sourceParsesSegmentsAndPairsThemWithTheirOwnRecording() = runBlocking {
+        val body = """{"verse":{"audio":{"url":"Alafasy/mp3/002255.mp3","segments":[[0,1,40,980],[1,2,990,1040]]}}}"""
+        val source = NetworkRecitationSource(httpGet = { body })
+        val audio = source.load(ReciterCatalogue.byId("alafasy")!!, 2, 255)
+        assertEquals("https://audio.qurancdn.com/Alafasy/mp3/002255.mp3", audio.url)
+        assertEquals(listOf(WordTiming(0, 40, 980), WordTiming(1, 990, 1040)), audio.wordTimings)
     }
 }

@@ -45,10 +45,17 @@ private fun iconFor(destination: TopDestination): ImageVector = when (destinatio
  * and the 3D ornaments are design work for the next step, not faked here.
  */
 @Composable
-fun RamadanPlusApp() {
+fun RamadanPlusApp(initialQuranSurah: Int? = null) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination
+
+    // A deep link that names a surah opens the Quran tab on that surah.
+    androidx.compose.runtime.LaunchedEffect(initialQuranSurah) {
+        if (initialQuranSurah != null) {
+            navController.navigate(TopDestination.Quran.route) { launchSingleTop = true }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -97,7 +104,7 @@ fun RamadanPlusApp() {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(TopDestination.Home.route) { HomeScreen() }
-            composable(TopDestination.Quran.route) { QuranScreen() }
+            composable(TopDestination.Quran.route) { QuranScreen(initialSurah = initialQuranSurah) }
             composable(TopDestination.Worship.route) { WorshipScreen() }
             composable(TopDestination.Challenges.route) { ChallengesScreen() }
             composable(TopDestination.Account.route) { AccountScreen() }

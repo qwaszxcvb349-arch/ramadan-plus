@@ -13,7 +13,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,7 +34,14 @@ import com.ramadanplus.core.quran.Surah
  * if the text is missing the screen says so.
  */
 @Composable
-fun QuranScreen() {
+fun QuranScreen(initialSurah: Int? = null) {
+    // Opening straight into a surah is what the recitation screen needs; the list is the default.
+    var openSurah by remember(initialSurah) { mutableStateOf(initialSurah) }
+    val reading = openSurah
+    if (reading != null) {
+        QuranReaderScreen(surahNumber = reading, onBack = { openSurah = null })
+        return
+    }
     val context = LocalContext.current
     val viewModel: QuranViewModel = viewModel(
         factory = QuranViewModel.Factory(BundledQuranRepository(context)),
@@ -66,7 +77,7 @@ fun QuranScreen() {
                 )
                 LazyColumn(modifier = Modifier.testTag("surah_list")) {
                     items(current.surahs, key = { it.number }) { surah ->
-                        SurahRow(surah)
+                        SurahRow(surah, onClick = { openSurah = surah.number })
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     }
                 }
@@ -76,11 +87,13 @@ fun QuranScreen() {
 }
 
 @Composable
-private fun SurahRow(surah: Surah) {
+private fun SurahRow(surah: Surah, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp)
+            .testTag("surah_${surah.number}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

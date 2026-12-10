@@ -15,5 +15,9 @@ android {
 }
 
 dependencies {
+    implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    // Unit tests run against the real org.json, not the Android stub that throws.
+    testImplementation(libs.org.json)
 }
