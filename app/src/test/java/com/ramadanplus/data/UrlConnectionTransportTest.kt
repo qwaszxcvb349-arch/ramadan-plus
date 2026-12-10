@@ -68,6 +68,31 @@ class UrlConnectionTransportTest {
     }
 
     @Test
+    fun `a PATCH goes over a socket because HttpURLConnection refuses the method`() = runBlocking {
+        server.respond("PATCH", "/v1/groups/grp_1", 200, """{"id":"grp_1","name":"بعد"}""")
+
+        val response = transport.execute(
+            HttpRequest(
+                method = "PATCH",
+                url = server.baseUrl + "/groups/grp_1",
+                headers = mapOf(
+                    "Content-Type" to "application/json",
+                    "Authorization" to "Bearer at-1",
+                ),
+                body = """{"name":"بعد"}""",
+            ),
+        ).value()
+
+        assertEquals(200, response.statusCode)
+        assertEquals("""{"id":"grp_1","name":"بعد"}""", response.body)
+        val recorded = server.requests.single()
+        assertEquals("PATCH", recorded.method)
+        assertEquals("""{"name":"بعد"}""", recorded.body)
+        assertEquals(listOf("Bearer at-1"), recorded.header("Authorization"))
+        assertEquals(listOf("application/json"), recorded.header("Content-Type"))
+    }
+
+    @Test
     fun `a closed port is a transport failure with the path, not a crash`() = runBlocking {
         val closedPort = ServerSocket(0).use { it.localPort }
         val result = transport.execute(HttpRequest("GET", "http://127.0.0.1:$closedPort/v1/points"))

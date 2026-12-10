@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 /** One HTTP request, as the API client builds it. The URL is absolute and already encoded. */
 data class HttpRequest(
@@ -50,6 +51,12 @@ class UrlConnectionTransport(
 
     override suspend fun execute(request: HttpRequest): DataResult<HttpResponse> =
         withContext(Dispatchers.IO) {
+            // HttpURLConnection accepts only the methods in its own list and throws
+            // ProtocolException for anything else, on the JVM and on Android. The contract has two
+            // PATCH endpoints, so those go over a socket instead (see RawHttp.kt).
+            if (request.method.uppercase(Locale.US) !in HTTP_URL_CONNECTION_METHODS) {
+                return@withContext rawExchange(request, connectTimeoutMillis, readTimeoutMillis)
+            }
             var connection: HttpURLConnection? = null
             try {
                 connection = (URL(request.url).openConnection() as HttpURLConnection).apply {
@@ -90,5 +97,9 @@ class UrlConnectionTransport(
     companion object {
         const val DEFAULT_CONNECT_TIMEOUT_MILLIS = 15_000
         const val DEFAULT_READ_TIMEOUT_MILLIS = 20_000
+
+        /** The methods `HttpURLConnection.setRequestMethod` will accept. Everything else is raw. */
+        internal val HTTP_URL_CONNECTION_METHODS =
+            setOf("GET", "POST", "HEAD", "OPTIONS", "PUT", "DELETE", "TRACE")
     }
 }
