@@ -21,9 +21,10 @@ internal class InMemoryAccountsApi(private val backend: InMemoryBackend) : Accou
     override suspend fun anonymous(device: DeviceInfo): DataResult<AuthSession> =
         synchronized(backend.lock) {
             if (device.deviceId.isBlank()) return@synchronized validation("a device id is required")
-            // The live service creates a fresh guest on every call, even for a device id it has
-            // already seen (verified against production on 2026-12-10), so the fake does the same.
-            // The app holds its session in the token store and does not call this again on launch.
+            // DANGER, and the fake is faithful about it: the deployed service creates a brand new
+            // account on every anonymous call, even for a device id it already knows (verified
+            // 2026-12-10). Calling this on launch with a stored session abandons that account and
+            // everything on it. Session startup calls it only when the token store is empty.
             val user = backend.addAccount(displayName = "ضيف")
             backend.devicesByUser[user.id] = mutableListOf(deviceRow(device))
             signIn(user)

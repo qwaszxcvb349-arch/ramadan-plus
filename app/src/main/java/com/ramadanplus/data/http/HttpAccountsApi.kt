@@ -30,6 +30,10 @@ class HttpAccountsApi(
     private val tokens: TokenStore,
 ) : AccountsApi {
 
+    // DANGER: POST /auth/anonymous is not idempotent per device. The deployed service answers 201
+    // with a NEW account every time, even for a device id it already knows. Calling this while a
+    // session is stored orphans that account: its friends, messages and points are unreachable
+    // from the new one. Session startup must call this only when the token store is empty.
     override suspend fun anonymous(device: DeviceInfo): DataResult<AuthSession> =
         session("/auth/anonymous", deviceBody(device))
 

@@ -17,7 +17,15 @@ import com.ramadanplus.data.model.User
  */
 interface AccountsApi {
 
-    /** `POST /auth/anonymous`: a guest account tied to this device. */
+    /**
+     * `POST /auth/anonymous`: a guest account.
+     *
+     * This is NOT idempotent per device. The deployed service creates a brand new account on
+     * every call, even for a device id it has seen before (verified 2026-12-10). Calling it on
+     * launch when a session already exists silently abandons the old account and every friend,
+     * message and point on it. Call it only when the token store is empty, and store the tokens
+     * the moment they arrive.
+     */
     suspend fun anonymous(device: DeviceInfo): DataResult<AuthSession>
 
     /** `POST /auth/google`: the ID token from Google Sign-In. */
