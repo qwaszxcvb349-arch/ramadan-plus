@@ -154,6 +154,24 @@ class HomeStateBuilderTest {
     }
 
     @Test
+    fun atTheTopLevelTheCardSaysSoInsteadOfPromisingANextOne() {
+        val snapshot = PointsSnapshot(
+            total = 10_400,
+            level = 13,
+            intoLevel = 400,
+            step = 1,
+            topLevel = true,
+        )
+        val state = HomeStateBuilder.build(now, cairo, sources(points = { snapshot }))
+
+        val card = state.points as PointsCard.Earned
+        assertEquals("١٠٤٠٠ نقطة", card.totalTextAr)
+        assertEquals("المستوى ١٣", card.levelTextAr)
+        assertEquals("أعلى مستوى", card.toNextTextAr)
+        assertEquals(1f, card.fraction, 0.0f)
+    }
+
+    @Test
     fun aLevelStepOfZeroIsClampedInsteadOfDividingByZero() {
         val snapshot = PointsSnapshot(total = 0, level = 1, intoLevel = 0, step = 0)
         val state = HomeStateBuilder.build(now, cairo, sources(points = { snapshot }))
