@@ -1,7 +1,9 @@
 package com.ramadanplus.ui.quran
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -113,17 +117,26 @@ fun MushafPageScreen(
             }
         }
 
-        Text(
-            text = flow.text,
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 48.sp),
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Justify,
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .testTag("mushaf_page_text"),
-        )
+        // The scroll window is cut to a whole number of lines, so its bottom edge never slices a
+        // line in half and leaves floating diacritics above the control row.
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val density = LocalDensity.current
+            val linePx = with(density) { 48.sp.toPx() }
+            val availablePx = with(density) { maxHeight.toPx() }
+            val whole = (kotlin.math.floor(availablePx / linePx) * linePx).coerceAtLeast(linePx)
+            Text(
+                text = flow.text,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 48.sp),
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Justify,
+                modifier = Modifier
+                    .height(with(density) { whole.toDp() })
+                    .clipToBounds()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .testTag("mushaf_page_text"),
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
