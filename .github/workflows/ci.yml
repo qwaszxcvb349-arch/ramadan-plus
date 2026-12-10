@@ -121,7 +121,20 @@ jobs:
             # of the screenshot, which reads as a broken app. Suppress system error dialogs.
             adb shell settings put global hide_error_dialogs 1 || true
             adb shell settings put secure anr_show_background 0 || true
-            ./gradlew :app:connectedDebugAndroidTest --stacktrace
+            # Capture the device's own audio and player state while the tests run: a silent
+            # emulator and a broken player look identical in a screenshot and completely
+            # different in the log.
+            adb logcat -c || true
+            ( adb logcat > logcat.txt 2>&1 & echo $! > logcat.pid )
+            TEST_EXIT=0
+            ./gradlew :app:connectedDebugAndroidTest --stacktrace || TEST_EXIT=$?
+            kill "$(cat logcat.pid)" 2>/dev/null || true
+            echo "--- audio hosts from the runner ---"
+            curl -s -o /dev/null -w 'api.quran.com %{http_code}\n' 'https://api.quran.com/api/v4/verses/by_key/1:1?audio=7' || true
+            curl -s -o /dev/null -w 'audio.qurancdn.com %{http_code} %{content_type} %{size_download}\n' 'https://audio.qurancdn.com/Alafasy/mp3/001002.mp3' || true
+            echo "--- player and audio state from the device log ---"
+            grep -iE 'MediaPlayer|ExoPlayer|AudioTrack|AudioFlinger|AudioSystem|qurancdn|NuPlayer' logcat.txt | tail -100 || true
+            test "$TEST_EXIT" = "0"
             # connectedDebugAndroidTest uninstalls the app when it finishes, which is why the
             # first run's screenshots were of the launcher: reinstall before launching.
             ./gradlew :app:installDebug --stacktrace
@@ -154,7 +167,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: emulator-screenshots
-          path: screenshot-*.png
+          path: |
+            screenshot-*.png
+            logcat.txt
           if-no-files-found: warn
 
       - name: Upload instrumented test results
