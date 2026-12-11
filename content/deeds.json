@@ -1,0 +1,239 @@
+{
+  "_note": "This is the deed catalogue as the app shows it. The wording is the owner's approved text: he read all 45 lines and approved them on 2026-12-11. Do not reword, retitle, reorder or rename the ids to \"improve\" them - change this file and the app together, or not at all. The app's Kotlin catalogue and this file must hash the same; DeedCatalogueHashTest fails the build when they do not.",
+  "source_of_truth": "app catalogue (ui/deeds/DeedCatalogue.kt), adopted verbatim by the server",
+  "plan": {
+    "size_per_cycle": 30,
+    "seed": "shared constant + Ramadan cycle, never a user id or an install id, so every phone shows the same 30 deeds in the same order on the same day"
+  },
+  "id_format": "deed-NN, hyphen, two digits; the server maps its deed_NN to these and keeps the mapping until no stored reference uses the old form",
+  "catalogue_sha256": "b2b3bf9a911d82d64d076148e6054f39f49709ce44fdddb354e31e901b1bbd85",
+  "canonical_form": "one line per deed, \"id<TAB>title_ar<TAB>detail_ar\", lines joined with \\n, UTF-8, hashed with SHA-256, lowercase hex",
+  "count": 45,
+  "deeds": [
+    {
+      "id": "deed-01",
+      "title_ar": "قراءة صفحة من القرآن",
+      "detail_ar": "اقرأ صفحة كاملة بترتيل، ولو على مهل."
+    },
+    {
+      "id": "deed-02",
+      "title_ar": "الاستغفار مئة مرة",
+      "detail_ar": "عدّها على السبحة أو بأصابعك في أي وقت من اليوم."
+    },
+    {
+      "id": "deed-03",
+      "title_ar": "الصلاة على النبي ﷺ مئة مرة",
+      "detail_ar": "اجعلها بين الظهر والعصر أو في طريقك."
+    },
+    {
+      "id": "deed-04",
+      "title_ar": "الدعاء للوالدين",
+      "detail_ar": "ادعُ لهما بما تحب أن يُدعى لك به."
+    },
+    {
+      "id": "deed-05",
+      "title_ar": "مكالمة قريب",
+      "detail_ar": "اتصل بقريب لم تسأل عنه منذ أسبوع أو أكثر."
+    },
+    {
+      "id": "deed-06",
+      "title_ar": "صدقة اليوم",
+      "detail_ar": "أي مبلغ، ولو كان صغيرًا، أخرجه اليوم."
+    },
+    {
+      "id": "deed-07",
+      "title_ar": "إفطار صائم",
+      "detail_ar": "أرسل إفطارًا أو ساهم فيه."
+    },
+    {
+      "id": "deed-08",
+      "title_ar": "سقاية ماء",
+      "detail_ar": "اسقِ من حولك ماءً باردًا."
+    },
+    {
+      "id": "deed-09",
+      "title_ar": "إماطة الأذى",
+      "detail_ar": "أزل شيئًا يؤذي المارة عن طريقك."
+    },
+    {
+      "id": "deed-10",
+      "title_ar": "مساعدة محتاج",
+      "detail_ar": "اسأل جارًا أو زميلًا هل يحتاج شيئًا اليوم."
+    },
+    {
+      "id": "deed-11",
+      "title_ar": "زيارة مريض",
+      "detail_ar": "زُر مريضًا تعرفه، أو اسأل عنه."
+    },
+    {
+      "id": "deed-12",
+      "title_ar": "صلاة الضحى",
+      "detail_ar": "ركعتان بعد شروق الشمس."
+    },
+    {
+      "id": "deed-13",
+      "title_ar": "قيام الليل",
+      "detail_ar": "ركعتان قبل الفجر."
+    },
+    {
+      "id": "deed-14",
+      "title_ar": "قراءة حزب من القرآن",
+      "detail_ar": "ورد ثابت لا تتركه اليوم."
+    },
+    {
+      "id": "deed-15",
+      "title_ar": "حفظ آية جديدة",
+      "detail_ar": "احفظ آية وردّدها في صلاتك."
+    },
+    {
+      "id": "deed-16",
+      "title_ar": "تعليم طفل آية",
+      "detail_ar": "علّم طفلًا آية واحدة بمعناها."
+    },
+    {
+      "id": "deed-17",
+      "title_ar": "صلاة الوتر",
+      "detail_ar": "لا تتركها الليلة."
+    },
+    {
+      "id": "deed-18",
+      "title_ar": "السنن الرواتب",
+      "detail_ar": "صلِّ السنن قبل الفرائض وبعدها."
+    },
+    {
+      "id": "deed-19",
+      "title_ar": "أذكار الصباح",
+      "detail_ar": "اقرأها كاملة بعد الفجر."
+    },
+    {
+      "id": "deed-20",
+      "title_ar": "أذكار المساء",
+      "detail_ar": "اقرأها كاملة بعد العصر."
+    },
+    {
+      "id": "deed-21",
+      "title_ar": "الصمت عن الغيبة",
+      "detail_ar": "لا تذكر أحدًا اليوم بما يكره."
+    },
+    {
+      "id": "deed-22",
+      "title_ar": "كف اللسان",
+      "detail_ar": "لا تجادل ولا ترفع صوتك اليوم."
+    },
+    {
+      "id": "deed-23",
+      "title_ar": "إصلاح بين متخاصمين",
+      "detail_ar": "قرّب بين اثنين بينهما شيء."
+    },
+    {
+      "id": "deed-24",
+      "title_ar": "إفشاء السلام",
+      "detail_ar": "ابدأ بالسلام على من لقيت."
+    },
+    {
+      "id": "deed-25",
+      "title_ar": "السؤال عن جار",
+      "detail_ar": "اطرق باب جارك واسأل عنه."
+    },
+    {
+      "id": "deed-26",
+      "title_ar": "إهداء طعام",
+      "detail_ar": "أهدِ طبقًا لجار أو زميل."
+    },
+    {
+      "id": "deed-27",
+      "title_ar": "تحضير الإفطار لأهل بيتك",
+      "detail_ar": "حضّر إفطار أهلك بنفسك."
+    },
+    {
+      "id": "deed-28",
+      "title_ar": "خدمة في البيت",
+      "detail_ar": "تولَّ عملًا في البيت بلا أن يُطلب منك."
+    },
+    {
+      "id": "deed-29",
+      "title_ar": "بر الوالدين",
+      "detail_ar": "خدمة أو زيارة أو كلمة طيبة لهما."
+    },
+    {
+      "id": "deed-30",
+      "title_ar": "الدعاء للمسلمين",
+      "detail_ar": "ادعُ لمن لا تعرفه من المسلمين."
+    },
+    {
+      "id": "deed-31",
+      "title_ar": "تدبر آية",
+      "detail_ar": "اقرأ تفسير آية واحدة وافهم معناها."
+    },
+    {
+      "id": "deed-32",
+      "title_ar": "التفكر في خلق الله",
+      "detail_ar": "تأمل صفحة من السماء دقيقة بقلب حاضر."
+    },
+    {
+      "id": "deed-33",
+      "title_ar": "ترك معصية تعرفها",
+      "detail_ar": "ابتعد اليوم عن ذنب تعرفه في نفسك."
+    },
+    {
+      "id": "deed-34",
+      "title_ar": "ساعة بلا هاتف",
+      "detail_ar": "اترك هاتفك ساعة كاملة واقضها فيما ينفع."
+    },
+    {
+      "id": "deed-35",
+      "title_ar": "المشي إلى المسجد",
+      "detail_ar": "امشِ إلى صلاة واحدة على الأقل."
+    },
+    {
+      "id": "deed-36",
+      "title_ar": "صلاة في جماعة",
+      "detail_ar": "صلِّ فرضًا في المسجد إن أمكن."
+    },
+    {
+      "id": "deed-37",
+      "title_ar": "جلسة استغفار",
+      "detail_ar": "دقيقتان بينك وبين نفسك، تستغفر وتتوب."
+    },
+    {
+      "id": "deed-38",
+      "title_ar": "شكر نعمة",
+      "detail_ar": "اكتب ثلاث نعم أنعم الله بها عليك."
+    },
+    {
+      "id": "deed-39",
+      "title_ar": "دعاء عند الإفطار",
+      "detail_ar": "لا تدع إفطارك يمر بلا دعاء."
+    },
+    {
+      "id": "deed-40",
+      "title_ar": "إطعام جائع",
+      "detail_ar": "ابحث اليوم عن محتاج حقيقي وأطعمه."
+    },
+    {
+      "id": "deed-41",
+      "title_ar": "دعم يتيم",
+      "detail_ar": "تبرع أو ساهم في كفالة يتيم."
+    },
+    {
+      "id": "deed-42",
+      "title_ar": "نصرة مظلوم",
+      "detail_ar": "كلمة حق أو مساعدة عملية لمن يُظلم."
+    },
+    {
+      "id": "deed-43",
+      "title_ar": "السؤال عن صديق غائب",
+      "detail_ar": "اسأل عن صديق لم تره منذ مدة."
+    },
+    {
+      "id": "deed-44",
+      "title_ar": "إكرام ضيف",
+      "detail_ar": "ادعُ أحدًا إلى إفطارك."
+    },
+    {
+      "id": "deed-45",
+      "title_ar": "الدعاء عند السحر",
+      "detail_ar": "قم قبل الفجر بدقائق وادعُ بما تريد."
+    }
+  ]
+}
