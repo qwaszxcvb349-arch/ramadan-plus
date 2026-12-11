@@ -31,7 +31,7 @@ object RamadanNights {
         lastTenNights(year, ramadanLength).filter { isOddNight(it) }
 
     /** "ليلة ٢٧" - a night by its number, in the digits the rest of the app uses. */
-    fun nightLabelAr(day: Int): String = "ليلة " + ArabicDigits.of(day)
+    fun nightLabelAr(day: Int): String = "ليلة " + ArabicDigits.of(day.toLong())
 }
 
 /**
@@ -87,10 +87,10 @@ object ZakatAlFitr {
     }
 
     fun total(people: Int, perPersonMinor: Long?): Result = when {
-        perPersonMinor == null || perPersonMinor <= 0 -> NoAmount
-        people < 1 -> Invalid("حدد عدد الأفراد أولًا.")
-        people > MAX_PEOPLE -> Invalid("العدد أكبر من الحد اللي التطبيق بيحسبه.")
-        perPersonMinor > MAX_PER_PERSON_MINOR -> Invalid("المبلغ للفرد أكبر من أي مبلغ معروف. راجع الرقم.")
+        perPersonMinor == null || perPersonMinor <= 0 -> Result.NoAmount
+        people < 1 -> Result.Invalid("حدد عدد الأفراد أولًا.")
+        people > MAX_PEOPLE -> Result.Invalid("العدد أكبر من الحد اللي التطبيق بيحسبه.")
+        perPersonMinor > MAX_PER_PERSON_MINOR -> Result.Invalid("المبلغ للفرد أكبر من أي مبلغ معروف. راجع الرقم.")
         else -> Result.Total(people * perPersonMinor)
     }
 
