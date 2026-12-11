@@ -81,6 +81,9 @@ class PrayerScheduleTest {
         val angle = PrayerCalculator.forDate(26.1422, 32.6697, 2026, 12, 10, PrayerSettings(highLatitude = HighLatitudePolicy.TWILIGHT_ANGLE))
         val detail = "fajr midnight=${midnight.fajr} seventh=${seventh.fajr} angle=${angle.fajr}; " +
             "isha midnight=${midnight.isha} seventh=${seventh.isha} angle=${angle.isha}"
+        // Printed as well as asserted: a passing run is then evidence of the numbers too, not only a
+        // green line. This test failed once on a run of the same commit, which is what put this here.
+        println("Dendera high-latitude bounds: $detail")
         assertTrue("the high-latitude bound moved Fajr at Dendera: $detail", midnight.fajr == seventh.fajr)
         assertTrue("the high-latitude bound moved Isha at Dendera: $detail", midnight.isha == seventh.isha)
         assertTrue("the default rule is not the one the Egyptian timetable is published with", PrayerSettings.DEFAULT.highLatitude == HighLatitudePolicy.MIDDLE_OF_NIGHT)
