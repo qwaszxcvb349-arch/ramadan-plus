@@ -67,6 +67,16 @@ sleep 10
 } >> evidence-timezone.txt 2>&1 || true
 cat evidence-timezone.txt || true
 
+# The emulator's own position, set once the device is up and before anything is launched: its
+# built-in default is northern California, and the app resolves the nearest city from whatever
+# position it is handed, so an untouched emulator answers Marsa Matruh. -location is not a valid
+# flag on this emulator version (it rejects its own command line and never boots), so the position
+# is moved through the console, longitude first. Fed again inside the capture session, because a
+# position that arrives while nothing is listening is not kept.
+adb emu geo fix 32.7160 26.1551 >> evidence-timezone.txt 2>&1 || true
+sleep 3
+{ echo "--- the position the emulator was given ---"; adb shell dumpsys location 2>&1 | grep -iE "last location|gps provider" | head -6; } >> evidence-timezone.txt 2>&1 || true
+
 # 24-hour clock. The emulator's default 12-hour form shows 22:25 as "10:25", and a screenshot of
 # the home card at that hour reads as a prayer-card bug rather than a clock format. Every picture
 # from here on shows the hour the way the app's own screens do.
