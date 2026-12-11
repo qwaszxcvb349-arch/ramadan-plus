@@ -2,7 +2,7 @@ package com.ramadanplus.ui.quran
 
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.model.GroupKhatma
-import com.ramadanplus.data.model.GroupKhatmaAssignment
+import com.ramadanplus.data.model.KhatmaAssignment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,8 +74,8 @@ class QuranSectionTextTest {
         totalPages = 604,
         pagesRead = 151,
         assignments = listOf(
-            GroupKhatmaAssignment("me", "أنا", fromPage = 1, toPage = 151, pagesRead = 151),
-            GroupKhatmaAssignment("other", "صديق", fromPage = 152, toPage = 302, pagesRead = 0),
+            KhatmaAssignment("me", "أنا", fromPage = 1, toPage = 151, pagesRead = 151),
+            KhatmaAssignment("other", "صديق", fromPage = 152, toPage = 302, pagesRead = 0),
         ),
         createdAt = null,
     )
@@ -97,7 +97,7 @@ class QuranSectionTextTest {
 
     @Test
     fun `the next page is where my reading actually stopped`() {
-        val half = GroupKhatmaAssignment("me", "أنا", fromPage = 10, toPage = 20, pagesRead = 4)
+        val half = KhatmaAssignment("me", "أنا", fromPage = 10, toPage = 20, pagesRead = 4)
 
         assertEquals(14, half.nextPage)
         assertEquals(7, half.remaining)
@@ -105,7 +105,7 @@ class QuranSectionTextTest {
 
     @Test
     fun `a finished range does not offer a page past its end`() {
-        val done = GroupKhatmaAssignment("me", "أنا", fromPage = 10, toPage = 20, pagesRead = 11)
+        val done = KhatmaAssignment("me", "أنا", fromPage = 10, toPage = 20, pagesRead = 11)
 
         assertEquals(20, done.nextPage)
         assertEquals(0, done.remaining)

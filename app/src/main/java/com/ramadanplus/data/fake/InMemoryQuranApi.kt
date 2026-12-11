@@ -4,7 +4,7 @@ import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.QuranApi
 import com.ramadanplus.data.model.GroupKhatma
-import com.ramadanplus.data.model.GroupKhatmaAssignment
+import com.ramadanplus.data.model.KhatmaAssignment
 import com.ramadanplus.data.model.QuranBookmark
 import com.ramadanplus.data.model.QuranProgress
 import com.ramadanplus.data.model.QuranShareReceipt
@@ -107,7 +107,7 @@ class InMemoryQuranApi(private val clock: () -> Long = System::currentTimeMillis
             groupId = groupId,
             totalPages = 604,
             pagesRead = 0,
-            assignments = listOf(GroupKhatmaAssignment("me", "أنا", 1, 604, 0)),
+            assignments = listOf(KhatmaAssignment("me", "أنا", 1, 604, 0)),
             createdAt = "2026-12-11T00:00:00Z",
         )
         khatmas[groupId] = plan

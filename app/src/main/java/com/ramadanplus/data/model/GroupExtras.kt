@@ -102,6 +102,12 @@ data class KhatmaAssignment(
     val pages: Int get() = (toPage - fromPage + 1).coerceAtLeast(0)
     val done: Boolean get() = pages > 0 && pagesRead >= pages
 
+    /** The same count as [pages], under the name the reading screens use for it. */
+    val pageCount: Int get() = pages
+
+    /** The page this member reads next, or the last page of the range when the range is done. */
+    val nextPage: Int get() = (fromPage + pagesRead).coerceIn(fromPage, toPage)
+
     companion object {
         fun read(json: JsonValue): KhatmaAssignment = KhatmaAssignment(
             userId = json.string("user_id") ?: json.requiredString("id"),
@@ -128,6 +134,9 @@ data class GroupKhatma(
 ) {
     val remaining: Int get() = (totalPages - pagesRead).coerceAtLeast(0)
     val complete: Boolean get() = totalPages > 0 && pagesRead >= totalPages
+
+    /** Whole percent of the plan read, so a progress bar and its label agree. */
+    val percent: Int get() = if (totalPages <= 0) 0 else ((pagesRead * 100) / totalPages).coerceIn(0, 100)
 
     fun mine(userId: String): KhatmaAssignment? = assignments.firstOrNull { it.userId == userId }
 

@@ -237,13 +237,13 @@ object GroupKhatmaText {
     fun total(plan: GroupKhatma): String =
         "قُرئ ${ArabicText.digits(plan.pagesRead)} من ${ArabicText.digits(plan.totalPages)} صفحة"
 
-    fun myRange(assignment: com.ramadanplus.data.model.GroupKhatmaAssignment): String =
+    fun myRange(assignment: com.ramadanplus.data.model.KhatmaAssignment): String =
         "صفحاتي: من ${ArabicText.digits(assignment.fromPage)} إلى ${ArabicText.digits(assignment.toPage)}"
 
-    fun myProgress(assignment: com.ramadanplus.data.model.GroupKhatmaAssignment): String =
+    fun myProgress(assignment: com.ramadanplus.data.model.KhatmaAssignment): String =
         "قرأت ${ArabicText.digits(assignment.pagesRead)} من ${ArabicText.digits(assignment.pageCount)}"
 
-    fun memberLine(assignment: com.ramadanplus.data.model.GroupKhatmaAssignment): String =
+    fun memberLine(assignment: com.ramadanplus.data.model.KhatmaAssignment): String =
         "${ArabicText.digits(assignment.pagesRead)}/${ArabicText.digits(assignment.pageCount)}"
 
     fun errorLabel(error: DataError): String = when (error) {
