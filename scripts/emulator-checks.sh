@@ -415,15 +415,10 @@ echo "the app's data was cleared before this capture: nothing on these screens i
 # rather than a clean install that has not. The emulator's own GPS is given a Cairo coordinate and
 # the permission is granted outright, which is what the system dialog would have done.
 # Coarse only: the app asks for coarse by design, and a grant for fine fails outright because the
-# manifest does not request it.
+# manifest does not request it. No coordinate is fed yet: the first prayer picture has to be the
+# fresh install that has the permission and no position, which is what a person meets in minute one.
 adb shell pm grant com.ramadanplus android.permission.ACCESS_COARSE_LOCATION >> evidence-fixed-clock.txt 2>&1 || true
-adb emu geo fix 31.2357 30.0444 >> evidence-fixed-clock.txt 2>&1 || true
-sleep 5
-{
-  echo "--- what the location service holds before the app starts ---"
-  adb shell dumpsys location 2>&1 | grep -iE "last location|gps provider|Location\[" | head -12
-} >> evidence-fixed-clock.txt 2>&1 || true
-echo "a Cairo coordinate was fed to the emulator's GPS and coarse location was granted" >> evidence-fixed-clock.txt 2>&1 || true
+echo "coarse location granted, no position fed yet: the first prayer picture is a fresh start" >> evidence-fixed-clock.txt 2>&1 || true
 adb shell settings put global auto_time 0 || true
 adb shell settings put global auto_time_zone 0 || true
 FIXED_EPOCH=$(TZ=Africa/Cairo date -d "$(TZ=Africa/Cairo date +%Y-%m-%d) 09:00:00" +%s 2>/dev/null || echo "")
@@ -452,14 +447,18 @@ sleep 15
 adb exec-out screencap -p > screenshot-fixed-clock-home.png
 tap_text "العبادات" || true
 sleep 3
-# The screen reads the last known position once, when it first composes, and keeps the city it already
-# had when there is none. Feed the GPS again and tap the control a person would tap, so the picture
-# shows the state after allowing location rather than the state before.
-adb emu geo fix 31.2357 30.0444 >> evidence-fixed-clock.txt 2>&1 || true
-sleep 3
-tap_text "استخدم موقعي" || true
-sleep 3
-adb exec-out screencap -p > screenshot-fixed-clock-prayer-times.png
+# The bug a person actually meets, photographed the way it happens: permission granted, no position
+# yet, so the screen shows the default city and says the location is unavailable. Then a Qena
+# coordinate arrives while the screen is up, and nothing is touched: the city and the times have to
+# change on their own. Two pictures of one screen.
+adb exec-out screencap -p > screenshot-location-before.png
+adb emu geo fix 32.7160 26.1551 >> evidence-fixed-clock.txt 2>&1 || true
+sleep 12
+adb exec-out screencap -p > screenshot-location-after.png
+{
+  echo "--- the position the device holds after the Qena coordinate ---"
+  adb shell dumpsys location 2>&1 | grep -iE "last location|gps provider" | head -8
+} >> evidence-fixed-clock.txt 2>&1 || true
 tap_text "التحديات" || true
 sleep 3
 adb exec-out screencap -p > screenshot-deeds.png

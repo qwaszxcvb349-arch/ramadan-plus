@@ -3,7 +3,10 @@ package com.ramadanplus.ui.worship
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Looper
 import androidx.core.content.ContextCompat
 
 /**
@@ -57,4 +60,43 @@ object DeviceLocation {
         LocationManager.GPS_PROVIDER,
         LocationManager.PASSIVE_PROVIDER,
     )
+
+    /**
+     * Watch for positions while the screen is up, and stop when it is not.
+     *
+     * The last known position alone is not enough on a fresh install: the permission dialog means the
+     * first read happens before any fix can exist, so a person who allows location would sit on the
+     * default city until they left the screen and came back. This asks for positions as they arrive
+     * instead. Coarse access is all it needs and all it asks for. Returns the function that stops it.
+     */
+    fun watch(context: Context, onFix: (Fix) -> Unit): () -> Unit {
+        if (!hasPermission(context)) return {}
+        val manager = context.getSystemService(LocationManager::class.java) ?: return {}
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                onFix(Fix(location.latitude, location.longitude, location.time))
+            }
+        }
+        var watching = false
+        for (provider in PROVIDERS) {
+            try {
+                if (!manager.isProviderEnabled(provider)) continue
+                manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+                watching = true
+            } catch (e: SecurityException) {
+                // The permission went away between the check and the request; nothing to watch.
+            } catch (e: IllegalArgumentException) {
+                // The provider is not on this device; the next one might be.
+            }
+        }
+        return {
+            if (watching) {
+                try {
+                    manager.removeUpdates(listener)
+                } catch (e: SecurityException) {
+                    // Nothing left to remove if the permission is gone.
+                }
+            }
+        }
+    }
 }
