@@ -24,6 +24,9 @@ class ReminderPlannerTest {
         calendar.timeInMillis
     }
 
+    /** Two in the morning: before suhoor, so a reminder for today is still ahead of us. */
+    private val earlyMorning: Long = at(2, 0)
+
     private fun at(hour: Int, minute: Int): Long {
         val calendar = java.util.Calendar.getInstance(cairo)
         calendar.clear()
@@ -68,7 +71,7 @@ class ReminderPlannerTest {
         val result = ReminderPlanner.next(
             ReminderDefaults.of(NotificationKind.Suhoor)!!,
             anchorMillis = fajr,
-            nowMillis = noon,
+            nowMillis = earlyMorning,
             zoneOffsetMillis = offset,
         )
 
@@ -121,12 +124,12 @@ class ReminderPlannerTest {
 
         assertEquals(
             ReminderPlanner.Result.At(fajr - 60 * 60_000L),
-            ReminderPlanner.next(standard, fajr, noon, offset),
+            ReminderPlanner.next(standard, fajr, earlyMorning, offset),
         )
         assertEquals(
             "one kind, one schedule: the edited time replaces the default",
             ReminderPlanner.Result.At(fajr - 30 * 60_000L),
-            ReminderPlanner.next(edited, fajr, noon, offset),
+            ReminderPlanner.next(edited, fajr, earlyMorning, offset),
         )
     }
 
