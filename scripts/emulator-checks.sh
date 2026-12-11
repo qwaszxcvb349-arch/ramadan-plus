@@ -142,6 +142,15 @@ fi
 # The emulator grants nothing by default. The notification controls are part of what this run has to
 # prove, so the permission is granted the way a person grants it on first launch.
 adb shell pm grant com.ramadanplus android.permission.POST_NOTIFICATIONS || true
+# A cold start number, measured rather than guessed. am start -W prints TotalTime for the launch it
+# performed, and the launch right after a force-stop is the cold one. It is an emulator on a shared
+# runner, so the number is a ceiling rather than a promise - but a ceiling that moves when something
+# regresses is worth more than no number at all.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity > cold-start.txt 2>&1 || true
+echo "--- cold start (emulator) ---"
+grep -E "TotalTime|WaitTime" cold-start.txt || true
+
 adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 8
 echo "--- focused window (must be com.ramadanplus) ---"

@@ -236,9 +236,9 @@ thing a person outside the build has to be able to open, run or repeat.
 | --- | --- | --- | --- |
 | 19.1 | حزمة تسليم كاملة: نسخة قابلة للتركيب، وقائمة ما بداخلها، وما لم يُختبر بعد | 🟡 | The APK exists and installs: release `preview-0.2` on the repo, asset `ramadan-plus-0.2-preview-debug.apk`, built from `9622b2f` by CI run 48789263099, with its SHA-256 published on the release page. What is missing is the written package around it - what it contains, what was tested on which device, what was not. |
 | 19.2 | دليل تشغيل عربي لمن يجرّب التطبيق | 🟡 | `docs/USER_GUIDE_AR.md` covers using the app. There is no run guide for a tester: install steps, what to try in what order, what to write down when something breaks. |
-| 19.3 | حزمة AAB للنشر على المتجر | ❌ | `assembleDebug` produces an APK. No bundle is built, and release signing needs a keystore we do not have - which is a decision for him, not a step to invent. |
+| 19.3 | حزمة AAB للنشر على المتجر | 🟡 | Not built, and the reason is his decision rather than missing work: an AAB is a Play upload format, he has dropped Play over the card fee and installs from a direct link, and a bundle cannot be installed by hand. Producing one is free, but signing it needs a publishing key that must outlive CI and stay out of a public repository, and the token this stream holds cannot write repository secrets. If he ever wants Play, the first step is generating that one key and storing it somewhere durable. |
 | 19.4 | سكربتات البناء قابلة للتشغيل من خارج هذا الوكيل | 🟡 | `.github/workflows` builds and tests on every push, so CI is reproducible by anyone with the repo. There is no single script a person runs locally that says "do what CI does". |
-| 19.5 | قياس أداء على جهاز حقيقي: فتح التطبيق، التمرير في المصحف، الشات | ❌ | Nothing has been measured on a device. The instrumented tests compile; no profile, no frame timing, no cold-start number exists. |
+| 19.5 | قياس أداء على جهاز حقيقي: فتح التطبيق، التمرير في المصحف، الشات | 🟡 | The device run now measures a cold start: it force-stops the app, launches it with `am start -W` and records `TotalTime` in `cold-start.txt`, which is printed in the job log and kept with the screenshots. That is one of the three numbers the row asks for, on an emulator rather than his phone, so the row stays yellow. Frame timing while scrolling the mushaf and the chat are not measured. |
 | 19.6 | تغطية الشاشات: كل شاشة موجودة تُفتح وتُصوَّر | 🟡 | A set exists and is rebuilt on every device run: `scripts/emulator-checks.sh` drives the app and captures 53 frames, from the home and its end of scroll through the Quran reader, the prayer screen with its refusals, the adhkar, the deeds, the account tab, the adhan picker and the sleep timer, plus a fixed-clock session and the location steps. What it does not cover: the extras hub and its six screens, the chat screens (they need a server that can create an account), and the rewards screens. So: many screens, not every screen. |
 | 19.7 | سيناريو حسابين: شخصان يضيفان بعضهما ويتحدثان | 🟡 | The gap is closed in the app: `ui/account/IdentityScreen.kt` shows the account's own friend code with a copy button and sets a username, and the account tab leads with it (`account_row_identity`). `UsernameRulesTest` covers the validation. What is not done is the scenario itself: nobody has run two phones through add, accept and message, so the row stays yellow until someone does. |
 
@@ -255,7 +255,7 @@ thing a person outside the build has to be able to open, run or repeat.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **126 rows — 79 ✅, 42 🟡, 5 ❌**. This line is the
+Counted from the table above, not estimated: **126 rows — 79 ✅, 44 🟡, 3 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
