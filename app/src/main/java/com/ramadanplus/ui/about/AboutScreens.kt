@@ -114,6 +114,19 @@ internal val creditSections = listOf(
         ),
     ),
     Section(
+        "الأذان",
+        listOf(
+            "أذان المغرب من المسجد الحرام، ٢٥ فبراير ٢٠١٢، تصوير 3omar Faruq، بموجب رخصة المشاع الإبداعي CC BY 3.0.",
+            "commons.wikimedia.org/wiki/File:Maghrib_Adhan_at_the_Masjid_al_Haram,_Mecca_-_25_Feb,_2012.webm",
+            "«أذان جميل» بقلم Adam-synagda، ملكية عامة CC0 1.0، ولا شروط نَسب عليه، والنَسب مذكور هنا اعترافًا به.",
+            "commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg",
+            "أذان من المسجد الحرام، ٢١ يناير ٢٠١٣، تصوير Seyfula Islam، بموجب رخصة المشاع الإبداعي CC BY 3.0.",
+            "commons.wikimedia.org/wiki/File:Adhan,_Great_Mosque_of_Mecca_-_Jan_21,_2013.webm",
+            "نصوص الرخصتين: creativecommons.org/licenses/by/3.0 و creativecommons.org/publicdomain/zero/1.0",
+            "التسجيلات مضمَّنة في التطبيق بصيغة Opus بعد قصّها عند نهاية الأذان، ولم يُعدَّل صوتها.",
+        ),
+    ),
+    Section(
         "صفحة المصحف المطبوعة",
         listOf(
             "تقسيم أسطر الصفحة يُجلب من واجهة Quran Foundation (api.quran.com) لصفحة واحدة عند فتحها، ويُحفظ على الجهاز مدة لا تزيد على أسبوع.",

@@ -128,3 +128,41 @@ Nine reciters have verified, playing audio but no country I could confirm from a
 هاني الرفاعي, علي جابر, خليفة الطنيجي, صلاح بوخاطر, عزيز عليلي, ياسر سلامة, أكرم العلاقمي,
 خالد القحطاني, إبراهيم الدوسري (ورش). Arabic Wikipedia has no article for seven of them, and
 Wikidata only returns namesakes. They go in once their country is confirmed rather than guessed.
+
+## The adhan recordings
+
+Three recordings are bundled in `app/src/main/res/raw/`, each cut where the call ends and encoded
+Opus 32 kbps mono 48 kHz, with no other processing. The default is the first.
+
+| file | what it is | who made it | licence |
+|---|---|---|---|
+| `adhan_makkah_maghrib.ogg` | Maghrib adhan at the Masjid al-Haram, Makkah, 25 Feb 2012 | filmed by 3omar Faruq | CC BY 3.0 |
+| `adhan_cc0_beautiful.ogg` | "Beautiful adhan" | Adam-synagda | CC0 1.0 (no attribution required; credited anyway) |
+| `adhan_makkah_2013.ogg` | Adhan at the Great Mosque of Mecca, 21 Jan 2013 | filmed by Seyfula Islam | CC BY 3.0 |
+
+Sources, all three confirmed present on 2026-12-11 through the Commons API:
+
+- https://commons.wikimedia.org/wiki/File:Maghrib_Adhan_at_the_Masjid_al_Haram,_Mecca_-_25_Feb,_2012.webm
+- https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
+- https://commons.wikimedia.org/wiki/File:Adhan,_Great_Mosque_of_Mecca_-_Jan_21,_2013.webm
+
+Licence texts: https://creativecommons.org/licenses/by/3.0/ and
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The credit is the filmer, not a guessed muezzin: the Commons pages name who filmed the video, and
+none of them names the person who called. The same three lines are on the About credits page in the
+app, with the source URLs, because CC BY makes the credit a condition of shipping the file and a
+credits page in a repository is not where a listener can read it.
+
+How each was cut, measured rather than guessed (RMS per 0.25 s, 8 kHz mono):
+
+- CC0 "Beautiful adhan": the call ends at 151.5 s and the recording fades to near silence after it.
+- Makkah 2013: a real pause runs 193.0-195.25 s; the file then resumes and stops mid-phrase at
+  197.09 s, so the cut is at the pause and the truncated fragment is not shipped.
+- Makkah Maghrib 2012: no silence anywhere in the file (continuous crowd noise), the level falls
+  from speech to the noise floor between 289 s and 291 s, and the cut is at 291.0 s.
+
+Speech recognition could not help with any of them ("no speech detected" on the extracted tails),
+so these cut points come from the level envelope, not from a transcript. If a listener says an
+ending sounds clipped, the file to re-cut is the one named above, and the original is still in the
+project's download folder.
