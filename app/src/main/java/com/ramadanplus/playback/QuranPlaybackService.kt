@@ -41,7 +41,7 @@ class QuranPlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createChannel()
+        ensureChannel(this)
         session = MediaSession(this, "RamadanPlus").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() {
@@ -119,17 +119,6 @@ class QuranPlaybackService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
-
-    private fun createChannel() {
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "التلاوة", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "تشغيل التلاوة خارج التطبيق"
-                setShowBadge(false)
-            },
-        )
-    }
 
     private fun updateSession(state: PlaybackState) {
         val platform = when (state.status) {
@@ -221,6 +210,24 @@ class QuranPlaybackService : Service() {
         private const val TAG = "RamadanPlayback"
         /** The channel this service posts on. Named here so a test can check it exists. */
         internal const val CHANNEL_ID = "quran_playback"
+
+        /**
+         * Creates the recitation channel, if it is not there yet.
+         *
+         * Takes its context as an argument so a test can call it without constructing a Service,
+         * which has no base context to ask for a system service. [onCreate] calls this before it
+         * ever posts, which is the order that matters.
+         */
+        internal fun ensureChannel(context: Context) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "التلاوة", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "تشغيل التلاوة خارج التطبيق"
+                    setShowBadge(false)
+                },
+            )
+        }
         private const val NOTIFICATION_ID = 101
         const val ACTION_TOGGLE = "com.ramadanplus.playback.TOGGLE"
         const val ACTION_STOP = "com.ramadanplus.playback.STOP"
