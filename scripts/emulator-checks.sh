@@ -414,10 +414,16 @@ echo "the app's data was cleared before this capture: nothing on these screens i
 # A location fix, so the prayer screen reads the way it reads on a phone that has allowed location
 # rather than a clean install that has not. The emulator's own GPS is given a Cairo coordinate and
 # the permission is granted outright, which is what the system dialog would have done.
-adb shell pm grant com.ramadanplus android.permission.ACCESS_FINE_LOCATION >> evidence-fixed-clock.txt 2>&1 || true
+# Coarse only: the app asks for coarse by design, and a grant for fine fails outright because the
+# manifest does not request it.
 adb shell pm grant com.ramadanplus android.permission.ACCESS_COARSE_LOCATION >> evidence-fixed-clock.txt 2>&1 || true
 adb emu geo fix 31.2357 30.0444 >> evidence-fixed-clock.txt 2>&1 || true
-echo "a Cairo coordinate was fed to the emulator's GPS and location permission was granted" >> evidence-fixed-clock.txt 2>&1 || true
+sleep 5
+{
+  echo "--- what the location service holds before the app starts ---"
+  adb shell dumpsys location 2>&1 | grep -iE "last location|gps provider|Location\[" | head -12
+} >> evidence-fixed-clock.txt 2>&1 || true
+echo "a Cairo coordinate was fed to the emulator's GPS and coarse location was granted" >> evidence-fixed-clock.txt 2>&1 || true
 adb shell settings put global auto_time 0 || true
 adb shell settings put global auto_time_zone 0 || true
 FIXED_EPOCH=$(TZ=Africa/Cairo date -d "$(TZ=Africa/Cairo date +%Y-%m-%d) 09:00:00" +%s 2>/dev/null || echo "")
@@ -445,6 +451,13 @@ adb shell am start -W -n com.ramadanplus/.MainActivity || true
 sleep 15
 adb exec-out screencap -p > screenshot-fixed-clock-home.png
 tap_text "العبادات" || true
+sleep 3
+# The screen reads the last known position once, when it first composes, and keeps the city it already
+# had when there is none. Feed the GPS again and tap the control a person would tap, so the picture
+# shows the state after allowing location rather than the state before.
+adb emu geo fix 31.2357 30.0444 >> evidence-fixed-clock.txt 2>&1 || true
+sleep 3
+tap_text "استخدم موقعي" || true
 sleep 3
 adb exec-out screencap -p > screenshot-fixed-clock-prayer-times.png
 tap_text "التحديات" || true
