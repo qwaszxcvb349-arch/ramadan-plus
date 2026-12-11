@@ -659,6 +659,16 @@ adb exec-out screencap -p > screenshot-account-tab-bottom.png
 } > evidence-account-tab.txt 2>&1 || true
 cat evidence-account-tab.txt || true
 
+# The email account screen, which the prompt asks for beside the guest account. Photographed empty,
+# because that is what it looks like before anyone types: the three fields, the two buttons, and no
+# invented success. The refusal case needs a server that answers, and on 2026-12-12 it cannot create
+# an account, so the refusal is covered by the screen's own unit tests rather than by a picture.
+tap_text "حساب بالبريد الإلكتروني" || true
+sleep 3
+adb exec-out screencap -p > screenshot-account-email.png
+adb shell input keyevent 4 || true
+sleep 2
+
 # One row: make sure the account tab is the screen we are on, tap the row only when it is really
 # visible, photograph it, read its text back, and go back only if the tap landed. A row that could not
 # be reached records why and takes no picture, because a picture of the wrong screen is worse than no
