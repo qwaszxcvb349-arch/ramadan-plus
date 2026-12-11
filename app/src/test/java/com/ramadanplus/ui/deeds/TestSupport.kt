@@ -47,5 +47,5 @@ fun localMillis(
     second * 1_000L -
     zoneOffsetMillis
 
-fun controllerOn(storage: FakeStorage, userId: String = "user-a"): WorshipController =
-    WorshipController(storage = storage, userId = userId)
+fun controllerOn(storage: FakeStorage): WorshipController =
+    WorshipController(storage = storage)

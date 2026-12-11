@@ -63,10 +63,7 @@ class DeedsViewModel(private val controller: WorshipController) : ViewModel() {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
             DeedsViewModel(
-                WorshipController(
-                    storage = DeedsStore(context),
-                    userId = DeedsStore.localUserId(context),
-                ),
+                WorshipController(storage = DeedsStore(context)),
             ) as T
     }
 

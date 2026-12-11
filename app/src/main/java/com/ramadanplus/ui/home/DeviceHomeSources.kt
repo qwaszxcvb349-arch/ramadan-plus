@@ -127,10 +127,7 @@ internal class DevicePoints(private val context: Context) : PointsSource {
         )
     }
 
-    private fun controller(): WorshipController = WorshipController(
-        storage = DeedsStore(context),
-        userId = DeedsStore.localUserId(context),
-    )
+    private fun controller(): WorshipController = WorshipController(storage = DeedsStore(context))
 }
 
 internal class DeviceDeed(private val context: Context) : DeedSource {
@@ -147,8 +144,5 @@ internal class DeviceDeed(private val context: Context) : DeedSource {
         )
     }
 
-    private fun controller(): WorshipController = WorshipController(
-        storage = DeedsStore(context),
-        userId = DeedsStore.localUserId(context),
-    )
+    private fun controller(): WorshipController = WorshipController(storage = DeedsStore(context))
 }

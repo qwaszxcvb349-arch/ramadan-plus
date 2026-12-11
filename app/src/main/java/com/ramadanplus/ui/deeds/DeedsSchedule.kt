@@ -37,8 +37,8 @@ data class DeedSwap(
 
 /**
  * Which deed belongs to which day, and which deeds are left to offer when a person asks for
- * another one. Built on [RamadanDeedPlan], whose seeded shuffle already gives the same 30 deeds
- * for the same user and cycle on every device and after every reinstall.
+ * another one. Built on [RamadanDeedPlan], whose shuffle is seeded from the cycle alone: the same
+ * 30 deeds, in the same order, on every device, after every reinstall, for everyone.
  *
  * The specification asks that chosen deeds do not repeat until the group is exhausted, by a fair
  * distribution. The rule here is: a swap draws first from the deeds the plan left out, then from
@@ -56,8 +56,8 @@ class DeedsSchedule(
         }
     }
 
-    fun planFor(userId: String, cycle: RamadanCycle?): List<Int> =
-        plan.plan(userId, cycle?.number ?: OFFLINE_CYCLE)
+    fun planFor(cycle: RamadanCycle?): List<Int> =
+        plan.plan(cycle?.number ?: OFFLINE_CYCLE)
 
     /**
      * The day's position inside the plan, counting from 1.
@@ -74,21 +74,19 @@ class DeedsSchedule(
             Math.floorMod(day.ordinal, RamadanDeedPlan.PLAN_SIZE.toLong()).toInt() + 1
         }
 
-    fun baseIndex(userId: String, cycle: RamadanCycle?, day: DayKey): Int =
+    fun baseIndex(cycle: RamadanCycle?, day: DayKey): Int =
         plan.deedForDay(
-            userId = userId,
             cycle = cycle?.number ?: OFFLINE_CYCLE,
             day = planDayNumber(cycle, day),
         )
 
     fun assignment(
-        userId: String,
         cycle: RamadanCycle?,
         day: DayKey,
         swaps: List<DeedSwap>,
     ): DeedAssignment {
         val chosen = swaps.filter { it.day == day.ordinal }.maxByOrNull { it.attempt }
-        val base = baseIndex(userId, cycle, day)
+        val base = baseIndex(cycle, day)
         val index = chosen?.index?.takeIf { it in catalogue.indices } ?: base
         return DeedAssignment(
             index = index,
@@ -102,15 +100,14 @@ class DeedsSchedule(
      * and never a deed another day has already swapped in.
      */
     fun swapCandidates(
-        userId: String,
         cycle: RamadanCycle?,
         day: DayKey,
         swaps: List<DeedSwap>,
     ): List<Int> {
         val heldToday = swaps.filter { it.day == day.ordinal }.map { it.index }.toSet() +
-            baseIndex(userId, cycle, day)
+            baseIndex(cycle, day)
         val takenOtherDays = swaps.filter { it.day != day.ordinal }.map { it.index }.toSet()
-        val inPlan = planFor(userId, cycle).toSet()
+        val inPlan = planFor(cycle).toSet()
 
         val unusedOutsidePlan = catalogue.indices.filter {
             it !in inPlan && it !in takenOtherDays && it !in heldToday

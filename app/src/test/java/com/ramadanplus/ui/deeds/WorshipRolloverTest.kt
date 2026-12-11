@@ -129,7 +129,7 @@ class WorshipRolloverTest {
         assertEquals(
             "the deed is the one the plan has for that day, not the next in a queue",
             controller.state(localMillis(DAY_2026_03_01 + 3, hour = 8), OFFSET_SUMMER).deed.index,
-            DeedsSchedule().baseIndex("user-a", null, DayKey(DAY_2026_03_01 + 3)),
+            DeedsSchedule().baseIndex(null, DayKey(DAY_2026_03_01 + 3)),
         )
     }
 
@@ -193,7 +193,7 @@ class WorshipRolloverTest {
 
         val nextDay = reopened.state(localMillis(DAY_2026_03_02, hour = 8), OFFSET_SUMMER)
         assertEquals(
-            DeedsSchedule().baseIndex("user-a", null, DayKey(DAY_2026_03_02)),
+            DeedsSchedule().baseIndex(null, DayKey(DAY_2026_03_02)),
             nextDay.deed.index,
         )
         assertFalse(nextDay.deed.swapped)

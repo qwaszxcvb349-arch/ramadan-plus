@@ -1,7 +1,6 @@
 package com.ramadanplus.ui.deeds
 
 import android.content.Context
-import java.util.UUID
 
 /**
  * The worship loop on the device, in one private preferences file.
@@ -41,22 +40,9 @@ class DeedsStore(context: Context) : WorshipStorage {
         private const val KEY_LEDGER = "ledger"
         private const val KEY_FAJR = "fajr_days"
         private const val KEY_SWAPS = "deed_swaps"
-        private const val KEY_USER = "local_user_id"
 
-        /**
-         * The id the deed plan is seeded from. Until accounts exist there is no account id, so a
-         * random id is made once per install and kept: that gives the same plan on every launch,
-         * and the plan is the one thing that would otherwise reshuffle when the app restarts.
-         * When accounts arrive, the account id replaces this and the plan becomes the same on
-         * every device, which is what the specification asks for.
-         */
-        fun localUserId(context: Context): String {
-            val prefs = context.applicationContext
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            prefs.getString(KEY_USER, null)?.let { return it }
-            val created = "local-" + UUID.randomUUID().toString()
-            prefs.edit().putString(KEY_USER, created).apply()
-            return created
-        }
+        // The per-install id that used to seed the deed plan lived here. It is gone on purpose:
+        // the plan is seeded from the Ramadan cycle alone now, so nothing about this install can
+        // reshuffle it. `RamadanDeedPlan` says why.
     }
 }

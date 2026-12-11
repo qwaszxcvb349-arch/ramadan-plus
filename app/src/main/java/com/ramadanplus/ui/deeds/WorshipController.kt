@@ -35,21 +35,20 @@ sealed interface FajrActionResult {
  * days (so the streak and the badges), and the swaps of past days (so history stays history).
  * What does not: today's check-off, because it is looked up under today's day key and today's deed.
  *
- * Awarding goes through [PointsEngine], which already refuses a repeated action id. The action id
- * carries the day, so the same deed on another day is a new award while the same deed on the same
- * day can never count twice, whatever happens to the device.
+ * Awarding goes through [PointsEngine], which already refuses a repeated action id. The ledger is
+ * read by day, not by the deed's index: a day pays once whatever deed it holds, which is what makes
+ * a plan that changed under an install safe (see [snapshotFor]).
  */
 class WorshipController(
     private val storage: WorshipStorage,
-    private val userId: String,
     private val cycle: RamadanCycle? = null,
     private val schedule: DeedsSchedule = DeedsSchedule(),
 ) {
 
     fun state(nowMillis: Long, zoneOffsetMillis: Int): WorshipState {
-        val snapshot = storage.load()
+        val snapshot = snapshotFor(nowMillis, zoneOffsetMillis)
         val day = DayKey.of(nowMillis, zoneOffsetMillis)
-        val assignment = schedule.assignment(userId, cycle, day, snapshot.swaps)
+        val assignment = schedule.assignment(cycle, day, snapshot.swaps)
         val engine = engineFor(snapshot)
         val fajrDays = snapshot.fajrDays
         val streak = FajrStreak.current(fajrDays, day)
@@ -61,8 +60,8 @@ class WorshipController(
             day = day,
             weekdayAr = day.weekdayAr(),
             deed = assignment,
-            deedChecked = snapshot.ledger.any { it.actionId == deedActionId(day, assignment.index) },
-            canSwap = schedule.swapCandidates(userId, cycle, day, snapshot.swaps).isNotEmpty(),
+            deedChecked = snapshot.ledger.any { deedIndexOn(it.actionId, day) != null },
+            canSwap = schedule.swapCandidates(cycle, day, snapshot.swaps).isNotEmpty(),
             canEdit = day.ordinal >= latestRecordedDay(snapshot),
             totalPoints = engine.total,
             level = engine.level,
@@ -87,14 +86,14 @@ class WorshipController(
 
     /** Checks or unchecks today's deed. Unchecking takes the points back: it is a mis-tap fix. */
     fun toggleDeed(nowMillis: Long, zoneOffsetMillis: Int): DeedActionResult {
-        val snapshot = storage.load()
+        val snapshot = snapshotFor(nowMillis, zoneOffsetMillis)
         val before = state(nowMillis, zoneOffsetMillis)
         if (!before.canEdit) return DeedActionResult.Frozen(before)
 
         val day = before.day
         val actionId = deedActionId(day, before.deed.index)
         val ledger = if (before.deedChecked) {
-            revoke(snapshot, actionId)
+            revokeDeed(snapshot, day)
         } else {
             val engine = engineFor(snapshot)
             engine.award(actionId, AwardKind.DailyDeed, nowMillis)
@@ -109,16 +108,16 @@ class WorshipController(
      * the deed being replaced was already checked. The swap belongs to today only.
      */
     fun requestAnotherDeed(nowMillis: Long, zoneOffsetMillis: Int): DeedActionResult {
-        val snapshot = storage.load()
+        val snapshot = snapshotFor(nowMillis, zoneOffsetMillis)
         val before = state(nowMillis, zoneOffsetMillis)
         if (!before.canEdit) return DeedActionResult.Frozen(before)
 
         val day = before.day
-        val candidates = schedule.swapCandidates(userId, cycle, day, snapshot.swaps)
+        val candidates = schedule.swapCandidates(cycle, day, snapshot.swaps)
         if (candidates.isEmpty()) return DeedActionResult.NoOtherDeed(before)
 
         val ledger = if (before.deedChecked) {
-            revoke(snapshot, deedActionId(day, before.deed.index))
+            revokeDeed(snapshot, day)
         } else {
             snapshot.ledger
         }
@@ -134,7 +133,7 @@ class WorshipController(
      * Un-recording is allowed the same day only, which is a correction; a past day is frozen.
      */
     fun setFajr(nowMillis: Long, zoneOffsetMillis: Int, recorded: Boolean): FajrActionResult {
-        val snapshot = storage.load()
+        val snapshot = snapshotFor(nowMillis, zoneOffsetMillis)
         val before = state(nowMillis, zoneOffsetMillis)
         if (!before.canEdit) return FajrActionResult.Frozen(before)
 
@@ -164,6 +163,51 @@ class WorshipController(
             storage.save(snapshot.copy(ledger = engine.entries()))
         }
         return result
+    }
+
+    /**
+     * The snapshot, after the one repair a plan change needs.
+     *
+     * The plan used to be seeded from a random id made once per install, so a phone can be holding
+     * a check-off for today against a deed today no longer shows. Rewriting that check-off would
+     * either lose points the person earned or let one day pay twice, and clearing it would tell
+     * them they had not done what they did. So the deed they ticked stays today's deed: it is
+     * written down as today's swap, which is exactly what a swap is, and from tomorrow the shared
+     * plan is what they see.
+     *
+     * Idempotent: once a swap exists for the day, or the tick already matches the plan, nothing is
+     * written. It runs on every entry point so no path can act on a half-repaired snapshot.
+     */
+    private fun snapshotFor(nowMillis: Long, zoneOffsetMillis: Int): WorshipSnapshot {
+        val snapshot = storage.load()
+        val day = DayKey.of(nowMillis, zoneOffsetMillis)
+        if (snapshot.swaps.any { it.day == day.ordinal }) return snapshot
+        val ticked = snapshot.ledger.firstNotNullOfOrNull { deedIndexOn(it.actionId, day) } ?: return snapshot
+        if (ticked == schedule.baseIndex(cycle, day)) return snapshot
+        val repaired = snapshot.copy(
+            swaps = snapshot.swaps + DeedSwap(day = day.ordinal, attempt = 0, index = ticked),
+        )
+        storage.save(repaired)
+        return repaired
+    }
+
+    /**
+     * The catalogue index a `deed:<day>:<index>` action id carries, or null for any other action.
+     * This is how the ledger answers "is today's deed done", so the deed's index cannot make a day
+     * look undone or pay twice.
+     */
+    private fun deedIndexOn(actionId: String, day: DayKey): Int? {
+        val parts = actionId.split(':')
+        if (parts.size != 3 || parts[0] != "deed") return null
+        if (parts[1].toLongOrNull() != day.ordinal) return null
+        return parts[2].toIntOrNull()?.takeIf { it in DeedCatalogue.all.indices }
+    }
+
+    private fun revokeDeed(snapshot: WorshipSnapshot, day: DayKey): List<PointEntry> {
+        val kept = snapshot.ledger.filterNot { deedIndexOn(it.actionId, day) != null }
+        val engine = PointsEngine()
+        engine.restore(kept)
+        return engine.entries()
     }
 
     private fun engineFor(snapshot: WorshipSnapshot): PointsEngine =
