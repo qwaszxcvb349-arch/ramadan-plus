@@ -231,6 +231,17 @@ private fun PrayerBlock(card: PrayerCard, nowMillis: Long) {
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // The fourth element of his list is the countdown, and it should not disappear just
+                // because today's prayers are over: tomorrow's Fajr is a known time, so the number
+                // is there to show. It ticks with the same clock as the next-prayer card above.
+                if (fajr != null) {
+                    Text(
+                        text = HomeFormat.countdown(fajr.atEpochMillis - nowMillis),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("home_countdown_tomorrow"),
+                    )
+                }
             }
 
             PrayerCard.NeedsLocation -> {
