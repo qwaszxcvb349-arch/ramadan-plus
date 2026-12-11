@@ -62,7 +62,7 @@ row I have not earned, and should be treated as ❓.
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
 | 3.1 | تسجيل الدخول بـ Google | ❌ | Not implemented; the guest account is the only path. |
-| 3.2 | البريد الإلكتروني | ❌ | The client has no email sign-up screen. |
+| 3.2 | البريد الإلكتروني | 🟡 | `ui/account/EmailAccountScreen.kt` now draws the form the client could already speak to: address, password and display name, with the checks that save a round trip (`EmailAccountRules`, 4 tests) and both halves - create an account, or sign back into one - over `POST /auth/email/register` and `POST /auth/email/login`. Yellow, not green, because the flow has never completed end to end: the server is over its write budget on 2026-12-11 and refuses to create an account, and the screen shows that refusal rather than a fake success. |
 | 3.3 | استخدام الأساسيات دون تسجيل | ✅ | Offline-first; guest account is created once per install and nothing blocks on it. |
 | 3.4 | تسجيل الخروج | 🟡 | `accounts.logout` exists on the client; no visible row for it yet. |
 | 3.5 | استعادة الحساب | ❌ | No flow. |
@@ -255,7 +255,7 @@ thing a person outside the build has to be able to open, run or repeat.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **126 rows — 77 ✅, 41 🟡, 8 ❌**. This line is the
+Counted from the table above, not estimated: **126 rows — 77 ✅, 42 🟡, 7 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
