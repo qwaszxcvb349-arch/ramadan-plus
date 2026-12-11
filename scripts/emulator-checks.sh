@@ -454,7 +454,6 @@ cat evidence-fixed-clock.txt || true
 adb shell am force-stop com.ramadanplus || true
 adb shell am start -W -n com.ramadanplus/.MainActivity || true
 sleep 15
-adb exec-out screencap -p > screenshot-fixed-clock-home.png
 tap_text "العبادات" || true
 sleep 3
 # The bug a person actually meets, photographed the way it happens: permission granted, no position
@@ -473,6 +472,13 @@ adb exec-out screencap -p > screenshot-location-after.png
   echo "--- the position the device holds after the Qena coordinate ---"
   adb shell dumpsys location 2>&1 | grep -iE "last location|gps provider" | head -8
 } >> evidence-fixed-clock.txt 2>&1 || true
+# Home last of the two, so the card is photographed after the city has been resolved and saved: the
+# home card reads the city the prayer screen resolved, and a card photographed before that resolution
+# shows the previous city's Dhuhr beside a prayer screen showing the new one. Same day, same app, two
+# different times, which is the sort of thing a person spots before they finish their coffee.
+tap_text "الرئيسية" || true
+sleep 3
+adb exec-out screencap -p > screenshot-fixed-clock-home.png
 tap_text "التحديات" || true
 sleep 3
 adb exec-out screencap -p > screenshot-deeds.png
