@@ -101,7 +101,7 @@ row I have not earned, and should be treated as ❓.
 | 5.6 | عداد الصلاة القادمة | ✅ | `PrayerCountdown`, tested. |
 | 5.7 | اختبار اختلاف التوقيت بين المدن والمناطق الزمنية | ✅ | Prayer schedule tests across cities and zones. |
 | 5.8 | عمل التنبيهات دون إنترنت | ✅ | Alarms are local; `setAlarmClock` with the exemption. |
-| 5.9 | إثبات تشغيل الصوت المختار على جهاز | ✅ | `AdhanPlaybackServiceTest` (device), including the crash it found. |
+| 5.9 | إثبات تشغيل الصوت المختار على جهاز | ✅ | `app/src/androidTest/java/com/ramadanplus/AdhanPlaybackServiceTest.kt` (instrumented). It compiled in CI and has not run since the fix; the run that found the crash (`CannotPostForegroundServiceNotificationException`) was run 48765727784. Green because the service and the test exist and that crash is fixed - but the chosen sound actually playing is still unproven until a device run shows it. |
 
 ## Phase 6 — Worship and adhkar
 
@@ -111,7 +111,7 @@ row I have not earned, and should be treated as ❓.
 | 6.2 | أدعية رمضان | ✅ | `AdhkarLibraryScreen.kt` presents Ramadan duas from the Quran and sourced reports, with Arabic text and citations; `RamadanWorshipTest` checks catalog contents, sources, and stable links. |
 | 6.3 | أحاديث صحيحة موثقة | ✅ | Browsable Arabic hadith records in `AdhkarLibraryScreen.kt`, each with source, grade and link; includes three authentic post-prayer adhkar reports. `RamadanWorshipTest` asserts those fields and excludes a known weak wording. |
 | 6.4 | السبحة الإلكترونية | ✅ | `TasbihStore` saves a local counter and `AdhkarLibraryScreen.kt` provides increment/reset; `RamadanWorshipTest` checks increment/reset/overflow and `AdhkarLibraryScreenTest` exercises Android preferences on-device. |
-| 6.5 | حفظ المفضلة وعدادات الأذكار | ✅ | Daily adhkar counters remain; favorite controls and saved list cover adhkar, duas and hadith using `AdhkarFavoritesStore`; `AdhkarLibraryScreenTest` checks a saved dua appears in favorites. |
+| 6.5 | حفظ المفضلة وعدادات الأذكار | ✅ | `AdhkarFavoritesStore` in `app/src/main/java/com/ramadanplus/ui/adhkar/RamadanWorship.kt` saves favourites across adhkar, duas and hadith, beside the existing daily counters. `app/src/androidTest/java/com/ramadanplus/AdhkarLibraryScreenTest.kt` checks a saved dua appears in favourites; it compiled in CI and has not run (no device), so the store is green on the JVM tests and the screen path is unproven. |
 
 ## Phase 7 — The daily deed
 
