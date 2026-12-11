@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.ramadanplus.core.design.RamadanPlusTheme
 import com.ramadanplus.prayer.AdhanScheduler
+import com.ramadanplus.selfheal.SelfHealRuntime
 import com.ramadanplus.ui.RamadanPlusApp
 
 class MainActivity : ComponentActivity() {
@@ -20,6 +21,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // First, so a crash during the rest of startup is recorded rather than lost: the handler
+        // writes the incident to disk before the process dies, and the repair runs on the next start.
+        SelfHealRuntime.install(this)
         // The alarm chain is rebuilt every time the app starts: a missed alarm, a reboot or a
         // cleared data store would otherwise silence the adhan with nothing on screen to say so.
         AdhanScheduler.scheduleNext(this)

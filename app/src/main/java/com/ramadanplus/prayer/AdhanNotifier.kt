@@ -27,23 +27,8 @@ object AdhanNotifier {
     private const val TAG = "RamadanAdhan"
 
     fun show(context: Context, name: PrayerName, silent: Boolean = false) {
+        ensureChannels(context)
         val manager = NotificationManagerCompat.from(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "تنبيه وقت كل صلاة"
-                enableVibration(true)
-            }
-            manager.createNotificationChannel(channel)
-            val quiet = NotificationChannel(
-                CHANNEL_SILENT_ID,
-                "الأذان الصامت",
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                description = "إشعار وقت الصلاة بدون صوت"
-                setSound(null, null)
-            }
-            manager.createNotificationChannel(quiet)
-        }
         val channelId = if (silent) CHANNEL_SILENT_ID else CHANNEL_ID
         val arabic = PrayerNames.arabic(name)
         val open = PendingIntent.getActivity(
@@ -68,5 +53,37 @@ object AdhanNotifier {
         }
         manager.notify(NOTIFICATION_ID, notification)
         Log.i(TAG, "notification posted for ${name.name}")
+    }
+
+    /**
+     * Creates the two channels. Idempotent and silent, so it is safe to call on every notification
+     * and safe for the self-heal layer to call on its own: creating a channel that already exists
+     * changes nothing, and creating one that does not exist is exactly the repair for the crash
+     * Android raises when a notification is posted into a channel that was never created.
+     */
+    fun ensureChannels(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = NotificationManagerCompat.from(context)
+        val channel = NotificationChannel(CHANNEL_ID, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "تنبيه وقت كل صلاة"
+            enableVibration(true)
+        }
+        manager.createNotificationChannel(channel)
+        val quiet = NotificationChannel(
+            CHANNEL_SILENT_ID,
+            "الأذان الصامت",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "إشعار وقت الصلاة بدون صوت"
+            setSound(null, null)
+        }
+        manager.createNotificationChannel(quiet)
+    }
+
+    /** Whether the channel exists on this device. Always true below Android 8, which has none. */
+    fun channelExists(context: Context, id: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return manager.getNotificationChannel(id) != null
     }
 }

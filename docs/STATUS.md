@@ -127,3 +127,21 @@ because the app is started after it, but SystemUI was started before it and keep
 with, so it went on drawing a UTC clock. Every picture until now carried a status bar two hours
 behind the screen beside it, which is exactly the confusion the 24-hour clock was meant to end. The
 run now tells the alarm service the zone and restarts SystemUI before anything is captured.
+
+## 2026-12-11 13:10 EET, self-heal layer
+- `:core:selfheal` added: the ARTEMIS agent core ported to this app's shape (typed actions and a
+  registry, one executor gate with a single transient retry, a check runner that never throws,
+  traces and replay) plus the parts ARTEMIS did not have - crash reports and fingerprints, incidents
+  with a persisted store, and playbooks that pair a repair with its verification.
+- Two repairs run themselves: a notification channel that does not exist yet, and a cache that
+  cannot be parsed. Everything else escalates with its diagnosis instead of being retried.
+- `SelfHealRuntime` installs the crash handler in `MainActivity.onCreate` and runs whatever the last
+  process left behind on the next start. `AdhanNotifier` now exposes `ensureChannels`, so the
+  channel creation is one function used by both the notification and the repair.
+- 41 unit tests pass on `kotlinc` + JUnit in the sandbox. `SelfHealDeviceTest` is written and has
+  not run; the emulator job is the proof it needs.
+- `SelfHealRuntime.healthReport(context)` runs the layer's own checks (recorded errors, verified
+  fixes, escalated incidents) for a screen to show. `ClockSkewCheck` is written and tested but not
+  wired: it needs the server's clock reading, which the app does not keep yet.
+- Not built: the Worker endpoint that receives escalated incidents, and the developer agent that
+  turns one into a pull request. See `docs/SELF_HEAL.md`.

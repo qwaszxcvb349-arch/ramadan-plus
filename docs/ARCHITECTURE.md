@@ -8,6 +8,7 @@ Full architecture lives in the project's planning documents (PROJECT_ARCHITECTUR
 |---|---|---|
 | `:core:model` | Pure Kotlin models shared by everything (`TopDestination`, `AppInfo`) | exists |
 | `:core:design` | Theme: navy/gold colour scheme (light + dark), Arabic-first type scale | exists |
+| `:core:selfheal` | the self-heal layer: typed actions, the executor gate, checks, fingerprints, incidents, playbooks (pure Kotlin, no Android imports) | exists |
 | `:app` | Activity, navigation shell, screens, tests | exists |
 | `:core:data`, `:core:network`, `:feature:*` | repositories, Firebase, feature screens | not created yet |
 
@@ -18,6 +19,7 @@ Full architecture lives in the project's planning documents (PROJECT_ARCHITECTUR
 3. **No fake data in a screen.** A screen that is not built says which phase builds it.
 4. **Repository boundary.** Firebase will be reached only through repository interfaces in `:core:data`, never from a screen or a ViewModel directly.
 5. **Server-owned numbers.** Points, levels, unread counts and membership counts are written only by the Cloudflare Worker, never by the app.
+6. **Repairs go through the registry.** The self-heal layer can only run actions registered in `:core:selfheal`, and an incident closes only when its verification passes (see `docs/SELF_HEAL.md`).
 
 ## Launcher icon
 
