@@ -688,6 +688,13 @@ adb exec-out screencap -p > screenshot-adhan-settings.png
 } > evidence-adhan-settings.txt 2>&1 || true
 cat evidence-adhan-settings.txt || true
 
+# What a fresh install shows before anyone chooses anything: the default recording has to be the one
+# the owner picked first (Maghrib 2012), not whichever row the next line happens to tap.
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -24 > evidence-adhan-picker-fresh.txt || true
+adb exec-out screencap -p > screenshot-adhan-picker-fresh.png
+cat evidence-adhan-picker-fresh.txt || true
+
 # Scroll to the sound section and choose the third recording, then photograph the chosen state.
 tap_text_scrolled "أذان من الحرم المكي (٢٠١٣)" || true
 sleep 2

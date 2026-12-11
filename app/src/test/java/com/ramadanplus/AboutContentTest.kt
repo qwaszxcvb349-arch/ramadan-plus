@@ -35,6 +35,9 @@ class AboutContentTest {
         listOf(
             "cdn.islamic.network", "everyayah.com", "audio.qurancdn.com",
             "quranicaudio.com", "api.quran.com",
+            // The app talks to our own server now, and the policy has to name it rather than list only
+            // the audio hosts it used to contact.
+            "workers.dev",
             "لا إعلانات",
             // The app does have an account now - a guest one, made once per install, with no email and
             // no password - so the policy says that instead of claiming there is none.
