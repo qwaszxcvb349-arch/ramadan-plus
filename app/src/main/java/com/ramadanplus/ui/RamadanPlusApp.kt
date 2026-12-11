@@ -27,7 +27,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ramadanplus.core.model.TopDestination
+import com.ramadanplus.ui.assistant.AssistantScreen
 import com.ramadanplus.ui.home.HomeScreen
+import com.ramadanplus.ui.nav.Routes
 import com.ramadanplus.ui.quran.QuranScreen
 
 private fun iconFor(destination: TopDestination): ImageVector = when (destination) {
@@ -110,7 +112,18 @@ fun RamadanPlusApp(
             composable(TopDestination.Quran.route) { QuranScreen(initialSurah = initialQuranSurah, initialAyah = initialQuranAyah, initialPage = initialQuranPage) }
             composable(TopDestination.Worship.route) { WorshipScreen() }
             composable(TopDestination.Challenges.route) { ChallengesScreen() }
-            composable(TopDestination.Account.route) { AccountScreen() }
+            composable(TopDestination.Account.route) {
+                AccountScreen(
+                    onOpenAssistant = {
+                        navController.navigate(Routes.Assistant) { launchSingleTop = true }
+                    },
+                )
+            }
+            // The assistant sits outside the five tabs: it is reached from the account tab and it
+            // is the only feature here that needs a session, which the screen itself reports.
+            composable(Routes.Assistant) {
+                AssistantScreen(onBack = { navController.popBackStack() })
+            }
         }
     }
 }

@@ -32,6 +32,9 @@ object Routes {
 
     fun chatThread(conversationId: String): String = "chats/$conversationId"
 
+    // The assistant. No arguments: it reads the session, it does not take a subject.
+    const val Assistant = "assistant"
+
     // Gifts.
     const val Gifts = "gifts"
     const val GiftSendPattern = "gifts/send/{userId}"

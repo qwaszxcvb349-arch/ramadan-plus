@@ -226,6 +226,7 @@ internal val termsSections = listOf(
 @Composable
 fun AccountScreenContent(
     onOpenPage: (AboutPage) -> Unit,
+    onOpenAssistant: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp).testTag("screen_account"),
@@ -243,6 +244,24 @@ fun AccountScreenContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp),
             )
+        }
+        // The assistant is the one feature on this tab that is a real screen already. It is not
+        // listed with the pages below because it is not a page about the app: it talks to the
+        // server and needs a session, and the screen says so itself when there is none.
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            TextButton(
+                onClick = onOpenAssistant,
+                modifier = Modifier.fillMaxWidth().testTag("account_row_assistant"),
+            ) {
+                Text(
+                    text = "المساعد",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         AboutPage.entries.forEach { page ->
             Card(
