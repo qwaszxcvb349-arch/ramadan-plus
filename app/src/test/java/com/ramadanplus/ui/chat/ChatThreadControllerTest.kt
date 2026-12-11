@@ -246,6 +246,19 @@ class ChatThreadControllerTest {
             return answer
         }
 
+        // Media sends go straight to the delegate: this fake exists to make text sends fail, and a
+        // media send that silently did nothing would hide the same failures it is here to expose.
+        override suspend fun sendMedia(
+            conversationId: String,
+            clientId: String,
+            type: String,
+            mediaId: String,
+            body: String?,
+            replyToMessageId: String?,
+            durationMs: Long?,
+        ): DataResult<Message> =
+            delegate.sendMedia(conversationId, clientId, type, mediaId, body, replyToMessageId, durationMs)
+
         override suspend fun directConversation(userId: String): DataResult<Conversation> =
             delegate.directConversation(userId)
 
@@ -266,6 +279,17 @@ class ChatThreadControllerTest {
 
         override suspend fun markRead(conversationId: String, upToSeq: Long): DataResult<Unit> =
             delegate.markRead(conversationId, upToSeq)
+
+        override suspend fun search(
+            conversationId: String,
+            query: String,
+            limit: Int,
+        ): DataResult<Page<Message>> = delegate.search(conversationId, query, limit)
+
+        override suspend fun markDelivered(
+            conversationId: String,
+            messageIds: List<String>,
+        ): DataResult<Unit> = delegate.markDelivered(conversationId, messageIds)
 
         override suspend fun deleteMessage(messageId: String): DataResult<Unit> =
             delegate.deleteMessage(messageId)
