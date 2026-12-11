@@ -1,5 +1,6 @@
 package com.ramadanplus
 
+import com.ramadanplus.ui.nav.AppDeps
 import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
 import com.ramadanplus.selfheal.SelfHealReports
