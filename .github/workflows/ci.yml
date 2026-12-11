@@ -75,6 +75,19 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The debug keystore is generated on first use, in the runner's home directory, which is
+      # thrown away with the runner. Without this cache every CI build is signed with a brand new
+      # key, and Android refuses to install a new preview over an older one ("app not installed"),
+      # so the only way to take an update is to uninstall and lose the reading progress, the adhkar
+      # counters and the deeds. The cache key is a constant on purpose: a new key per key is exactly
+      # the bug. Nothing secret is in it - a debug key is a debug key - but it must be the SAME one
+      # every time.
+      - name: Keep one debug signing key across builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
