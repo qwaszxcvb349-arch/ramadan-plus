@@ -74,7 +74,7 @@ FURNITURE_RE = re.compile("|".join(FURNITURE))
 FOOTNOTE_LINE = re.compile(r"^\s*\(\s*[٠-٩]+\s*\)")
 
 
-def body(name: str) -> str:
+def page_body(name: str) -> str:
     """One page with the site's furniture and the book's footnote lines removed.
 
     The footnotes are the book's takhrij, and they are shipped verbatim in
@@ -92,7 +92,7 @@ def body(name: str) -> str:
 
 def hisn_items() -> dict:
     """Every numbered item on the fetched pages, keyed by its printed number."""
-    blob = "\n".join(body(f"shamela_31307_{p}.txt") for p in HISN_PAGES)
+    blob = "\n".join(page_body(f"shamela_31307_{p}.txt") for p in HISN_PAGES)
     items = {}
     for match in ITEM.finditer(blob):
         number = arabic_to_int(match.group(1))
@@ -103,7 +103,7 @@ def hisn_items() -> dict:
 
 
 def qadr_text() -> str:
-    page = body(QADR_PAGE)
+    page = page_body(QADR_PAGE)
     for line in page.splitlines():
         if "اللهم" in line and "العفو" in line:
             quote = re.search(r"اللهم[^\"»]*?فاعف[ُ]? عني", line)
@@ -112,24 +112,24 @@ def qadr_text() -> str:
     sys.exit("the Laylat al-Qadr duaa was not found in its page")
 
 
-# order, id, occasions, title, book item number, printed page, reference, note
+# order, id, occasions, title, book item number, shamela page (the number in the URL), reference, note
 META = [
-    (1, "hilal", "hilal", "دعاء رؤية الهلال", 175, 107,
+    (1, "hilal", "hilal", "دعاء رؤية الهلال", 175, 106,
      "الترمذي ٣٤٥١، والدارمي بلفظه، وانظر صحيح الترمذي ٣/١٥٧", ""),
-    (2, "iftar_dhahaba_az_zama", "iftar", "دعاء الإفطار: ذهب الظمأ", 176, 108,
+    (2, "iftar_dhahaba_az_zama", "iftar", "دعاء الإفطار: ذهب الظمأ", 176, 107,
      "أبو داود ٢٣٥٩، وانظر صحيح الجامع ٤/٢٠٩", ""),
-    (3, "iftar_rahma", "iftar", "دعاء الإفطار: اللهم إني أسألك برحمتك", 177, 108,
+    (3, "iftar_rahma", "iftar", "دعاء الإفطار: اللهم إني أسألك برحمتك", 177, 107,
      "ابن ماجه ١٧٥٣، وحسّنه الحافظ في تخريج الأذكار", ""),
-    (4, "before_food_bismillah", "suhoor,iftar,food", "قبل الطعام: بسم الله", 178, 108,
+    (4, "before_food_bismillah", "suhoor,iftar,food", "قبل الطعام: بسم الله", 178, 107,
      "أبو داود ٣٧٦٧، والترمذي ١٨٥٨، وابن ماجه ٣٢٨٥", ""),
-    (5, "after_food_hamd", "suhoor,iftar,food", "بعد الطعام: الحمد لله الذي أطعمني", 180, 109,
+    (5, "after_food_hamd", "suhoor,iftar,food", "بعد الطعام: الحمد لله الذي أطعمني", 180, 108,
      "أبو داود ٤٠٢٥، والترمذي ٣٤٥٨، وابن ماجه ٣٢٨٥، وانظر صحيح الترمذي ٣/١٥٩", ""),
-    (6, "host_blessing", "guest", "دعاء الضيف لصاحب الطعام", 182, 109,
+    (6, "host_blessing", "guest", "دعاء الضيف لصاحب الطعام", 182, 108,
      "مسلم ٢٠٤٢", ""),
-    (7, "iftar_at_host", "iftar,guest", "الدعاء إذا أفطر عند أهل بيت", 184, 110,
+    (7, "iftar_at_host", "iftar,guest", "الدعاء إذا أفطر عند أهل بيت", 184, 109,
      "أبو داود ٣٨٥٦، وابن ماجه ١٧٤٧، والنسائي في عمل اليوم والليلة ٢٩٦-٢٩٨، وصححه الألباني في صحيح أبي داود",
      ""),
-    (8, "food_served_while_fasting", "iftar", "دعاء الصائم إذا حضر الطعام ولم يفطر", 185, 111,
+    (8, "food_served_while_fasting", "iftar", "دعاء الصائم إذا حضر الطعام ولم يفطر", 185, 110,
      "مسلم ١١٥٠", "معناه: فليدع، كما في الصحيح"),
     (9, QADR_ID, "qadr", "دعاء ليلة القدر: اللهم إنك عفو", None, 1195,
      "الترمذي ٣٥١٣ وقال: حديث حسن صحيح؛ رياض الصالحين ١١٩٥",
@@ -175,6 +175,19 @@ def main() -> None:
     takhrij.append(load(QADR_PAGE).strip())
     takhrij.append("")
     (ASSETS / "takhrij_source_pages.txt").write_text("\n".join(takhrij), encoding="utf-8")
+
+    # The same pages with the site's furniture and the book's footnote lines removed: the text the
+    # wording was actually cut from, so a test can check every duaa against it word for word. The
+    # footnotes themselves are in takhrij_source_pages.txt above.
+    stripped = []
+    for page in HISN_PAGES:
+        stripped.append(f"## page {page}")
+        stripped.append(page_body(f"shamela_31307_{page}.txt"))
+        stripped.append("")
+    stripped.append("## page 1195")
+    stripped.append(page_body(QADR_PAGE))
+    stripped.append("")
+    (ASSETS / "source_pages.txt").write_text("\n".join(stripped), encoding="utf-8")
 
     digest = hashlib.sha256(tsv.encode("utf-8")).hexdigest()
     print(f"{len(rows)} duas written to {ASSETS / 'duas.tsv'}")

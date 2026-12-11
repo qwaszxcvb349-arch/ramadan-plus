@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramadanplus.data.api.AssistantApi
 import com.ramadanplus.data.model.AssistantAnswer
+import com.ramadanplus.ui.duas.Dua
+import com.ramadanplus.ui.duas.DuaMatcher
+import com.ramadanplus.ui.duas.DuaRepository
+import com.ramadanplus.core.design.RamadanCard
+import com.ramadanplus.core.design.SectionHeading
 
 /** A question a person can send with one tap, so the first screen is not an empty box. */
 internal const val EXAMPLE_QUESTION = "ما حكم من نسي صيام يوم من رمضان؟"
@@ -59,10 +65,11 @@ internal const val EXAMPLE_QUESTION = "ما حكم من نسي صيام يوم �
 fun AssistantScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onOpenDuas: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val viewModel: AssistantViewModel = viewModel(factory = AssistantViewModel.Factory(context))
-    AssistantContent(viewModel, modifier, onBack)
+    AssistantContent(viewModel, modifier, onBack, onOpenDuas)
 }
 
 /**
@@ -75,9 +82,10 @@ internal fun AssistantScreenWith(
     assistant: AssistantApi,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onOpenDuas: (() -> Unit)? = null,
 ) {
     val viewModel: AssistantViewModel = viewModel(factory = AssistantViewModel.ForApi(assistant))
-    AssistantContent(viewModel, modifier, onBack)
+    AssistantContent(viewModel, modifier, onBack, onOpenDuas)
 }
 
 @Composable
@@ -85,6 +93,7 @@ private fun AssistantContent(
     viewModel: AssistantViewModel,
     modifier: Modifier,
     onBack: (() -> Unit)?,
+    onOpenDuas: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -202,6 +211,26 @@ private fun AssistantContent(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.fillMaxWidth().testTag("assistant_voice_error"),
             )
+        }
+
+        // A duaa the app already carries, shown from the box as it is typed: the assistant answers
+        // from the server, but a duaa does not need the server and must not wait for it.
+        val duas = remember(context) { runCatching { DuaRepository(context).items() }.getOrDefault(emptyList()) }
+        val matched = remember(duas, draft) { DuaMatcher.match(duas, draft) }
+        if (matched.isNotEmpty()) {
+            RamadanCard(modifier = Modifier.fillMaxWidth().testTag("assistant_duas")) {
+                SectionHeading("من أدعية رمضان")
+                matched.take(3).forEach { duaa -> DuaLine(duaa) }
+                if (onOpenDuas != null) {
+                    TextButton(onClick = onOpenDuas, modifier = Modifier.testTag("assistant_open_duas")) {
+                        Text("كل الأدعية")
+                    }
+                }
+            }
+        } else if (onOpenDuas != null) {
+            TextButton(onClick = onOpenDuas, modifier = Modifier.testTag("assistant_open_duas")) {
+                Text("أدعية رمضان")
+            }
         }
 
         when (val current = state) {
@@ -399,5 +428,23 @@ private fun FailurePanel(message: String) {
                 modifier = Modifier.testTag("assistant_failed_message"),
             )
         }
+    }
+}
+
+@Composable
+private fun DuaLine(duaa: Dua) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = duaa.text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth().testTag("assistant_dua_text"),
+        )
+        Text(
+            text = "المصدر: ${duaa.reference}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().testTag("assistant_dua_reference"),
+        )
     }
 }

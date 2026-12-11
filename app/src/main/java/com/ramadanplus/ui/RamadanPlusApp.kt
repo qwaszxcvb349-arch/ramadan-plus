@@ -30,6 +30,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ramadanplus.core.model.TopDestination
 import com.ramadanplus.ui.assistant.AssistantScreen
+import com.ramadanplus.ui.duas.DuaScreen
 import com.ramadanplus.ui.chat.ChatListScreen
 import com.ramadanplus.ui.chat.ChatThreadScreen
 import com.ramadanplus.ui.chat.ChatWithUserScreen
@@ -163,7 +164,16 @@ fun RamadanPlusApp(
             // The assistant sits outside the five tabs: it is reached from the account tab and it
             // is the only feature here that needs a session, which the screen itself reports.
             composable(Routes.Assistant) {
-                AssistantScreen(onBack = { navController.popBackStack() })
+                AssistantScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenDuas = { navController.navigate(Routes.Duas) { launchSingleTop = true } },
+                )
+            }
+
+            // The Ramadan duas: the readable half of the corpus the assistant draws on, bundled so
+            // it opens at iftar on a phone with no connection.
+            composable(Routes.Duas) {
+                DuaScreen(onBack = { navController.popBackStack() })
             }
 
             // Friends. Accepting a request is what creates the thread, so that path hands chat the

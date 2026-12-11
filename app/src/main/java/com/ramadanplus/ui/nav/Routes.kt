@@ -58,6 +58,9 @@ object Routes {
     const val FamilyHub = "extras/family"
     const val Wird = "extras/wird"
 
+    // The Ramadan duas the app carries. Bundled, so it opens at iftar with no connection.
+    const val Duas = "duas"
+
     // Gifts.
     const val Gifts = "gifts"
     const val GiftSendPattern = "gifts/send/{userId}"
