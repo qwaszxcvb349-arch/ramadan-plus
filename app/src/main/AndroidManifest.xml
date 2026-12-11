@@ -46,6 +46,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".prayer.ReminderReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".prayer.PrayerBootReceiver"
             android:exported="true">
             <intent-filter>

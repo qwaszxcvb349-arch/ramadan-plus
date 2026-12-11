@@ -29,6 +29,9 @@ object AdhanNotifier {
 
     /** The foreground notification of the service that plays the adhan. */
     const val SERVICE_NOTIFICATION_ID = 7712
+
+    /** The reminders (suhoor, adhkar, wird, the deed) share one id: only the latest matters. */
+    const val REMINDER_NOTIFICATION_ID = 7713
     private const val TAG = "RamadanAdhan"
 
     fun show(context: Context, name: PrayerName, silent: Boolean = false) {
@@ -61,6 +64,33 @@ object AdhanNotifier {
             setSound(null, null)
         }
         manager.createNotificationChannel(quiet)
+    }
+
+    /**
+     * A reminder that is not a prayer: suhoor, imsak, the adhkar, the wird, the deed.
+     *
+     * Silent, on the same quiet channel as the adhan's foreground notification, and with the kind's
+     * own name as the title. It never rings like the adhan, because it is not one.
+     */
+    fun showReminder(context: Context, kind: com.ramadanplus.notifications.NotificationKind) {
+        ensureChannels(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_SILENT_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(kind.labelAr)
+            .setContentText("تذكير من رمضان بلس.")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    Intent(context, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+            .build()
+        NotificationManagerCompat.from(context).notify(REMINDER_NOTIFICATION_ID, notification)
     }
 
     /**
