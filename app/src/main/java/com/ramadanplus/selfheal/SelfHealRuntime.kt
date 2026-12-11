@@ -89,6 +89,16 @@ object SelfHealRuntime {
         return HealthRunner(listOf(MonitorCheck(monitor), IncidentBacklogCheck(store))).run()
     }
 
+    /**
+     * The incident store this process writes to, for the reporter that drains what could not be
+     * repaired. Same file, same instance: a report about an incident the layer has not written yet
+     * would be a report about nothing.
+     */
+    fun storeFor(context: Context): FileIncidentStore? {
+        engineFor(context)
+        return cachedStore
+    }
+
     /** Idempotent: the second call does nothing, so a second Activity cannot install a second handler. */
     fun install(context: Context) {
         if (installed) return

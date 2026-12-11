@@ -73,6 +73,12 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     val points: PointsApi = InMemoryPointsApi(this)
     val assistant: AssistantApi = InMemoryAssistantApi(this)
 
+    /** Every incident report the fake server received, in order. */
+    internal val reportedIncidents =
+        mutableListOf<com.ramadanplus.core.selfheal.IncidentReport>()
+
+    val selfHeal: com.ramadanplus.data.api.SelfHealApi = InMemorySelfHealApi(this)
+
     // --- helpers the fake and the tests share -------------------------------------------------
 
     /** Creates an account without going through an auth call, and returns it. */

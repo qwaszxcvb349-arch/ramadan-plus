@@ -8,6 +8,7 @@ import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.api.GiftsApi
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.api.PointsApi
+import com.ramadanplus.data.api.SelfHealApi
 import com.ramadanplus.data.fake.InMemoryBackend
 import com.ramadanplus.data.http.HttpAccountsApi
 import com.ramadanplus.data.http.HttpAssistantApi
@@ -17,6 +18,7 @@ import com.ramadanplus.data.http.HttpFriendsApi
 import com.ramadanplus.data.http.HttpGiftsApi
 import com.ramadanplus.data.http.HttpGroupsApi
 import com.ramadanplus.data.http.HttpPointsApi
+import com.ramadanplus.data.http.HttpSelfHealApi
 import com.ramadanplus.data.net.ApiClient
 import com.ramadanplus.data.net.BackendConfig
 import com.ramadanplus.data.net.HttpTransport
@@ -45,6 +47,7 @@ class RamadanPlusData(
     val gifts: GiftsApi,
     val points: PointsApi,
     val assistant: AssistantApi,
+    val selfHeal: SelfHealApi,
 ) {
 
     companion object {
@@ -59,6 +62,7 @@ class RamadanPlusData(
             gifts = backend.gifts,
             points = backend.points,
             assistant = backend.assistant,
+            selfHeal = backend.selfHeal,
         )
 
         /**
@@ -81,6 +85,7 @@ class RamadanPlusData(
                 gifts = HttpGiftsApi(client),
                 points = HttpPointsApi(client),
                 assistant = HttpAssistantApi(client),
+                selfHeal = HttpSelfHealApi(client),
             )
         }
     }

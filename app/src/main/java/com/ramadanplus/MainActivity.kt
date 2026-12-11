@@ -1,5 +1,8 @@
 package com.ramadanplus
 
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
+import com.ramadanplus.selfheal.SelfHealReports
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,6 +30,14 @@ class MainActivity : ComponentActivity() {
         // The alarm chain is rebuilt every time the app starts: a missed alarm, a reboot or a
         // cleared data store would otherwise silence the adhan with nothing on screen to say so.
         AdhanScheduler.scheduleNext(this)
+        // The incidents this phone could not repair go to the server once per start, off the main
+        // thread and silently: a phone with no connection is the normal case here, not an error the
+        // person should ever be shown.
+        lifecycleScope.launch {
+            runCatching {
+                SelfHealReports.drainOnStart(this@MainActivity, AppDeps.data(this@MainActivity).selfHeal)
+            }
+        }
         enableEdgeToEdge()
         setContent {
             RamadanPlusTheme {
