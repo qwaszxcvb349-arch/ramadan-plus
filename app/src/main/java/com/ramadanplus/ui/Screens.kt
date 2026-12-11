@@ -58,10 +58,12 @@ fun WorshipScreen() {
     var page by remember { mutableStateOf(WorshipPage.Prayer) }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
+            // Scroll first, then pad: with the padding outside the scroll container the first and
+            // last chips sit flush against the screen edge and read as clipped.
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = Space.screen, end = Space.screen, top = Space.sm)
-                .horizontalScroll(rememberScrollState()),
+                .horizontalScroll(rememberScrollState())
+                .padding(start = Space.screen, end = Space.screen, top = Space.sm),
             horizontalArrangement = Arrangement.spacedBy(Space.chip),
         ) {
             WorshipPage.entries.forEach { option ->

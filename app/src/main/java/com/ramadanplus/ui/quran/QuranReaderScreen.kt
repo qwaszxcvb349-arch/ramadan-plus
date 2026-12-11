@@ -426,7 +426,12 @@ fun QuranReaderScreen(
 private fun SleepTimerRow(playback: QuranPlayback, remainingMs: Long?) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)) {
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("sleep_timer_row"),
+            // Same reason as the worship chips: padding inside the scroll container keeps the first
+            // and last preset off the screen edge.
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp)
+                .testTag("sleep_timer_row"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {

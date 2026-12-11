@@ -11,9 +11,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +51,94 @@ import com.ramadanplus.ui.rewards.FramesScreen
 import com.ramadanplus.ui.rewards.PointsHistoryScreen
 import com.ramadanplus.ui.rewards.RewardsScreen
 import com.ramadanplus.ui.rewards.TitlesScreen
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+
+/** One slot of the bottom bar: what it draws and what it does. */
+private data class BottomBarSlot(
+    val tag: String,
+    val icon: ImageVector,
+    val labelAr: String,
+    val selected: Boolean,
+    val onClick: () -> Unit,
+)
+
+/**
+ * The whole app in one bar.
+ *
+ * The pill behind the selected icon is sized to its own slot rather than to Material's fixed 64dp,
+ * and the label is one line that shrinks rather than wraps: seven destinations on a narrow phone
+ * have to share what five used to have.
+ */
+@Composable
+private fun RamadanBottomBar(destinations: List<BottomBarSlot>) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 2.dp, vertical = 6.dp)
+                .testTag("bottom_bar"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            destinations.forEach { slot ->
+                val tint = if (slot.selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = slot.onClick)
+                        .padding(vertical = 4.dp)
+                        .testTag(slot.tag),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .widthIn(min = 34.dp, max = 44.dp)
+                            .height(24.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (slot.selected) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                } else {
+                                    Color.Transparent
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(slot.icon, contentDescription = slot.labelAr, tint = tint, modifier = Modifier.size(20.dp))
+                    }
+                    Text(
+                        text = slot.labelAr,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tint,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+    }
+}
 
 private fun iconFor(destination: TopDestination): ImageVector = when (destination) {
     TopDestination.Home -> Icons.Filled.Home
@@ -108,15 +193,20 @@ fun RamadanPlusApp(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
-            ) {
-                TopDestination.entries.forEach { destination ->
-                    val selected = currentRoute?.hierarchy?.any { it.route == destination.route } == true
-                    NavigationBarItem(
-                        modifier = Modifier.testTag("tab_${destination.route}"),
-                        selected = selected,
+            // A bar of our own rather than NavigationBar.
+            //
+            // With seven slots on a 411dp phone each one is about 59dp wide, and Material's selected
+            // indicator is 64dp: the pill of the first and last slot is drawn past the screen edge
+            // and reads as a clipped control - which is exactly what the assistant slot looked like
+            // in the device screenshots. This draws a pill that fits inside its own slot, so seven
+            // destinations can share the bar without any of them being cut.
+            RamadanBottomBar(
+                destinations = TopDestination.entries.map { destination ->
+                    BottomBarSlot(
+                        tag = "tab_${destination.route}",
+                        icon = iconFor(destination),
+                        labelAr = destination.labelAr,
+                        selected = currentRoute?.hierarchy?.any { it.route == destination.route } == true,
                         onClick = {
                             navController.navigate(destination.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -124,45 +214,24 @@ fun RamadanPlusApp(
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(iconFor(destination), contentDescription = null) },
-                        label = { Text(destination.labelAr, style = MaterialTheme.typography.labelSmall) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primary,
-                        ),
                     )
-                }
-
-                // The two the bar was missing, and the reason the app felt scattered: the assistant
-                // and the conversations were reachable only from rows inside the account tab, so
-                // neither had a picture of its own. Seven slots rather than five, because hiding
-                // either of them behind «المزيد» is what made them hard to find in the first place.
-                NavigationBarItem(
-                    modifier = Modifier.testTag("tab_chats"),
-                    selected = currentRoute?.hierarchy?.any { it.route == Routes.ChatList } == true,
-                    onClick = { navController.navigate(Routes.ChatList) { launchSingleTop = true } },
-                    icon = { Icon(Icons.Filled.Email, contentDescription = null) },
-                    label = { Text("المحادثات", style = MaterialTheme.typography.labelSmall) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primary,
+                } + listOf(
+                    BottomBarSlot(
+                        tag = "tab_chats",
+                        icon = Icons.Filled.Email,
+                        labelAr = "الدردشة",
+                        selected = currentRoute?.hierarchy?.any { it.route == Routes.ChatList } == true,
+                        onClick = { navController.navigate(Routes.ChatList) { launchSingleTop = true } },
                     ),
-                )
-                NavigationBarItem(
-                    modifier = Modifier.testTag("tab_assistant"),
-                    selected = currentRoute?.hierarchy?.any { it.route == Routes.Assistant } == true,
-                    onClick = { navController.navigate(Routes.Assistant) { launchSingleTop = true } },
-                    icon = { Icon(Icons.Filled.Face, contentDescription = null) },
-                    label = { Text("المساعد", style = MaterialTheme.typography.labelSmall) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primary,
+                    BottomBarSlot(
+                        tag = "tab_assistant",
+                        icon = Icons.Filled.Face,
+                        labelAr = "المساعد",
+                        selected = currentRoute?.hierarchy?.any { it.route == Routes.Assistant } == true,
+                        onClick = { navController.navigate(Routes.Assistant) { launchSingleTop = true } },
                     ),
-                )
-            }
+                ),
+            )
         },
     ) { innerPadding ->
         NavHost(

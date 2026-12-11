@@ -13,7 +13,9 @@ object AdhkarFormat {
 
     /** The counter button's own text: the count so far, or that the dhikr is finished. */
     fun counterLabel(count: Int, repeat: Int, done: Boolean): String =
-        if (done) "تمّ" else "عدّ ${ArabicText.digits(count)} / ${ArabicText.digits(repeat)}"
+        if (done) "تمّ" else "عدّ " + ArabicText.isolated(
+            "${ArabicText.digits(count)} / ${ArabicText.digits(repeat)}",
+        )
 
     /** How many of the session's adhkar are finished, in Arabic-Indic digits. */
     fun doneLabel(done: Int, total: Int): String =

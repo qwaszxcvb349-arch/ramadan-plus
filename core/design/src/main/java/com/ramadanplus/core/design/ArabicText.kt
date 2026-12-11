@@ -39,3 +39,12 @@ object ArabicText {
      */
     fun inOrnateBrackets(text: String): String = "\uFD3F $text \uFD3E"
 }
+
+/**
+ * [text] wrapped in a left-to-right isolate.
+ *
+ * Inside an Arabic paragraph the bidi algorithm is free to reorder a run like "0 / 1" into "1 / 0",
+ * which turns a tap counter into a wrong number rather than a cosmetic glitch. Anything that is a
+ * number with a separator in it goes through here.
+ */
+fun isolated(text: String): String = "\u2066$text\u2069"
