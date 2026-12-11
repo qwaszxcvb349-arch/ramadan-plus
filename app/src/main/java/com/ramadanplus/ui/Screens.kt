@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.ramadanplus.core.design.Space
+import com.ramadanplus.ui.calendar.RamadanCalendarScreen
 import com.ramadanplus.ui.about.AboutPage
 import com.ramadanplus.ui.about.AboutScreen
 import com.ramadanplus.ui.about.AccountScreenContent
@@ -29,10 +30,14 @@ import com.ramadanplus.ui.worship.PrayerTimesScreen
  * has nothing real behind it yet is not drawn as an empty control.
  */
 
-/** The two screens the worship tab holds: the timetable, and the adhkar that belong with it. */
+/**
+ * The three screens the worship tab holds: the timetable, the adhkar that belong with it, and the
+ * Hijri calendar with the zakat al-fitr sum.
+ */
 enum class WorshipPage(val labelAr: String, val tag: String) {
     Prayer("مواقيت الصلاة", "worship_prayer"),
     Adhkar("الأذكار", "worship_adhkar"),
+    Calendar("التقويم والزكاة", "worship_calendar"),
 }
 
 /**
@@ -62,6 +67,7 @@ fun WorshipScreen() {
         when (page) {
             WorshipPage.Prayer -> PrayerTimesScreen()
             WorshipPage.Adhkar -> AdhkarScreen()
+            WorshipPage.Calendar -> RamadanCalendarScreen()
         }
     }
 }

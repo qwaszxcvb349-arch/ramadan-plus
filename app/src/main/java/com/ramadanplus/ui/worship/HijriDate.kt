@@ -78,6 +78,36 @@ object HijriCalendar {
     /** The Hijri date of a moment in [timeZone], or null outside the table's range. */
     fun of(epochMillis: Long, timeZone: TimeZone = TimeZone.getDefault()): HijriDate? =
         fromEpochDay(epochDayOf(epochMillis, timeZone))
+
+    /**
+     * How many days [month] of [year] has, or null when the month is outside the table.
+     *
+     * Read by walking the table rather than by a formula: a month is 29 or 30 days and which one is
+     * exactly what the table is for.
+     */
+    fun monthLength(year: Int, month: Int): Int? {
+        val limit = ANCHOR_EPOCH_DAY + TOTAL_DAYS
+        var day = ANCHOR_EPOCH_DAY
+        var start: Long? = null
+        while (day < limit) {
+            val date = fromEpochDay(day) ?: return null
+            if (date.year == year && date.month == month && date.day == 1) {
+                start = day
+                break
+            }
+            day++
+        }
+        val first = start ?: return null
+        var length = 0
+        var cursor = first
+        while (cursor < limit) {
+            val date = fromEpochDay(cursor) ?: break
+            if (date.year != year || date.month != month) break
+            length++
+            cursor++
+        }
+        return length.takeIf { it > 0 }
+    }
 }
 
 /** The twelve month names as they are written in Egypt and the rest of the Arab world. */
