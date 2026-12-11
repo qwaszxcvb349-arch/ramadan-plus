@@ -47,6 +47,16 @@ class NotificationChannelsTest {
                 .executeShellCommand("pm grant ${context.packageName} ${Manifest.permission.POST_NOTIFICATIONS}")
                 .close()
         }
+        // The grant lands asynchronously, and a notify() that arrives first is simply dropped, which
+        // reads as "the system refused the notification". This check failed exactly that way on the
+        // run of 2026-12-11 23:32 and took the whole device job with it, so it waits for the grant
+        // rather than assuming it.
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline &&
+            !NotificationManagerCompat.from(context).areNotificationsEnabled()
+        ) {
+            Thread.sleep(200)
+        }
     }
 
     @Test
