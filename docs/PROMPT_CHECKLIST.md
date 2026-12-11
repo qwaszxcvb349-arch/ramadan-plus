@@ -206,7 +206,7 @@ row I have not earned, and should be treated as ❓.
 | 14.1 | الإجابة عن الأسئلة وشرح الأحكام والبحث في القرآن والأحاديث | ✅ | Server answers from the corpus; the app renders answer, sources, credits. |
 | 14.2 | مصادر موثوقة وعدم اختراع فتاوى أو أحاديث | ✅ | Server substitutes source text; the client shows the credit per source and the «المصدر غير معروف» fallback. |
 | 14.3 | عدم الجزم فيما يحتاج متخصصًا | ✅ | `status: declined` draws as an answer; disclaimer line. |
-| 14.4 | استقبال الأسئلة بالصوت والرد صوتيًا | ❌ | Text only. |
+| 14.4 | استقبال الأسئلة بالصوت والرد صوتيًا | ✅ | The assistant screen has both ends already: «اسأل بصوتك» listens through the phone's recogniser (`assistant_voice`) and «اسمع الجواب» reads the answer back (`assistant_speak`), and the spoken answer includes the disclaimer, because an answer that needs a specialist must not lose that sentence on the way to being heard. The recogniser and the voice have not run on a device, and a phone with no Arabic voice says so rather than reading Arabic in another language's sounds. A second, complete voice screen exists in `ui/extrasb/VoiceAssistantScreen.kt` and is deliberately not routed: one assistant, not two microphones behind two rows. |
 | 14.5 | لا API مدفوع دون موافقة | ✅ | The deployed service is on free tiers. |
 
 ## Phase 15 — Calendar and zakat
@@ -255,7 +255,7 @@ thing a person outside the build has to be able to open, run or repeat.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **126 rows — 77 ✅, 42 🟡, 7 ❌**. This line is the
+Counted from the table above, not estimated: **126 rows — 78 ✅, 42 🟡, 6 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
