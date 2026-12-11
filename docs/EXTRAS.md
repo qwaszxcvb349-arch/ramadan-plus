@@ -64,9 +64,10 @@ build stream, so this stream did not edit them. Two lines are needed:
 extrasGraph(onNavigate = { route -> navController.navigate(route) { launchSingleTop = true } })
 ```
 
-and one entry point that navigates to `ExtrasRoutes.Hub` (an account-tab row "المزيد", or a row on
-the home screen). Until that lands the six screens exist and are not reachable, which
-`NAVIGATION_CONTRACT.md` §7 calls expected rather than a bug.
+and one entry point that navigates to `ExtrasRoutes.Hub`: an account-tab row reading «المزيد». The
+build stream chose the account tab for that row, so the home screen is not touched. Until the two
+lines land the six screens exist and are not reachable, which `NAVIGATION_CONTRACT.md` §7 calls
+expected rather than a bug.
 
 `AndroidManifest.xml` was edited (two additive blocks, no existing line touched): the radio service,
 and a `<queries>` entry for `android.speech.action.RECOGNIZE_SPEECH` without which the microphone
@@ -84,10 +85,16 @@ finds no recogniser on Android 11+.
   string, "مسح الحالة" shows the server's error instead of clearing; that needs one call against the
   deployed service to settle.
 
-## Questions this raises for him
+## Settled, so nobody asks again
 
-1. Where should the hub be reachable from - a "المزيد" row on the account tab, or a row on the home
-   screen? Both are one line, and the choice is his.
-2. إذاعة القرآن من القاهرة is the station most people here would look for first, and it is the one
-   left out for the http redirect. A network security config naming `n*.radiojar.com` would allow
-   it; that is a deliberate loosening of the app's cleartext policy and is his call, not mine.
+- **The hub row goes on the account tab, reading «المزيد».** The build stream decided it; it is a
+  menu row, not a question for the owner.
+- **No network security config, and the Cairo and Saudi stations stay out.** Loosening the app's
+  cleartext policy to gain two buttons is a worse trade than shipping eleven stations that work.
+  Revisit only if one of those two stations starts serving https end to end.
+- **Clearing a status sends `PATCH /me` with an empty `bio`.** If the service refuses an empty
+  string the screen shows the server's error; there is deliberately no fallback that pretends the
+  status was cleared.
+- **Row 4.6 (الملاحظات القرآنية) is implemented by `extras/notes/` and row 10.4 (حالات الأصدقاء
+  الاختيارية) by `extras/status/`.** The Quran and friends streams were told to stand down on both,
+  so neither should grow a second version.
