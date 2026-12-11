@@ -211,12 +211,18 @@ internal class InMemoryGiftsApi(private val backend: InMemoryBackend) : GiftsApi
 
     override suspend fun received(cursor: String?): DataResult<Page<UserGift>> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()
-        DataResult.Success(Page(backend.sentGifts.filter { it.toUserId == me }, nextCursor = null))
+        // A gift whose sender is gone stays with the person who received it, with the sender
+        // shown as a deleted account - the same rule the thread follows for a tombstoned message.
+        DataResult.Success(
+            Page(backend.sentGifts.filter { it.toUserId == me }.map { it.tombstoned(backend.users) }, nextCursor = null),
+        )
     }
 
     override suspend fun sent(cursor: String?): DataResult<Page<UserGift>> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()
-        DataResult.Success(Page(backend.sentGifts.filter { it.fromUserId == me }, nextCursor = null))
+        DataResult.Success(
+            Page(backend.sentGifts.filter { it.fromUserId == me }.map { it.tombstoned(backend.users) }, nextCursor = null),
+        )
     }
 
     override suspend fun thank(giftId: String): DataResult<Unit> = synchronized(backend.lock) {
@@ -243,3 +249,11 @@ internal class InMemoryGiftsApi(private val backend: InMemoryBackend) : GiftsApi
 private fun Message.tombstoned(knownSenders: Map<String, *>): Message =
     if (senderDeleted || knownSenders.containsKey(senderId)) this
     else copy(senderName = "", body = null, senderDeleted = true)
+
+/**
+ * What a gift looks like once its sender's account is gone: the name is gone and the flag says so,
+ * so the row can say «حساب محذوف» instead of a name the server no longer stands behind.
+ */
+private fun UserGift.tombstoned(knownSenders: Map<String, *>): UserGift =
+    if (senderDeleted || knownSenders.containsKey(fromUserId)) this
+    else copy(fromName = null, senderDeleted = true)
