@@ -245,14 +245,23 @@ class HomeStateBuilderTest {
             c.set(2026, java.util.Calendar.DECEMBER, day, hour, 0, 0)
             return c.timeInMillis
         }
-        val morning = HomeStateBuilder.build(at(6, 11), zone, HomeSources.none()).dua
-        val evening = HomeStateBuilder.build(at(22, 11), zone, HomeSources.none()).dua
-        val nextDay = HomeStateBuilder.build(at(6, 12), zone, HomeSources.none()).dua
+        // A pool of three, the way the bundled catalogue gives one on a phone. The unwired fallback
+        // is checked separately below: it is three supplications in the code, and only one of them
+        // belongs on an ordinary December day, so it cannot promise variety.
+        val pool = listOf("a", "b", "c").map { DuaCard(id = it, titleAr = "عنوان $it", textAr = "نص $it", sourceAr = "مرجع $it") }
+        val wired = sources(duas = DuaSource { _, _ -> pool })
+        val morning = HomeStateBuilder.build(at(6, 11), zone, wired).dua
+        val evening = HomeStateBuilder.build(at(22, 11), zone, wired).dua
+        val nextDay = HomeStateBuilder.build(at(6, 12), zone, wired).dua
 
         assertEquals("one day, one dua", morning.id, evening.id)
         assertNotEquals("the next day brings another", morning.id, nextDay.id)
         assertTrue("the words are the catalogue's own", morning.textAr.isNotBlank())
         assertTrue("and its citation is shown with it", morning.sourceAr.isNotBlank())
+
+        val unwired = HomeStateBuilder.build(at(6, 11), zone, HomeSources.none()).dua
+        assertTrue("with nothing wired in the card still quotes a real supplication", unwired.textAr.isNotBlank())
+        assertNotEquals("and not one whose season has passed", "dua_qadr", unwired.id)
     }
 
     @Test
