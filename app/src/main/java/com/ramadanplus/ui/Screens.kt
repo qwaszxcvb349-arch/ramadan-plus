@@ -104,6 +104,9 @@ fun AccountScreen(
     onOpenChat: () -> Unit,
     onOpenGifts: () -> Unit,
     onOpenExtras: () -> Unit,
+    onOpenCards: () -> Unit,
+    onOpenFamily: () -> Unit,
+    onOpenWird: () -> Unit,
     onOpenRewards: () -> Unit,
 ) {
     var page by remember { mutableStateOf<AboutPage?>(null) }
@@ -120,6 +123,9 @@ fun AccountScreen(
         onOpenChat = onOpenChat,
         onOpenGifts = onOpenGifts,
         onOpenExtras = onOpenExtras,
+        onOpenCards = onOpenCards,
+        onOpenFamily = onOpenFamily,
+        onOpenWird = onOpenWird,
         onOpenRewards = onOpenRewards,
     )
 }

@@ -261,6 +261,9 @@ fun AccountScreenContent(
     onOpenChat: () -> Unit,
     onOpenGifts: () -> Unit,
     onOpenExtras: () -> Unit,
+    onOpenCards: () -> Unit,
+    onOpenFamily: () -> Unit,
+    onOpenWird: () -> Unit,
     onOpenRewards: () -> Unit,
 ) {
     Column(
@@ -313,6 +316,9 @@ fun AccountScreenContent(
         AccountRow(tag = "account_row_gifts", label = "الهدايا", onClick = onOpenGifts)
         // The six Phase 13 extras, on one screen behind one row. They are not six rows here: the
         // tab would then be a list of everything, and the hub is where they are named and explained.
+        AccountRow(tag = "account_row_cards", label = "بطاقات المعايدة", onClick = onOpenCards)
+        AccountRow(tag = "account_row_family", label = "تحدي العيلة", onClick = onOpenFamily)
+        AccountRow(tag = "account_row_wird", label = "الورد القرآني", onClick = onOpenWird)
         AccountRow(tag = "account_row_extras", label = "المزيد", onClick = onOpenExtras)
         // The rewards tab of the prompt's account section: the points, the badges, the
         // certificates, the titles and the frames, all read from the server.

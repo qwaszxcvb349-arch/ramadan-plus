@@ -53,6 +53,11 @@ object Routes {
     const val RewardsFrames = "rewards/frames"
     const val PointsHistory = "rewards/history"
 
+    // Phase 13 extras B: greeting cards, the family hub and the wird plan.
+    const val GreetingCards = "extras/cards"
+    const val FamilyHub = "extras/family"
+    const val Wird = "extras/wird"
+
     // Gifts.
     const val Gifts = "gifts"
     const val GiftSendPattern = "gifts/send/{userId}"

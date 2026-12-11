@@ -81,6 +81,11 @@ class RamadanPlusData(
             deviceId: () -> String? = { null },
         ): RamadanPlusData {
             val client = ApiClient(transport, config, tokens, deviceId)
+            // The Phase 13 extras' three calls, on this same client: a second ApiClient would hold
+            // its own refresh lock, and two racing refreshes revoke the whole device session.
+            com.ramadanplus.ui.extrasb.ExtrasBDeps.install(
+                com.ramadanplus.ui.extrasb.HttpExtrasBApi(client),
+            )
             return RamadanPlusData(
                 accounts = HttpAccountsApi(client, tokens),
                 devices = HttpDevicesApi(client),

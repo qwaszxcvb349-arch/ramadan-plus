@@ -154,6 +154,9 @@ fun RamadanPlusApp(
                     onOpenExtras = {
                         navController.navigate(ExtrasRoutes.Hub) { launchSingleTop = true }
                     },
+                    onOpenCards = { navController.navigate(Routes.GreetingCards) { launchSingleTop = true } },
+                    onOpenFamily = { navController.navigate(Routes.FamilyHub) { launchSingleTop = true } },
+                    onOpenWird = { navController.navigate(Routes.Wird) { launchSingleTop = true } },
                     onOpenRewards = { navController.navigate(Routes.Rewards) { launchSingleTop = true } },
                 )
             }
@@ -300,6 +303,19 @@ fun RamadanPlusApp(
                     userId = userId,
                     onSent = { navController.popBackStack() },
                 )
+            }
+
+            // Phase 13 extras B: greeting cards, the family hub and the wird plan. Its voice
+            // assistant is deliberately not registered - the assistant stream owns voice, and two
+            // microphones behind two rows is one row too many.
+            composable(Routes.GreetingCards) {
+                com.ramadanplus.ui.extrasb.GreetingCardsScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.FamilyHub) {
+                com.ramadanplus.ui.extrasb.FamilyHubScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.Wird) {
+                com.ramadanplus.ui.extrasb.WirdScreen(onBack = { navController.popBackStack() })
             }
 
             // The six Phase 13 extras. One call registers all seven routes, and each screen's own
