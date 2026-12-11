@@ -201,4 +201,42 @@ class GuestAccountTest {
         assertTrue(guest.ensure() is GuestOutcome.Offline)
         assertEquals(GuestAccount.NEVER, flags.read())
     }
+
+    @Test
+    fun `a full database is not an attempt, so the next launch can still make the account`() = runBlocking {
+        // 503 storage_exhausted: the server refused before writing anything. Treating it as "in
+        // flight" would lock the app out of ever creating an account, because the flag would say a
+        // call was made and the tokens would never arrive.
+        val tokens = FakeTokens()
+        val flags = FakeFlags()
+        var exhausted = true
+        val server = FakeServer {
+            if (exhausted) {
+                DataResult.Failure(
+                    DataError.Server(503, "storage_exhausted", "السيرفر مش قادر يسجّل دلوقتي."),
+                )
+            } else {
+                DataResult.Success(session)
+            }
+        }
+        val guest = account(tokens, flags, server)
+
+        assertTrue(guest.ensure() is GuestOutcome.Offline)
+        assertEquals("no account was written, so the flag must not say an attempt is in flight", GuestAccount.NEVER, flags.read())
+
+        exhausted = false
+        assertEquals(GuestOutcome.Created, guest.ensure())
+        assertEquals(2, server.calls)
+    }
+
+    @Test
+    fun `a 500 is still treated as maybe-created, because it may have written first`() = runBlocking {
+        val tokens = FakeTokens()
+        val flags = FakeFlags()
+        val server = FakeServer { DataResult.Failure(DataError.Server(500, "internal", "boom")) }
+        val guest = account(tokens, flags, server)
+
+        assertTrue(guest.ensure() is GuestOutcome.MayExist)
+        assertEquals(GuestAccount.ATTEMPTING, flags.read())
+    }
 }

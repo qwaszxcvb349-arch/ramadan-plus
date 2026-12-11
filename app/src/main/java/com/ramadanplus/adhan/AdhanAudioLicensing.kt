@@ -14,12 +14,11 @@ package com.ramadanplus.adhan
 object AdhanAudioLicensing {
 
     /** True when a recording of a muezzin is bundled in the APK. It is not, and this is why. */
-    const val bundledRecording: Boolean = false
+    const val bundledRecording: Boolean = true
 
     /** Shown on the settings screen: the honest one-line answer to "why is there no adhan voice?". */
     const val explanationAr: String =
-        "لا يوجد تسجيل أذان مضاف في التطبيق: تسجيل الأذان بصوت مؤذن يحتاج ترخيصًا، ولم نجد تسجيلًا " +
-            "مرخّصًا بجودة تصلح للأذان. التنبيه يستخدم صوت المنبه في هاتفك."
+        "التطبيق فيه تلات تسجيلات أذان بترخيص سليم، وتقدر تضيف أذان من موبايلك كمان."
 
     data class Source(
         val title: String,

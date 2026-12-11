@@ -65,10 +65,21 @@ class AdhanSettingsStore(
         prayer.putBoolean(KEY_MASTER, settings.masterEnabled)
     }
 
+    /**
+     * Which sound plays. One choice for the whole app: the prayer notification and the in-app player
+     * both read it from here, so they cannot end up playing different things.
+     */
+    fun loadSound(): AdhanSound = AdhanSound.decode(own.getString(KEY_SOUND))
+
+    fun saveSound(sound: AdhanSound) {
+        own.putString(KEY_SOUND, sound.encode())
+    }
+
     companion object {
         const val OWN_FILE = "adhan_settings"
         const val PRAYER_FILE = "prayer"
         const val KEY_SETTINGS = "settings_v1"
+        const val KEY_SOUND = "sound_v1"
 
         /** Read by `AdhanScheduler` through `PrayerCityStore`. Keep the two in step. */
         const val KEY_MASTER = "adhan_enabled"

@@ -57,6 +57,10 @@ sealed interface GuestOutcome {
  * Nothing here touches Android: the tokens, the flags, the device and the call are all handed in,
  * so the four cases that matter (second launch, offline first launch, an interrupted call, a lost
  * account) are checked by a JVM test rather than by watching a phone.
+ *
+ * MEASURED, 2026-12-11, by the backend stream: a second `POST /auth/anonymous` with the SAME device
+ * id creates a second account and abandons the first; it does not return the existing one. That is
+ * the whole reason the flag exists, and why nothing here retries on its own.
  */
 class GuestAccount(
     private val tokens: TokenStore,
@@ -102,9 +106,8 @@ class GuestAccount(
                 GuestOutcome.Created
             }
             is DataResult.Failure -> {
-                if (result.error.leftThePhone) {
-                    // Transport and configuration failures happen before anything is sent, so no
-                    // account was created and the next launch is allowed to try again.
+                if (result.error.createdNothing) {
+                    // Nothing was written, so no account exists and the next launch may try again.
                     flags.write(NEVER)
                     GuestOutcome.Offline(result.error)
                 } else {
@@ -127,8 +130,16 @@ class GuestAccount(
 }
 
 /**
- * True when the failure happened before the request could reach the server: no connection, or no
- * host configured. Anything else may have created an account on the other side.
+ * True when the request never created anything, so the next launch may try again: no connection, no
+ * host configured, or a server that answered before it got as far as writing.
+ *
+ * 503 is the one server answer that belongs here: `storage_exhausted` is the database's daily
+ * row-write limit, the backend writes nothing when it returns it, and it says when it resets. A 500
+ * is NOT here on purpose - it may have created the account before it failed.
  */
-private val DataError.leftThePhone: Boolean
-    get() = this is DataError.Transport || this is DataError.NotConfigured
+private val DataError.createdNothing: Boolean
+    get() = when (this) {
+        is DataError.Transport, is DataError.NotConfigured -> true
+        is DataError.Server -> statusCode == 503
+        else -> false
+    }

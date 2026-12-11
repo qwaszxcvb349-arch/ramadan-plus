@@ -136,17 +136,12 @@ fun AdhanSettingsScreen(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = AdhanAudioLicensing.explanationAr,
+                    text = "الصوت اللي تختاره هنا هو اللي بيرن في التنبيه وجوّه التطبيق.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp).testTag("adhan_audio_note"),
                 )
-                Text(
-                    text = AdhanAudioLicensing.fallbackAr,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+                AdhanSoundSection(modifier = Modifier.padding(top = 8.dp))
             }
         }
     }
