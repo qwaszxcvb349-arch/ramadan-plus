@@ -283,7 +283,11 @@ fun PrayerTimesScreen() {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = PrayerNames.arabic(prayer.name) + if (isCurrent) " · الآن" else "",
+                    // أنت هنا, not الآن: the marker means the day has reached this row, and the
+                    // last row it can land on is الشروق, which is not a prayer and is not happening
+                    // at the moment the person is looking. أنت هنا says where they are without
+                    // claiming anything is taking place.
+                    text = PrayerNames.arabic(prayer.name) + if (isCurrent) " · أنت هنا" else "",
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                 )
