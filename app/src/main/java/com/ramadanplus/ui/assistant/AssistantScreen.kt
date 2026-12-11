@@ -1,5 +1,7 @@
 package com.ramadanplus.ui.assistant
 
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -246,6 +248,7 @@ private fun AnswerPanel(answer: AssistantAnswer) {
         }
 
         if (answer.sources.isNotEmpty()) {
+            val uriHandler = LocalUriHandler.current
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier.fillMaxWidth(),
@@ -259,16 +262,47 @@ private fun AnswerPanel(answer: AssistantAnswer) {
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
+                    // The per-source credit is drawn only when the sources disagree about who to
+                    // credit; otherwise the answer's single footer line carries it once.
+                    val perSourceCredits = answer.sources.map { creditLabelAr(it) }.distinct().size > 1
                     answer.sources.forEach { source ->
+                        val reference = sourceReferenceAr(source)
+                        val link = sourceLinkOrNull(source.credit)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (link != null) {
+                                        Modifier
+                                            .clickable { uriHandler.openUri(link) }
+                                            .testTag("assistant_source_link")
+                                    } else {
+                                        Modifier.testTag("assistant_source")
+                                    },
+                                ),
+                        ) {
+                            reference?.let {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            if (perSourceCredits) {
+                                Text(
+                                    text = creditLabelAr(source),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    creditsFooterAr(answer.credits)?.let { footer ->
                         Text(
-                            text = if (source.title.isNotBlank()) source.title else source.url,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = source.url,
+                            text = footer,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("assistant_credits"),
                         )
                     }
                 }

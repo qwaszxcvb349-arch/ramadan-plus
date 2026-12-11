@@ -524,11 +524,65 @@ data class PointsTransaction(
 
 // --- assistant -----------------------------------------------------------------------------
 
-data class AssistantSource(val title: String, val url: String) {
+/**
+ * One credit a source carries. [label] is what a person reads, [url] where a tap goes, [notice]
+ * the licence sentence the source's terms require. [required] says the credit is a condition of
+ * using the text at all, not a courtesy.
+ */
+data class AssistantCredit(
+    val required: Boolean,
+    val label: String,
+    val url: String,
+    val notice: String,
+) {
+    companion object {
+        fun read(json: JsonValue): AssistantCredit = AssistantCredit(
+            required = json.boolean("required"),
+            label = json.string("label") ?: "",
+            url = json.string("url") ?: "",
+            notice = json.string("notice") ?: "",
+        )
+    }
+}
+
+/**
+ * One source an answer rests on, discriminated by [type].
+ *
+ * Every source carries a reference and its own [credit]. A quran source adds the surah and the
+ * ayah; a hadith source adds the collection, the number, the grade and who narrated it. The
+ * fields that do not belong to a type are null rather than blank, so the screen can tell "the
+ * server did not send it" from "the server sent an empty string".
+ */
+data class AssistantSource(
+    val id: String,
+    val type: String,
+    val referenceAr: String,
+    val text: String,
+    val credit: AssistantCredit?,
+    val surah: Int?,
+    val ayah: Int?,
+    val surahName: String?,
+    val collection: String?,
+    val number: String?,
+    val grade: String?,
+    val attribution: String?,
+    val explanation: String?,
+) {
     companion object {
         fun read(json: JsonValue): AssistantSource = AssistantSource(
-            title = json.string("title") ?: "",
-            url = json.string("url") ?: "",
+            id = json.string("id") ?: "",
+            type = json.string("type") ?: "",
+            referenceAr = json.string("reference_ar") ?: "",
+            text = json.string("text") ?: "",
+            credit = json.objectOrNull("credit")?.let { AssistantCredit.read(it) },
+            surah = json.intOrNull("surah"),
+            ayah = json.intOrNull("ayah"),
+            surahName = json.string("surah_name"),
+            collection = json.string("collection"),
+            number = json.string("number"),
+            grade = json.string("grade"),
+            attribution = json.string("attribution"),
+            explanation = json.string("explanation"),
         )
     }
 }
@@ -544,7 +598,19 @@ data class AssistantAnswer(
     val confidence: String,
     val disclaimerAr: String?,
     val requestId: String?,
+    /**
+     * `"grounded"` when the answer rests on sources, `"declined"` when the server refused to
+     * answer. A decline is a 200 with Arabic prose and an empty source list, so the screen branches
+     * on this and never on `sources.isEmpty()`.
+     */
+    val status: String = "grounded",
+    /** The distinct credits behind the whole answer, for one footer line. */
+    val credits: List<AssistantCredit> = emptyList(),
+    /** `"no_source"` or `"unverified"` - diagnostic only; both draw the same way. */
+    val declineReason: String? = null,
 ) {
+    val declined: Boolean get() = status.equals("declined", ignoreCase = true)
+
     companion object {
         fun read(json: JsonValue): AssistantAnswer = AssistantAnswer(
             answer = json.string("answer") ?: "",
@@ -552,6 +618,9 @@ data class AssistantAnswer(
             confidence = json.string("confidence") ?: "limited",
             disclaimerAr = json.string("disclaimer_ar"),
             requestId = json.string("request_id"),
+            status = json.string("status") ?: "grounded",
+            credits = json.array("credits").map { AssistantCredit.read(it) },
+            declineReason = json.string("decline_reason"),
         )
     }
 }

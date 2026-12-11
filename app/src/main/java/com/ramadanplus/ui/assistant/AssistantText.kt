@@ -1,5 +1,8 @@
 package com.ramadanplus.ui.assistant
 
+import com.ramadanplus.data.model.AssistantCredit
+import com.ramadanplus.data.model.AssistantSource
+
 /**
  * The small text decisions the assistant screen makes, kept out of the composable so they can be
  * checked on the JVM: how the server's answer becomes paragraphs, what the confidence means in
@@ -62,6 +65,54 @@ internal fun stripEmphasis(text: String): String {
         index++
     }
     return out.toString().trim()
+}
+
+/**
+ * What a source with no credit says. The server fails its own build if a source ever arrives
+ * without one, so this should never be drawn - and the test asserts the fallback exists rather
+ * than that it never happens, because the day it does happen a person should see an honest "we do
+ * not know where this came from", not a verse silently stripped of its attribution.
+ */
+const val MISSING_CREDIT_AR = "المصدر غير معروف"
+
+/**
+ * The line a person reads to know which verse or hadith this is.
+ *
+ * [AssistantSource.referenceAr] is that line. When the server sends none, the source's own text
+ * stands in rather than a blank row, and when there is neither the source draws nothing at all.
+ */
+fun sourceReferenceAr(source: AssistantSource): String? {
+    val reference = source.referenceAr.trim()
+    if (reference.isNotEmpty()) return reference
+    return source.text.trim().ifEmpty { null }
+}
+
+/** A source's credit label, or the honest fallback when it carries none. */
+fun creditLabelAr(source: AssistantSource): String {
+    val label = source.credit?.label?.trim().orEmpty()
+    return label.ifEmpty { MISSING_CREDIT_AR }
+}
+
+/**
+ * The address a credit opens, or null when there is nothing safe to open. Only http(s) is a link:
+ * anything else - a bare string, a javascript: or file: URL - is never handed to the system.
+ */
+fun sourceLinkOrNull(credit: AssistantCredit?): String? {
+    val url = credit?.url?.trim().orEmpty()
+    val lower = url.lowercase()
+    return url.takeIf { lower.startsWith("https://") || lower.startsWith("http://") }
+}
+
+/**
+ * The one footer line under an answer, built from the answer's own distinct credits.
+ *
+ * The answer carries the credits once so the screen does not repeat them under every source: a
+ * verse and a hadith in the same answer read "المصادر: مشروع تنزيل، حديث إنك" at the bottom, not
+ * the same two labels twice in the list. Null when the server sent no labelled credit at all.
+ */
+fun creditsFooterAr(credits: List<AssistantCredit>): String? {
+    val labels = credits.mapNotNull { it.label.trim().ifEmpty { null } }.distinct()
+    return if (labels.isEmpty()) null else "المصادر: " + labels.joinToString("، ")
 }
 
 /**
