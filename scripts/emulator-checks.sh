@@ -692,6 +692,15 @@ cat evidence-adhan-settings.txt || true
 tap_text_scrolled "أذان من الحرم المكي (٢٠١٣)" || true
 sleep 2
 adb exec-out screencap -p > screenshot-adhan-picker-selected.png
+
+# The bottom of the section: the audition button and the line that says the file stays on the phone.
+# They sit under the fold on this screen size, and they are the two things a person needs to trust the
+# feature, so the picture has to reach them.
+adb shell input swipe 540 1600 540 700 300 || true
+sleep 1
+adb shell input swipe 540 1600 540 700 300 || true
+sleep 2
+adb exec-out screencap -p > screenshot-adhan-picker-bottom.png
 {
   echo "--- the picker's own rows and the selected one, read back ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
