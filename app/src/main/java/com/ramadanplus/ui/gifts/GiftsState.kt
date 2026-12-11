@@ -138,7 +138,7 @@ object GiftsStateBuilder {
                 emoji = gift.giftEmoji?.trim().orEmpty(),
                 nameAr = GiftsFormat.giftNameOf(gift),
                 counterpartId = counterpartId,
-                counterpartAr = GiftsFormat.counterpartNameAr(null),
+                counterpartAr = if (tab == GiftsTab.Received) GiftsFormat.counterpartNameAr(gift) else null,
                 lineAr = GiftsFormat.lineFor(gift, byId[gift.giftId]),
                 dateAr = GiftsFormat.dateAr(gift.createdAt, zone),
                 thanked = tab == GiftsTab.Received && gift.id in thankedIds,

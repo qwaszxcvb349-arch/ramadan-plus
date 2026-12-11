@@ -403,6 +403,8 @@ data class UserGift(
     val giftNameAr: String?,
     val giftEmoji: String?,
     val fromUserId: String,
+    /** The sender's name as the server sent it, so the row can name who gave it. */
+    val fromName: String? = null,
     val toUserId: String,
     val message: String?,
     val conversationId: String?,
@@ -421,6 +423,8 @@ data class UserGift(
                 giftNameAr = gift?.string("name_ar"),
                 giftEmoji = gift?.string("emoji"),
                 fromUserId = from?.string("id") ?: json.string("from_user_id") ?: "",
+                fromName = from?.string("display_name")?.takeIf { it.isNotBlank() },
+
                 toUserId = to?.string("id") ?: json.string("to_user_id") ?: "",
                 message = json.string("message"),
                 conversationId = json.string("conversation_id"),

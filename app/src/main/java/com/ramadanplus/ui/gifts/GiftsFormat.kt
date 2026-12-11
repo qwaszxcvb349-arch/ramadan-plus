@@ -1,5 +1,6 @@
 package com.ramadanplus.ui.gifts
 
+import com.ramadanplus.ui.chat.ChatFormat
 import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.data.model.GiftOffer
 import com.ramadanplus.data.model.UserGift
@@ -52,16 +53,17 @@ object GiftsFormat {
     }
 
     /**
-     * The person a gift is with, when the payload carries a name.
+     * The person a gift is with.
      *
-     * The server embeds the sender and the recipient as full user objects, but the client model
-     * keeps only their ids, so today this is almost always null and the row shows the gift without
-     * naming anyone rather than inventing a name. When `data/model/Models.kt` starts keeping
-     * `from`/`to` display names - a change for the stream that owns `data/` - this picks them up
-     * with no change here.
+     * A gift with nobody's name on it is a strange thing to receive, so the sender's name comes
+     * from the payload's embedded `from` object. When the sender's account is gone the server sends
+     * `sender_deleted` and no name, and the row says [ChatFormat.DELETED_ACCOUNT] instead - the app
+     * owns that label because it describes a state of the screen, not a fact about a person. A name
+     * that arrives with `sender_deleted` is ignored, exactly as in the thread.
      */
-    fun counterpartNameAr(knownName: String?): String? {
-        val name = knownName?.trim().orEmpty()
+    fun counterpartNameAr(gift: UserGift): String? {
+        if (gift.senderDeleted) return ChatFormat.DELETED_ACCOUNT
+        val name = gift.fromName?.trim().orEmpty()
         return name.ifEmpty { null }
     }
 

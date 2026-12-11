@@ -19,16 +19,23 @@ class GiftsFormatTest {
 
     private val cairo = TimeZone.getTimeZone("Africa/Cairo")
 
-    private fun gift(message: String? = null, createdAt: String? = null) = UserGift(
+    private fun gift(
+        message: String? = null,
+        createdAt: String? = null,
+        fromName: String? = null,
+        senderDeleted: Boolean = false,
+    ) = UserGift(
         id = "g1",
         giftId = "gift_lantern",
         giftNameAr = "فانوس رمضان",
         giftEmoji = "🏮",
         fromUserId = "a",
+        fromName = fromName,
         toUserId = "b",
         message = message,
         conversationId = null,
         createdAt = createdAt,
+        senderDeleted = senderDeleted,
     )
 
     @Test
@@ -98,9 +105,13 @@ class GiftsFormatTest {
 
     @Test
     fun `a name is shown only when the payload carries one`() {
-        assertEquals("سارة", GiftsFormat.counterpartNameAr("سارة"))
-        assertNull(GiftsFormat.counterpartNameAr(""))
-        assertNull(GiftsFormat.counterpartNameAr("   "))
-        assertNull(GiftsFormat.counterpartNameAr(null))
+        assertEquals("سارة", GiftsFormat.counterpartNameAr(gift(fromName = "سارة")))
+        assertNull("no name in the payload draws no line", GiftsFormat.counterpartNameAr(gift(fromName = null)))
+        assertNull(GiftsFormat.counterpartNameAr(gift(fromName = "   ")))
+        assertEquals(
+            "a deleted sender is named by the app's label, never by a name the server should not send",
+            "حساب محذوف",
+            GiftsFormat.counterpartNameAr(gift(fromName = "اسم ما", senderDeleted = true)),
+        )
     }
 }

@@ -180,6 +180,7 @@ internal class InMemoryGiftsApi(private val backend: InMemoryBackend) : GiftsApi
             giftNameAr = offer.nameAr,
             giftEmoji = offer.emoji,
             fromUserId = me,
+            fromName = backend.users.getValue(me).displayName,
             toUserId = toUserId,
             message = message,
             conversationId = conversationId,

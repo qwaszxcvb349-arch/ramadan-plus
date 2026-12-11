@@ -57,7 +57,28 @@ class GiftsControllerTest {
         assertEquals("رمضان كريم", row.lineAr)
         assertEquals("the sender's server id, so the row can gift back", ahmed.id, row.counterpartId)
         assertEquals("هدية واحدة", inbox.countAr)
-        assertTrue("nothing named it, so nothing is invented", row.counterpartAr == null)
+        assertEquals(
+            "the row names who gave it, from the name the server embedded",
+            ahmed.displayName,
+            row.counterpartAr,
+        )
+    }
+
+    @Test
+    fun `a gift from an account that is gone still arrives, named by the app's label`() = runBlocking {
+        backend.befriend(ahmed.id, sara.id)
+        backend.signInAs(ahmed.id)
+        controller().send(sara.id, catalogueId(), "رمضان كريم")
+
+        // The sender's account is deleted; the gift stays with the person who received it.
+        backend.users.remove(ahmed.id)
+
+        backend.signInAs(sara.id)
+        val inbox = controller().load(GiftsTab.Received, emptySet())
+        val row = inbox.receivedRows.single()
+
+        assertEquals("the gift is still there", "رمضان كريم", row.lineAr)
+        assertEquals("حساب محذوف", row.counterpartAr)
     }
 
     @Test
