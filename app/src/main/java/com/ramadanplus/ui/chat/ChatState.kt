@@ -52,6 +52,7 @@ data class ChatBubble(
     val deleted: Boolean,
     val mine: Boolean,
     val senderName: String,
+    val senderDeleted: Boolean,
     val timeLabel: String,
     val state: ChatBubbleState,
 )

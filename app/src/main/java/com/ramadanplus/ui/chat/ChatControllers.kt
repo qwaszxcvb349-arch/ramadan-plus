@@ -211,6 +211,7 @@ class ChatThreadController(
         deleted = deletedAt != null,
         mine = myUserId.isNotEmpty() && senderId == myUserId,
         senderName = senderName,
+        senderDeleted = senderDeleted,
         timeLabel = ChatFormat.timeLabel(createdAt, zone),
         state = ChatBubbleState.Sent,
     )
@@ -222,6 +223,7 @@ class ChatThreadController(
         deleted = false,
         mine = true,
         senderName = ChatFormat.YOU,
+        senderDeleted = false,
         timeLabel = ChatFormat.timeLabelFromMillis(createdAtMillis, zone),
         state = state,
     )

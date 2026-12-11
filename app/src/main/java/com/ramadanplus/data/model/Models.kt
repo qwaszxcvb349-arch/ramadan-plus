@@ -327,6 +327,11 @@ data class Message(
     val seq: Long,
     val senderId: String,
     val senderName: String,
+    /**
+     * The sender's account is gone: the body is null and there is no name to draw. The app does
+     * not decide this from a null body or a null sender - it draws what the flag says.
+     */
+    val senderDeleted: Boolean = false,
     val type: String,
     val body: String?,
     val replyToMessageId: String?,
@@ -343,6 +348,7 @@ data class Message(
                 seq = json.long("seq"),
                 senderId = sender?.string("user_id") ?: "",
                 senderName = sender?.string("display_name") ?: "",
+                senderDeleted = sender?.boolean("deleted") == true,
                 type = json.string("type") ?: "text",
                 body = json.string("body"),
                 replyToMessageId = json.string("reply_to_message_id"),
@@ -401,6 +407,8 @@ data class UserGift(
     val message: String?,
     val conversationId: String?,
     val createdAt: String?,
+    /** The sender's account is gone; a gift someone received stays theirs anyway. */
+    val senderDeleted: Boolean = false,
 ) {
     companion object {
         fun read(json: JsonValue): UserGift {
@@ -417,6 +425,7 @@ data class UserGift(
                 message = json.string("message"),
                 conversationId = json.string("conversation_id"),
                 createdAt = json.string("created_at"),
+                senderDeleted = json.boolean("sender_deleted") || from?.boolean("deleted") == true,
             )
         }
     }

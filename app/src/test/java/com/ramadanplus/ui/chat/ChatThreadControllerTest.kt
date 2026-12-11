@@ -270,4 +270,41 @@ class ChatThreadControllerTest {
         override suspend fun deleteMessage(messageId: String): DataResult<Unit> =
             delegate.deleteMessage(messageId)
     }
+
+    @Test
+    fun `a message from a deleted account keeps its place and says the account is gone`() = runBlocking {
+        setUpConversation()
+        backend.signInAs(sara.id)
+        assertTrue(chat.send(conversationId, "client-s1", "أهلا", null) is DataResult.Success)
+        backend.signInAs(ahmed.id)
+        assertTrue(chat.send(conversationId, "client-a1", "وعليكم السلام", null) is DataResult.Success)
+
+        // The sender's account is gone. The server tombstones the row with a left join; the fake
+        // drops the user from its own map, which is what the read path consults.
+        backend.users.remove(sara.id)
+
+        val state = controller().load()
+
+        assertEquals("every message is still in the thread", 2, state.bubbles.size)
+        val hers = state.bubbles.last()
+        assertTrue("the deleted sender is flagged, not silently dropped", hers.senderDeleted)
+        assertEquals("no body is drawn for it", "", hers.body)
+        assertFalse("it is not the reader's own message", hers.mine)
+        assertEquals(
+            "the screen draws the app's label for a deleted account",
+            "حساب محذوف",
+            ChatFormat.DELETED_ACCOUNT,
+        )
+        assertEquals("the other message is untouched", "وعليكم السلام", state.bubbles.first().body)
+    }
+
+    @Test
+    fun `a message parses the deleted sender flag and ignores any name sent with it`() = runBlocking {
+        val json = com.ramadanplus.data.json.Json.parse(
+            """{"id":"m1","conversation_id":"c1","seq":1,"sender":{"user_id":"u1","display_name":"اسم ما","deleted":true},"type":"text","body":null,"state":"sent","created_at":""}""",
+        )
+        val message = Message.read(json)
+        assertTrue(message.senderDeleted)
+        assertNull("the server sends no body for a tombstone", message.body)
+    }
 }

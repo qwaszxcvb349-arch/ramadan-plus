@@ -171,9 +171,10 @@ private fun ChatBubbleRow(bubble: ChatBubble, onRetry: (String) -> Unit) {
             modifier = Modifier.widthIn(max = 320.dp).testTag("chat_bubble_${bubble.key}"),
         ) {
             Column(modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs)) {
-                if (!bubble.mine && bubble.senderName.isNotBlank()) {
+                if (!bubble.mine && (bubble.senderDeleted || bubble.senderName.isNotBlank())) {
                     Text(
-                        text = bubble.senderName,
+                        text = if (bubble.senderDeleted) ChatFormat.DELETED_ACCOUNT else bubble.senderName,
+                        modifier = if (bubble.senderDeleted) Modifier.testTag("chat_deleted_sender_${bubble.key}") else Modifier,
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant,
                     )

@@ -71,7 +71,10 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
 
         val before = cursor?.removePrefix(CURSOR_PREFIX)?.toLongOrNull()
         if (cursor != null && before == null) return@synchronized validation("that cursor is not valid")
-        val newestFirst = stored.messages.sortedByDescending { it.seq }
+        // A sender whose account is gone leaves a tombstone: the row keeps its seq and its place,
+        // the body is null and there is no name. The real service does this with a left join, so the
+        // fake does it here too - a message that vanished would make the thread lie about itself.
+        val newestFirst = stored.messages.sortedByDescending { it.seq }.map { it.tombstoned(backend.users) }
         val page = newestFirst.filter { before == null || it.seq < before }.take(limit.coerceIn(1, ChatApi.MAX_PAGE_SIZE))
         val oldestOnPage = page.lastOrNull()?.seq
         val hasMore = oldestOnPage != null && newestFirst.any { it.seq < oldestOnPage }
@@ -231,3 +234,11 @@ internal class InMemoryGiftsApi(private val backend: InMemoryBackend) : GiftsApi
         )
     }
 }
+
+/**
+ * What a message looks like once its sender's account is gone: the body is null and there is no
+ * name, and the row keeps its seq and its place so the thread keeps its shape.
+ */
+private fun Message.tombstoned(knownSenders: Map<String, *>): Message =
+    if (senderDeleted || knownSenders.containsKey(senderId)) this
+    else copy(senderName = "", body = null, senderDeleted = true)

@@ -34,6 +34,16 @@ object ChatFormat {
     const val UNKNOWN_TITLE = "محادثة"
     const val NO_MESSAGES_YET = "لا رسائل بعد"
     const val DELETED_MESSAGE = "حُذفت هذه الرسالة"
+
+    /**
+     * What a message or a gift from an account that no longer exists says instead of a name.
+     *
+     * The app owns this string on purpose. The server sends `sender.deleted: true` and no name,
+     * because any name it sent would be a name it made up; the label describes a state of the
+     * screen, not a fact about the world, so it lives here where it can be changed or translated
+     * without a server deploy. If a name ever arrives with `deleted: true` it is ignored.
+     */
+    const val DELETED_ACCOUNT = "حساب محذوف"
     const val GIFT_MESSAGE = "🎁 هدية"
 
     const val DRAFT_HINT = "اكتب رسالة"
