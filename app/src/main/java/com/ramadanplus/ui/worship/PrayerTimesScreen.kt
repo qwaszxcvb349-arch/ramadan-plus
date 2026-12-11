@@ -153,6 +153,27 @@ fun PrayerTimesScreen() {
         onDispose { stop() }
     }
 
+    // The notification permission, asked once and at the moment it means something: this screen is
+    // where the adhan is switched on, so this is where "may I notify you" belongs. Android 13 and up
+    // drops every notification from an app that never asked, which would make the adhan silent with
+    // the switch plainly on.
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        notificationsOn = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsOn) {
+            val asked = context.getSharedPreferences("prayer", Context.MODE_PRIVATE)
+                .getBoolean("notifications_asked", false)
+            if (!asked) {
+                context.getSharedPreferences("prayer", Context.MODE_PRIVATE)
+                    .edit().putBoolean("notifications_asked", true).apply()
+                notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
     val locationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
