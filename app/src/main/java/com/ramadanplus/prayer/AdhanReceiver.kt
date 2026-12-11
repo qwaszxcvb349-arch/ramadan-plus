@@ -56,5 +56,6 @@ class PrayerBootReceiver : BroadcastReceiver() {
         Log.i("RamadanAdhan", "boot completed; rebuilding the adhan chain")
         AdhanScheduler.scheduleNext(context)
         MealReminders.scheduleAll(context)
+        Reminders.scheduleAll(context)
     }
 }

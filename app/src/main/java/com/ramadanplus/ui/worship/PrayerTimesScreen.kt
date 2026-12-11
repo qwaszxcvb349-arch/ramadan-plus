@@ -57,6 +57,7 @@ import com.ramadanplus.core.prayer.PrayerSettings
 import com.ramadanplus.prayer.AdhanPlanner
 import com.ramadanplus.prayer.AdhanScheduler
 import com.ramadanplus.prayer.MealReminders
+import com.ramadanplus.prayer.Reminders
 import com.ramadanplus.prayer.PrayerSettingsStore
 import com.ramadanplus.prayer.PrayerCities
 import com.ramadanplus.prayer.PrayerCity
@@ -419,6 +420,7 @@ fun PrayerTimesScreen() {
                 // adhan for the next prayer, and the meal reminders that count from Fajr and Maghrib.
                 AdhanScheduler.scheduleNext(context)
                 MealReminders.scheduleAll(context)
+                Reminders.scheduleAll(context)
             },
         )
 
@@ -488,7 +490,10 @@ fun PrayerTimesScreen() {
             today = today,
             tomorrow = tomorrow,
             nowMillis = now,
-            onChanged = { MealReminders.scheduleAll(context) },
+            onChanged = {
+                MealReminders.scheduleAll(context)
+                Reminders.scheduleAll(context)
+            },
         )
 
         if (!notificationsOn) {

@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.ramadanplus.core.design.RamadanPlusTheme
 import com.ramadanplus.prayer.AdhanScheduler
 import com.ramadanplus.prayer.MealReminders
+import com.ramadanplus.prayer.Reminders
 import com.ramadanplus.ui.RamadanPlusApp
 import com.ramadanplus.ui.chat.ChatRealtimeService
 import com.ramadanplus.ui.nav.AppDeps
@@ -35,6 +36,9 @@ class MainActivity : ComponentActivity() {
         // Same reason as the adhan: an alarm that was never set, or was lost to a reboot or a
         // cleared store, would leave the suhoor, imsak and iftar switches on and silent.
         MealReminders.scheduleAll(this)
+        // And the reminders that are not meals - the adhkar, the wird, the fajr reminder and the
+        // daily deed. They had defaults, a planner and a receiver, and nothing set their alarms.
+        Reminders.scheduleAll(this)
         // The guest account, once per install, off the main thread and never in front of the UI: the
         // app works fully without it (prayer times, adhan, adhkar, deeds are all on the device), and
         // only the social screens need a session. A first launch with no connection must not put a
