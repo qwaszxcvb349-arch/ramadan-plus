@@ -405,6 +405,8 @@ fun PrayerTimesScreen() {
             }
         }
 
+        NotificationKindsCard()
+
         if (!notificationsOn) {
             WarningLine(
                 text = "الإشعارات موقوفة لهذا التطبيق، فلن يظهر تنبيه الأذان.",

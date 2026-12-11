@@ -7,6 +7,9 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.ramadanplus.adhan.AdhanPlayer
+import com.ramadanplus.notifications.NotificationSettingsStore
+import com.ramadanplus.notifications.NotificationKind
+import com.ramadanplus.notifications.AndroidNotificationPrefs
 import com.ramadanplus.adhan.AdhanSettingsStore
 import com.ramadanplus.adhan.AdhanSound
 import com.ramadanplus.adhan.AdhanSoundFiles
@@ -35,6 +38,15 @@ class AdhanPlaybackService : Service() {
         val name = PrayerNames.fromKey(intent?.getStringExtra(EXTRA_NAME))
         if (name == null) {
             Log.w(TAG, "service started with no prayer name; nothing to play")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        // The notification engine's first real gate: if the person turned prayer notifications off,
+        // the adhan does not ring, and the alarm that woke this service is simply not honoured.
+        val notifications = NotificationSettingsStore(AndroidNotificationPrefs(this))
+        if (!notifications.isOn(NotificationKind.Prayer)) {
+            Log.i(TAG, "prayer notifications are off; not playing the adhan")
             stopSelf()
             return START_NOT_STICKY
         }
