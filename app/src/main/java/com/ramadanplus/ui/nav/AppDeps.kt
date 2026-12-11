@@ -1,6 +1,12 @@
 package com.ramadanplus.ui.nav
 
 import android.content.Context
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import com.ramadanplus.data.sync.SyncCoordinator
+import com.ramadanplus.data.sync.AndroidConnectivity
 import android.os.Build
 import com.ramadanplus.data.RamadanPlusData
 import com.ramadanplus.data.guest.GuestAccount
@@ -29,6 +35,9 @@ object AppDeps {
 
     @Volatile
     private var wired: RamadanPlusData? = null
+
+    @Volatile
+    private var wiredSync: SyncCoordinator? = null
 
     /** The real wiring: the deployed host, the session on disk, this phone's device id. */
     fun data(context: Context): RamadanPlusData {
@@ -67,6 +76,38 @@ object AppDeps {
             create = { info -> wired.accounts.anonymous(info) },
             delete = { wired.accounts.deleteAccount() },
         )
+    }
+
+    /**
+     * The one connectivity watcher and the one coordinator, for the whole process.
+     *
+     * Starting it registers the work that has to catch up by itself when the connection comes back.
+     * Today that is one thing, and it is the one that matters most on a first launch: a phone with
+     * no connection the first time the app ran never made its guest account, so it has been usable
+     * offline but has had no account at all. The moment the network appears, that is retried here
+     * without anyone opening a screen.
+     */
+    fun sync(context: Context): SyncCoordinator {
+        wiredSync?.let { return it }
+        return synchronized(this) {
+            val existing = wiredSync
+            if (existing != null) {
+                existing
+            } else {
+                val app = context.applicationContext
+                val connectivity = AndroidConnectivity(app).also { it.start() }
+                val coordinator = SyncCoordinator(
+                    connectivity = connectivity,
+                    scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                )
+                coordinator.start()
+                CoroutineScope(Dispatchers.Default).launch {
+                    coordinator.registerRefresh { guestAccount(app).ensure() }
+                }
+                wiredSync = coordinator
+                coordinator
+            }
+        }
     }
 
     /**

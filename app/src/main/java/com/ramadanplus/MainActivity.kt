@@ -33,6 +33,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             runCatching { AppDeps.guestAccount(this@MainActivity).ensure() }
         }
+        // From here on the app catches up by itself. The watcher is started once for the process
+        // and survives this screen: when the connection comes back it retries the work that was
+        // waiting offline, so a phone that first ran with no network gets its account the moment
+        // there is one, without anyone opening a screen.
+        runCatching { AppDeps.sync(this) }
         enableEdgeToEdge()
         setContent {
             RamadanPlusTheme {
