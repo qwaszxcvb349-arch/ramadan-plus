@@ -116,11 +116,27 @@ class AdhanPlaybackService : Service() {
         internal var runningPlayer: AdhanPlayer? = null
             private set
 
-        /** Starts the playback for [name]. Called by the alarm receiver. */
+        /**
+         * Starts the playback for [name]. Called by the alarm receiver.
+         *
+         * Android 12 and up refuse a foreground service started from the background unless the
+         * reason for starting it is one of the exemptions, and an alarm-clock alarm is exempt while
+         * an inexact alarm is not. So when the phone has not granted the exact-alarm permission the
+         * service can be refused outright, which would mean the adhan does not ring at all. A ring
+         * that admits it may be late is better than silence, so the refusal falls back to the
+         * notification with the phone's own sound.
+         */
         fun start(context: Context, name: PrayerName) {
             val intent = Intent(context, AdhanPlaybackService::class.java)
                 .putExtra(EXTRA_NAME, name.name)
-            ContextCompat.startForegroundService(context, intent)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (refused: IllegalStateException) {
+                // ForegroundServiceStartNotAllowedException is an IllegalStateException; catching the
+                // supertype keeps this working on versions that do not have the subclass at all.
+                Log.w(TAG, "the system refused the adhan service: ${refused.message}")
+                AdhanNotifier.show(context, name, silent = false)
+            }
         }
     }
 }
