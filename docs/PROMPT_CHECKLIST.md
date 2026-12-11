@@ -1,0 +1,256 @@
+# PROMPT_CHECKLIST — RAMADAN+ against his own prompt
+
+The definition of done for this project is the prompt itself, not this file. This file exists so
+that "is it done" has one visible answer instead of a conversation.
+
+**Source of truth:** the original prompt as he sent it, WhatsApp message
+`wamid.HBgMMjAxMDQxNjg4NTI1FQIAEhggQUNFNENGQzkyQkY1QTlEMzI4Q0QwOTQ2MDM5ODdGRjIA`,
+10 December 2026, 12:42, 16,576 characters. Every row below is one requirement quoted or closely
+paraphrased from that message, in the prompt's own order. Where the audit's 111-item list disagrees
+with the prompt text, the prompt text wins and the disagreement is noted.
+
+**Statuses**
+
+| Status | Means |
+| --- | --- |
+| ✅ | Exists and is covered by a test or a device run. |
+| 🟡 | Exists but falls short of the prompt in a way named in the row. |
+| ❌ | Not in the app at all. |
+| ❓ | Not verified — the code may exist; nobody has checked it against the prompt yet. |
+
+**How this was filled in:** by reading the code on `nav/screens` (26ace7a at the time of writing)
+and the unit and instrumented suites. A row marked ✅ without a file or test named next to it is a
+row I have not earned, and should be treated as ❓.
+
+---
+
+## Phase 0 — Environment
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 0.1 | فحص البيئة وإنشاء ENVIRONMENT_REPORT.md | 🟡 | `docs/INSTALLATION.md` covers setup; there is no `ENVIRONMENT_REPORT.md` by that name. |
+
+## Phase 1 — Project analysis and the six documents
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 1.1 | PROJECT_ARCHITECTURE.md | 🟡 | `docs/ARCHITECTURE.md` exists under another name. |
+| 1.2 | DATABASE_SCHEMA.md | ❌ | The schema lives in the backend repo, not here. |
+| 1.3 | API_SPECIFICATION.md | ❌ | Not in this repo; the client follows the contract by hand. |
+| 1.4 | FEATURES_TRACKER.md | 🟡 | This file is the tracker; the name differs. |
+| 1.5 | TEST_PLAN.md | ✅ | `docs/TESTING.md`, with counts read from result files. |
+| 1.6 | SECURITY_PLAN.md | 🟡 | `docs/SECURITY.md` exists; it is a plan for the client, not the server. |
+| 1.7 | Modules مستقلة | ✅ | `core/design`, `core/model`, `core/points`, `core/prayer`, `core/quran`, `core/recitation`. |
+| 1.8 | مخطط اتصال التطبيق بالسيرفر | 🟡 | Prose in `docs/ARCHITECTURE.md`; no diagram. |
+
+## Phase 2 — Interface design
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 2.1 | عربي بالكامل و RTL | ✅ | Every screen; `LayoutDirection` handled in the shell. |
+| 2.2 | كحلي ليلي وغذائي ذهبي هادئ | ✅ | `core/design/Palette.kt`, contrast tests (`PaletteTest`). |
+| 2.3 | Glassmorphism و Water Glass للشريط السفلي | 🟡 | Glass surfaces exist (`Glass` in 4 files); no gradient/blur pass over the bar. |
+| 2.4 | عناصر 3D وزخارف إسلامية | 🟡 | Ornaments exist and are tested; no 3D treatment. |
+| 2.5 | وضع ليلي ونهاري | ✅ | `isSystemInDarkTheme` in the theme; both palettes tested. |
+| 2.6 | الصفحة الرئيسية: الملف الشخصي، رمضان مبارك، الصلاة القادمة، العد التنازلي، المستوى والنقاط، الأصدقاء، تقدم الختمة، دعاء متغير | 🟡 | All but two exist in `ui/home`; the rotating duaa and the friends block are not there. |
+| 2.7 | الشريط السفلي: الرئيسية، القرآن، العبادات، التحديات، حسابي | ✅ | `TopDestination`. |
+| 2.8 | المساعد الذكي كزر عائم | ❌ | The assistant is reached from the account tab; there is no floating button anywhere. |
+| 2.9 | جميع الشاشات الداخلية | 🟡 | 15 screen packages exist; several prompt features have no screen yet (see Phases 12–13). |
+
+## Phase 3 — Registration and accounts
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 3.1 | تسجيل الدخول بـ Google | ❌ | Not implemented; the guest account is the only path. |
+| 3.2 | البريد الإلكتروني | ❌ | The client has no email sign-up screen. |
+| 3.3 | استخدام الأساسيات دون تسجيل | ✅ | Offline-first; guest account is created once per install and nothing blocks on it. |
+| 3.4 | تسجيل الخروج | 🟡 | `accounts.logout` exists on the client; no visible row for it yet. |
+| 3.5 | استعادة الحساب | ❌ | No flow. |
+| 3.6 | مزامنة الحساب بين الأجهزة | 🟡 | Server-side; the client does not reconcile two devices yet. |
+| 3.7 | صورة شخصية، اسم، Username فريد، نبذة | 🟡 | Model and endpoints exist (`/me`, `/me/username`); the account tab does not draw the editor yet. |
+| 3.8 | النقاط، المستوى، الأوسمة، الشهادات، الإنجازات | 🟡 | Points and level are real; badges exist for Fajr only; certificates and achievements do not exist. |
+| 3.9 | التحقق من Username قبل الاعتماد | ✅ | Server 409 handling in `HttpAccountsApi`. |
+| 3.10 | كود صداقة تلقائي | ✅ | `friend_code` on the account, drawn on the account tab. |
+| 3.11 | رقم الهاتف غير إلزامي وغير مكشوف | ✅ | No phone field on any account path. |
+
+## Phase 4 — Quran
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 4.1 | المصحف كاملًا، السور والآيات، القراءة | ✅ | Tanzil text, 604 pages, `core/quran` tests walk the text. |
+| 4.2 | البحث | ✅ | Search in `QuranViewModel`, tested. |
+| 4.3 | الاستماع واختيار القارئ والتحكم بالصوت | ✅ | `core/recitation`, player bar, reciter picker. |
+| 4.4 | حفظ موضع القراءة | ✅ | `ReadingProgressStore`. |
+| 4.5 | العلامات المرجعية | 🟡 | Bookmarks exist in the model/store; no dedicated screen. |
+| 4.6 | الملاحظات القرآنية | ❌ | No notes feature anywhere in the client. |
+| 4.7 | خطة الختمة وحساب التقدم | ✅ | Khatma progress on home and in the reader. |
+| 4.8 | مشاركة موضع القراءة مع صديق | ❌ | No share-a-position action. |
+| 4.9 | الختمة الجماعية | ❌ | No group khatma. |
+| 4.10 | عرض الآيات أثناء الاستماع | 🟡 | The reader highlights while playing; not a dedicated "verses during listening" view. |
+| 4.11 | مصدر موثوق للنص واختبار سلامته | ✅ | Tanzil, with a text-integrity test. |
+
+## Phase 5 — Prayer and adhan
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 5.1 | تحديد الموقع بإذن المستخدم | ✅ | `DeviceLocation`, permission flow on the prayer screen. |
+| 5.2 | مواقيت الصلوات الخمس وطرق حساب معتمدة واختيارها | ✅ | `core/prayer`, method picker, city list. |
+| 5.3 | تحديد المذهب عند الحاجة | 🟡 | Method selection exists; no separate madhhab option. |
+| 5.4 | الأذان بأصوات تتوفر حقوقها وتغيير المؤذن | ✅ | Three licensed recordings in the APK, picker, credits page, playback service. |
+| 5.5 | تنبيهات الصلاة والسحور والإفطار | 🟡 | Prayer alarms and adhan exist; suhoor and iftar alarms do not. |
+| 5.6 | عداد الصلاة القادمة | ✅ | `PrayerCountdown`, tested. |
+| 5.7 | اختبار اختلاف التوقيت بين المدن والمناطق الزمنية | ✅ | Prayer schedule tests across cities and zones. |
+| 5.8 | عمل التنبيهات دون إنترنت | ✅ | Alarms are local; `setAlarmClock` with the exemption. |
+| 5.9 | إثبات تشغيل الصوت المختار على جهاز | ✅ | `AdhanPlaybackServiceTest` (device), including the crash it found. |
+
+## Phase 6 — Worship and adhkar
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 6.1 | أذكار الصباح والمساء وأذكار الصلاة | ✅ | `ui/adhkar`, with counters and progress store. |
+| 6.2 | أدعية رمضان | 🟡 | Adhkar sets exist; a Ramadan-specific duaa set is not a separate thing. |
+| 6.3 | أحاديث صحيحة موثقة | 🟡 | The assistant answers with sourced hadith; there is no browsable hadith screen. |
+| 6.4 | السبحة الإلكترونية | ❌ | No tasbih counter. |
+| 6.5 | حفظ المفضلة وعدادات الأذكار | 🟡 | Counters exist; favourites do not. |
+
+## Phase 7 — The daily deed
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 7.1 | 45 عملًا، 30 منهم في رمضان | ✅ | `content/deeds.json` (45 rows, sha256 pinned), `RamadanDeedPlan`. |
+| 7.2 | مشاهدة العمل وإنجازه وطلب عمل آخر والتفاصيل | ✅ | `ui/deeds`, with the swap record. |
+| 7.3 | عدم التكرار حتى استنفاد المجموعة بآلية عادلة | ✅ | Plan rotation, tested. |
+| 7.4 | حفظ حالة كل مستخدم بشكل مستقل | ✅ | Per-user store; the server keeps per-user state. |
+| 7.5 | الكتالوج المعتمد هو نصه | ✅ | `content/deeds.json`, hash test on both sides; not one word reworded. |
+
+## Phase 8 — رجال الفجر
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 8.1 | تسجيل الفجر و25 نقطة | ✅ | `WorshipController`, points engine. |
+| 8.2 | سجل الإنجازات وعدد أيام المشاركة | ✅ | Fajr record screen with the run. |
+| 8.3 | أوسمة 3 و7 و15 و30 | ✅ | `FajrBadges`, consecutive days. |
+| 8.4 | الأمانة وعدم ادعاء التحقق وعدم العقوبة | ✅ | Stated on the screen; a missed day removes no badge. |
+
+## Phase 9 — Points and rewards
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 9.1 | Points Engine مستقل بالنسب المحددة | ✅ | `core/points`, values tested. |
+| 9.2 | مستويات وأوسمة وشهادات وإطارات وألقاب وسجل نقاط | 🟡 | Levels and a points log exist; certificates, frames and titles do not. |
+| 9.3 | منع احتساب الإنجاز مرتين | ✅ | Duplicate guard by kind + source id, tested on both sides. |
+| 9.4 | منع تعديل النقاط من التطبيق | ✅ | The client posts a kind and a source id, never an amount. |
+| 9.5 | العمليات الحساسة محمية من السيرفر | ✅ | Server-side award; 401/403 tests. |
+
+## Phase 10 — Friends
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 10.1 | إضافة بالـUsername وبكود الصداقة | ✅ | `ui/friends`. |
+| 10.2 | طلبات وقبول ورفض وحذف وحظر وإبلاغ | 🟡 | Requests, accept, reject and delete exist; block and report do not. |
+| 10.3 | البحث وقائمة الأصدقاء | ✅ | Friends list and search. |
+| 10.4 | حالات الأصدقاء الاختيارية | ❌ | No statuses. |
+| 10.5 | مشاركة الإنجازات وتقدم الختمة | ❌ | No share action. |
+
+## Phase 11 — Groups
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 11.1 | إنشاء مجموعة باسم وصورة وكود انضمام | 🟡 | Create, name and join code exist; no group image. |
+| 11.2 | دعوة الأصدقاء وإدارة الأعضاء وصلاحيات المشرف | 🟡 | Members and roles exist; invitation flow is thin. |
+| 11.3 | مغادرة وحذف وفق الصلاحيات | ✅ | `ui/groups`. |
+| 11.4 | تحديات جماعية وأهداف مشتركة ولوحة إنجازات | ❌ | None. |
+| 11.5 | ختمة جماعية وتذكيرات للمجموعة | ❌ | None. |
+
+## Phase 12 — RAMADAN CHAT
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 12.1 | قائمة محادثات بصورة واسم وusername وآخر رسالة ووقت وغير مقروء | 🟡 | List, last message, time and unread exist; no avatars. |
+| 12.2 | البحث وبدء محادثة | ✅ | `ChatListScreen`, `chatWithUser`. |
+| 12.3 | شريط سفلي للشات: محادثات، مجموعات، حالات، أصدقاء، إعدادات | 🟡 | Reached from the account tab; not the five-tab chat bar the prompt draws. |
+| 12.4 | رسائل نصية | ✅ | Full path with send, retry, ordering by seq, read receipts. |
+| 12.5 | الصور والرسائل الصوتية والملصقات والستيكرات | ❌ | Text only. The server supports media; the app does not call it. |
+| 12.6 | الهدايا الرقمية وبطاقات التهنئة | 🟡 | Gifts are real; greeting cards are not. |
+| 12.7 | مشاركة ختمة القرآن والإنجازات | ❌ | None. |
+| 12.8 | البحث داخل المحادثة | ❌ | None. |
+| 12.9 | استقبال فوري وإشعارات | ❌ | No WebSocket and no message notifications; refresh happens on open. |
+| 12.10 | حماية: أصدقاء فقط، أعضاء فقط، حظر، إبلاغ، خصوصية | 🟡 | Friends-only and members-only are enforced and tested; block, report and privacy settings are not there. |
+| 12.11 | لا ادعاء E2EE | ✅ | Nothing claims encryption. |
+| 12.12 | الهدايا رمزية وليست عملة | ✅ | Stated on screen; no points move. |
+| 12.13 | رسالة من حساب محذوف تظهر كحساب محذوف | ✅ | «حساب محذوف», with tests on both message and gift. |
+
+## Phase 13 — المميزات الإضافية (14 items)
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 13.1 | إذاعة القرآن | ❌ | No radio. |
+| 13.2 | ملاحظات قرآنية شخصية | ❌ | No notes. |
+| 13.3 | منظم رمضان | ❌ | No organiser. |
+| 13.4 | مفاجأة اليوم | ❌ | No daily surprise. |
+| 13.5 | حالات الأصدقاء | ❌ | No statuses. |
+| 13.6 | بطاقات التهنئة | ❌ | No cards. |
+| 13.7 | تحدي العائلة | ❌ | No family challenge. |
+| 13.8 | لوحة الإنجازات المشتركة | ❌ | No shared board. |
+| 13.9 | عرض الآيات أثناء الاستماع | 🟡 | Highlighting only. |
+| 13.10 | البحث الصوتي | ❌ | No speech input. |
+| 13.11 | منبه الورد | ❌ | No wird alarm. |
+| 13.12 | المساعد الصوتي | ❌ | Text assistant only; no speech in or out. |
+| 13.13 | رفيق الختمة الجماعية | ❌ | None. |
+| 13.14 | منبه الورد القرآني | ❌ | None. |
+
+## Phase 14 — The assistant
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 14.1 | الإجابة عن الأسئلة وشرح الأحكام والبحث في القرآن والأحاديث | ✅ | Server answers from the corpus; the app renders answer, sources, credits. |
+| 14.2 | مصادر موثوقة وعدم اختراع فتاوى أو أحاديث | ✅ | Server substitutes source text; the client shows the credit per source and the «المصدر غير معروف» fallback. |
+| 14.3 | عدم الجزم فيما يحتاج متخصصًا | ✅ | `status: declined` draws as an answer; disclaimer line. |
+| 14.4 | استقبال الأسئلة بالصوت والرد صوتيًا | ❌ | Text only. |
+| 14.5 | لا API مدفوع دون موافقة | ✅ | The deployed service is on free tiers. |
+
+## Phase 15 — Calendar and zakat
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 15.1 | التقويم الهجري | ✅ | `HijriCalendar` (Umm al-Qura table), tested against the JDK chronology. |
+| 15.2 | العشر الأواخر والليالي الوترية | ✅ | `RamadanNights`, calendar screen, 11 tests. |
+| 15.3 | تذكيرات ليلة القدر | ❌ | The nights are shown; nothing schedules a reminder. Needs the notification engine. |
+| 15.4 | حاسبة زكاة الفطر | ✅ | `ZakatAlFitr`; refuses to compute without a real amount. |
+| 15.5 | مصادر وتوضيحات موثوقة | ✅ | Sources card on the calendar screen. |
+
+## Phase 16 — Notifications
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 16.1 | Notification Engine لكل نوع | ❌ | Prayer and adhan notifications exist; there is no engine and no per-type control. |
+| 16.2 | تحكم مستقل لكل نوع | ❌ | Only the adhan has a switch. |
+
+## Cross-cutting requirements added after the prompt
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| X.1 | التطبيق يحدّث نفسه عند عودة الإنترنت دون فتحه | ✅ | `data/sync` (watcher + coordinator), 8 tests, first target is the guest account. |
+| X.2 | كل ما يحتاج شبكة يلحق نفسه: دردشة، أصدقاء، مجموعات، هدايا، نقاط، مساعد | 🟡 | The layer exists; only the guest account is registered as a target so far. |
+
+---
+
+## What this file says about the whole
+
+Counted from the table above, not estimated: **119 rows — 54 ✅, 30 🟡, 35 ❌**. No row is marked ❓
+yet, which means every status here is one I was willing to stand behind after reading the code; the
+legend keeps the mark for the rows that will need it as this list grows.
+
+That is 45% of the prompt fully present and 71% present in some form. The audit scored the app 55
+out of 100 with 87 of its 111 items missing outright; the difference is not a disagreement about the
+code, it is a difference in how the rows are grouped and weighted, and it is why this file follows
+the prompt's own phases.
+
+The three largest blocks, in the order I will close them:
+
+1. **Phase 16 notifications** (it also unblocks 15.3, 5.5 and 13.11) — one engine, per-type control,
+   and the Laylat al-Qadr reminders that are already waiting for it.
+2. **Phase 12 chat media** (12.5, 12.7, 12.8, 12.9) — the server already supports it; the app is the
+   half that is missing.
+3. **Phase 13 extras** (12 of the 14 are ❌) — the longest list and the cheapest items, mostly
+   device-local.
