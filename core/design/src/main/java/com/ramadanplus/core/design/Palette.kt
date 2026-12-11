@@ -33,10 +33,23 @@ object RamadanPalette {
     val InkPrimary: Int = 0xFF16202E.toInt()
     val InkSecondary: Int = 0xFF4A5568.toInt()
 
-    // Gold: soft for large areas, deep for text on cream, bright for light on navy.
+    // Gold: soft for large areas, bright for light on navy, deep and ink for text on cream.
     val GoldSoft: Int = 0xFFD9B979.toInt()
     val GoldBright: Int = 0xFFF0D9A4.toInt()
+
+    /** The gold of the approved screens. Decorative on cream, not a text colour: see [GoldInk]. */
     val GoldDeep: Int = 0xFFA98A4B.toInt()
+
+    /**
+     * The gold that carries text on paper.
+     *
+     * [GoldDeep] is the gold the approved screens show, and on the cream it measures 2.95:1, under
+     * the 4.5:1 a body text needs. This is that same gold taken darker until it clears the bar on
+     * both the cream background (4.95:1) and the white cards (5.48:1), so the next-prayer name, the
+     * points total and the small labels can be read without touching the gold that any surface,
+     * chip, highlight or bar is drawn with.
+     */
+    val GoldInk: Int = 0xFF7D6638.toInt()
 
     /** The gold on the player bar's played track, and the base of the ayah highlight. */
     val GoldAccent: Int = 0xFFC9A227.toInt()

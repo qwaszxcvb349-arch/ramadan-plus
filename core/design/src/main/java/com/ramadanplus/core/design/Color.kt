@@ -16,6 +16,9 @@ val GoldSoft = Color(RamadanPalette.GoldSoft)
 val GoldBright = Color(RamadanPalette.GoldBright)
 val GoldDeep = Color(RamadanPalette.GoldDeep)
 
+/** The gold text is drawn in on paper: darker than [GoldDeep] so it clears 4.5:1 on cream. */
+val GoldInk = Color(RamadanPalette.GoldInk)
+
 val CreamBackground = Color(RamadanPalette.CreamBackground)
 val CreamSurface = Color(RamadanPalette.CreamSurface)
 val CreamLine = Color(RamadanPalette.CreamLine)

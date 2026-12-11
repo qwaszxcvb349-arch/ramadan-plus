@@ -71,16 +71,33 @@ class PaletteTest {
     }
 
     /**
-     * Recorded, not passed: this asserts where the approved gold actually sits, so nobody reads a
-     * green suite as "the gold text is fine". Gold at 3.0:1 on cream is below the 4.5:1 a body text
-     * needs; the screens use it for headings and short labels, and the owner has seen it on the
-     * device. Changing it would change the look he approved, so it stays and is written down here.
+     * Recorded, not passed: this asserts where the decorative gold actually sits, so nobody reads a
+     * green suite as "the gold is fine for text". GoldDeep stays as the gold of surfaces, chips and
+     * highlights; it is no longer what text is drawn in - `GoldInk` is, and the test above holds it
+     * to 4.5:1. The number here is kept so the two cannot be confused again.
      */
     @Test
     fun `gold on cream is recorded at its real contrast, below the body-text bar`() {
         val measured = contrast(RamadanPalette.GoldDeep, RamadanPalette.CreamBackground)
         assertEquals(2.95, measured, 0.05)
         assertTrue(measured < 4.5)
+    }
+
+    /**
+     * The owner asked for the text gold to be darkened until body text passes 4.5:1 and the big
+     * next-prayer name clears it comfortably. This is that value, measured on both papers the text
+     * sits on: the cream background and the white cards.
+     */
+    @Test
+    fun `the text gold clears the body-text bar on cream and on white`() {
+        assertEquals(0xFF7D6638.toInt(), RamadanPalette.GoldInk)
+        val onCream = contrast(RamadanPalette.GoldInk, RamadanPalette.CreamBackground)
+        val onWhite = contrast(RamadanPalette.GoldInk, RamadanPalette.CreamSurface)
+        assertTrue("text gold on cream reads at $onCream:1", onCream >= 4.5)
+        assertTrue("text gold on a white card reads at $onWhite:1", onWhite >= 4.5)
+        // Comfortably, not by a hair: the next-prayer name is large text and 3:1 would pass it, but
+        // the same colour also carries body-size labels, so it is held to the stricter bar.
+        assertTrue("text gold should sit above 4.75:1 on cream, it reads $onCream:1", onCream >= 4.75)
     }
 
     @Test

@@ -76,7 +76,9 @@ val NightScheme = darkColorScheme(
  * Public so a screen that must stay cream can ask for it, and so a test can measure its contrast.
  */
 val CreamScheme = lightColorScheme(
-    primary = GoldDeep,
+    // GoldInk, not GoldDeep: primary is the role text is drawn in on paper, and GoldDeep measures
+    // 2.95:1 there. The decorative gold (GoldSoft surfaces, GoldBright, GoldAccent) is unchanged.
+    primary = GoldInk,
     onPrimary = CreamSurface,
     primaryContainer = GoldBright,
     onPrimaryContainer = InkPrimary,

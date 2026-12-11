@@ -118,6 +118,28 @@ class ThemeRolesTest {
         )
     }
 
+    /**
+     * `primary` is the role the screens draw text in: the next-prayer name, the points total, the
+     * small "done" label under the deed. On cream it was GoldDeep, which measures 2.95:1 - readable
+     * on a phone in a dark room and not readable in daylight. This is the pair that has to hold now.
+     */
+    @Test
+    fun `text gold is readable on both papers and behind its own label`() {
+        listOf(
+            "cream primary on the cream background" to
+                (CreamScheme.primary to CreamScheme.background),
+            "cream primary on a white card" to
+                (CreamScheme.primary to CreamScheme.surface),
+            "cream white on the primary fill" to
+                (CreamScheme.onPrimary to CreamScheme.primary),
+            "night primary on the navy background" to
+                (NightScheme.primary to NightScheme.background),
+        ).forEach { (name, pair) ->
+            val ratio = contrast(pair.first, pair.second)
+            assertTrue("$name reads at $ratio:1, under 4.5:1", ratio >= 4.5)
+        }
+    }
+
     @Test
     fun `every container pair carries its label at 4_5 to 1 or better`() {
         listOf(
