@@ -48,10 +48,25 @@ class NavigationShellTest {
         }
     }
 
-    // The assistant button is hidden until Phase 14 gives it something to do: a button that
-    // does nothing is a placeholder, and it used to cover the reader's playback controls.
+    /**
+     * The prompt asks for the assistant as a floating button, and it now has a screen to open.
+     *
+     * It used to be asserted absent: at that time there was no assistant screen, and a button that
+     * opens nothing is a placeholder. Both of those have changed.
+     */
     @Test
-    fun theAssistantButtonIsHiddenUntilItHasSomethingToDo() {
+    fun theAssistantFloatsOnTheHomeScreenAndOpensItsScreen() {
+        rule.onNodeWithTag("fab_assistant").assertExists()
+        rule.onNodeWithTag("fab_assistant").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("screen_assistant").assertExists()
+    }
+
+    /** Not on the Quran tab: that is where the player bar lives, and the button would sit on it. */
+    @Test
+    fun theAssistantButtonStaysOffTheQuranTab() {
+        rule.onNodeWithTag("tab_quran").performClick()
+        rule.waitForIdle()
         rule.onNodeWithTag("fab_assistant").assertDoesNotExist()
     }
 }

@@ -3,12 +3,12 @@ package com.ramadanplus.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -190,6 +190,12 @@ fun RamadanPlusApp(
         }
     }
 
+    val routeNow = currentRoute?.route
+    val showAssistantButton = routeNow == TopDestination.Home.route ||
+        routeNow == TopDestination.Worship.route ||
+        routeNow == TopDestination.Challenges.route ||
+        routeNow == TopDestination.Account.route
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -215,23 +221,24 @@ fun RamadanPlusApp(
                             }
                         },
                     )
-                } + listOf(
-                    BottomBarSlot(
-                        tag = "tab_chats",
-                        icon = Icons.Filled.Email,
-                        labelAr = "الدردشة",
-                        selected = currentRoute?.hierarchy?.any { it.route == Routes.ChatList } == true,
-                        onClick = { navController.navigate(Routes.ChatList) { launchSingleTop = true } },
-                    ),
-                    BottomBarSlot(
-                        tag = "tab_assistant",
-                        icon = Icons.Filled.Face,
-                        labelAr = "المساعد",
-                        selected = currentRoute?.hierarchy?.any { it.route == Routes.Assistant } == true,
-                        onClick = { navController.navigate(Routes.Assistant) { launchSingleTop = true } },
-                    ),
-                ),
+                },
             )
+        },
+        // The assistant floats, as the prompt asks, and the bar goes back to its own five: with
+        // seven slots the bar was carrying two destinations the prompt puts elsewhere (the
+        // conversations live on the account tab). It is hidden on the Quran tab because that is
+        // where the player bar lives, and a floating button over a player's controls is the exact
+        // overlap that made the first version of this button a bug; it is hidden on its own screen
+        // because a button that opens the screen you are on does nothing.
+        floatingActionButton = {
+            if (showAssistantButton) {
+                ExtendedFloatingActionButton(
+                    onClick = { navController.navigate(Routes.Assistant) { launchSingleTop = true } },
+                    modifier = Modifier.testTag("fab_assistant"),
+                    icon = { Icon(Icons.Filled.Face, contentDescription = null) },
+                    text = { Text("المساعد") },
+                )
+            }
         },
     ) { innerPadding ->
         NavHost(
