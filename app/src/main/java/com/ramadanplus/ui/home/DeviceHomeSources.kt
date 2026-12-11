@@ -11,6 +11,7 @@ import com.ramadanplus.core.quran.MushafAssets
 import com.ramadanplus.prayer.PrayerCityStore
 import com.ramadanplus.prayer.PrayerDay
 import com.ramadanplus.prayer.PrayerNames
+import com.ramadanplus.prayer.PrayerSettingsStore
 import com.ramadanplus.ui.deeds.DeedsSchedule
 import com.ramadanplus.ui.deeds.DeedsStore
 import com.ramadanplus.ui.deeds.WorshipController
@@ -52,13 +53,14 @@ internal class DevicePrayerTimes(private val context: Context) : PrayerTimesSour
 
     private val savedCity = PrayerCityStore(context)
     private val cityStore = WorshipCityStore(context)
+    private val prayerSettings = PrayerSettingsStore(context)
 
     override fun lookup(nowMillis: Long): PrayerLookup {
         val fix = cityStore.lastFix()
             ?: if (DeviceLocation.hasPermission(context)) DeviceLocation.lastFix(context) else null
         val city = resolveCity(cityStore.mode(), fix, savedCity.city())
 
-        val today = PrayerDay.scheduleFor(city, nowMillis)
+        val today = PrayerDay.scheduleFor(city, nowMillis, settings = prayerSettings.load())
         val next = today.all().firstOrNull {
             it.name != PrayerName.SUNRISE && it.epochMillis > nowMillis
         }
@@ -71,7 +73,7 @@ internal class DevicePrayerTimes(private val context: Context) : PrayerTimesSour
             )
         }
 
-        val tomorrow = PrayerDay.scheduleFor(city, nowMillis, dayOffset = 1)
+        val tomorrow = PrayerDay.scheduleFor(city, nowMillis, dayOffset = 1, settings = prayerSettings.load())
         return PrayerLookup.DayComplete(
             UpcomingPrayer(
                 labelAr = PrayerNames.arabic(PrayerName.FAJR),

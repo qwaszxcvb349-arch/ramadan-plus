@@ -53,8 +53,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.ramadanplus.core.prayer.PrayerCalculator
 import com.ramadanplus.core.prayer.PrayerName
 import com.ramadanplus.core.prayer.PrayerSchedule
+import com.ramadanplus.core.prayer.PrayerSettings
 import com.ramadanplus.prayer.AdhanPlanner
 import com.ramadanplus.prayer.AdhanScheduler
+import com.ramadanplus.prayer.MealReminders
+import com.ramadanplus.prayer.PrayerSettingsStore
 import com.ramadanplus.prayer.PrayerCities
 import com.ramadanplus.prayer.PrayerCity
 import com.ramadanplus.prayer.PrayerCityStore
@@ -85,12 +88,14 @@ fun PrayerTimesScreen() {
     val store = remember { PrayerCityStore(context) }
     val cityStore = remember { WorshipCityStore(context) }
     val iqamaStore = remember { IqamaStore(context) }
+    val calculationStore = remember { PrayerSettingsStore(context) }
 
     var mode by remember { mutableStateOf(cityStore.mode()) }
     var fix by remember { mutableStateOf(cityStore.lastFix()) }
     var savedCity by remember { mutableStateOf(store.city()) }
     var adhanOn by remember { mutableStateOf(store.adhanEnabled()) }
     var offsets by remember { mutableStateOf(iqamaStore.offsets()) }
+    var calculation by remember { mutableStateOf(calculationStore.load()) }
     var pickingCity by remember { mutableStateOf(false) }
     var editingIqama by remember { mutableStateOf(false) }
     var locationRefused by remember { mutableStateOf(false) }
@@ -175,8 +180,10 @@ fun PrayerTimesScreen() {
     }
 
     val day = HijriCalendar.epochDayOf(now)
-    val today = remember(city.id, day) { scheduleFor(city, now) }
-    val tomorrow = remember(city.id, day) { scheduleFor(city, now, dayOffset = 1) }
+    val today = remember(city.id, day, calculation) { scheduleFor(city, now, prayerSettings = calculation) }
+    val tomorrow = remember(city.id, day, calculation) {
+        scheduleFor(city, now, dayOffset = 1, prayerSettings = calculation)
+    }
     val next = AdhanPlanner.next(today, tomorrow, now)
     val iqamaNext = nextIqama(today, tomorrow, offsets, now)
     val currentName = today.currentAt(now)
@@ -345,6 +352,18 @@ fun PrayerTimesScreen() {
             }
         }
 
+        PrayerCalculationCard(
+            settings = calculation,
+            onChange = { changed ->
+                calculation = changed
+                calculationStore.save(changed)
+                // The times just moved, so both alarm chains are rebuilt from the new ones: the
+                // adhan for the next prayer, and the meal reminders that count from Fajr and Maghrib.
+                AdhanScheduler.scheduleNext(context)
+                MealReminders.scheduleAll(context)
+            },
+        )
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -407,6 +426,13 @@ fun PrayerTimesScreen() {
 
         NotificationKindsCard()
 
+        MealRemindersCard(
+            today = today,
+            tomorrow = tomorrow,
+            nowMillis = now,
+            onChanged = { MealReminders.scheduleAll(context) },
+        )
+
         if (!notificationsOn) {
             WarningLine(
                 text = "الإشعارات موقوفة لهذا التطبيق، فلن يظهر تنبيه الأذان.",
@@ -439,7 +465,8 @@ fun PrayerTimesScreen() {
         }
 
         Text(
-            text = "تُحسب المواقيت على الجهاز بلا إنترنت، بزوايا الهيئة المصرية العامة للمساحة (١٩٫٥ و١٧٫٥ درجة). " +
+            text = "تُحسب المواقيت على الجهاز بلا إنترنت. الطريقة الافتراضية زوايا الهيئة المصرية العامة للمساحة " +
+                "(١٩٫٥ و١٧٫٥ درجة) ويمكنك تغييرها من «طريقة الحساب» فوق. " +
                 "فارق الإقامة تقدير شائع في مساجد مصر ويمكنك تعديله لكل صلاة. " +
                 "التاريخ الهجري بتقويم أم القرى، وقد يخالف إعلان دار الإفتاء يومًا.",
             style = MaterialTheme.typography.bodySmall,
@@ -662,8 +689,12 @@ private fun IqamaDialog(
  * daylight saving from April to October, and the two days a year the clock moves would otherwise
  * ask for the wrong date.
  */
-private fun scheduleFor(city: PrayerCity, nowMillis: Long, dayOffset: Int = 0): PrayerSchedule =
-    PrayerDay.scheduleFor(city, nowMillis, dayOffset)
+private fun scheduleFor(
+    city: PrayerCity,
+    nowMillis: Long,
+    dayOffset: Int = 0,
+    prayerSettings: PrayerSettings = PrayerSettings.DEFAULT,
+): PrayerSchedule = PrayerDay.scheduleFor(city, nowMillis, dayOffset, prayerSettings)
 
 /**
  * The prayer times as the person's own clock shows them, with Arabic-Indic digits.

@@ -11,6 +11,7 @@ import com.ramadanplus.adhan.AdhanSettingsStore
 import com.ramadanplus.core.prayer.PrayerCalculator
 import com.ramadanplus.core.prayer.PrayerName
 import com.ramadanplus.core.prayer.PrayerSchedule
+import com.ramadanplus.core.prayer.PrayerSettings
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -54,10 +55,13 @@ object AdhanScheduler {
         settings: AdhanSettings = AdhanSettingsStore(context).load(),
     ): AdhanPlanner.Alarm? {
         val city = PrayerCityStore(context).city()
+        // The same choices the screen is using, or the alarm would ring at an Asr the timetable
+        // does not show.
+        val prayer = PrayerSettingsStore(context).load()
         val calendar = Calendar.getInstance(TimeZone.getDefault())
-        val today = scheduleFor(city, calendar)
+        val today = scheduleFor(city, calendar, prayer)
         calendar.add(Calendar.DAY_OF_MONTH, 1)
-        val tomorrow = scheduleFor(city, calendar)
+        val tomorrow = scheduleFor(city, calendar, prayer)
         return AdhanPlanner.next(today, tomorrow, nowMillis) { settings.notifies(it) }
     }
 
@@ -66,12 +70,17 @@ object AdhanScheduler {
         manager.cancel(pending(context, PrayerName.FAJR, 0L))
     }
 
-    private fun scheduleFor(city: PrayerCity, calendar: Calendar): PrayerSchedule = PrayerCalculator.forDate(
+    private fun scheduleFor(
+        city: PrayerCity,
+        calendar: Calendar,
+        settings: PrayerSettings,
+    ): PrayerSchedule = PrayerCalculator.forDate(
         city.latitude,
         city.longitude,
         calendar.get(Calendar.YEAR),
         calendar.get(Calendar.MONTH) + 1,
         calendar.get(Calendar.DAY_OF_MONTH),
+        settings,
     )
 
     private fun set(context: Context, name: PrayerName, atMillis: Long) {

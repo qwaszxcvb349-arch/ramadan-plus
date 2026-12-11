@@ -31,9 +31,12 @@ class ReminderReceiver : BroadcastReceiver() {
         val name = prayerFor(kind)
         if (name != null) {
             AdhanNotifier.show(context, name, silent = true)
-            return
+        } else {
+            AdhanNotifier.showReminder(context, kind)
         }
-        AdhanNotifier.showReminder(context, kind)
+        // One alarm per kind means this one is now spent. The next one goes in immediately, so a
+        // phone that is never opened again still gets tomorrow's suhoor and iftar.
+        MealReminders.scheduleAll(context)
     }
 
     /** The reminder kinds that are really a prayer notification in disguise. */

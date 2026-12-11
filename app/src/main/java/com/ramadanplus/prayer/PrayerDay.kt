@@ -2,6 +2,7 @@ package com.ramadanplus.prayer
 
 import com.ramadanplus.core.prayer.PrayerCalculator
 import com.ramadanplus.core.prayer.PrayerSchedule
+import com.ramadanplus.core.prayer.PrayerSettings
 import java.util.Calendar
 
 /**
@@ -17,7 +18,12 @@ import java.util.Calendar
  */
 object PrayerDay {
 
-    fun scheduleFor(city: PrayerCity, nowMillis: Long, dayOffset: Int = 0): PrayerSchedule {
+    fun scheduleFor(
+        city: PrayerCity,
+        nowMillis: Long,
+        dayOffset: Int = 0,
+        settings: PrayerSettings = PrayerSettings.DEFAULT,
+    ): PrayerSchedule {
         val calendar = Calendar.getInstance().apply {
             timeInMillis = nowMillis
             add(Calendar.DAY_OF_MONTH, dayOffset)
@@ -28,6 +34,7 @@ object PrayerDay {
             calendar.get(Calendar.YEAR),
             calendar.get(Calendar.MONTH) + 1,
             calendar.get(Calendar.DAY_OF_MONTH),
+            settings,
         )
     }
 }
