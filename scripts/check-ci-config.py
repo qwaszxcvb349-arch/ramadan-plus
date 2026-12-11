@@ -36,10 +36,10 @@ DEVICE_LOCK = "android-emulator-device"
 # The whole device concurrency block, pinned exactly: the lock is the one part of this pipeline where
 # a small edit quietly destroys results, so it is compared as a dict, not field by field.
 DEVICE_CONCURRENCY = {"group": DEVICE_LOCK, "cancel-in-progress": False}
-# The per-branch group that must stay: different branches never cancel each other.
-BRANCH_GROUP = "ci-${{ github.ref }}"
-# Pushes replace their branch's older run; a manual dispatch is never cancelled by a later push.
-BRANCH_CANCEL = "${{ github.event_name != 'workflow_dispatch' }}"
+# The workflow group must key on both the branch and the event: the branch keeps two branches from
+# cancelling each other, the event keeps a push from cancelling a manual dispatch. Checked as a
+# component ("github.ref" / "github.event_name" present), not as an exact string, because what
+# matters is the behaviour and an exact pin would freeze a mistake in place - which it did once.
 
 BUILD_TASK = ":app:assembleDebug"
 TEST_TASK = "testDebugUnitTest"
@@ -108,15 +108,21 @@ def evaluate(doc):
 
     # --- the workflow itself -------------------------------------------------
     conc = doc.get("concurrency") or {}
+    group = str(conc.get("group", ""))
     check(
-        "workflow concurrency stays one group per branch",
-        conc.get("group") == BRANCH_GROUP,
-        f"group={conc.get('group')!r}",
+        "the workflow group carries the branch, so branches never cancel each other",
+        "github.ref" in group,
+        f"group={group!r} does not key on the branch",
     )
     check(
-        "a push replaces that branch's older run, a dispatch is never cancelled",
-        conc.get("cancel-in-progress") == BRANCH_CANCEL,
-        f"cancel-in-progress={conc.get('cancel-in-progress')!r} (expected {BRANCH_CANCEL!r})",
+        "the workflow group carries the event, so a push cannot cancel a dispatch",
+        "github.event_name" in group,
+        f"group={group!r} does not key on the event: a push and a dispatch would share a group",
+    )
+    check(
+        "a new run still replaces its own branch's older run of the same kind",
+        conc.get("cancel-in-progress") is True,
+        f"cancel-in-progress={conc.get('cancel-in-progress')!r}",
     )
 
     t = triggers(doc)
@@ -310,14 +316,20 @@ def mutate_branch_group_constant(doc):
     return doc
 
 
-def mutate_cancel_every_run(doc):
-    """A push would kill a deliberate device dispatch again."""
-    doc["concurrency"]["cancel-in-progress"] = True
+def mutate_group_without_event(doc):
+    """The failure of 2026-12-11: a push and a dispatch sharing one group, so a push kills a dispatch."""
+    doc["concurrency"]["group"] = "ci-${{ github.ref }}"
+    return doc
+
+
+def mutate_group_without_ref(doc):
+    """No branch in the group: two branches would cancel each other."""
+    doc["concurrency"]["group"] = "ci-${{ github.event_name }}"
     return doc
 
 
 def mutate_cancel_nothing(doc):
-    """Nothing cancels: every push would queue a second run on its own branch."""
+    """Nothing cancels: every push would leave the branch's older run running as well."""
     doc["concurrency"]["cancel-in-progress"] = False
     return doc
 
@@ -360,7 +372,8 @@ MUTATIONS = [
     ("unit test step allowed to fail", mutate_allow_test_failure),
     ("a test task excluded", mutate_exclude_tests),
     ("per-branch group replaced by a constant", mutate_branch_group_constant),
-    ("a push cancels a deliberate dispatch again", mutate_cancel_every_run),
+    ("group loses the event: a push cancels a dispatch again", mutate_group_without_event),
+    ("group loses the branch: branches cancel each other", mutate_group_without_ref),
     ("nothing cancels any more", mutate_cancel_nothing),
     ("push limited to main again", mutate_push_main_only),
     ("device job name loses the queue", mutate_rename_job),

@@ -23,16 +23,18 @@ on:
 permissions:
   contents: read
 
-# One group per branch: a new push on the same branch replaces its own older run, and a run on
-# another branch never cancels this one.
+# One group per branch AND per event: a push and a manual dispatch never share a group, so neither
+# can cancel the other - cancel-in-progress is decided by the run that arrives, and it can only
+# cancel runs already in its own group. Two pushes on one branch share an event, so a new push still
+# replaces that branch's older push run. Two branches share neither, so they never cancel each other.
 #
-# A manual dispatch is exempt from the cancel. Device proof is now a dispatch on the branch that
-# needs it, and a push landing a second later must not kill that deliberate run - it would come back
-# as "cancelled", which reads like the device job was never needed. A push still replaces that
-# branch's older push run, so the per-branch group keeps doing its job.
+# This matters because device proof is a dispatch on the branch that needs it: a push landing a
+# second later used to kill that dispatch, and the dispatch came back as "cancelled", which reads
+# like the device job was never needed. It is the group that keeps them apart, not the cancel
+# expression - an expression cannot see the event of the run already waiting.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 
 jobs:
   build:
