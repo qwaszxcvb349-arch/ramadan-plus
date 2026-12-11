@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.ramadanplus.core.prayer.PrayerName
 import com.ramadanplus.notifications.AndroidNotificationPrefs
 import com.ramadanplus.notifications.NotificationKind
 import com.ramadanplus.notifications.NotificationSettingsStore
