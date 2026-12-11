@@ -2,6 +2,8 @@ package com.ramadanplus
 
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,7 +38,9 @@ class AdhkarLibraryScreenTest {
         rule.onNodeWithTag("worship_hadith").performScrollTo().performClick()
         rule.onNodeWithTag("hadith_screen").assertExists()
         rule.onNodeWithTag("hadith_hadith_ramadan_merit").assertExists()
-        rule.onNodeWithText("الدرجة: صحيح").assertExists()
+        // The screen lists several authentic reports, so this is "at least one grading is shown",
+        // not "exactly one": the first version asserted a single node and failed on a correct screen.
+        rule.onAllNodesWithText("الدرجة: صحيح", substring = true).onFirst().assertExists()
     }
 
     @Test
@@ -61,6 +65,7 @@ class AdhkarLibraryScreenTest {
         rule.onNodeWithTag("favorite_dua_qadr").performClick()
         rule.onNodeWithTag("worship_favorites").performScrollTo().performClick()
         rule.onNodeWithTag("favorites_screen").assertExists()
-        rule.onNodeWithTag("saved_dua_dua_qadr").assertExists()
+        // The catalogue's own id is `dua_qadr`, and the saved row is tagged from it.
+        rule.onNodeWithTag("saved_dua_qadr").assertExists()
     }
 }
