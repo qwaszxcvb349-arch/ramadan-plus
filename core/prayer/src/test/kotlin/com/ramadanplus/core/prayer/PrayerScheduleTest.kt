@@ -68,8 +68,9 @@ class PrayerScheduleTest {
 
     /**
      * Egypt's latitude never needs a high-latitude bound, so the two bound rules must leave Fajr and
-     * Isha exactly where the twilight angle puts them. The message carries all three results so a
-     * failure says which rule moved, and by how much, instead of only that something did.
+     * Isha where the twilight angle puts them. Measured on 2026-12-11 they differ by one millisecond,
+     * which is the library's minute rounding and not a bound; a bound that fired would move the time
+     * by minutes. The message carries all three results so a failure says which rule moved.
      *
      * The third policy, TWILIGHT_ANGLE, is deliberately not compared: it is not a bound on a time
      * that might be impossible, it is a different way of defining the time, so it can differ even
@@ -84,8 +85,10 @@ class PrayerScheduleTest {
         // Printed as well as asserted: a passing run is then evidence of the numbers too, not only a
         // green line. This test failed once on a run of the same commit, which is what put this here.
         println("Dendera high-latitude bounds: $detail")
-        assertTrue("the high-latitude bound moved Fajr at Dendera: $detail", midnight.fajr == seventh.fajr)
-        assertTrue("the high-latitude bound moved Isha at Dendera: $detail", midnight.isha == seventh.isha)
+        // A bound that bites moves the time by minutes; the library's minute rounding leaves the two
+        // rules a millisecond apart on some runs, which is why this allows a second and not zero.
+        assertTrue("the high-latitude bound moved Fajr at Dendera: $detail", Math.abs(midnight.fajr - seventh.fajr) <= 1_000)
+        assertTrue("the high-latitude bound moved Isha at Dendera: $detail", Math.abs(midnight.isha - seventh.isha) <= 1_000)
         assertTrue("the default rule is not the one the Egyptian timetable is published with", PrayerSettings.DEFAULT.highLatitude == HighLatitudePolicy.MIDDLE_OF_NIGHT)
     }
 
