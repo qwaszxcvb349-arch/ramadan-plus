@@ -98,7 +98,12 @@ object AdhanNotifier {
      * while it does. It is the same notification, so the person sees one thing whether the sound comes
      * from the channel or from the player.
      */
-    fun build(context: Context, name: PrayerName, silent: Boolean): android.app.Notification {
+    fun build(
+        context: Context,
+        name: PrayerName,
+        silent: Boolean,
+        withStop: Boolean = false,
+    ): android.app.Notification {
         // A notification on a channel that does not exist yet is refused, and for a foreground
         // service that refusal is a crash - which is a silent adhan at Fajr. The service calls this
         // before the first `show()` has ever run, so the channels are made here, not only there.
@@ -111,6 +116,19 @@ object AdhanNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val channelId = if (silent) CHANNEL_SILENT_ID else CHANNEL_ID
+        // The adhan can play for minutes. Without this the only way to silence it is to find the app
+        // and stop it there, and swiping the notification away leaves the sound running.
+        val stop = if (withStop) {
+            PendingIntent.getService(
+                context,
+                1,
+                Intent(context, AdhanPlaybackService::class.java)
+                    .setAction(AdhanPlaybackService.ACTION_STOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } else {
+            null
+        }
         return NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("حان وقت صلاة $arabic")
@@ -120,6 +138,7 @@ object AdhanNotifier {
             .setAutoCancel(true)
             .setSilent(silent)
             .setContentIntent(open)
+            .apply { if (stop != null) addAction(0, "إيقاف الأذان", stop) }
             .build()
     }
 }

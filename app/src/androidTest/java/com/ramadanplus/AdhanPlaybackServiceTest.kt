@@ -78,6 +78,14 @@ class AdhanPlaybackServiceTest {
             waitFor(20_000) { serviceNotificationPosted() },
         )
 
+        val posted = NotificationManagerCompat.from(context).activeNotifications
+            .firstOrNull { it.id == AdhanNotifier.SERVICE_NOTIFICATION_ID }
+        assertTrue(
+            "the adhan notification offers no way to stop the sound: " +
+                "${posted?.notification?.actions?.map { it.title }}",
+            posted?.notification?.actions?.any { it.title == "إيقاف الأذان" } == true,
+        )
+
         assertTrue(
             "the player is playing",
             waitFor(20_000) { AdhanPlaybackService.runningPlayer?.isPlaying == true },

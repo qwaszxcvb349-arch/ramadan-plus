@@ -35,6 +35,11 @@ class AdhanPlaybackService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            Log.i(TAG, "the person stopped the adhan from its notification")
+            stopPlaying()
+            return START_NOT_STICKY
+        }
         val name = PrayerNames.fromKey(intent?.getStringExtra(EXTRA_NAME))
         if (name == null) {
             Log.w(TAG, "service started with no prayer name; nothing to play")
@@ -63,7 +68,7 @@ class AdhanPlaybackService : Service() {
         // the person's way to stop it.
         startForeground(
             AdhanNotifier.SERVICE_NOTIFICATION_ID,
-            AdhanNotifier.build(this, name, silent = true),
+            AdhanNotifier.build(this, name, silent = true, withStop = true),
         )
 
         val sound = resolved.sound
@@ -105,6 +110,9 @@ class AdhanPlaybackService : Service() {
     companion object {
         private const val TAG = "RamadanAdhan"
         const val EXTRA_NAME = "prayer_name"
+
+        /** The action the notification's stop button sends, so the sound and its notification leave together. */
+        const val ACTION_STOP = "com.ramadanplus.action.STOP_ADHAN"
 
         /**
          * The player of the running service, or null when nothing is playing.
