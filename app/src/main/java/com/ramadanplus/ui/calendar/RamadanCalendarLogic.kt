@@ -43,8 +43,16 @@ object RamadanNights {
 object ArabicDigits {
     private val EASTERN = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
 
-    fun of(value: Long): String = buildString {
-        for (character in value.toString()) {
+    fun of(value: Long): String = of(value.toString())
+
+    /**
+     * Maps the digits of an already-formatted string, keeping its leading zeros.
+     *
+     * Money needs this: 5 piastres is "٠٫٠٥", and reading the "05" back through a Long would print
+     * "٥" and turn five piastres into fifty.
+     */
+    fun of(text: String): String = buildString {
+        for (character in text) {
             append(if (character in '0'..'9') EASTERN[character - '0'] else character)
         }
     }
@@ -102,6 +110,6 @@ object ZakatAlFitr {
     fun moneyAr(minor: Long): String {
         val whole = minor / 100
         val cents = (minor % 100).toString().padStart(2, '0')
-        return ArabicDigits.of(whole) + "٫" + ArabicDigits.of(cents.toLong())
+        return ArabicDigits.of(whole) + "٫" + ArabicDigits.of(cents)
     }
 }
