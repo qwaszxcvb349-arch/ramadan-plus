@@ -1,0 +1,102 @@
+package com.ramadanplus.prayer
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.IBinder
+import android.util.Log
+import androidx.core.content.ContextCompat
+import com.ramadanplus.adhan.AdhanPlayer
+import com.ramadanplus.adhan.AdhanSettingsStore
+import com.ramadanplus.adhan.AdhanSound
+import com.ramadanplus.adhan.AdhanSoundFiles
+import com.ramadanplus.adhan.resolveAdhanSound
+import com.ramadanplus.core.prayer.PrayerName
+
+/**
+ * Plays the adhan when a prayer time arrives, using the sound chosen in the settings.
+ *
+ * A notification channel's sound has to be a URI the system can open, which rules out a file in the
+ * app's private storage, and a channel's sound cannot be changed once the channel exists on an
+ * installed app. So the sound is played here, by the app, and the notification that goes with it is
+ * silent: that way the recording the person chose is the recording that rings, whether it shipped in
+ * the APK or came from their own phone.
+ *
+ * The notification itself is posted by this service as its foreground notification, so a prayer at
+ * Fajr cannot be a sound with nothing on screen and no way to stop it.
+ */
+class AdhanPlaybackService : Service() {
+
+    private var player: AdhanPlayer? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val name = PrayerNames.fromKey(intent?.getStringExtra(EXTRA_NAME))
+        if (name == null) {
+            Log.w(TAG, "service started with no prayer name; nothing to play")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        val store = AdhanSettingsStore(this)
+        val resolved = resolveAdhanSound(
+            stored = store.loadSound(),
+            exists = AdhanSoundFiles::exists,
+            sizeOf = AdhanSoundFiles::sizeOf,
+        )
+        resolved.fellBackAr?.let { Log.i(TAG, "adhan sound fell back for ${name.name}: $it") }
+
+        // Foreground first: a service that plays for minutes has to be one, and the notification is
+        // the person's way to stop it.
+        startForeground(
+            AdhanNotifier.SERVICE_NOTIFICATION_ID,
+            AdhanNotifier.build(this, name, silent = true),
+        )
+
+        val sound = resolved.sound
+        if (sound is AdhanSound.SystemAlarm) {
+            // The phone's own alarm is a notification sound; there is nothing for this service to do.
+            AdhanNotifier.show(this, name, silent = false)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        val adhanPlayer = AdhanPlayer(this)
+        player = adhanPlayer
+        adhanPlayer.onFinished = { stopPlaying() }
+        val played = adhanPlayer.play(sound)
+        if (played.isFailure) {
+            // Never silence at Fajr: if the chosen sound cannot play, the phone's alarm rings instead
+            // and the log says which sound failed.
+            Log.w(TAG, "adhan sound failed for ${name.name}: ${played.exceptionOrNull()?.message}")
+            AdhanNotifier.show(this, name, silent = false)
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        stopPlaying()
+        super.onDestroy()
+    }
+
+    private fun stopPlaying() {
+        player?.stop()
+        player = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    companion object {
+        private const val TAG = "RamadanAdhan"
+        const val EXTRA_NAME = "prayer_name"
+
+        /** Starts the playback for [name]. Called by the alarm receiver. */
+        fun start(context: Context, name: PrayerName) {
+            val intent = Intent(context, AdhanPlaybackService::class.java)
+                .putExtra(EXTRA_NAME, name.name)
+            ContextCompat.startForegroundService(context, intent)
+        }
+    }
+}

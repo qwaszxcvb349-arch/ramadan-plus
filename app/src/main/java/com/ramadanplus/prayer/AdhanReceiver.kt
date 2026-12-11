@@ -21,8 +21,12 @@ class AdhanReceiver : BroadcastReceiver() {
         }
         val choice = AdhanSettingsStore(context).load().choiceFor(name)
         Log.i(TAG, "adhan fired for ${name.name} ($choice)")
-        if (choice != AdhanChoice.OFF) {
-            AdhanNotifier.show(context, name, silent = choice == AdhanChoice.NOTIFY)
+        if (choice == AdhanChoice.RING) {
+            // The chosen sound is played by the app itself, because a notification channel cannot
+            // point at a recording in the app's private storage and cannot change its sound later.
+            AdhanPlaybackService.start(context, name)
+        } else if (choice == AdhanChoice.NOTIFY) {
+            AdhanNotifier.show(context, name, silent = true)
         }
         AdhanScheduler.scheduleNext(context)
     }

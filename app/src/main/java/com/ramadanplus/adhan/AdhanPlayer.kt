@@ -118,6 +118,9 @@ class AdhanPlayer(private val context: Context) {
     private var player: MediaPlayer? = null
     private var ringtone: Ringtone? = null
 
+    /** Called when the adhan finishes on its own, so a service playing it can stop itself. */
+    var onFinished: (() -> Unit)? = null
+
     val isPlaying: Boolean get() = player?.isPlaying == true || ringtone?.isPlaying == true
 
     fun play(sound: AdhanSound): Result<Unit> {
@@ -133,7 +136,10 @@ class AdhanPlayer(private val context: Context) {
                     runCatching {
                         val created = MediaPlayer.create(context, resId)
                             ?: return Result.failure(AdhanFileError.Unplayable)
-                        created.setOnCompletionListener { stop() }
+                        created.setOnCompletionListener {
+                            stop()
+                            onFinished?.invoke()
+                        }
                         created.start()
                         player = created
                     }.recoverCatching { playSystemAlarm().getOrThrow() }
@@ -145,7 +151,10 @@ class AdhanPlayer(private val context: Context) {
                 val created = MediaPlayer()
                 created.setDataSource(file.absolutePath)
                 created.prepare()
-                created.setOnCompletionListener { stop() }
+                created.setOnCompletionListener {
+                    stop()
+                    onFinished?.invoke()
+                }
                 created.start()
                 player = created
             }.recoverCatching { playSystemAlarm().getOrThrow() }

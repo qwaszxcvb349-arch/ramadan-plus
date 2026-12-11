@@ -24,6 +24,9 @@ object AdhanNotifier {
     const val CHANNEL_ID = "adhan"
     const val CHANNEL_SILENT_ID = "adhan_silent"
     private const val NOTIFICATION_ID = 7711
+
+    /** The foreground notification of the service that plays the adhan. */
+    const val SERVICE_NOTIFICATION_ID = 7712
     private const val TAG = "RamadanAdhan"
 
     fun show(context: Context, name: PrayerName, silent: Boolean = false) {
@@ -52,7 +55,30 @@ object AdhanNotifier {
             Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_WORSHIP, true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, channelId)
+        val notification = build(context, name, silent)
+        if (!manager.areNotificationsEnabled()) {
+            Log.w(TAG, "notification not shown: notifications are disabled for this app")
+            return
+        }
+        manager.notify(NOTIFICATION_ID, notification)
+        Log.i(TAG, "notification posted for ${name.name}")
+    }
+
+    /**
+     * The notification on its own, for the service that plays the adhan and has to show something
+     * while it does. It is the same notification, so the person sees one thing whether the sound comes
+     * from the channel or from the player.
+     */
+    fun build(context: Context, name: PrayerName, silent: Boolean): android.app.Notification {
+        val arabic = PrayerNames.arabic(name)
+        val open = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_WORSHIP, true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val channelId = if (silent) CHANNEL_SILENT_ID else CHANNEL_ID
+        return NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("حان وقت صلاة $arabic")
             .setContentText("الله أكبر. حان الآن وقت الصلاة.")
@@ -62,11 +88,5 @@ object AdhanNotifier {
             .setSilent(silent)
             .setContentIntent(open)
             .build()
-        if (!manager.areNotificationsEnabled()) {
-            Log.w(TAG, "notification not shown: notifications are disabled for this app")
-            return
-        }
-        manager.notify(NOTIFICATION_ID, notification)
-        Log.i(TAG, "notification posted for ${name.name}")
     }
 }
