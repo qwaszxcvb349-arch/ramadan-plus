@@ -45,6 +45,8 @@ object ChatFormat {
      */
     const val DELETED_ACCOUNT = "حساب محذوف"
     const val GIFT_MESSAGE = "🎁 هدية"
+    const val CARD_MESSAGE = "💌 بطاقة معايدة"
+    const val QURAN_POSITION_MESSAGE = "📖 موضع في المصحف"
 
     const val DRAFT_HINT = "اكتب رسالة"
     const val SEND = "إرسال"
@@ -116,6 +118,8 @@ object ChatFormat {
         val flat = message.body?.trim().orEmpty().replace('\n', ' ')
         return when (message.type) {
             "gift" -> GIFT_MESSAGE
+            "card" -> if (flat.isEmpty()) CARD_MESSAGE else CARD_MESSAGE + " " + flat
+            "quran_position" -> if (flat.isEmpty()) QURAN_POSITION_MESSAGE else QURAN_POSITION_MESSAGE + " " + flat
             "image" -> if (flat.isEmpty()) IMAGE_MESSAGE else IMAGE_MESSAGE + " " + flat
             "voice" -> VOICE_MESSAGE
             "sticker" -> STICKER_MESSAGE
@@ -131,7 +135,28 @@ object ChatFormat {
             "image" -> IMAGE_MESSAGE
             "voice" -> VOICE_MESSAGE
             "sticker" -> STICKER_MESSAGE
+            "gift" -> GIFT_MESSAGE
+            "card" -> CARD_MESSAGE
+            "quran_position" -> QURAN_POSITION_MESSAGE
             else -> ""
+        }
+    }
+
+    /**
+     * The words a bubble draws, from the message's own type and body.
+     *
+     * One place, so a type added by a feature stream gets its label here rather than in the screen:
+     * a card and a shared reading position both arrive as a message with little or no text, and an
+     * empty bubble would look like a bug to the person receiving it. A body the sender wrote is
+     * kept and the label sits in front of it, never replacing it.
+     */
+    fun bubbleText(kind: String, body: String?): String {
+        val text = body?.trim().orEmpty()
+        val label = mediaLabel(kind, null)
+        return when {
+            label.isEmpty() -> text
+            text.isEmpty() -> label
+            else -> label + "\n" + text
         }
     }
 

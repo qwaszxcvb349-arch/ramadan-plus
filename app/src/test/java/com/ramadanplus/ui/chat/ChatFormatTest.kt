@@ -170,4 +170,39 @@ class ChatFormatTest {
             assertFalse("claims encryption: $line", line.contains("مشفّر") || line.contains("تشفير"))
         }
     }
+
+    @Test
+    fun `a card and a shared reading position are named, not drawn as an empty bubble`() {
+        assertEquals(
+            "a card with no text still says what it is",
+            ChatFormat.CARD_MESSAGE,
+            ChatFormat.bubbleText("card", null),
+        )
+        assertEquals(
+            "the sender's own words are kept after the label",
+            ChatFormat.CARD_MESSAGE + "\n" + "كل سنة وانت طيب",
+            ChatFormat.bubbleText("card", "كل سنة وانت طيب"),
+        )
+        assertEquals(
+            ChatFormat.QURAN_POSITION_MESSAGE,
+            ChatFormat.bubbleText("quran_position", "  "),
+        )
+        assertEquals(
+            "an ordinary message is untouched",
+            "أهلا",
+            ChatFormat.bubbleText("text", "أهلا"),
+        )
+    }
+
+    @Test
+    fun `the list preview names the same two types`() {
+        assertEquals(
+            ChatFormat.CARD_MESSAGE,
+            ChatFormat.preview(message(type = "card", body = null)),
+        )
+        assertEquals(
+            ChatFormat.QURAN_POSITION_MESSAGE,
+            ChatFormat.preview(message(type = "quran_position", body = null)),
+        )
+    }
 }

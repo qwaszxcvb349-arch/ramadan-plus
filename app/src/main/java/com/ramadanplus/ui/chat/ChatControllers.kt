@@ -495,7 +495,7 @@ class ChatThreadController(
         return ChatBubble(
             key = id,
             clientId = null,
-            body = body.orEmpty(),
+            body = ChatFormat.bubbleText(type, body),
             deleted = deletedAt != null,
             mine = mine,
             senderName = senderName,
