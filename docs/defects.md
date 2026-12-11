@@ -13,6 +13,7 @@ neighbouring screen still looks right.
 | D4 | Adhan | With the exact-alarm permission refused the alarm is inexact and the system may also refuse the background start of the playback service. The refusal was uncaught, so the adhan could be silent rather than late. | code: `AdhanPlaybackService.start()` | fixed in 78bfa9e: the refusal falls back to the ringing notification |
 | D5 | Adhan | The notification that accompanies the adhan had no stop control: swiping it away left the sound running and the only way out was to open the app. | code: `AdhanNotifier.build()` | fixed in acf34aa: «إيقاف الأذان» stops the sound and takes the notification with it; asserted on a device in `AdhanPlaybackServiceTest` |
 | D6 | Account tab | Eleven identical cards with no grouping and no icons, in an order that puts «المحادثات» first and «شروط الاستخدام» last. Legible, but it does not read as a screen with sections. | `screenshot-account-tab-bottom.png` (a239260) | open, layout tier |
+| D8 | Home | The fourth element in the specification, the countdown to the next prayer, is missing: the prayer card shows the time, never how long is left. | `screenshot-home.png` (a239260) against `prompt.txt` lines 158-167 | open |
 | D7 | Quran page | The page controls under the player bar («الصفحة السابقة», «علامة», «الصفحة التالية») render as bare text with no visible button shape, so they read as labels rather than controls. | `screenshot-mushaf-page1.png` (ad5e1d3) | open, layout tier |
 
 ## Not defects, checked and cleared
