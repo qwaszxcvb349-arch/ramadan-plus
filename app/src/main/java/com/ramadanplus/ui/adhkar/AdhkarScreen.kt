@@ -1,5 +1,6 @@
 package com.ramadanplus.ui.adhkar
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -90,8 +92,11 @@ fun AdhkarScreen(
 
     Column(modifier = modifier.fillMaxSize().testTag("adhkar_screen")) {
         Column(
+            // Opaque on purpose: the list scrolls underneath this block, and without a background
+            // of its own the top row of a card showed through the gap above it.
             modifier = Modifier
                 .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
                 .padding(start = Space.screen, end = Space.screen, top = Space.stack),
             verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
@@ -132,7 +137,13 @@ fun AdhkarScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            // weight, not fillMaxSize: fillMaxSize inside this Column asked for the whole screen
+            // height, so the list ran past the bottom bar and its content was clipped mid-line at
+            // its own top edge instead of scrolling cleanly under the progress block.
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds(),
             contentPadding = PaddingValues(
                 start = Space.screen,
                 end = Space.screen,
