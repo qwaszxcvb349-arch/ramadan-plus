@@ -6,6 +6,7 @@ import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.boolean
 import com.ramadanplus.data.json.field
 import com.ramadanplus.data.json.int
+import com.ramadanplus.data.json.intOrNull
 import com.ramadanplus.data.json.long
 import com.ramadanplus.data.json.nested
 import com.ramadanplus.data.json.objectOrNull
