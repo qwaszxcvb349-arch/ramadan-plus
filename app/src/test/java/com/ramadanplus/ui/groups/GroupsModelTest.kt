@@ -1,0 +1,306 @@
+package com.ramadanplus.ui.groups
+
+import com.ramadanplus.data.DataError
+import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.api.GroupsApi
+import com.ramadanplus.data.fake.InMemoryBackend
+import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.GroupMember
+import com.ramadanplus.data.model.GroupRoleChange
+import com.ramadanplus.data.model.InviteOutcome
+import com.ramadanplus.data.model.Page
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The two group screens' behaviour, driven against the real [GroupsApi].
+ *
+ * The screens call [GroupsApi] and nothing else, so the contract's in-memory service is the test
+ * double: these tests create groups, join them by code, read the members and leave, and assert what
+ * the screens would draw afterwards - the list contents, the notice line, the join code, whether
+ * the leave happened. A test that passes with the screen deleted would not be worth writing; these
+ * assert the state the composables render, including the failure lines.
+ */
+class GroupsModelTest {
+
+    private val backend = InMemoryBackend(clock = { 1_800_000_000_000L })
+    private val groups = backend.groups
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+
+    private fun signInAsAhmed() = backend.addAccount("أحمد", username = "ahmed_92").also { backend.signInAs(it.id) }
+
+    private fun signInAsSara() = backend.addAccount("سارة", username = "sara_1").also { backend.signInAs(it.id) }
+
+    /**
+     * Counts the calls that reach the API, and can answer every one of them with a chosen failure.
+     * Used to prove that a blank name or a four-character code never leaves the phone, and that
+     * `not_configured` and `transport` are drawn as themselves.
+     */
+    private class ProbeGroupsApi(
+        private val delegate: GroupsApi? = null,
+        private val failure: DataError? = null,
+    ) : GroupsApi {
+
+        val calls = mutableListOf<String>()
+
+        private suspend fun <T> answer(name: String, call: suspend () -> DataResult<T>): DataResult<T> {
+            calls += name
+            failure?.let { return DataResult.Failure(it) }
+            return call()
+        }
+
+        override suspend fun create(name: String, description: String?): DataResult<Group> =
+            answer("create") { delegate!!.create(name, description) }
+
+        override suspend fun mine(cursor: String?): DataResult<Page<Group>> =
+            answer("mine") { delegate!!.mine(cursor) }
+
+        override suspend fun group(groupId: String): DataResult<Group> =
+            answer("group") { delegate!!.group(groupId) }
+
+        override suspend fun join(joinCode: String): DataResult<Group> =
+            answer("join") { delegate!!.join(joinCode) }
+
+        override suspend fun members(groupId: String, cursor: String?): DataResult<Page<GroupMember>> =
+            answer("members") { delegate!!.members(groupId, cursor) }
+
+        override suspend fun rename(groupId: String, name: String): DataResult<Group> =
+            answer("rename") { delegate!!.rename(groupId, name) }
+
+        override suspend fun invite(groupId: String, userIds: List<String>): DataResult<InviteOutcome> =
+            answer("invite") { delegate!!.invite(groupId, userIds) }
+
+        override suspend fun acceptInvite(inviteId: String): DataResult<Group> =
+            answer("acceptInvite") { delegate!!.acceptInvite(inviteId) }
+
+        override suspend fun kick(groupId: String, userId: String): DataResult<Unit> =
+            answer("kick") { delegate!!.kick(groupId, userId) }
+
+        override suspend fun setMemberRole(groupId: String, userId: String, role: String): DataResult<GroupRoleChange> =
+            answer("setMemberRole") { delegate!!.setMemberRole(groupId, userId, role) }
+
+        override suspend fun leave(groupId: String): DataResult<Unit> =
+            answer("leave") { delegate!!.leave(groupId) }
+    }
+
+    @Test
+    fun `the list shows the groups the api returns, sorted by name`() = runBlocking {
+        signInAsAhmed()
+        groups.create("عيلة").value()
+        groups.create("أصحاب").value()
+
+        val model = GroupsListModel(groups, scope)
+        model.refresh()
+
+        assertEquals(listOf("أصحاب", "عيلة"), model.groups.map { it.name })
+        assertFalse("loading must end", model.loading)
+        assertNull(model.notice)
+    }
+
+    @Test
+    fun `creating a group shows its join code before the person moves on`() = runBlocking {
+        signInAsAhmed()
+        val model = GroupsListModel(groups, scope)
+        model.refresh()
+
+        model.create("عيلة رمضان", "أهل البيت")
+
+        val created = model.created
+        assertNotNull("the code has to be shown, so the created group is kept", created)
+        val code = created!!.joinCode
+        assertNotNull("the service always answers a join code on create", code)
+        assertEquals("B4JN2M-style: six characters", 6, code!!.length)
+        assertTrue("shown in groups of three", GroupsFormat.formatJoinCode(code).contains(" "))
+        assertEquals("أهل البيت", created.description)
+        assertTrue("the list is refreshed", model.groups.any { it.id == created.id })
+        assertFalse(model.busy)
+
+        model.closeCreated()
+        assertNull(model.created)
+    }
+
+    @Test
+    fun `a group with no name is refused on the phone and never sent`() {
+        signInAsAhmed()
+        val probe = ProbeGroupsApi(delegate = groups)
+        val model = GroupsListModel(probe, scope)
+
+        model.create("   ", null)
+
+        assertEquals("اكتب اسم المجموعة", model.notice)
+        assertTrue(model.noticeIsError)
+        assertTrue("nothing reached the server: ${probe.calls}", probe.calls.isEmpty())
+    }
+
+    @Test
+    fun `joining with a real code adds the group and reports the new member role`() = runBlocking {
+        signInAsAhmed()
+        val code = groups.create("عيلة").value().joinCode!!
+        signInAsSara()
+
+        val model = GroupsListModel(groups, scope)
+        var joined: Group? = null
+        // Lower case and a stray space on purpose: a person typing this on a phone will do both.
+        model.join(" " + code.lowercase() + " ", onJoined = { joined = it })
+
+        assertNotNull("the screen navigates on this", joined)
+        assertEquals("member", joined!!.myRole)
+        assertEquals(2, joined!!.memberCount)
+        assertTrue(model.groups.any { it.id == joined!!.id })
+        assertNull(model.notice)
+    }
+
+    @Test
+    fun `joining twice says you are already a member, not that the code is wrong`() = runBlocking {
+        signInAsAhmed()
+        val code = groups.create("عيلة").value().joinCode!!
+        signInAsSara()
+
+        val model = GroupsListModel(groups, scope)
+        model.join(code, onJoined = {})
+        model.join(code, onJoined = {})
+
+        assertEquals("أنت عضو في المجموعة دي بالفعل", model.notice)
+        assertTrue(model.noticeIsError)
+    }
+
+    @Test
+    fun `a code that is not a code says so and never reaches the server`() {
+        signInAsAhmed()
+        val probe = ProbeGroupsApi(delegate = groups)
+        val model = GroupsListModel(probe, scope)
+
+        model.join("ab", onJoined = {})
+
+        assertEquals("الكود أقصر من أن يكون صحيحًا", model.notice)
+        assertTrue("nothing reached the server: ${probe.calls}", probe.calls.isEmpty())
+    }
+
+    @Test
+    fun `a code that does not exist is reported as a wrong code`() {
+        signInAsAhmed()
+        val model = GroupsListModel(groups, scope)
+
+        model.join("ZZZZZZ", onJoined = {})
+
+        assertEquals("الكود مش صحيح، راجع الحروف", model.notice)
+        assertTrue(model.noticeIsError)
+    }
+
+    @Test
+    fun `no session is drawn as the sign-in line, not as an empty list`() {
+        val model = GroupsListModel(groups, scope)
+        model.refresh()
+
+        assertEquals("سجّل الدخول الأول عشان تشوف مجموعاتك", model.notice)
+        assertTrue(model.groups.isEmpty())
+        assertFalse("no spinner that never ends", model.loading)
+    }
+
+    @Test
+    fun `not_configured is drawn as itself`() {
+        val model = GroupsListModel(ProbeGroupsApi(failure = DataError.NotConfigured("groups.mine")), scope)
+        model.refresh()
+
+        assertEquals("السيرفر لسه مش متظبط في النسخة دي", model.notice)
+        assertFalse(model.loading)
+    }
+
+    @Test
+    fun `a network failure is drawn as no connection`() {
+        val model = GroupsListModel(ProbeGroupsApi(failure = DataError.Transport("no route to host")), scope)
+        model.refresh()
+
+        assertEquals("مفيش اتصال بالإنترنت", model.notice)
+    }
+
+    @Test
+    fun `the member list puts the owner first and shows every member`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+
+        assertNotNull(detail.group)
+        assertEquals(2, detail.members.size)
+        assertEquals(listOf("owner", "member"), detail.members.map { it.role })
+        assertEquals("أحمد", detail.members.first().displayName)
+        assertFalse(detail.isOwner)
+    }
+
+    @Test
+    fun `a member can leave and the screen says so`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        detail.leave()
+
+        assertTrue("the screen shows the left confirmation", detail.left)
+        assertNull(detail.notice)
+        assertFalse(detail.busy)
+
+        val list = GroupsListModel(groups, scope)
+        list.refresh()
+        assertTrue("the group is gone from the list", list.groups.isEmpty())
+    }
+
+    @Test
+    fun `an owner is told why leaving is not possible, and nothing is sent`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val probe = ProbeGroupsApi(delegate = groups)
+
+        val detail = GroupDetailModel(probe, scope, group.id)
+        detail.load()
+        assertTrue(detail.isOwner)
+
+        detail.leave()
+
+        assertFalse("the leave must not happen", detail.left)
+        val notice = detail.notice
+        assertNotNull(notice)
+        assertTrue("it has to name the reason: $notice", notice!!.contains("مالك"))
+        assertTrue("no leave call: ${probe.calls}", probe.calls.none { it == "leave" })
+    }
+
+    @Test
+    fun `a refusal from the server reads as the owner rule too`() {
+        val detail = GroupDetailModel(ProbeGroupsApi(failure = DataError.Forbidden("owner")), scope, "grp-1")
+        detail.leave()
+
+        assertEquals(
+            "مينفعش تغادر مجموعة أنت مالكها: انقل الملكية أو احذفها الأول",
+            detail.notice,
+        )
+        assertFalse(detail.left)
+    }
+
+    @Test
+    fun `a group that cannot be read is drawn with its error and a retry, not an empty screen`() {
+        val detail = GroupDetailModel(ProbeGroupsApi(failure = DataError.NotFound("group")), scope, "grp-1")
+        detail.load()
+
+        assertNull(detail.group)
+        assertEquals("المجموعة أو الكود مش موجود", detail.notice)
+        assertFalse(detail.loading)
+        assertTrue(detail.members.isEmpty())
+    }
+
+    private fun <T> DataResult<T>.value(): T = (this as DataResult.Success<T>).value
+}

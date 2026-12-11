@@ -1,0 +1,365 @@
+package com.ramadanplus.ui.groups
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.sp
+import com.ramadanplus.core.design.RamadanCard
+import com.ramadanplus.core.design.ScreenHeading
+import com.ramadanplus.core.design.SectionHeading
+import com.ramadanplus.core.design.Space
+import com.ramadanplus.data.model.Group
+import com.ramadanplus.ui.nav.AppDeps
+
+private enum class GroupsMode { Browsing, Creating, Joining }
+
+/**
+ * My groups: the list, creating one, and joining one by its code.
+ *
+ * The join code is the point of the screen, so it is drawn big, in groups of three, inside a
+ * selection container, with copy and share beside it. It is not an image and it is not in a toast:
+ * someone has to be able to read it across a room or send it to a friend.
+ *
+ * Reaching the server goes through [AppDeps] only, never a URL or a client built here. A failure is
+ * drawn as its own line - including `not_configured` - because an empty list would read as "you
+ * have no groups" and that would be false.
+ */
+@Composable
+fun GroupsScreen(onOpenGroup: (groupId: String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val api = remember(context) { AppDeps.data(context).groups }
+    val model = remember(api, scope) { GroupsListModel(api, scope) }
+    var mode by remember { mutableStateOf(GroupsMode.Browsing) }
+
+    LaunchedEffect(model) { model.refresh() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Space.screen)
+            .testTag("screen_groups"),
+    ) {
+        ScreenHeading(
+            title = "المجموعات",
+            subtitle = "اجمع أصحابك أو عيلتك في مجموعة واحدة، وكل واحد يشوف تقدّم التاني.",
+            modifier = Modifier.padding(top = Space.screen),
+        )
+
+        GroupsNotice(model.notice, model.noticeIsError, Modifier.padding(top = Space.stack))
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Space.stack),
+            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+        ) {
+            Button(
+                onClick = {
+                    mode = if (mode == GroupsMode.Creating) GroupsMode.Browsing else GroupsMode.Creating
+                    model.clearNotice()
+                },
+                modifier = Modifier.testTag("groups_open_create"),
+            ) { Text("أنشئ مجموعة") }
+            Button(
+                onClick = {
+                    mode = if (mode == GroupsMode.Joining) GroupsMode.Browsing else GroupsMode.Joining
+                    model.clearNotice()
+                },
+                modifier = Modifier.testTag("groups_open_join"),
+            ) { Text("انضم بكود") }
+        }
+
+        if (mode == GroupsMode.Creating) {
+            CreateGroupForm(
+                busy = model.busy,
+                onCreate = { name, description -> model.create(name, description) },
+                onCancel = {
+                    mode = GroupsMode.Browsing
+                    model.clearNotice()
+                },
+            )
+        }
+        if (mode == GroupsMode.Joining) {
+            JoinGroupForm(
+                busy = model.busy,
+                onJoin = { code ->
+                    model.join(code) { joined ->
+                        mode = GroupsMode.Browsing
+                        onOpenGroup(joined.id)
+                    }
+                },
+                onCancel = {
+                    mode = GroupsMode.Browsing
+                    model.clearNotice()
+                },
+            )
+        }
+
+        val created = model.created
+        val createdCode = created?.joinCode
+        if (created != null && createdCode != null) {
+            JoinCodeCard(
+                groupName = created.name,
+                joinCode = createdCode,
+                modifier = Modifier.padding(top = Space.stack),
+                onOpenGroup = { onOpenGroup(created.id) },
+                onDismiss = model::closeCreated,
+            )
+        }
+
+        SectionHeading("مجموعاتك", modifier = Modifier.padding(top = Space.section))
+
+        when {
+            model.loading && model.groups.isEmpty() -> {
+                Text(
+                    text = "بنجيب مجموعاتك…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Space.stack).testTag("groups_loading"),
+                )
+            }
+            model.groups.isEmpty() -> {
+                Text(
+                    text = "لسه مفيش مجموعات. أنشئ واحدة أو انضم بكود من فوق.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Space.stack).testTag("groups_empty"),
+                )
+            }
+            else -> {
+                model.groups.forEach { group ->
+                    GroupRow(group = group, onClick = { onOpenGroup(group.id) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupsNotice(text: String?, isError: Boolean, modifier: Modifier = Modifier) {
+    if (text == null) return
+    RamadanCard(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.testTag("groups_notice"),
+        )
+    }
+}
+
+@Composable
+private fun CreateGroupForm(
+    busy: Boolean,
+    onCreate: (name: String, description: String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+        SectionHeading("مجموعة جديدة")
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("اسم المجموعة") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("groups_name_field"),
+        )
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text("وصف (اختياري)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("groups_description_field"),
+        )
+        Row(
+            modifier = Modifier.padding(top = Space.stack),
+            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+        ) {
+            Button(
+                onClick = { onCreate(name, description) },
+                enabled = !busy && name.isNotBlank(),
+                modifier = Modifier.testTag("groups_create_submit"),
+            ) { Text("إنشاء") }
+            TextButton(onClick = onCancel, modifier = Modifier.testTag("groups_create_cancel")) {
+                Text("إلغاء")
+            }
+        }
+    }
+}
+
+@Composable
+private fun JoinGroupForm(
+    busy: Boolean,
+    onJoin: (code: String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var code by remember { mutableStateOf("") }
+    val problem = if (code.isBlank()) null else GroupsFormat.joinCodeProblem(code)
+
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+        SectionHeading("الانضمام بكود")
+        OutlinedTextField(
+            value = code,
+            onValueChange = { code = it },
+            label = { Text("كود المجموعة") },
+            singleLine = true,
+            isError = problem != null,
+            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("groups_code_field"),
+        )
+        Text(
+            text = problem ?: "اكتب الكود زي ما هو مكتوب عند صاحب المجموعة. الحروف الكبيرة والصغيرة واحد.",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (problem != null) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.padding(top = Space.xs).testTag("groups_code_help"),
+        )
+        Row(
+            modifier = Modifier.padding(top = Space.stack),
+            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+        ) {
+            Button(
+                onClick = { onJoin(code) },
+                enabled = !busy && code.isNotBlank(),
+                modifier = Modifier.testTag("groups_join_submit"),
+            ) { Text("انضم") }
+            TextButton(onClick = onCancel, modifier = Modifier.testTag("groups_join_cancel")) {
+                Text("إلغاء")
+            }
+        }
+    }
+}
+
+/**
+ * The code, big enough to read off the screen, selectable, copyable and shareable.
+ *
+ * Groups of three with wide letter spacing so the eye can hold it, wrapped in left-to-right
+ * isolates so the Arabic around it cannot reorder it. If a code ever carries a character that is
+ * easy to misread (`I`, `l`, `O`, `0`, `1` - the service does not use them) the card says to copy
+ * it instead of reading it aloud, rather than quietly rewriting the code.
+ */
+@Composable
+internal fun JoinCodeCard(
+    groupName: String,
+    joinCode: String,
+    modifier: Modifier = Modifier,
+    onOpenGroup: (() -> Unit)? = null,
+    onDismiss: (() -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    var copied by remember(joinCode) { mutableStateOf(false) }
+
+    RamadanCard(modifier = modifier.fillMaxWidth()) {
+        SectionHeading("كود الانضمام")
+        SelectionContainer {
+            Text(
+                text = GroupsFormat.isolatedJoinCode(joinCode),
+                style = MaterialTheme.typography.displaySmall,
+                letterSpacing = 6.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = Space.stack).testTag("group_join_code"),
+            )
+        }
+        Text(
+            text = "أي حد عنده الكود ده يقدر ينضم للمجموعة.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xs),
+        )
+        if (GroupsFormat.hasAmbiguousCharacters(joinCode)) {
+            Text(
+                text = "الكود فيه حرف سهل يتقرأ غلط. استخدم زر النسخ بدل ما تقراه بصوت عالي.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = Space.xs).testTag("group_join_code_ambiguous"),
+            )
+        }
+        Row(
+            modifier = Modifier.padding(top = Space.stack),
+            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+        ) {
+            TextButton(
+                onClick = {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(
+                        ClipData.newPlainText("كود المجموعة", GroupsFormat.formatJoinCode(joinCode)),
+                    )
+                    copied = true
+                },
+                modifier = Modifier.testTag("group_join_code_copy"),
+            ) { Text(if (copied) "تم النسخ" else "نسخ الكود") }
+            TextButton(
+                onClick = {
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, GroupsFormat.shareText(groupName, joinCode))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(Intent.createChooser(send, "مشاركة كود المجموعة"))
+                },
+                modifier = Modifier.testTag("group_join_code_share"),
+            ) { Text("مشاركة") }
+            if (onOpenGroup != null) {
+                TextButton(onClick = onOpenGroup, modifier = Modifier.testTag("group_join_code_open")) {
+                    Text("افتح المجموعة")
+                }
+            }
+        }
+        if (onDismiss != null) {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("group_join_code_done")) {
+                Text("تمام")
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupRow(group: Group, onClick: () -> Unit) {
+    RamadanCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Space.chip)
+            .clickable(onClick = onClick)
+            .testTag("group_row_${group.id}"),
+    ) {
+        Text(
+            text = group.name,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = GroupsFormat.membersLine(group.memberCount) + " · " + GroupsFormat.roleLabel(group.myRole),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xxs),
+        )
+    }
+}
