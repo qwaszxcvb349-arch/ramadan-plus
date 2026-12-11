@@ -2,6 +2,7 @@ package com.ramadanplus.ui.about
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -309,23 +310,33 @@ fun AccountScreenContent(
                 )
             }
         }
+        // Grouped, because eleven identical cards in one column is a list a person has to read
+        // rather than scan: nothing said which row belonged with which. The headings are the four
+        // things a person comes here for, and the rows inside each one are the same screens as
+        // before, with the same tags.
+        AccountSection(titleAr = "حسابك") {
+            // First, because without it nobody can find you: your username and the code you hand out.
+            AccountRow(tag = "account_row_identity", label = "اسم المستخدم وكود الصديق", onClick = onOpenIdentity)
+            // The points, the badges, the certificates, the titles and the frames.
+            AccountRow(tag = "account_row_rewards", label = "المكافآت والنقاط", onClick = onOpenRewards)
+        }
         // The four social screens, in the contract's own row names. Each one is a real screen
         // talking to the deployed service; none of them is a placeholder.
-        AccountRow(tag = "account_row_friends", label = "الأصدقاء", onClick = onOpenFriends)
-        AccountRow(tag = "account_row_groups", label = "المجموعات", onClick = onOpenGroups)
-        AccountRow(tag = "account_row_chat", label = "المحادثات", onClick = onOpenChat)
-        AccountRow(tag = "account_row_gifts", label = "الهدايا", onClick = onOpenGifts)
-        // The six Phase 13 extras, on one screen behind one row. They are not six rows here: the
-        // tab would then be a list of everything, and the hub is where they are named and explained.
-        // First, because without it nobody can find you: your username and the code you hand out.
-        AccountRow(tag = "account_row_identity", label = "اسم المستخدم وكود الصديق", onClick = onOpenIdentity)
-        AccountRow(tag = "account_row_cards", label = "بطاقات المعايدة", onClick = onOpenCards)
-        AccountRow(tag = "account_row_family", label = "تحدي العيلة", onClick = onOpenFamily)
-        AccountRow(tag = "account_row_wird", label = "الورد القرآني", onClick = onOpenWird)
-        AccountRow(tag = "account_row_extras", label = "المزيد", onClick = onOpenExtras)
-        // The rewards tab of the prompt's account section: the points, the badges, the
-        // certificates, the titles and the frames, all read from the server.
-        AccountRow(tag = "account_row_rewards", label = "المكافآت والنقاط", onClick = onOpenRewards)
+        AccountSection(titleAr = "الأصدقاء والمحادثات") {
+            AccountRow(tag = "account_row_friends", label = "الأصدقاء", onClick = onOpenFriends)
+            AccountRow(tag = "account_row_groups", label = "المجموعات", onClick = onOpenGroups)
+            AccountRow(tag = "account_row_chat", label = "المحادثات", onClick = onOpenChat)
+            AccountRow(tag = "account_row_gifts", label = "الهدايا", onClick = onOpenGifts)
+        }
+        // The Phase 13 extras, on one screen behind one row. They are not separate rows here: the tab
+        // would then be a list of everything, and the hub is where they are named and explained.
+        AccountSection(titleAr = "رمضانيات") {
+            AccountRow(tag = "account_row_cards", label = "بطاقات المعايدة", onClick = onOpenCards)
+            AccountRow(tag = "account_row_family", label = "تحدي العيلة", onClick = onOpenFamily)
+            AccountRow(tag = "account_row_wird", label = "الورد القرآني", onClick = onOpenWird)
+            AccountRow(tag = "account_row_extras", label = "المزيد", onClick = onOpenExtras)
+        }
+        AccountSection(titleAr = "عن التطبيق") {
         // What account this phone has, before anything that needs one. The card reports; the first
         // launch creates the account once, in the background.
         AboutPage.entries.forEach { page ->
@@ -345,12 +356,34 @@ fun AccountScreenContent(
                 }
             }
         }
+        }
         Text(
             text = "النص القرآني داخل التطبيق ويعمل دون اتصال. الصوت يحتاج إنترنت.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.Start),
         )
+    }
+}
+
+/**
+ * One group of rows on the account tab, under the heading that says what they have in common.
+ *
+ * The heading is deliberately small and quiet: it is a signpost, not a title competing with «حسابي»
+ * at the top of the screen.
+ */
+@Composable
+private fun AccountSection(titleAr: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("account_section_$titleAr"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = titleAr,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        content()
     }
 }
 
