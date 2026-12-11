@@ -10,6 +10,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.ramadanplus.core.design.RamadanPlusTheme
 import com.ramadanplus.prayer.AdhanScheduler
 import com.ramadanplus.ui.RamadanPlusApp
+import com.ramadanplus.ui.nav.AppDeps
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -23,6 +26,13 @@ class MainActivity : ComponentActivity() {
         // The alarm chain is rebuilt every time the app starts: a missed alarm, a reboot or a
         // cleared data store would otherwise silence the adhan with nothing on screen to say so.
         AdhanScheduler.scheduleNext(this)
+        // The guest account, once per install, off the main thread and never in front of the UI: the
+        // app works fully without it (prayer times, adhan, adhkar, deeds are all on the device), and
+        // only the social screens need a session. A first launch with no connection must not put a
+        // spinner or an error between him and the app, so nothing here waits for the answer.
+        lifecycleScope.launch {
+            runCatching { AppDeps.guestAccount(this@MainActivity).ensure() }
+        }
         enableEdgeToEdge()
         setContent {
             RamadanPlusTheme {

@@ -1,0 +1,134 @@
+package com.ramadanplus.data.guest
+
+import com.ramadanplus.data.DataError
+import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.model.AuthSession
+import com.ramadanplus.data.model.DeviceInfo
+import com.ramadanplus.data.net.TokenStore
+
+/**
+ * Whether this install already tried to make its guest account, kept durably between launches.
+ *
+ * The write must be on disk before it returns: the whole point of this flag is that a crash cannot
+ * lose the fact that a call was about to be made.
+ */
+interface GuestFlags {
+    fun read(): String?
+    fun write(value: String)
+}
+
+/**
+ * What the account tab says about the account on this phone.
+ *
+ * [NoAccount] is the ordinary state of a fresh install that has not reached the server yet - the app
+ * is fully usable, and only the social features say they need a connection. [Unfinished] and [Lost]
+ * both mean a guest account may already exist on the server and the phone no longer holds its
+ * tokens; they are the states in which the app must NOT quietly create a second one.
+ */
+enum class GuestState { SignedIn, NoAccount, Unfinished, Lost }
+
+/** What [GuestAccount.ensure] did, so a caller can say something true about it. */
+sealed interface GuestOutcome {
+    /** There was already a session; nothing was called. */
+    data object AlreadySignedIn : GuestOutcome
+
+    /** A guest account was created on this call and its tokens are saved. */
+    data object Created : GuestOutcome
+
+    /** The request never reached the server, so no account was made and the next launch may try again. */
+    data class Offline(val error: DataError) : GuestOutcome
+
+    /** The request may have reached the server and its answer never arrived. No second call is made. */
+    data class MayExist(val error: DataError) : GuestOutcome
+
+    /** The flag says an account was created and the tokens are gone. Nothing was called. */
+    data object Lost : GuestOutcome
+}
+
+/**
+ * The guest account: one `POST /auth/anonymous` per install, ever.
+ *
+ * The rule this class exists for is in `HttpAccountsApi`: the deployed service answers 201 with a
+ * brand new account on every call, so a second call does not sign the person back in, it abandons
+ * the first account along with its points, its Fajr record and its friends. So the flag is written
+ * BEFORE the call, and the only path that calls the endpoint again is an explicit one, after the
+ * person has been told the old account is gone.
+ *
+ * Nothing here touches Android: the tokens, the flags, the device and the call are all handed in,
+ * so the four cases that matter (second launch, offline first launch, an interrupted call, a lost
+ * account) are checked by a JVM test rather than by watching a phone.
+ */
+class GuestAccount(
+    private val tokens: TokenStore,
+    private val flags: GuestFlags,
+    private val device: () -> DeviceInfo,
+    private val create: suspend (DeviceInfo) -> DataResult<AuthSession>,
+) {
+
+    /** What the account tab draws. */
+    fun state(): GuestState = when {
+        tokens.read() != null -> GuestState.SignedIn
+        flags.read() == CREATED -> GuestState.Lost
+        flags.read() == ATTEMPTING -> GuestState.Unfinished
+        else -> GuestState.NoAccount
+    }
+
+    /**
+     * Called once at app start. Creates the guest account if this install has never tried, and does
+     * nothing at all otherwise - including when an earlier attempt is unresolved, which is the case
+     * that would otherwise cost the person their account.
+     */
+    suspend fun ensure(): GuestOutcome {
+        if (tokens.read() != null) return GuestOutcome.AlreadySignedIn
+        return when (flags.read()) {
+            CREATED, ATTEMPTING -> GuestOutcome.Lost
+            else -> createAccount()
+        }
+    }
+
+    /**
+     * The one path that calls the endpoint again, and only from the "the old account is gone" state
+     * where the person has been told so and pressed the button themselves.
+     */
+    suspend fun createNew(): GuestOutcome = createAccount()
+
+    private suspend fun createAccount(): GuestOutcome {
+        // Written before the call, so a crash in the middle of it cannot look like "never tried".
+        flags.write(ATTEMPTING)
+        return when (val result = create(device())) {
+            is DataResult.Success -> {
+                tokens.save(result.value.tokens)
+                flags.write(CREATED)
+                GuestOutcome.Created
+            }
+            is DataResult.Failure -> {
+                if (result.error.leftThePhone) {
+                    // Transport and configuration failures happen before anything is sent, so no
+                    // account was created and the next launch is allowed to try again.
+                    flags.write(NEVER)
+                    GuestOutcome.Offline(result.error)
+                } else {
+                    GuestOutcome.MayExist(result.error)
+                }
+            }
+        }
+    }
+
+    companion object {
+        /** No attempt has been made from this install. */
+        const val NEVER = "never"
+
+        /** A call is in flight, or was in flight when the process died. */
+        const val ATTEMPTING = "attempting"
+
+        /** The server answered and the account exists. The only state that forbids another call. */
+        const val CREATED = "created"
+    }
+}
+
+/**
+ * True when the failure happened before the request could reach the server: no connection, or no
+ * host configured. Anything else may have created an account on the other side.
+ */
+private val DataError.leftThePhone: Boolean
+    get() = this is DataError.Transport || this is DataError.NotConfigured

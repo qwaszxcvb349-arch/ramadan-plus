@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.ramadanplus.ui.account.GuestAccountCard
 import androidx.compose.ui.unit.dp
 
 /** The pages under the account tab that are about the app itself. */
@@ -273,6 +274,9 @@ fun AccountScreenContent(
         AccountRow(tag = "account_row_groups", label = "المجموعات", onClick = onOpenGroups)
         AccountRow(tag = "account_row_chat", label = "المحادثات", onClick = onOpenChat)
         AccountRow(tag = "account_row_gifts", label = "الهدايا", onClick = onOpenGifts)
+        // What account this phone has, before anything that needs one. The card reports; the first
+        // launch creates the account once, in the background.
+        GuestAccountCard()
         AboutPage.entries.forEach { page ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

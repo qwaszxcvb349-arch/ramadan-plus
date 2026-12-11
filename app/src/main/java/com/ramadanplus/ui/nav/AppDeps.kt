@@ -1,7 +1,11 @@
 package com.ramadanplus.ui.nav
 
 import android.content.Context
+import android.os.Build
 import com.ramadanplus.data.RamadanPlusData
+import com.ramadanplus.data.guest.GuestAccount
+import com.ramadanplus.data.guest.PrefsGuestFlags
+import com.ramadanplus.data.model.DeviceInfo
 import com.ramadanplus.data.net.BackendConfig
 import com.ramadanplus.data.net.PrefsTokenStore
 import com.ramadanplus.data.net.TokenStore
@@ -39,6 +43,30 @@ object AppDeps {
     }
 
     fun session(context: Context): SessionStore = SessionStore(PrefsTokenStore(context))
+
+    /**
+     * The guest account for this install: the same session store the client reads, the flag that
+     * says whether a call was ever made, and the one call that creates an account.
+     *
+     * A new instance every time is deliberate - it holds no state of its own, and the tokens and the
+     * flag it reads are the durable ones, so two instances cannot disagree about what happened.
+     */
+    fun guestAccount(context: Context): GuestAccount {
+        val wired = data(context)
+        return GuestAccount(
+            tokens = session(context).tokens,
+            flags = PrefsGuestFlags(context),
+            device = {
+                DeviceInfo(
+                    deviceId = deviceId(context),
+                    deviceName = Build.MODEL ?: "Android",
+                    platform = "android",
+                    locale = "ar",
+                )
+            },
+            create = { info -> wired.accounts.anonymous(info) },
+        )
+    }
 
     /**
      * This phone's id, made once and kept. The contract needs it before the first auth call, so it
