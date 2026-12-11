@@ -226,6 +226,24 @@ row I have not earned, and should be treated as ❓.
 | 16.1 | Notification Engine لكل نوع | 🟡 | Kinds, per-kind settings, the editable reminder plan with its defaults, `ReminderScheduler` (one alarm per kind, so a changed time replaces the old one), and `ReminderReceiver` (re-checks the switch, posts silently) all exist and are tested - 15 tests. What is missing is the call that schedules them at start-up and when a switch changes, so today the alarms are built but not set. |
 | 16.2 | تحكم مستقل لكل نوع | ✅ | One switch per kind on the prayer screen (`NotificationKindsCard`), 7 tests. The three kinds that need a server event are drawn disabled with the reason, not as live switches. |
 
+## Phase 19 — التسليم والنشر (delivery and release)
+
+These rows exist because the delivery work has a checklist of its own now, and without rows here it
+would be invisible to the only file we use to measure. None of them is done yet; every one is a
+thing a person outside the build has to be able to open, run or repeat.
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| 19.1 | حزمة تسليم كاملة: نسخة قابلة للتركيب، وقائمة ما بداخلها، وما لم يُختبر بعد | 🟡 | The APK exists and installs: release `preview-0.2` on the repo, asset `ramadan-plus-0.2-preview-debug.apk`, built from `9622b2f` by CI run 48789263099, with its SHA-256 published on the release page. What is missing is the written package around it - what it contains, what was tested on which device, what was not. |
+| 19.2 | دليل تشغيل عربي لمن يجرّب التطبيق | 🟡 | `docs/USER_GUIDE_AR.md` covers using the app. There is no run guide for a tester: install steps, what to try in what order, what to write down when something breaks. |
+| 19.3 | حزمة AAB للنشر على المتجر | ❌ | `assembleDebug` produces an APK. No bundle is built, and release signing needs a keystore we do not have - which is a decision for him, not a step to invent. |
+| 19.4 | سكربتات البناء قابلة للتشغيل من خارج هذا الوكيل | 🟡 | `.github/workflows` builds and tests on every push, so CI is reproducible by anyone with the repo. There is no single script a person runs locally that says "do what CI does". |
+| 19.5 | قياس أداء على جهاز حقيقي: فتح التطبيق، التمرير في المصحف، الشات | ❌ | Nothing has been measured on a device. The instrumented tests compile; no profile, no frame timing, no cold-start number exists. |
+| 19.6 | تغطية الشاشات: كل شاشة موجودة تُفتح وتُصوَّر | ❌ | No screenshot set exists. `app/src/androidTest` has screen tests, and they have compiled and not run; no one has opened every screen on a phone and captured it. |
+| 19.7 | سيناريو حسابين: شخصان يضيفان بعضهما ويتحدثان | ❌ | Blocked on the app, not on the testers: a fresh install has no username and no visible friend code, so two phones cannot find each other. The screen that sets a username and shows a friend code is the next piece of work. |
+
+---
+
 ## Cross-cutting requirements added after the prompt
 
 | # | Requirement | Status | Evidence |
@@ -237,9 +255,22 @@ row I have not earned, and should be treated as ❓.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **119 rows — 56 ✅, 33 🟡, 30 ❌**. No row is marked ❓
-yet, which means every status here is one I was willing to stand behind after reading the code; the
-legend keeps the mark for the rows that will need it as this list grows.
+Counted from the table above, not estimated: **126 rows — 61 ✅, 41 🟡, 24 ❌**. This line is the
+authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
+one of the three marks in the third column, one row per line, and the totals are the number of lines
+carrying each mark. If this line and the table ever disagree again, the table wins and this line is
+the bug - which is what happened: it said 56 / 33 / 30 while the table already said 61 / 38 / 20,
+because nine branches changed rows and nobody recounted.
+
+Two things the number does not say, and both matter:
+
+- **It understates the tree.** Three streams (groups, Quran, friends) finished rows and deliberately
+  did not edit this file, on the grounds that ten branches editing one table is a merge fight. Their
+  rows are still yellow or red here until the next pass.
+- **✅ is not one thing.** A row with a named test is stronger than a row with a named file and no
+  test. The audit checked every ✅ row and confirmed each named file and test class exists; where a
+  row rests on an instrumented test that has compiled and never run, the row now says so in words
+  (5.9, 6.5). The remaining rows that name a file but no test are marked as such in their evidence.
 
 That is 47% of the prompt fully present and 72% present in some form. The audit scored the app 55
 out of 100 with 87 of its 111 items missing outright; the difference is not a disagreement about the
