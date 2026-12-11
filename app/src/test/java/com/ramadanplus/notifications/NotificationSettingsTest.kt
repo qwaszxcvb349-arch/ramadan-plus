@@ -77,11 +77,13 @@ class NotificationSettingsTest {
 
     @Test
     fun `kinds that need something from outside are marked as not deliverable yet`() {
-        // The three that need a server event. Marking them is what stops the screen from promising
-        // a notification the app cannot send.
-        assertFalse(NotificationKind.Messages.deliverable)
+        // The two that still need a server event the app does not receive. Marking them is what
+        // stops the screen from promising a notification it cannot send.
         assertFalse(NotificationKind.Gifts.deliverable)
         assertFalse(NotificationKind.GroupReminders.deliverable)
+        // Messages used to sit with them. The chat now holds a socket in a foreground service, so a
+        // pushed message really does reach a notification and the switch now changes something.
+        assertTrue(NotificationKind.Messages.deliverable)
 
         assertTrue(NotificationKind.Prayer.deliverable)
         assertTrue(NotificationKind.Suhoor.deliverable)

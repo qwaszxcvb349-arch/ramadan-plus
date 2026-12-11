@@ -99,7 +99,7 @@ class ReminderSchedulingTest {
         val plan = ReminderScheduling.plan(
             settings = allOn,
             schedules = listOf(
-                ReminderSchedule(NotificationKind.Messages, ReminderAnchor.Clock, clockMinuteOfDay = 20 * 60),
+                ReminderSchedule(NotificationKind.Gifts, ReminderAnchor.Clock, clockMinuteOfDay = 20 * 60),
             ),
             anchors = anchors,
             nowMillis = earlyMorning,
