@@ -123,6 +123,14 @@ class AdhanPlayer(private val context: Context) {
 
     val isPlaying: Boolean get() = player?.isPlaying == true || ringtone?.isPlaying == true
 
+    /**
+     * How far into the recording the player is, in milliseconds, or -1 when nothing is loaded.
+     *
+     * A position that moves is the only proof of playback that does not depend on the device having
+     * a speaker: an emulator with no audio output still advances the position while it plays.
+     */
+    val positionMillis: Int get() = player?.currentPosition ?: -1
+
     fun play(sound: AdhanSound): Result<Unit> {
         stop()
         return when (sound) {

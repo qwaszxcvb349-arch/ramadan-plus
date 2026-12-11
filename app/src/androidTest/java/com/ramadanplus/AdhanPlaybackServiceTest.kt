@@ -1,0 +1,103 @@
+package com.ramadanplus
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationManagerCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.ramadanplus.adhan.AdhanSettingsStore
+import com.ramadanplus.adhan.AdhanSound
+import com.ramadanplus.adhan.AdhanSoundFiles
+import com.ramadanplus.adhan.resolveAdhanSound
+import com.ramadanplus.core.prayer.PrayerName
+import com.ramadanplus.prayer.AdhanNotifier
+import com.ramadanplus.prayer.AdhanPlaybackService
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The adhan the person chose, played by the real service on a real device.
+ *
+ * The unit tests prove the settings resolve and the picker draws; this proves the half that only a
+ * device can: the service comes up in the foreground, the chosen recording is the one the player
+ * starts, the position moves while it plays, and stopping the service stops both the sound and the
+ * notification. The position is what makes the proof independent of the device's audio output - an
+ * emulator with no speaker still advances it.
+ */
+@RunWith(AndroidJUnit4::class)
+class AdhanPlaybackServiceTest {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context: Context = instrumentation.targetContext
+
+    private fun waitFor(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return true
+            Thread.sleep(100)
+        }
+        return condition()
+    }
+
+    private fun serviceNotificationPosted(): Boolean =
+        NotificationManagerCompat.from(context).activeNotifications
+            .any { it.id == AdhanNotifier.SERVICE_NOTIFICATION_ID }
+
+    @After
+    fun stopTheService() {
+        context.stopService(Intent(context, AdhanPlaybackService::class.java))
+    }
+
+    @Test
+    fun theChosenRecordingStartsAdvancesAndStops() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            instrumentation.uiAutomation
+                .executeShellCommand("pm grant ${context.packageName} ${Manifest.permission.POST_NOTIFICATIONS}")
+                .close()
+        }
+
+        val store = AdhanSettingsStore(context)
+        store.saveSound(AdhanSound.Bundled("makkah_2013"))
+
+        assertEquals(
+            "the saved choice resolves to the recording that was chosen, not a fallback",
+            AdhanSound.Bundled("makkah_2013"),
+            resolveAdhanSound(store.loadSound(), AdhanSoundFiles::exists, AdhanSoundFiles::sizeOf).sound,
+        )
+
+        AdhanPlaybackService.start(context, PrayerName.MAGHRIB)
+
+        assertTrue(
+            "the service comes up in the foreground with its own notification",
+            waitFor(20_000) { serviceNotificationPosted() },
+        )
+
+        assertTrue(
+            "the player is playing",
+            waitFor(20_000) { AdhanPlaybackService.runningPlayer?.isPlaying == true },
+        )
+
+        val first = AdhanPlaybackService.runningPlayer?.positionMillis ?: -1
+        assertTrue("the recording has a position", first >= 0)
+        assertTrue(
+            "the position moves, so the recording is being played and not merely loaded",
+            waitFor(5_000) { (AdhanPlaybackService.runningPlayer?.positionMillis ?: -1) > first },
+        )
+
+        context.stopService(Intent(context, AdhanPlaybackService::class.java))
+
+        assertTrue(
+            "stopping the service stops the sound and takes its notification away",
+            waitFor(10_000) {
+                AdhanPlaybackService.runningPlayer?.isPlaying != true && !serviceNotificationPosted()
+            },
+        )
+        assertNull("nothing is left playing", AdhanPlaybackService.runningPlayer)
+    }
+}

@@ -15,9 +15,11 @@ import com.ramadanplus.core.prayer.PrayerName
 /**
  * The adhan notification.
  *
- * There is no adhan recording bundled: an adhan voice is someone's recitation and shipping one
- * needs a licence this project does not have. The notification uses the phone's own alarm sound and
- * the screen says exactly that, rather than playing something that is not an adhan and calling it one.
+ * Three adhan recordings ship in the APK, each under a licence that allows it (see the credits
+ * page). The notification that accompanies the playback service is deliberately silent: the sound
+ * comes from the player, so the recording a person chose is the one that rings. When the chosen
+ * sound is the phone's own alarm there is nothing for the player to do, and this notification rings
+ * with the alarm instead.
  */
 object AdhanNotifier {
 

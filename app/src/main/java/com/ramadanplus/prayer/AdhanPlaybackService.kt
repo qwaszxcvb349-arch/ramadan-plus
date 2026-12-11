@@ -64,6 +64,7 @@ class AdhanPlaybackService : Service() {
 
         val adhanPlayer = AdhanPlayer(this)
         player = adhanPlayer
+        runningPlayer = adhanPlayer
         adhanPlayer.onFinished = { stopPlaying() }
         val played = adhanPlayer.play(sound)
         if (played.isFailure) {
@@ -84,6 +85,7 @@ class AdhanPlaybackService : Service() {
     private fun stopPlaying() {
         player?.stop()
         player = null
+        runningPlayer = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -91,6 +93,16 @@ class AdhanPlaybackService : Service() {
     companion object {
         private const val TAG = "RamadanAdhan"
         const val EXTRA_NAME = "prayer_name"
+
+        /**
+         * The player of the running service, or null when nothing is playing.
+         *
+         * It exists so a device test can prove the chosen recording actually started and advanced,
+         * rather than inferring it from a notification. Nothing in the app reads it.
+         */
+        @Volatile
+        internal var runningPlayer: AdhanPlayer? = null
+            private set
 
         /** Starts the playback for [name]. Called by the alarm receiver. */
         fun start(context: Context, name: PrayerName) {
