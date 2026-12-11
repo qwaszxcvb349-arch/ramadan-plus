@@ -33,30 +33,7 @@ object AdhanNotifier {
 
     fun show(context: Context, name: PrayerName, silent: Boolean = false) {
         val manager = NotificationManagerCompat.from(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "تنبيه وقت كل صلاة"
-                enableVibration(true)
-            }
-            manager.createNotificationChannel(channel)
-            val quiet = NotificationChannel(
-                CHANNEL_SILENT_ID,
-                "الأذان الصامت",
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                description = "إشعار وقت الصلاة بدون صوت"
-                setSound(null, null)
-            }
-            manager.createNotificationChannel(quiet)
-        }
-        val channelId = if (silent) CHANNEL_SILENT_ID else CHANNEL_ID
-        val arabic = PrayerNames.arabic(name)
-        val open = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_WORSHIP, true),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        ensureChannels(context)
         val notification = build(context, name, silent)
         if (!manager.areNotificationsEnabled()) {
             Log.w(TAG, "notification not shown: notifications are disabled for this app")
@@ -66,12 +43,36 @@ object AdhanNotifier {
         Log.i(TAG, "notification posted for ${name.name}")
     }
 
+    /** Creates both channels. Safe to call as often as anything likes; the system ignores repeats. */
+    fun ensureChannels(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = NotificationManagerCompat.from(context)
+        val channel = NotificationChannel(CHANNEL_ID, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "تنبيه وقت كل صلاة"
+            enableVibration(true)
+        }
+        manager.createNotificationChannel(channel)
+        val quiet = NotificationChannel(
+            CHANNEL_SILENT_ID,
+            "الأذان الصامت",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "إشعار وقت الصلاة بدون صوت"
+            setSound(null, null)
+        }
+        manager.createNotificationChannel(quiet)
+    }
+
     /**
      * The notification on its own, for the service that plays the adhan and has to show something
      * while it does. It is the same notification, so the person sees one thing whether the sound comes
      * from the channel or from the player.
      */
     fun build(context: Context, name: PrayerName, silent: Boolean): android.app.Notification {
+        // A notification on a channel that does not exist yet is refused, and for a foreground
+        // service that refusal is a crash - which is a silent adhan at Fajr. The service calls this
+        // before the first `show()` has ever run, so the channels are made here, not only there.
+        ensureChannels(context)
         val arabic = PrayerNames.arabic(name)
         val open = PendingIntent.getActivity(
             context,

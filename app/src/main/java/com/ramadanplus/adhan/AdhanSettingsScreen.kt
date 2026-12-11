@@ -136,7 +136,7 @@ fun AdhanSettingsScreen(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "الصوت اللي تختاره بيتشغّل جوّه التطبيق. التنبيه لسه بيرن بصوت المنبه لحد ما الخدمة اللي بتشغّل نفس الصوت تثبت على الجهاز.",
+                    text = "الصوت اللي تختاره هو اللي بيرن وقت الأذان، في التطبيق وفي التنبيه. ولو الموبايل ما قدرش يشغّل التسجيل، بيرن صوت المنبه بدلًا منه، عشان الأذان ما يعدّيش في صمت.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp).testTag("adhan_audio_note"),
