@@ -550,3 +550,66 @@ fi
 } > evidence-adhkar.txt 2>&1 || true
 cat evidence-adhkar.txt || true
 adb exec-out screencap -p > screenshot-adhkar-counter.png
+
+# --- The four social screens, on an install with nothing in it ---
+#
+# This is what Ahmed sees the first time he opens the account tab on his own phone: no friends, no
+# groups, no conversations, no gifts. Four different agents wrote those Arabic sentences and no one
+# has read one on a screen, so each of the four gets a picture and each picture gets the dump's own
+# text beside it. A blank card and a card that says "لا يوجد أصدقاء بعد" look the same in a file
+# listing and completely different to a person.
+#
+# The taps go through tap_text, which reads the control's bounds out of the device's hierarchy: the
+# account rows are text buttons, so their label is the tap target and image coordinates would be a
+# guess about a different screen size.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity
+sleep 5
+tap_text "حسابي" || true
+sleep 2
+adb exec-out screencap -p > screenshot-account-tab.png
+{
+  echo "--- the account tab's own rows, read back off the device ---"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
+} > evidence-account-tab.txt 2>&1 || true
+cat evidence-account-tab.txt || true
+
+# One row: tap it, photograph it, read its text back, come back to the tab.
+social_row() {
+  LABEL="$1"; NAME="$2"
+  tap_text "$LABEL" || true
+  sleep 4
+  adb exec-out screencap -p > "screenshot-$NAME.png"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -14 > "evidence-$NAME.txt" || true
+  echo "--- $NAME, the text on the screen ---"
+  cat "evidence-$NAME.txt" || true
+  adb shell input keyevent KEYCODE_BACK || true
+  sleep 2
+}
+social_row "الأصدقاء" "friends-empty"
+social_row "المجموعات" "groups-empty"
+social_row "المحادثات" "chat-list-empty"
+social_row "الهدايا" "gifts-empty"
+
+# The assistant with no session: it is the one screen that must say "sign in" rather than draw a
+# blank panel or a retry that cannot help.
+tap_text "المساعد" || true
+sleep 3
+adb exec-out screencap -p > screenshot-assistant-no-session.png
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -14 > evidence-assistant-no-session.txt || true
+cat evidence-assistant-no-session.txt || true
+adb shell input keyevent KEYCODE_BACK || true
+sleep 2
+
+# A real failure, with a real cause: the network is switched off on the device, so the screen has to
+# explain itself rather than sit on a spinner. Wifi is the emulator's only route to the network.
+adb shell svc wifi disable || true
+adb shell svc data disable || true
+sleep 3
+social_row "الأصدقاء" "friends-offline"
+adb shell svc wifi enable || true
+adb shell svc data enable || true
+sleep 3
