@@ -58,6 +58,9 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     internal val requests = LinkedHashMap<String, StoredRequest>()
     internal val groupsById = LinkedHashMap<String, StoredGroup>()
     internal val invites = LinkedHashMap<String, StoredInvite>()
+    internal val challenges = LinkedHashMap<String, StoredChallenge>()
+    internal val khatmas = LinkedHashMap<String, StoredKhatma>()
+    internal val reminders = LinkedHashMap<String, StoredReminder>()
     internal val conversations = LinkedHashMap<String, StoredConversation>()
     internal val messageByClientId = HashMap<String, Message>()
     internal val sentGifts = mutableListOf<UserGift>()
@@ -283,6 +286,41 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
         val groupId: String,
         val userId: String,
         var status: String,
+        val createdAt: String,
+    )
+
+    /** A challenge in one group, with each participant's progress keyed by user id. */
+    internal class StoredChallenge(
+        val id: String,
+        val groupId: String,
+        val title: String,
+        val description: String?,
+        val targetType: String,
+        val targetValue: Int,
+        val startsAt: String,
+        val endsAt: String,
+        val createdAt: String,
+    ) {
+        val participants = LinkedHashMap<String, Int>()
+    }
+
+    /** One group khatma: a page range per member and how many of them they have read. */
+    internal class StoredKhatma(
+        val id: String,
+        val groupId: String,
+        val totalPages: Int,
+        val createdAt: String,
+    ) {
+        val ranges = LinkedHashMap<String, IntRange>()
+        val pagesRead = LinkedHashMap<String, Int>()
+    }
+
+    internal class StoredReminder(
+        val id: String,
+        val groupId: String,
+        val text: String,
+        val scheduledAt: String,
+        val repeat: String,
         val createdAt: String,
     )
 

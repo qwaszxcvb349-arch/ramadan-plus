@@ -7,17 +7,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
 import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.core.design.HairlineRule
 import com.ramadanplus.core.design.RamadanCard
@@ -25,6 +32,7 @@ import com.ramadanplus.core.design.ScreenHeading
 import com.ramadanplus.core.design.SectionHeading
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.ui.nav.AppDeps
 
@@ -35,9 +43,13 @@ import com.ramadanplus.ui.nav.AppDeps
  * that id to [onOpenChat] and chat owns everything after it - that is the contract's rule, and it
  * is why this screen never calls `chat.groupConversation()`.
  *
- * An owner gets no leave button. The API refuses it (`conflict` in the contract, `forbidden` in the
- * in-memory service) and this version has no transfer and no delete, so the screen says that
- * plainly rather than showing a button that could only fail.
+ * An owner gets no leave button and does get the delete one: the API refuses a leave to an owner
+ * (`conflict` in the contract, `forbidden` in the in-memory service) and there is no ownership
+ * transfer in v1, so deleting is the owner's only way out of a group they no longer want.
+ *
+ * Everything else on this screen - the shared board, the challenges, the khatma, the reminders and
+ * the member actions - is the same group, so it lives on the same route. No new route, no new
+ * screen for the build stream to register.
  */
 @Composable
 fun GroupDetailScreen(
@@ -46,8 +58,8 @@ fun GroupDetailScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val api = remember(context) { AppDeps.data(context).groups }
-    val model = remember(api, scope, groupId) { GroupDetailModel(api, scope, groupId) }
+    val data = remember(context) { AppDeps.data(context) }
+    val model = remember(groupId, scope) { GroupDetailModel(data.groups, scope, groupId, data.friends) }
 
     LaunchedEffect(model) { model.load() }
 
@@ -62,6 +74,8 @@ fun GroupDetailScreen(
     ) {
         when {
             model.left -> LeftTheGroup()
+
+            model.deleted -> DeletedTheGroup()
 
             group == null && model.loading -> Text(
                 text = "بنجيب المجموعة…",
@@ -114,6 +128,14 @@ fun GroupDetailScreen(
                     ) { Text("المحادثة") }
                 }
 
+                SharedBoard(model)
+
+                Challenges(model)
+
+                GroupKhatmaCard(model)
+
+                GroupReminders(model)
+
                 SectionHeading("الأعضاء", modifier = Modifier.padding(top = Space.section))
                 if (model.members.isEmpty()) {
                     Text(
@@ -123,19 +145,13 @@ fun GroupDetailScreen(
                         modifier = Modifier.padding(top = Space.stack).testTag("group_members_loading"),
                     )
                 } else {
-                    model.members.forEach { member -> MemberRow(member) }
+                    model.members.forEach { member -> MemberRow(member, model) }
                 }
 
+                InviteSection(model)
+
                 if (group.myRole == "owner") {
-                    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.section)) {
-                        Text(
-                            text = "أنت مالك المجموعة، فمينفعش تغادرها. الإصدار ده لسه مش فيه نقل " +
-                                "ملكية ولا حذف، فالمغادرة هتتاح لما يتضافوا.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag("group_owner_note"),
-                        )
-                    }
+                    OwnerDangerZone(model)
                 } else {
                     Button(
                         onClick = { model.leave() },
@@ -143,6 +159,385 @@ fun GroupDetailScreen(
                         modifier = Modifier.padding(top = Space.section).testTag("group_leave"),
                     ) { Text("مغادرة المجموعة") }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SharedBoard(model: GroupDetailModel) {
+    SectionHeading("لوحة المجموعة", modifier = Modifier.padding(top = Space.section))
+    if (model.standings.isEmpty()) {
+        Text(
+            text = "اللوحة بتتكوّن لما يبقى في المجموعة نقاط.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.stack).testTag("group_board_empty"),
+        )
+        return
+    }
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+        model.standings.forEachIndexed { index, standing ->
+            Text(
+                text = GroupsFormat.standingLine(index + 1, standing),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = if (index == 0) Space.hairline else Space.xs)
+                    .testTag("group_board_row_${standing.userId}"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Challenges(model: GroupDetailModel) {
+    SectionHeading("التحديات", modifier = Modifier.padding(top = Space.section))
+    if (model.challenges.isEmpty()) {
+        Text(
+            text = "لسه مفيش تحدّي في المجموعة.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.stack).testTag("group_challenges_empty"),
+        )
+    } else {
+        model.challenges.forEach { challenge ->
+            ChallengeCard(challenge, model)
+        }
+    }
+    if (model.canManage) {
+        NewChallengeForm(model)
+    }
+}
+
+@Composable
+private fun ChallengeCard(challenge: GroupChallenge, model: GroupDetailModel) {
+    val open = model.openChallenge?.takeIf { it.id == challenge.id }
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+        Text(
+            text = challenge.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = "الهدف: " + GroupsFormat.challengeTargetLine(challenge),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xxs),
+        )
+        Text(
+            text = GroupsFormat.challengeParticipantsLine(challenge),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xxs),
+        )
+        Row(
+            modifier = Modifier.padding(top = Space.stack),
+            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+        ) {
+            if (open == null) {
+                TextButton(
+                    onClick = { model.openChallenge(challenge) },
+                    modifier = Modifier.testTag("group_challenge_open_${challenge.id}"),
+                ) { Text("التقدّم") }
+            } else {
+                TextButton(
+                    onClick = { model.closeChallenge() },
+                    modifier = Modifier.testTag("group_challenge_close_${challenge.id}"),
+                ) { Text("اقفل التقدّم") }
+            }
+            TextButton(
+                onClick = { model.joinChallenge(challenge) },
+                enabled = !model.busy,
+                modifier = Modifier.testTag("group_challenge_join_${challenge.id}"),
+            ) { Text("انضم للتحدي") }
+        }
+        if (open != null) {
+            open.participants.forEach { participant ->
+                Text(
+                    text = participant.displayName + " · " + ArabicText.digits(participant.progress) +
+                        " من " + ArabicText.digits(open.targetValue),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Space.xs),
+                )
+            }
+            if (open.participants.isEmpty()) {
+                Text(
+                    text = "لسه محدش انضم.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Space.xs),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewChallengeForm(model: GroupDetailModel) {
+    var title by remember { mutableStateOf("") }
+    var target by remember { mutableStateOf("") }
+    var typeIndex by remember { mutableStateOf(0) }
+    var days by remember { mutableStateOf("7") }
+    val types = GroupChallenge.TARGET_TYPES
+
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+        SectionHeading("تحدّي جديد")
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = { Text("اسم التحدي") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_challenge_title"),
+        )
+        Row(
+            modifier = Modifier.padding(top = Space.stack),
+            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+        ) {
+            types.forEachIndexed { index, type ->
+                TextButton(
+                    onClick = { typeIndex = index },
+                    modifier = Modifier.testTag("group_challenge_type_$type"),
+                ) {
+                    Text(
+                        text = GroupsFormat.challengeTargetLabel(type),
+                        color = if (typeIndex == index) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            value = target,
+            onValueChange = { target = it.filter { character -> character.isDigit() } },
+            label = { Text("الهدف (" + GroupsFormat.challengeTargetLabel(types[typeIndex]) + ")") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_challenge_target"),
+        )
+        OutlinedTextField(
+            value = days,
+            onValueChange = { days = it.filter { character -> character.isDigit() } },
+            label = { Text("المدة بالأيام (١ إلى ٣٠)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_challenge_days"),
+        )
+        Button(
+            onClick = {
+                model.createChallenge(
+                    title = title,
+                    targetType = types[typeIndex],
+                    targetValue = target.toIntOrNull() ?: 0,
+                    days = days.toIntOrNull() ?: 1,
+                )
+            },
+            enabled = !model.busy,
+            modifier = Modifier.padding(top = Space.stack).testTag("group_challenge_create"),
+        ) { Text("ابدأ التحدي") }
+    }
+}
+
+@Composable
+private fun GroupKhatmaCard(model: GroupDetailModel) {
+    SectionHeading("ختمة المجموعة", modifier = Modifier.padding(top = Space.section))
+    val khatma = model.khatma
+    if (khatma == null) {
+        RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+            Text(
+                text = "مفيش ختمة في المجموعة دي. لو بدأتها، الـ٦٠٤ صفحة بتتقسم على الأعضاء.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("group_khatma_none"),
+            )
+            if (model.canManage) {
+                Button(
+                    onClick = { model.startKhatma() },
+                    enabled = !model.busy,
+                    modifier = Modifier.padding(top = Space.stack).testTag("group_khatma_start"),
+                ) { Text("ابدأ ختمة") }
+            }
+        }
+        return
+    }
+    var pages by remember { mutableStateOf("") }
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+        Text(
+            text = GroupsFormat.khatmaProgressLine(khatma),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("group_khatma_progress"),
+        )
+        khatma.assignments.forEach { assignment ->
+            Text(
+                text = assignment.displayName + " · " +
+                    GroupsFormat.khatmaShareLine(assignment.fromPage, assignment.toPage, assignment.pagesRead),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Space.xs),
+            )
+        }
+        if (khatma.complete) {
+            Text(
+                text = "الختمة كملت. تقبّل الله.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = Space.xs).testTag("group_khatma_complete"),
+            )
+        }
+        OutlinedTextField(
+            value = pages,
+            onValueChange = { pages = it.filter { character -> character.isDigit() } },
+            label = { Text("قرأت كام صفحة من نصيبك") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_khatma_pages"),
+        )
+        Button(
+            onClick = { model.reportPages(pages.toIntOrNull() ?: 0) },
+            enabled = !model.busy && pages.isNotBlank(),
+            modifier = Modifier.padding(top = Space.stack).testTag("group_khatma_report"),
+        ) { Text("حدّث قراءتي") }
+    }
+}
+
+@Composable
+private fun GroupReminders(model: GroupDetailModel) {
+    SectionHeading("تذكيرات المجموعة", modifier = Modifier.padding(top = Space.section))
+    if (model.reminders.isEmpty()) {
+        Text(
+            text = "لسه مفيش تذكير في المجموعة.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.stack).testTag("group_reminders_empty"),
+        )
+    } else {
+        RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+            model.reminders.forEach { reminder ->
+                Text(
+                    text = GroupsFormat.reminderLine(reminder),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = Space.xs),
+                )
+            }
+            Text(
+                text = "التذكير بيتسجّل على السيرفر. الإشعار منه لحد الأعضاء محتاج محرك الإشعارات، " +
+                    "فدلوقتي هو مكتوب هنا على الجهاز اللي كتبه.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Space.xs).testTag("group_reminders_note"),
+            )
+        }
+    }
+    if (model.canManage) {
+        var text by remember { mutableStateOf("") }
+        var hours by remember { mutableStateOf("12") }
+        RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+            SectionHeading("تذكير جديد")
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("نص التذكير") },
+                modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_reminder_text"),
+            )
+            OutlinedTextField(
+                value = hours,
+                onValueChange = { hours = it.filter { character -> character.isDigit() } },
+                label = { Text("بعد كام ساعة (١ إلى ٧٢)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_reminder_hours"),
+            )
+            Button(
+                onClick = { model.remind(text, hours.toIntOrNull() ?: 12) },
+                enabled = !model.busy,
+                modifier = Modifier.padding(top = Space.stack).testTag("group_reminder_create"),
+            ) { Text("سجّل التذكير") }
+        }
+    }
+}
+
+@Composable
+private fun InviteSection(model: GroupDetailModel) {
+    SectionHeading("دعوة أصحاب", modifier = Modifier.padding(top = Space.section))
+    Text(
+        text = "الدعوة بتوصل للأصدقاء بس. اللي مش صديق، ابعتله كود الانضمام.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = Space.stack).testTag("group_invite_help"),
+    )
+    Button(
+        onClick = { model.loadInvitable() },
+        enabled = !model.loadingInvitable,
+        modifier = Modifier.padding(top = Space.stack).testTag("group_invite_load"),
+    ) { Text("هات أصدقائي") }
+    if (model.loadingInvitable) {
+        Text(
+            text = "بنجيب أصدقاءك…",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xs).testTag("group_invite_loading"),
+        )
+    }
+    model.invitable.forEach { person ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Space.stack),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = person.displayName,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            TextButton(
+                onClick = { model.invite(listOf(person.id)) },
+                enabled = !model.busy,
+                modifier = Modifier.testTag("group_invite_${person.id}"),
+            ) { Text("ادعُ") }
+        }
+    }
+}
+
+@Composable
+private fun OwnerDangerZone(model: GroupDetailModel) {
+    var confirming by remember { mutableStateOf(false) }
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.section)) {
+        Text(
+            text = "أنت مالك المجموعة، فمينفعش تغادرها. الإصدار ده مش فيه نقل ملكية، " +
+                "فالحذف هو الطريق الوحيد لو مش عايزها.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("group_owner_note"),
+        )
+        if (!confirming) {
+            Button(
+                onClick = { confirming = true },
+                modifier = Modifier.padding(top = Space.stack).testTag("group_delete_open"),
+            ) { Text("حذف المجموعة") }
+        } else {
+            Text(
+                text = "الحذف بيشيل المجموعة وأعضائها ومحادثتها. مفيش رجوع.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = Space.stack).testTag("group_delete_warning"),
+            )
+            Row(
+                modifier = Modifier.padding(top = Space.stack),
+                horizontalArrangement = Arrangement.spacedBy(Space.chip),
+            ) {
+                Button(
+                    onClick = { model.deleteGroup() },
+                    enabled = !model.busy,
+                    modifier = Modifier.testTag("group_delete_confirm"),
+                ) { Text("احذف") }
+                TextButton(
+                    onClick = { confirming = false },
+                    modifier = Modifier.testTag("group_delete_cancel"),
+                ) { Text("إلغاء") }
             }
         }
     }
@@ -178,7 +573,25 @@ private fun LeftTheGroup() {
 }
 
 @Composable
-private fun MemberRow(member: GroupMember) {
+private fun DeletedTheGroup() {
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.screen)) {
+        Text(
+            text = "اتحذفت المجموعة. ارجع بالقائمة اللي ورا.",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("group_deleted"),
+        )
+        Text(
+            text = "مفيش أعضاء ولا رسايل بعد كده، والكود بتاعها مبقاش ينفع.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xs),
+        )
+    }
+}
+
+@Composable
+private fun MemberRow(member: GroupMember, model: GroupDetailModel) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -201,6 +614,34 @@ private fun MemberRow(member: GroupMember) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Space.xxs),
         )
+        // The owner changes roles; the owner and the admins remove people. The owner is never
+        // removable and an admin never removes another admin, which is what the server enforces,
+        // so the buttons are not drawn where the call could only fail.
+        if (member.role != "owner" && (model.isOwner || model.canManage)) {
+            Row(
+                modifier = Modifier.padding(top = Space.xs),
+                horizontalArrangement = Arrangement.spacedBy(Space.chip),
+            ) {
+                if (model.isOwner) {
+                    TextButton(
+                        onClick = {
+                            model.setRole(member, if (member.role == "admin") "member" else "admin")
+                        },
+                        enabled = !model.busy,
+                        modifier = Modifier.testTag("group_member_role_${member.userId}"),
+                    ) {
+                        Text(if (member.role == "admin") "شيل الإشراف" else "خلّيه مشرف")
+                    }
+                }
+                if (member.role != "admin" || model.isOwner) {
+                    TextButton(
+                        onClick = { model.kick(member) },
+                        enabled = !model.busy,
+                        modifier = Modifier.testTag("group_member_kick_${member.userId}"),
+                    ) { Text("شيله من المجموعة") }
+                }
+            }
+        }
         HairlineRule(modifier = Modifier.padding(top = Space.xs))
     }
 }

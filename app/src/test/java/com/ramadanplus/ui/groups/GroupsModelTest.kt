@@ -88,6 +88,54 @@ class GroupsModelTest {
 
         override suspend fun leave(groupId: String): DataResult<Unit> =
             answer("leave") { delegate!!.leave(groupId) }
+
+        override suspend fun delete(groupId: String): DataResult<Unit> =
+            answer("delete") { delegate!!.delete(groupId) }
+
+        override suspend fun leaderboard(groupId: String): DataResult<List<com.ramadanplus.data.model.GroupStanding>> =
+            answer("leaderboard") { delegate!!.leaderboard(groupId) }
+
+        override suspend fun challenges(groupId: String): DataResult<List<com.ramadanplus.data.model.GroupChallenge>> =
+            answer("challenges") { delegate!!.challenges(groupId) }
+
+        override suspend fun createChallenge(
+            groupId: String,
+            title: String,
+            description: String?,
+            targetType: String,
+            targetValue: Int,
+            startsAt: String,
+            endsAt: String,
+        ): DataResult<com.ramadanplus.data.model.GroupChallenge> =
+            answer("createChallenge") {
+                delegate!!.createChallenge(groupId, title, description, targetType, targetValue, startsAt, endsAt)
+            }
+
+        override suspend fun challenge(challengeId: String): DataResult<com.ramadanplus.data.model.GroupChallenge> =
+            answer("challenge") { delegate!!.challenge(challengeId) }
+
+        override suspend fun joinChallenge(challengeId: String): DataResult<Unit> =
+            answer("joinChallenge") { delegate!!.joinChallenge(challengeId) }
+
+        override suspend fun khatma(groupId: String): DataResult<com.ramadanplus.data.model.GroupKhatma?> =
+            answer("khatma") { delegate!!.khatma(groupId) }
+
+        override suspend fun startKhatma(groupId: String): DataResult<com.ramadanplus.data.model.GroupKhatma> =
+            answer("startKhatma") { delegate!!.startKhatma(groupId) }
+
+        override suspend fun reportKhatmaPages(
+            groupId: String,
+            pagesRead: Int,
+        ): DataResult<com.ramadanplus.data.model.GroupKhatma> =
+            answer("reportKhatmaPages") { delegate!!.reportKhatmaPages(groupId, pagesRead) }
+
+        override suspend fun remind(
+            groupId: String,
+            text: String,
+            scheduledAt: String,
+            repeat: String,
+        ): DataResult<com.ramadanplus.data.model.GroupReminder> =
+            answer("remind") { delegate!!.remind(groupId, text, scheduledAt, repeat) }
     }
 
     @Test

@@ -7,10 +7,15 @@ import com.ramadanplus.data.json.jsonArray
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.GroupChallenge
+import com.ramadanplus.data.model.GroupKhatma
 import com.ramadanplus.data.model.GroupMember
+import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupRoleChange
+import com.ramadanplus.data.model.GroupStanding
 import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.Page
+import com.ramadanplus.data.json.jsonNumber
 import com.ramadanplus.data.net.ApiClient
 import java.util.Locale
 
@@ -103,5 +108,113 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
     override suspend fun leave(groupId: String): DataResult<Unit> {
         badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
         return client.post("/groups/$groupId/leave") { Unit }
+    }
+
+    override suspend fun delete(groupId: String): DataResult<Unit> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.delete("/groups/$groupId")
+    }
+
+    override suspend fun leaderboard(groupId: String): DataResult<List<GroupStanding>> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.get("/groups/$groupId/leaderboard") { json ->
+            Page.read(json) { GroupStanding.read(it) }.items
+        }
+    }
+
+    override suspend fun challenges(groupId: String): DataResult<List<GroupChallenge>> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.get("/groups/$groupId/challenges") { json ->
+            Page.read(json) { GroupChallenge.read(it) }.items
+        }
+    }
+
+    override suspend fun createChallenge(
+        groupId: String,
+        title: String,
+        description: String?,
+        targetType: String,
+        targetValue: Int,
+        startsAt: String,
+        endsAt: String,
+    ): DataResult<GroupChallenge> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        val cleanTitle = title.trim()
+        // The server's own rules, checked here so a refusal the phone can predict is not a
+        // round trip that comes back as an English sentence nobody shows.
+        if (cleanTitle.length < 2 || cleanTitle.length > 80) {
+            return DataResult.Failure(DataError.Validation("a challenge title is 2 to 80 characters"))
+        }
+        if (targetType !in GroupChallenge.TARGET_TYPES) {
+            return DataResult.Failure(DataError.Validation("unknown challenge target type: $targetType"))
+        }
+        if (targetValue < 1) {
+            return DataResult.Failure(DataError.Validation("a challenge target is at least one"))
+        }
+        return client.post(
+            "/groups/$groupId/challenges",
+            jsonObject(
+                "title" to jsonString(cleanTitle),
+                "description" to jsonString(description?.trim()?.takeIf { it.isNotEmpty() }),
+                "target_type" to jsonString(targetType),
+                "target_value" to jsonNumber(targetValue),
+                "starts_at" to jsonString(startsAt),
+                "ends_at" to jsonString(endsAt),
+            ),
+        ) { json -> GroupChallenge.read(json) }
+    }
+
+    override suspend fun challenge(challengeId: String): DataResult<GroupChallenge> {
+        badPathId(challengeId, "challenge id")?.let { return DataResult.Failure(it) }
+        return client.get("/challenges/$challengeId") { json -> GroupChallenge.read(json) }
+    }
+
+    override suspend fun joinChallenge(challengeId: String): DataResult<Unit> {
+        badPathId(challengeId, "challenge id")?.let { return DataResult.Failure(it) }
+        return client.post("/challenges/$challengeId/join") { Unit }
+    }
+
+    override suspend fun khatma(groupId: String): DataResult<GroupKhatma?> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return when (val result = client.get("/groups/$groupId/khatma") { json -> GroupKhatma.read(json) }) {
+            is DataResult.Success -> result
+            is DataResult.Failure ->
+                if (result.error is DataError.NotFound) DataResult.Success(null) else result
+        }
+    }
+
+    override suspend fun startKhatma(groupId: String): DataResult<GroupKhatma> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.post("/groups/$groupId/khatma") { json -> GroupKhatma.read(json) }
+    }
+
+    override suspend fun reportKhatmaPages(groupId: String, pagesRead: Int): DataResult<GroupKhatma> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        if (pagesRead < 0) return DataResult.Failure(DataError.Validation("pages read cannot be negative"))
+        return client.post(
+            "/groups/$groupId/khatma/progress",
+            jsonObject("pages_read" to jsonNumber(pagesRead)),
+        ) { json -> GroupKhatma.read(json) }
+    }
+
+    override suspend fun remind(
+        groupId: String,
+        text: String,
+        scheduledAt: String,
+        repeat: String,
+    ): DataResult<GroupReminder> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        val cleanText = text.trim()
+        if (cleanText.isEmpty()) return DataResult.Failure(DataError.Validation("a reminder needs its text"))
+        if (scheduledAt.isBlank()) return DataResult.Failure(DataError.Validation("a reminder needs a time"))
+        val rule = if (repeat == GroupReminder.DAILY) GroupReminder.DAILY else GroupReminder.ONCE
+        return client.post(
+            "/groups/$groupId/reminders",
+            jsonObject(
+                "text" to jsonString(cleanText),
+                "scheduled_at" to jsonString(scheduledAt),
+                "repeat" to jsonString(rule),
+            ),
+        ) { json -> GroupReminder.read(json) }
     }
 }

@@ -2,7 +2,11 @@ package com.ramadanplus.data.api
 
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.GroupChallenge
+import com.ramadanplus.data.model.GroupKhatma
 import com.ramadanplus.data.model.GroupMember
+import com.ramadanplus.data.model.GroupReminder
+import com.ramadanplus.data.model.GroupStanding
 import com.ramadanplus.data.model.GroupRoleChange
 import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.Page
@@ -54,4 +58,76 @@ interface GroupsApi {
 
     /** `POST /groups/{id}/leave`. */
     suspend fun leave(groupId: String): DataResult<Unit>
+
+    /**
+     * `DELETE /groups/{id}`: owner only, and it takes the group and its roster with it.
+     * The conversation is the server's to clean up; the screen does not promise anything about it.
+     */
+    suspend fun delete(groupId: String): DataResult<Unit>
+
+    /**
+     * `GET /groups/{id}/leaderboard`: the members ordered by points, which is the group's shared
+     * board. The server owns the order and the numbers; the screen only draws them.
+     */
+    suspend fun leaderboard(groupId: String): DataResult<List<GroupStanding>>
+
+    /**
+     * `GET /groups/{id}/challenges`.
+     *
+     * **The deployed service does not answer this list yet** - the contract in section 5 has
+     * `POST` for a challenge and `GET /challenges/{id}` for one, but no list per group. A `404`
+     * therefore reads as "no challenges", never as an error, and the screen says the same thing
+     * either way. The route is three lines on the server; until it lands, a challenge is visible
+     * on the phone that created it and to nobody else.
+     */
+    suspend fun challenges(groupId: String): DataResult<List<GroupChallenge>>
+
+    /** `POST /groups/{id}/challenges`: owner or admin. */
+    suspend fun createChallenge(
+        groupId: String,
+        title: String,
+        description: String?,
+        targetType: String,
+        targetValue: Int,
+        startsAt: String,
+        endsAt: String,
+    ): DataResult<GroupChallenge>
+
+    /** `GET /challenges/{id}`: the challenge with every participant's progress. */
+    suspend fun challenge(challengeId: String): DataResult<GroupChallenge>
+
+    /** `POST /challenges/{id}/join`: a member joins; joining twice is not an error. */
+    suspend fun joinChallenge(challengeId: String): DataResult<Unit>
+
+    /**
+     * `GET /groups/{id}/khatma`: the group's latest khatma, or `null` when the group has none.
+     *
+     * The server answers `404` for a group that never started one, which is an ordinary state
+     * and not a failure, so it comes back as a success holding null and the screen draws the
+     * "start one" card instead of an error line.
+     */
+    suspend fun khatma(groupId: String): DataResult<GroupKhatma?>
+
+    /** `POST /groups/{id}/khatma`: owner or admin splits 604 pages across the members. */
+    suspend fun startKhatma(groupId: String): DataResult<GroupKhatma>
+
+    /**
+     * `POST /groups/{id}/khatma/progress` with how many of your own pages you have read.
+     * The server caps it at your share and answers the whole khatma back.
+     */
+    suspend fun reportKhatmaPages(groupId: String, pagesRead: Int): DataResult<GroupKhatma>
+
+    /**
+     * `POST /groups/{id}/reminders`: owner or admin sets a reminder for the group.
+     *
+     * The server stores it. Nothing in the app delivers it to the other members yet - there is no
+     * push and no notification engine in this build - so the screen draws it on the device that
+     * set it and says so rather than promising a reminder nobody receives.
+     */
+    suspend fun remind(
+        groupId: String,
+        text: String,
+        scheduledAt: String,
+        repeat: String = GroupReminder.ONCE,
+    ): DataResult<GroupReminder>
 }

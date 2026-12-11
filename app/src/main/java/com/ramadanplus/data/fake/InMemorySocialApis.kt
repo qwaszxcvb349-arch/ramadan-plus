@@ -3,12 +3,18 @@ package com.ramadanplus.data.fake
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.api.GroupsApi
+import com.ramadanplus.data.model.ChallengeProgress
 import com.ramadanplus.data.model.FriendAcceptance
 import com.ramadanplus.data.model.FriendRequest
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.GroupChallenge
+import com.ramadanplus.data.model.GroupKhatma
 import com.ramadanplus.data.model.GroupMember
+import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupRoleChange
+import com.ramadanplus.data.model.GroupStanding
 import com.ramadanplus.data.model.InviteOutcome
+import com.ramadanplus.data.model.KhatmaAssignment
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.PublicUser
 import java.util.Locale
@@ -345,5 +351,227 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
             myRole = role,
             joinCode = stored.joinCode,
         )
+    }
+
+    // --- deleting, the shared board, challenges, the khatma and reminders --------------------
+
+    override suspend fun delete(groupId: String): DataResult<Unit> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+        val mine = stored.members.firstOrNull { it.userId == me }
+            ?: return@synchronized notFound("group")
+        if (mine.role != "owner") return@synchronized forbidden("only the owner can delete a group")
+        // The group, its roster, its pending invites and its conversation go together: the server
+        // deletes the group row and the rest hangs off it by foreign key.
+        backend.groupsById.remove(groupId)
+        backend.invites.values.removeAll { it.groupId == groupId }
+        backend.conversations.values.removeAll { it.type == "group" && it.groupId == groupId }
+        backend.challenges.values.removeAll { it.groupId == groupId }
+        backend.khatmas.values.removeAll { it.groupId == groupId }
+        backend.reminders.values.removeAll { it.groupId == groupId }
+        DataResult.Success(Unit)
+    }
+
+    override suspend fun leaderboard(groupId: String): DataResult<List<GroupStanding>> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            if (stored.members.none { it.userId == me }) return@synchronized notFound("group")
+            val rows = stored.members
+                .map { member ->
+                    GroupStanding(
+                        userId = member.userId,
+                        displayName = member.displayName,
+                        avatarUrl = member.avatarUrl,
+                        points = backend.balanceOf(member.userId),
+                    )
+                }
+                .sortedWith(compareByDescending<GroupStanding> { it.points }.thenBy { it.displayName })
+            DataResult.Success(rows)
+        }
+
+    override suspend fun challenges(groupId: String): DataResult<List<GroupChallenge>> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            if (stored.members.none { it.userId == me }) return@synchronized notFound("group")
+            val rows = backend.challenges.values
+                .filter { it.groupId == groupId }
+                .map { challengeView(it) }
+            DataResult.Success(rows)
+        }
+
+    override suspend fun createChallenge(
+        groupId: String,
+        title: String,
+        description: String?,
+        targetType: String,
+        targetValue: Int,
+        startsAt: String,
+        endsAt: String,
+    ): DataResult<GroupChallenge> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+        val mine = stored.members.firstOrNull { it.userId == me }
+            ?: return@synchronized notFound("group")
+        if (mine.role != "owner" && mine.role != "admin") {
+            return@synchronized forbidden("only an owner or an admin can start a challenge")
+        }
+        if (title.trim().length < 2) return@synchronized validation("a challenge title is 2 to 80 characters")
+        if (targetType !in GroupChallenge.TARGET_TYPES) {
+            return@synchronized validation("unknown challenge target type: $targetType")
+        }
+        if (targetValue < 1) return@synchronized validation("a challenge target is at least one")
+        val created = InMemoryBackend.StoredChallenge(
+            id = backend.nextId("chl"),
+            groupId = groupId,
+            title = title.trim(),
+            description = description,
+            targetType = targetType,
+            targetValue = targetValue,
+            startsAt = startsAt,
+            endsAt = endsAt,
+            createdAt = backend.now(),
+        )
+        backend.challenges[created.id] = created
+        DataResult.Success(challengeView(created))
+    }
+
+    override suspend fun challenge(challengeId: String): DataResult<GroupChallenge> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.challenges[challengeId] ?: return@synchronized notFound("challenge")
+            val group = backend.groupsById[stored.groupId] ?: return@synchronized notFound("challenge")
+            if (group.members.none { it.userId == me }) return@synchronized notFound("challenge")
+            DataResult.Success(challengeView(stored))
+        }
+
+    override suspend fun joinChallenge(challengeId: String): DataResult<Unit> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.challenges[challengeId] ?: return@synchronized notFound("challenge")
+            val group = backend.groupsById[stored.groupId] ?: return@synchronized notFound("challenge")
+            if (group.members.none { it.userId == me }) return@synchronized notFound("challenge")
+            stored.participants.getOrPut(me) { 0 }
+            DataResult.Success(Unit)
+        }
+
+    override suspend fun khatma(groupId: String): DataResult<GroupKhatma?> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+        if (stored.members.none { it.userId == me }) return@synchronized notFound("group")
+        val latest = backend.khatmas.values.filter { it.groupId == groupId }.maxByOrNull { it.createdAt }
+            ?: return@synchronized DataResult.Success(null)
+        DataResult.Success(khatmaView(latest))
+    }
+
+    override suspend fun startKhatma(groupId: String): DataResult<GroupKhatma> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            val mine = stored.members.firstOrNull { it.userId == me }
+                ?: return@synchronized notFound("group")
+            if (mine.role != "owner" && mine.role != "admin") {
+                return@synchronized forbidden("only an owner or an admin can start a khatma")
+            }
+            if (stored.members.isEmpty()) return@synchronized validation("a khatma needs members")
+            val khatma = InMemoryBackend.StoredKhatma(
+                id = backend.nextId("kht"),
+                groupId = groupId,
+                totalPages = KHATMA_PAGES,
+                createdAt = backend.now(),
+            )
+            val per = (KHATMA_PAGES + stored.members.size - 1) / stored.members.size
+            stored.members.forEachIndexed { index, member ->
+                val from = index * per + 1
+                if (from > KHATMA_PAGES) return@forEachIndexed
+                val to = minOf(KHATMA_PAGES, (index + 1) * per)
+                khatma.ranges[member.userId] = from..to
+                khatma.pagesRead[member.userId] = 0
+            }
+            backend.khatmas[khatma.id] = khatma
+            DataResult.Success(khatmaView(khatma))
+        }
+
+    override suspend fun reportKhatmaPages(groupId: String, pagesRead: Int): DataResult<GroupKhatma> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            if (pagesRead < 0) return@synchronized validation("pages read cannot be negative")
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            if (stored.members.none { it.userId == me }) return@synchronized notFound("group")
+            val latest = backend.khatmas.values.filter { it.groupId == groupId }.maxByOrNull { it.createdAt }
+                ?: return@synchronized notFound("khatma")
+            val range = latest.ranges[me] ?: return@synchronized notFound("khatma assignment")
+            latest.pagesRead[me] = pagesRead.coerceIn(0, range.last - range.first + 1)
+            DataResult.Success(khatmaView(latest))
+        }
+
+    override suspend fun remind(
+        groupId: String,
+        text: String,
+        scheduledAt: String,
+        repeat: String,
+    ): DataResult<GroupReminder> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+        val mine = stored.members.firstOrNull { it.userId == me }
+            ?: return@synchronized notFound("group")
+        if (mine.role != "owner" && mine.role != "admin") {
+            return@synchronized forbidden("only an owner or an admin can set a reminder")
+        }
+        if (text.trim().isEmpty()) return@synchronized validation("a reminder needs its text")
+        if (scheduledAt.isBlank()) return@synchronized validation("a reminder needs a time")
+        val rule = if (repeat == GroupReminder.DAILY) GroupReminder.DAILY else GroupReminder.ONCE
+        val reminder = InMemoryBackend.StoredReminder(
+            id = backend.nextId("rmd"),
+            groupId = groupId,
+            text = text.trim(),
+            scheduledAt = scheduledAt,
+            repeat = rule,
+            createdAt = backend.now(),
+        )
+        backend.reminders[reminder.id] = reminder
+        DataResult.Success(GroupReminder(reminder.id, reminder.text, reminder.scheduledAt, reminder.repeat))
+    }
+
+    private fun challengeView(stored: InMemoryBackend.StoredChallenge): GroupChallenge =
+        GroupChallenge(
+            id = stored.id,
+            groupId = stored.groupId,
+            title = stored.title,
+            description = stored.description,
+            targetType = stored.targetType,
+            targetValue = stored.targetValue,
+            startsAt = stored.startsAt,
+            endsAt = stored.endsAt,
+            participants = stored.participants.map { (userId, progress) ->
+                ChallengeProgress(
+                    userId = userId,
+                    displayName = backend.users[userId]?.displayName ?: "",
+                    progress = progress,
+                )
+            },
+        )
+
+    private fun khatmaView(stored: InMemoryBackend.StoredKhatma): GroupKhatma = GroupKhatma(
+        id = stored.id,
+        groupId = stored.groupId,
+        totalPages = stored.totalPages,
+        pagesRead = stored.pagesRead.values.sum(),
+        assignments = stored.ranges.map { (userId, range) ->
+            KhatmaAssignment(
+                userId = userId,
+                displayName = backend.users[userId]?.displayName ?: "",
+                fromPage = range.first,
+                toPage = range.last,
+                pagesRead = stored.pagesRead[userId] ?: 0,
+            )
+        },
+        createdAt = stored.createdAt,
+    )
+
+    private companion object {
+        /** The Quran's 604 pages, the division the server splits. */
+        const val KHATMA_PAGES = 604
     }
 }

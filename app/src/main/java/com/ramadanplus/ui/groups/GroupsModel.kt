@@ -5,9 +5,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.core.design.ArabicText
+import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.GroupChallenge
+import com.ramadanplus.data.model.GroupKhatma
 import com.ramadanplus.data.model.GroupMember
+import com.ramadanplus.data.model.GroupReminder
+import com.ramadanplus.data.model.GroupStanding
+import com.ramadanplus.data.model.PublicUser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -145,6 +152,11 @@ class GroupDetailModel(
     private val api: GroupsApi,
     private val scope: CoroutineScope,
     private val groupId: String,
+    /**
+     * Only the invite picker reads this, and only to list the people who can be invited at all.
+     * Null in a test that does not exercise invites, so a groups test never needs a friends fake.
+     */
+    private val friends: FriendsApi? = null,
 ) {
 
     var loading by mutableStateOf(false)
@@ -169,7 +181,41 @@ class GroupDetailModel(
     var left by mutableStateOf(false)
         private set
 
+    /** True once the owner deleted the group: the screen says so and the group is gone. */
+    var deleted by mutableStateOf(false)
+        private set
+
+    /** The shared board, as the server ordered it. */
+    var standings by mutableStateOf<List<GroupStanding>>(emptyList())
+        private set
+
+    /** The group's challenges. Empty is also what a service without the list route answers. */
+    var challenges by mutableStateOf<List<GroupChallenge>>(emptyList())
+        private set
+
+    /** The challenge whose participant progress is open, if any. */
+    var openChallenge by mutableStateOf<GroupChallenge?>(null)
+        private set
+
+    /** The group's khatma, or null when nobody started one. */
+    var khatma by mutableStateOf<GroupKhatma?>(null)
+        private set
+
+    /** Reminders set from this phone in this session; the service has no list route for them. */
+    var reminders by mutableStateOf<List<GroupReminder>>(emptyList())
+        private set
+
+    /** The friends who can be invited, loaded when the invite picker opens. */
+    var invitable by mutableStateOf<List<PublicUser>>(emptyList())
+        private set
+
+    var loadingInvitable by mutableStateOf(false)
+        private set
+
     val isOwner: Boolean get() = group?.myRole == "owner"
+
+    /** An owner or an admin: the two roles the server lets run the group's shared things. */
+    val canManage: Boolean get() = group?.myRole == "owner" || group?.myRole == "admin"
 
     fun load() {
         scope.launch {
@@ -179,10 +225,301 @@ class GroupDetailModel(
                     group = result.value
                     clearNotice()
                     loadMembers()
+                    loadBoard()
+                    loadChallenges()
+                    loadKhatma()
                 }
                 is DataResult.Failure -> showError(result.error)
             }
             loading = false
+        }
+    }
+
+    fun reload() {
+        load()
+    }
+
+    fun loadBoard() {
+        scope.launch {
+            when (val result = api.leaderboard(groupId)) {
+                is DataResult.Success -> standings = result.value
+                is DataResult.Failure -> showError(result.error)
+            }
+        }
+    }
+
+    fun loadChallenges() {
+        scope.launch {
+            when (val result = api.challenges(groupId)) {
+                is DataResult.Success -> challenges = result.value
+                // A service without the list route answers 404. That is "no challenges here",
+                // not an error line on a screen that otherwise loaded fine.
+                is DataResult.Failure -> challenges = if (result.error is DataError.NotFound) emptyList() else challenges
+            }
+        }
+    }
+
+    fun loadKhatma() {
+        scope.launch {
+            when (val result = api.khatma(groupId)) {
+                is DataResult.Success -> khatma = result.value
+                is DataResult.Failure -> showError(result.error)
+            }
+        }
+    }
+
+    /**
+     * The owner deletes the group. There is no transfer endpoint, so this is the only way out for
+     * an owner who does not want the group any more, and the screen asks before it is called.
+     */
+    fun deleteGroup(onDeleted: () -> Unit = {}) {
+        if (busy) return
+        if (!isOwner) {
+            showMessage("المالك بس هو اللي يقدر يحذف المجموعة", isError = true)
+            return
+        }
+        scope.launch {
+            busy = true
+            when (val result = api.delete(groupId)) {
+                is DataResult.Success -> {
+                    deleted = true
+                    group = null
+                    members = emptyList()
+                    standings = emptyList()
+                    challenges = emptyList()
+                    khatma = null
+                    clearNotice()
+                    onDeleted()
+                }
+                is DataResult.Failure -> showMessage(deleteFailureText(result.error), isError = true)
+            }
+            busy = false
+        }
+    }
+
+    /** Owner or admin removes somebody else. The owner is never removable, and neither is an admin to an admin. */
+    fun kick(member: GroupMember) {
+        if (busy) return
+        val myRole = group?.myRole
+        if (myRole != "owner" && myRole != "admin") {
+            showMessage("مالكش صلاحية تشيل حد من المجموعة", isError = true)
+            return
+        }
+        if (member.role == "owner") {
+            showMessage("مينفعش تشيل مالك المجموعة", isError = true)
+            return
+        }
+        if (member.role == "admin" && myRole != "owner") {
+            showMessage("المشرف مينفعش يشيل مشرف تاني؛ المالك بس", isError = true)
+            return
+        }
+        scope.launch {
+            busy = true
+            when (val result = api.kick(groupId, member.userId)) {
+                is DataResult.Success -> {
+                    members = members.filterNot { it.userId == member.userId }
+                    group = group?.copy(memberCount = members.size)
+                    clearNotice()
+                    loadBoard()
+                }
+                is DataResult.Failure -> showMessage(kickFailureText(result.error), isError = true)
+            }
+            busy = false
+        }
+    }
+
+    /** The owner makes somebody an admin, or takes the admin role away again. */
+    fun setRole(member: GroupMember, role: String) {
+        if (busy) return
+        if (!isOwner) {
+            showMessage("المالك بس هو اللي يغيّر الأدوار", isError = true)
+            return
+        }
+        if (member.role == "owner") {
+            showMessage("دور المالك مش بيتغيّر", isError = true)
+            return
+        }
+        if (role != "admin" && role != "member") return
+        scope.launch {
+            busy = true
+            when (val result = api.setMemberRole(groupId, member.userId, role)) {
+                is DataResult.Success -> {
+                    members = GroupsFormat.sortMembers(
+                        members.map { if (it.userId == member.userId) it.copy(role = result.value.role) else it },
+                    )
+                    clearNotice()
+                }
+                is DataResult.Failure -> showMessage(GroupsFormat.errorText(result.error), isError = true)
+            }
+            busy = false
+        }
+    }
+
+    fun loadInvitable() {
+        val source = friends ?: return
+        if (loadingInvitable) return
+        scope.launch {
+            loadingInvitable = true
+            when (val result = source.friends()) {
+                is DataResult.Success -> {
+                    val inGroup = members.map { it.userId }.toSet()
+                    invitable = result.value.items.filterNot { it.id in inGroup }
+                }
+                is DataResult.Failure -> showMessage(GroupsFormat.errorText(result.error), isError = true)
+            }
+            loadingInvitable = false
+        }
+    }
+
+    /**
+     * Invites the chosen friends. The service is all-or-nothing: a `201` means every named person
+     * was invited, so a success with an empty list is the only case that has to be reported as
+     * "not sent", and it is reported as that rather than as a success.
+     */
+    fun invite(userIds: List<String>) {
+        if (busy) return
+        val wanted = userIds.distinct()
+        if (wanted.isEmpty()) {
+            showMessage("اختار صديق واحد على الأقل", isError = true)
+            return
+        }
+        scope.launch {
+            busy = true
+            when (val result = api.invite(groupId, wanted)) {
+                is DataResult.Success -> {
+                    val sent = result.value.created.size
+                    showMessage(
+                        if (sent == 0) {
+                            "الدعوة ما اتبعتتش. الخدمة بتبعت دعوة للأصدقاء بس."
+                        } else {
+                            "اتبعتت الدعوة لـ ${ArabicText.digits(sent)} من اختيارك."
+                        },
+                        isError = sent == 0,
+                    )
+                }
+                is DataResult.Failure -> showMessage(inviteFailureText(result.error), isError = true)
+            }
+            busy = false
+        }
+    }
+
+    fun createChallenge(title: String, targetType: String, targetValue: Int, days: Int) {
+        if (busy) return
+        val cleanTitle = title.trim()
+        if (cleanTitle.length < 2) {
+            showMessage("اكتب اسم التحدي (حرفين على الأقل)", isError = true)
+            return
+        }
+        if (targetValue < 1) {
+            showMessage("حدّد هدف أكبر من صفر", isError = true)
+            return
+        }
+        val span = days.coerceIn(1, 30)
+        scope.launch {
+            busy = true
+            val startsAt = GroupsFormat.isoNow()
+            val endsAt = GroupsFormat.isoInDays(span)
+            when (val result = api.createChallenge(groupId, cleanTitle, null, targetType, targetValue, startsAt, endsAt)) {
+                is DataResult.Success -> {
+                    challenges = challenges + result.value
+                    clearNotice()
+                }
+                is DataResult.Failure -> showMessage(challengeFailureText(result.error), isError = true)
+            }
+            busy = false
+        }
+    }
+
+    fun joinChallenge(challenge: GroupChallenge) {
+        if (busy) return
+        scope.launch {
+            busy = true
+            when (val result = api.joinChallenge(challenge.id)) {
+                is DataResult.Success -> {
+                    clearNotice()
+                    openChallenge(challenge)
+                    loadChallenges()
+                }
+                is DataResult.Failure -> showMessage(GroupsFormat.errorText(result.error), isError = true)
+            }
+            busy = false
+        }
+    }
+
+    fun openChallenge(challenge: GroupChallenge) {
+        scope.launch {
+            when (val result = api.challenge(challenge.id)) {
+                is DataResult.Success -> openChallenge = result.value
+                is DataResult.Failure -> showMessage(GroupsFormat.errorText(result.error), isError = true)
+            }
+        }
+    }
+
+    fun closeChallenge() {
+        openChallenge = null
+    }
+
+    fun startKhatma() {
+        if (busy) return
+        if (!canManage) {
+            showMessage("المالك أو المشرف هو اللي يبدأ الختمة", isError = true)
+            return
+        }
+        scope.launch {
+            busy = true
+            when (val result = api.startKhatma(groupId)) {
+                is DataResult.Success -> {
+                    khatma = result.value
+                    clearNotice()
+                }
+                is DataResult.Failure -> showMessage(GroupsFormat.errorText(result.error), isError = true)
+            }
+            busy = false
+        }
+    }
+
+    fun reportPages(pages: Int) {
+        if (busy) return
+        if (pages < 0) {
+            showMessage("عدد الصفحات مش بيبقى بالسالب", isError = true)
+            return
+        }
+        scope.launch {
+            busy = true
+            when (val result = api.reportKhatmaPages(groupId, pages)) {
+                is DataResult.Success -> {
+                    khatma = result.value
+                    clearNotice()
+                }
+                is DataResult.Failure -> showMessage(GroupsFormat.errorText(result.error), isError = true)
+            }
+            busy = false
+        }
+    }
+
+    fun remind(text: String, hoursAhead: Int, daily: Boolean = false) {
+        if (busy) return
+        if (!canManage) {
+            showMessage("المالك أو المشرف هو اللي يكتب تذكير للمجموعة", isError = true)
+            return
+        }
+        val clean = text.trim()
+        if (clean.isEmpty()) {
+            showMessage("اكتب نص التذكير", isError = true)
+            return
+        }
+        val hours = hoursAhead.coerceIn(1, 72)
+        scope.launch {
+            busy = true
+            val rule = if (daily) GroupReminder.DAILY else GroupReminder.ONCE
+            when (val result = api.remind(groupId, clean, GroupsFormat.isoInHours(hours), rule)) {
+                is DataResult.Success -> {
+                    reminders = reminders + result.value
+                    clearNotice()
+                }
+                is DataResult.Failure -> showMessage(GroupsFormat.errorText(result.error), isError = true)
+            }
+            busy = false
         }
     }
 
@@ -236,6 +573,31 @@ class GroupDetailModel(
         fun leaveFailureText(error: DataError): String = when (error) {
             is DataError.Forbidden, is DataError.Conflict ->
                 "مينفعش تغادر مجموعة أنت مالكها: انقل الملكية أو احذفها الأول"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun deleteFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "المالك بس هو اللي يقدر يحذف المجموعة"
+            is DataError.NotFound -> "المجموعة مش موجودة أصلاً"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun kickFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "مينفعش تشيل العضو ده: المالك مش بيتشال، والمشرف بيشيله المالك بس"
+            is DataError.NotFound -> "العضو ده مش في المجموعة"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun inviteFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "الأصدقاء بس اللي ينفع تدعوهم للمجموعة"
+            is DataError.Conflict -> "واحد من اللي اخترتهم عضو بالفعل أو عنده دعوة معلقة"
+            is DataError.Validation -> "اختار صديق واحد على الأقل"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun challengeFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "المالك أو المشرف هو اللي يبدأ تحدّي"
+            is DataError.Validation -> "راجع اسم التحدي وهدفه"
             else -> GroupsFormat.errorText(error)
         }
     }

@@ -2,7 +2,15 @@ package com.ramadanplus.ui.groups
 
 import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.data.DataError
+import com.ramadanplus.data.model.GroupChallenge
+import com.ramadanplus.data.model.GroupKhatma
 import com.ramadanplus.data.model.GroupMember
+import com.ramadanplus.data.model.GroupReminder
+import com.ramadanplus.data.model.GroupStanding
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * The small rules the groups screens need, kept out of the composables so they are tested on the
@@ -90,6 +98,66 @@ object GroupsFormat {
     /** What a share sheet carries: which group, the code, and what to do with it. */
     fun shareText(groupName: String, code: String): String =
         "انضم لمجموعة «$groupName» على رمضان بلس. كود الانضمام: ${formatJoinCode(code)}"
+
+    // --- the shared board, challenges, the khatma and reminders -----------------------------
+
+    /** A board row: the rank in Arabic-Indic figures, then the points. */
+    fun standingLine(rank: Int, standing: GroupStanding): String =
+        "${ArabicText.digits(rank)}. ${standing.displayName} · ${ArabicText.digits(standing.points)} نقطة"
+
+    /** What a challenge is asking for, in the words of its target type. */
+    fun challengeTargetLabel(targetType: String): String = when (targetType) {
+        GroupChallenge.TARGET_QURAN_PAGES -> "صفحات قرآن"
+        GroupChallenge.TARGET_FAJR_DAYS -> "أيام فجر"
+        GroupChallenge.TARGET_DEEDS -> "أعمال اليوم"
+        GroupChallenge.TARGET_ADHKAR -> "أذكار"
+        else -> targetType
+    }
+
+    /** "١٠ صفحات قرآن" - the target with its unit. */
+    fun challengeTargetLine(challenge: GroupChallenge): String =
+        ArabicText.digits(challenge.targetValue) + " " + challengeTargetLabel(challenge.targetType)
+
+    /** How many people joined, so a challenge card says something true before anyone opens it. */
+    fun challengeParticipantsLine(challenge: GroupChallenge): String =
+        when (challenge.participants.size) {
+            0 -> "لسه محدش انضم"
+            1 -> "عضو واحد انضم"
+            2 -> "عضوان انضموا"
+            else -> ArabicText.digits(challenge.participants.size) + " أعضاء انضموا"
+        }
+
+    /** The khatma's own progress: pages read of the 604 the server split. */
+    fun khatmaProgressLine(khatma: GroupKhatma): String =
+        ArabicText.digits(khatma.pagesRead) + " من " + ArabicText.digits(khatma.totalPages) + " صفحة"
+
+    /** One member's share: "من صفحة ١ إلى ٧٦ · قرأ ١٢". */
+    fun khatmaShareLine(fromPage: Int, toPage: Int, pagesRead: Int): String =
+        "من صفحة ${ArabicText.digits(fromPage)} إلى ${ArabicText.digits(toPage)} · قرأ ${ArabicText.digits(pagesRead)}"
+
+    /** A reminder row: its text and when it is for. */
+    fun reminderLine(reminder: GroupReminder): String =
+        reminder.text + " · " + if (reminder.repeat == GroupReminder.DAILY) "كل يوم" else "مرة واحدة"
+
+    /**
+     * Now, as the server wants it: ISO-8601 in UTC.
+     *
+     * `java.time` needs API 26 and this app supports 24, so the format is the one the in-memory
+     * service already uses rather than a newer API behind a desugaring flag nobody enabled.
+     */
+    fun isoNow(now: Long = System.currentTimeMillis()): String = iso(now)
+
+    fun isoInHours(hours: Int, now: Long = System.currentTimeMillis()): String =
+        iso(now + hours.coerceAtLeast(0) * 60L * 60L * 1000L)
+
+    fun isoInDays(days: Int, now: Long = System.currentTimeMillis()): String =
+        iso(now + days.coerceAtLeast(0) * 24L * 60L * 60L * 1000L)
+
+    private fun iso(millis: Long): String {
+        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+        format.timeZone = TimeZone.getTimeZone("UTC")
+        return format.format(Date(millis))
+    }
 
     /**
      * One Arabic line for a failed call. The server's own message is English on purpose and is
