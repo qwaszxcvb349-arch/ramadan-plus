@@ -111,11 +111,16 @@ class AdhanNotificationTest {
                 "delayMs=$delay name=${fired.name}",
         )
         assertEquals("the record is this alarm, not an older one", at, fired.scheduledAt)
-        if (exact) {
-            assertTrue(
-                "the alarm arrived $delay ms after its time, which is not a minute-accurate firing",
-                delay in -2_000L..5_000L,
-            )
-        }
+        // Asserted, not branched on: this check exists to prove an exact firing, so an emulator that
+        // cannot grant the permission has to fail it rather than pass it silently. The run of
+        // 2026-12-11 22:20 did exactly that, and a green line proved nothing.
+        assertTrue(
+            "the exact-alarm permission could not be granted, so this run proves nothing about timing",
+            exact,
+        )
+        assertTrue(
+            "the alarm arrived $delay ms after its time, which is not a minute-accurate firing",
+            delay in -1_000L..3_000L,
+        )
     }
 }
