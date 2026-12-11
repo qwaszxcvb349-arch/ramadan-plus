@@ -150,7 +150,7 @@ row I have not earned, and should be treated as ❓.
 | 10.2 | طلبات وقبول ورفض وحذف وحظر وإبلاغ | ✅ | Requests, accept, reject and delete exist, and so do block and report: `FriendsScreen` draws «حظر» with a confirmation (`friends_block_confirm`) and «إبلاغ» with a reason list and a note (`friends_report_submit`), over `POST /blocks` and the report call. `FriendsControllerTest` covers the controller. Not verified on a device. |
 | 10.3 | البحث وقائمة الأصدقاء | ✅ | Friends list and search. |
 | 10.4 | حالات الأصدقاء الاختيارية | ✅ | `ui/extras/status/FriendStatusesScreen.kt`: a status the person chooses and can clear, with the rules in `FriendStatusTest` - 6 tests. Reached from the extras hub. Not photographed on a device yet. |
-| 10.5 | مشاركة الإنجازات وتقدم الختمة | ❌ | No share action. |
+| 10.5 | مشاركة الإنجازات وتقدم الختمة | ✅ | The home card carries «شارك» under the khatma progress and under the level (`home_khatma_share`, `home_points_share`); each hands the phone's own share sheet the app's words about the person's own numbers, built from what the card is showing so a share cannot disagree with the screen (`ShareFormat`, 4 tests). |
 
 ## Phase 11 — Groups
 
@@ -172,7 +172,7 @@ row I have not earned, and should be treated as ❓.
 | 12.4 | رسائل نصية | ✅ | Full path with send, retry, ordering by seq, read receipts. Read state is now drawn: «تمت القراءة» on my own bubble, only from a live `message.read` event, and only for a seq that event covers (`ChatThreadRealtimeTest`). Nothing claims "delivered", because the client has no such evidence. |
 | 12.5 | الصور والرسائل الصوتية والملصقات والستيكرات | 🟡 | The whole send path is built and tested over a real socket: `POST /media` as multipart with the file's bytes verbatim, then a message with `type`, `media_id` and the same `client_id` on a retry, then a download with the session's header that returns the bytes unchanged (`MediaApiTest`, `ChatMediaAndSearchApiTest`). A voice note carries its length in `metadata`. A file that is the wrong type or too large is refused on the phone before a byte is uploaded. Four stickers are bundled as the app's own PNGs. What is **not** verified: the composer, the recorder, the player and the bubbles have never been drawn or heard on a device - the sandbox has no emulator, so this row stays 🟡 until a device run shows a picture, plays a note and records one. |
 | 12.6 | الهدايا الرقمية وبطاقات التهنئة | 🟡 | Gifts are real; greeting cards are not. |
-| 12.7 | مشاركة ختمة القرآن والإنجازات | ❌ | None. |
+| 12.7 | مشاركة ختمة القرآن والإنجازات | ✅ | The same feature as 10.5, closed once: `ShareFormat` and the two share buttons on the home card. Not photographed on a device yet. |
 | 12.8 | البحث داخل المحادثة | 🟡 | `GET /conversations/{id}/search` is called with the query as an encoded parameter and the hits are drawn newest first with the matched text marked (`ChatThreadRealtimeTest` covers the call, the ordering and the marked ranges; a one-letter query is answered without a request). What is not verified: the search panel has never been drawn on a device. |
 | 12.9 | استقبال فوري وإشعارات | 🟡 | A real WebSocket client (`data/net/WebSocket.kt`, handshake with the accept value checked, masked frames, fragmented text, ping/pong) drives a reconnect loop (`ChatRealtime`), proved against a real WebSocket server in `ChatRealtimeSocketTest`: an event pushed by the server reaches the screen's controller, a closed socket reconnects, and a dead port backs off instead of spinning. Pushed messages merge by id, so a message cannot appear twice, and a delete or a read receipt is applied in place (`ChatThreadRealtimeTest`). Message notifications exist as a channel plus a poster that honours the «الرسائل» switch and the system permission, and a foreground service keeps the socket alive off-screen. What is not verified: nothing here has run on a device, so no notification has actually appeared and the service has never been started by Android. |
 | 12.10 | حماية: أصدقاء فقط، أعضاء فقط، حظر، إبلاغ، خصوصية | 🟡 | Friends-only and members-only are enforced and tested; block, report and privacy settings are not there. |
@@ -255,7 +255,7 @@ thing a person outside the build has to be able to open, run or repeat.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **126 rows — 75 ✅, 40 🟡, 11 ❌**. This line is the
+Counted from the table above, not estimated: **126 rows — 77 ✅, 40 🟡, 9 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
