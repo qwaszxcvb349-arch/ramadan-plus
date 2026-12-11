@@ -63,6 +63,8 @@ fun AdhkarScreen(
     val context = LocalContext.current
     val repository = remember(context) { AdhkarRepository(context) }
     val store = remember(context) { AdhkarStore(context) }
+    val favoritesStore = remember(context) { AdhkarFavoritesStore(context) }
+    var favorites by remember(favoritesStore) { mutableStateOf(favoritesStore.load()) }
     val loaded = remember(repository) { runCatching { repository.items() } }
     var progress by remember(store) { mutableStateOf(store.load()) }
     var time by remember {
@@ -168,6 +170,8 @@ fun AdhkarScreen(
                     done = progress.isDone(time, dhikr),
                     onTap = { progress = progress.tap(time, dhikr).also(store::save) },
                     onReset = { progress = progress.resetItem(time, dhikr).also(store::save) },
+                    favorite = "dhikr:${dhikr.id}" in favorites,
+                    onToggleFavorite = { favorites = favoritesStore.toggle("dhikr:${dhikr.id}") },
                 )
             }
             item(key = "sources") { SourcesCard() }
@@ -183,6 +187,8 @@ private fun AdhkarCard(
     done: Boolean,
     onTap: () -> Unit,
     onReset: () -> Unit,
+    favorite: Boolean,
+    onToggleFavorite: () -> Unit,
 ) {
     RamadanCard(modifier = Modifier.fillMaxWidth().testTag("adhkar_item_${dhikr.id}")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -195,6 +201,7 @@ private fun AdhkarCard(
                     modifier = Modifier.testTag("adhkar_done_${dhikr.id}"),
                 )
             }
+            AdhkarFavoriteButton("dhikr:${dhikr.id}", if (favorite) setOf("dhikr:${dhikr.id}") else emptySet()) { onToggleFavorite() }
         }
         Text(
             text = dhikr.textFor(time),

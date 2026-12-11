@@ -107,11 +107,11 @@ row I have not earned, and should be treated as ❓.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| 6.1 | أذكار الصباح والمساء وأذكار الصلاة | ✅ | `ui/adhkar`, with counters and progress store. |
-| 6.2 | أدعية رمضان | 🟡 | Adhkar sets exist; a Ramadan-specific duaa set is not a separate thing. |
-| 6.3 | أحاديث صحيحة موثقة | 🟡 | The assistant answers with sourced hadith; there is no browsable hadith screen. |
-| 6.4 | السبحة الإلكترونية | ❌ | No tasbih counter. |
-| 6.5 | حفظ المفضلة وعدادات الأذكار | 🟡 | Counters exist; favourites do not. |
+| 6.1 | أذكار الصباح والمساء وأذكار الصلاة | 🟡 | `ui/adhkar` has morning/evening adhkar and daily counters. This branch adds a browsable post-prayer dhikr collection at `RamadanWorshipCatalog` backed by Sahih Muslim 591, 596a and 597a; the 6.3 hadith screen makes them reachable. A post-prayer set with dedicated repeat-count progress is still not implemented. |
+| 6.2 | أدعية رمضان | ✅ | `AdhkarLibraryScreen.kt` presents Ramadan duas from the Quran and sourced reports, with Arabic text and citations; `RamadanWorshipTest` checks catalog contents, sources, and stable links. |
+| 6.3 | أحاديث صحيحة موثقة | ✅ | Browsable Arabic hadith records in `AdhkarLibraryScreen.kt`, each with source, grade and link; includes three authentic post-prayer adhkar reports. `RamadanWorshipTest` asserts those fields and excludes a known weak wording. |
+| 6.4 | السبحة الإلكترونية | ✅ | `TasbihStore` saves a local counter and `AdhkarLibraryScreen.kt` provides increment/reset; `RamadanWorshipTest` checks increment/reset/overflow and `AdhkarLibraryScreenTest` exercises Android preferences on-device. |
+| 6.5 | حفظ المفضلة وعدادات الأذكار | ✅ | Daily adhkar counters remain; favorite controls and saved list cover adhkar, duas and hadith using `AdhkarFavoritesStore`; `AdhkarLibraryScreenTest` checks a saved dua appears in favorites. |
 
 ## Phase 7 — The daily deed
 

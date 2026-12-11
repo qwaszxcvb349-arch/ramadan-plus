@@ -1,6 +1,8 @@
 package com.ramadanplus.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,8 @@ import com.ramadanplus.ui.about.AboutPage
 import com.ramadanplus.ui.about.AboutScreen
 import com.ramadanplus.ui.about.AccountScreenContent
 import com.ramadanplus.ui.adhkar.AdhkarScreen
+import com.ramadanplus.ui.adhkar.AdhkarLibraryScreen
+import com.ramadanplus.ui.adhkar.AdhkarLibrarySection
 import com.ramadanplus.ui.deeds.DeedsScreen
 import com.ramadanplus.ui.worship.PrayerTimesScreen
 
@@ -37,6 +41,10 @@ import com.ramadanplus.ui.worship.PrayerTimesScreen
 enum class WorshipPage(val labelAr: String, val tag: String) {
     Prayer("مواقيت الصلاة", "worship_prayer"),
     Adhkar("الأذكار", "worship_adhkar"),
+    Duas("أدعية رمضان", "worship_duas"),
+    Hadith("أحاديث موثقة", "worship_hadith"),
+    Tasbih("السبحة", "worship_tasbih"),
+    Favorites("المفضلة", "worship_favorites"),
     Calendar("التقويم والزكاة", "worship_calendar"),
 }
 
@@ -52,7 +60,8 @@ fun WorshipScreen() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = Space.screen, end = Space.screen, top = Space.sm),
+                .padding(start = Space.screen, end = Space.screen, top = Space.sm)
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(Space.chip),
         ) {
             WorshipPage.entries.forEach { option ->
@@ -67,6 +76,10 @@ fun WorshipScreen() {
         when (page) {
             WorshipPage.Prayer -> PrayerTimesScreen()
             WorshipPage.Adhkar -> AdhkarScreen()
+            WorshipPage.Duas -> AdhkarLibraryScreen(AdhkarLibrarySection.Duas)
+            WorshipPage.Hadith -> AdhkarLibraryScreen(AdhkarLibrarySection.Hadith)
+            WorshipPage.Tasbih -> AdhkarLibraryScreen(AdhkarLibrarySection.Tasbih)
+            WorshipPage.Favorites -> AdhkarLibraryScreen(AdhkarLibrarySection.Favorites)
             WorshipPage.Calendar -> RamadanCalendarScreen()
         }
     }
