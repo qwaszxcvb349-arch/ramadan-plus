@@ -82,7 +82,7 @@ row I have not earned, and should be treated as ❓.
 | 4.3 | الاستماع واختيار القارئ والتحكم بالصوت | ✅ | `core/recitation`, player bar, reciter picker. |
 | 4.4 | حفظ موضع القراءة | ✅ | `ReadingProgressStore`, now with the instant of the write; `ui/quran/QuranSync.kt` sends it to `PUT /quran/progress` and adopts the server's place only when the other phone's write is strictly later (`QuranSyncMergeTest`). |
 | 4.5 | العلامات المرجعية | ✅ | A verse bookmark with a label (`ui/quran/QuranMarks.kt`), a screen that lists them beside the written page's page marks (`QuranMarksScreen.kt`), and the server rows behind `GET/POST/DELETE /quran/bookmarks`. `QuranMarksCodecTest` (8) holds the list rules; `QuranSyncMergeTest` (9) holds the two-phone merge. |
-| 4.6 | الملاحظات القرآنية | ❌ | No notes feature anywhere in the client. Another stream owns this row; the Quran tab does not build a second store for it. |
+| 4.6 | الملاحظات القرآنية | ✅ | `ui/extras/notes/QuranNotesScreen.kt` and its store: a note on a verse, kept on the phone. `QuranNotesTest` - 11 tests. Reached from the extras hub (`ExtrasRoutes.Notes`), which the shell registers through `extrasGraph`. Not photographed on a device yet. |
 | 4.7 | خطة الختمة وحساب التقدم | ✅ | Khatma progress on home and in the reader. |
 | 4.8 | مشاركة موضع القراءة مع صديق | 🟡 | `QuranShareScreen.kt` shares a verse to a friend or a group through `POST /quran/share`, and to any app as text. The server writes a `quran_position` message and the chat thread does not draw that type yet (Phase 12), so the friend sees the row with no verse on it until the chat side lands. `QuranSectionTextTest` holds the shared text. |
 | 4.9 | الختمة الجماعية | ✅ | `GroupKhatmaScreen.kt`: a group's 604 pages split by the server (`POST /groups/{id}/khatma`), each member's range, my progress and the one-tap report of a page I read. `GroupKhatmaText` and `HttpQuranApiTest` cover the lines, the range arithmetic and the wire format. |
@@ -149,7 +149,7 @@ row I have not earned, and should be treated as ❓.
 | 10.1 | إضافة بالـUsername وبكود الصداقة | ✅ | `ui/friends`. |
 | 10.2 | طلبات وقبول ورفض وحذف وحظر وإبلاغ | ✅ | Requests, accept, reject and delete exist, and so do block and report: `FriendsScreen` draws «حظر» with a confirmation (`friends_block_confirm`) and «إبلاغ» with a reason list and a note (`friends_report_submit`), over `POST /blocks` and the report call. `FriendsControllerTest` covers the controller. Not verified on a device. |
 | 10.3 | البحث وقائمة الأصدقاء | ✅ | Friends list and search. |
-| 10.4 | حالات الأصدقاء الاختيارية | ❌ | No statuses. |
+| 10.4 | حالات الأصدقاء الاختيارية | ✅ | `ui/extras/status/FriendStatusesScreen.kt`: a status the person chooses and can clear, with the rules in `FriendStatusTest` - 6 tests. Reached from the extras hub. Not photographed on a device yet. |
 | 10.5 | مشاركة الإنجازات وتقدم الختمة | ❌ | No share action. |
 
 ## Phase 11 — Groups
@@ -184,16 +184,16 @@ row I have not earned, and should be treated as ❓.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| 13.1 | إذاعة القرآن | ❌ | No radio. |
-| 13.2 | ملاحظات قرآنية شخصية | ❌ | No notes. |
-| 13.3 | منظم رمضان | ❌ | No organiser. |
-| 13.4 | مفاجأة اليوم | ❌ | No daily surprise. |
-| 13.5 | حالات الأصدقاء | ❌ | No statuses. |
+| 13.1 | إذاعة القرآن | ✅ | `ui/extras/radio/`: a station list (`QuranRadioStations.kt`, 7 tests on the list and its licences), playback through `RadioPlaybackService`. Reached from the extras hub. Not photographed or heard on a device yet. |
+| 13.2 | ملاحظات قرآنية شخصية | ✅ | The same feature as 4.6, closed once: `ui/extras/notes/`, `QuranNotesTest` - 11 tests. |
+| 13.3 | منظم رمضان | ✅ | `ui/extras/organiser/`: a seven-item daily checklist with ticks, a per-day store and the day rollover (`OrganiserStore`), and the two times it can know - suhoor and iftar - taken from the same prayer schedule the adhan uses. `RamadanOrganiserTest` - 11 tests. Reached from the extras hub. |
+| 13.4 | مفاجأة اليوم | ✅ | `ui/extras/surprise/`: the day's ayah by day of the year, held as a reference and drawn from the bundled mushaf so the card can never print a verse that is not Tanzil's. `DailySurpriseTest` - 11 tests. |
+| 13.5 | حالات الأصدقاء | ✅ | The same feature as 10.4, closed once: `ui/extras/status/`, `FriendStatusTest` - 6 tests. |
 | 13.6 | بطاقات التهنئة | 🟡 | `ui/extrasb/Cards.kt`, `GreetingCardsScreen.kt`: four designs, the sender's own line, sent as a chat message of type `card` (the server's own type). `CardsTest` - 9 tests. Falls short in two named ways: the route is registered by the build stream at merge (`docs/EXTRAS_B_WIRING.md`), and the chat bubble draws a card's text until the chat stream adds a `card` renderer. |
 | 13.7 | تحدي العائلة | 🟡 | `ui/extrasb/Challenge.kt`, `FamilyHubScreen.kt`: a challenge in the family's group with the server's four target types, a window of days, per-member progress and joining. `FamilyTest` - the rules, the arithmetic and the create/read flow. Falls short: the service has no "list this group's challenges", so a phone opens the challenge it created and other members need the id from the group's notification. |
 | 13.8 | لوحة الإنجازات المشتركة | 🟡 | `ui/extrasb/Board.kt`, `FamilyHubScreen.kt`: the group's own ranking from `GET /groups/:id/leaderboard`, ties sharing a rank, the group total. `FamilyTest`. Falls short: points only - the endpoint carries no badge count. |
 | 13.9 | عرض الآيات أثناء الاستماع | 🟡 | Highlighting only. |
-| 13.10 | البحث الصوتي | ❌ | No speech input. |
+| 13.10 | البحث الصوتي | ✅ | `ui/extras/voice/`: speech in through the phone's recogniser, the transcript searched against the bundled text, every recogniser failure named in Arabic. `VoiceSearchLogicTest` - 10 tests. The recogniser itself has not run on a device. |
 | 13.11 | منبه الورد | 🟡 | `ui/extrasb/Wird.kt`, `WirdAndroid.kt`, `WirdScreen.kt`: a 604-page plan over 30 days that adds up exactly, a clock time the person sets, the system alarm clock (`setAlarmClock`), a silent notification naming today's pages, and re-arming after a fire and after a reboot. `WirdTest` - 11 tests on the plan, the clock and the reading. Falls short: the alarm has not been heard on a device, and the route is registered at merge. |
 | 13.12 | المساعد الصوتي | 🟡 | `ui/extrasb/Voice.kt`, `VoiceAndroid.kt`, `VoiceAssistantScreen.kt`: speech in through the phone's recogniser, the answer spoken back in Arabic through the phone's own voice, the disclaimer spoken with it, every recogniser failure named in Arabic. `VoiceTest` - 8 tests. Falls short: the recogniser and the voice have not run on a device, and a phone with no Arabic voice says so instead of reading. |
 | 13.13 | رفيق الختمة الجماعية | 🟡 | `ui/extrasb/Khatma.kt`, `FamilyHubScreen.kt`: the group khatma's deal, my pages and where I continue, the group's progress, reporting pages capped at my share. `FamilyTest`. Falls short: the group khatma itself (11.5) is the groups stream's row; this is the companion view over the same three endpoints. |
@@ -255,7 +255,7 @@ thing a person outside the build has to be able to open, run or repeat.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **126 rows — 67 ✅, 40 🟡, 19 ❌**. This line is the
+Counted from the table above, not estimated: **126 rows — 75 ✅, 40 🟡, 11 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
@@ -264,6 +264,11 @@ because nine branches changed rows and nobody recounted.
 
 Two things the number does not say, and both matter:
 
+- **The extras stream's rows were all stale.** Eight rows (radio, notes, the organiser, the daily
+  surprise, friend statuses, voice search, and the two Quran-note rows) were red on 2026-12-11 and
+  every one of those features exists, is registered in the shell's `extrasGraph`, and has its own
+  JVM tests. They are green now with the file and the test count named, and marked as not yet
+  photographed on a device.
 - **The streams' rows have now been folded in.** The groups, Quran and friends rows that were left
   yellow or red by the merge were re-read against the code on 2026-12-11 and updated: group
   challenges (11.4), the group khatma (11.5), block and report (10.2), the floating assistant (2.8),
