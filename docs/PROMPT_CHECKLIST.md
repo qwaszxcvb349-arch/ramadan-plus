@@ -240,7 +240,7 @@ thing a person outside the build has to be able to open, run or repeat.
 | 19.4 | سكربتات البناء قابلة للتشغيل من خارج هذا الوكيل | 🟡 | `.github/workflows` builds and tests on every push, so CI is reproducible by anyone with the repo. There is no single script a person runs locally that says "do what CI does". |
 | 19.5 | قياس أداء على جهاز حقيقي: فتح التطبيق، التمرير في المصحف، الشات | ❌ | Nothing has been measured on a device. The instrumented tests compile; no profile, no frame timing, no cold-start number exists. |
 | 19.6 | تغطية الشاشات: كل شاشة موجودة تُفتح وتُصوَّر | ❌ | No screenshot set exists. `app/src/androidTest` has screen tests, and they have compiled and not run; no one has opened every screen on a phone and captured it. |
-| 19.7 | سيناريو حسابين: شخصان يضيفان بعضهما ويتحدثان | ❌ | Blocked on the app, not on the testers: a fresh install has no username and no visible friend code, so two phones cannot find each other. The screen that sets a username and shows a friend code is the next piece of work. |
+| 19.7 | سيناريو حسابين: شخصان يضيفان بعضهما ويتحدثان | 🟡 | The gap is closed in the app: `ui/account/IdentityScreen.kt` shows the account's own friend code with a copy button and sets a username, and the account tab leads with it (`account_row_identity`). `UsernameRulesTest` covers the validation. What is not done is the scenario itself: nobody has run two phones through add, accept and message, so the row stays yellow until someone does. |
 
 ---
 
@@ -255,7 +255,7 @@ thing a person outside the build has to be able to open, run or repeat.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **126 rows — 61 ✅, 41 🟡, 24 ❌**. This line is the
+Counted from the table above, not estimated: **126 rows — 61 ✅, 42 🟡, 23 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
