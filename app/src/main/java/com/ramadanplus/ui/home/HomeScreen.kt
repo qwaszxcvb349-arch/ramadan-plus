@@ -110,6 +110,7 @@ fun HomeScreenContent(uiState: HomeUiState) {
                 KhatmaBlock(card = uiState.home.khatma)
                 PointsBlock(card = uiState.home.points)
                 DeedBlock(card = uiState.home.deed)
+                DuaBlock(card = uiState.home.dua)
             }
         }
     }
@@ -126,6 +127,28 @@ private fun rememberTickingNow(): Long {
         }
     }
     return nowMillis
+}
+
+/**
+ * The day's supplication, the eighth element of the home screen.
+ *
+ * It is the last block on purpose: it is the one a person reads while the page is already open, and
+ * putting it above the prayer would push the next prayer below the fold on a small phone.
+ */
+@Composable
+private fun DuaBlock(card: DuaCard) {
+    HomeBlock(tag = "home_dua", title = card.titleAr) {
+        Text(
+            text = card.textAr,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = card.sourceAr,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable

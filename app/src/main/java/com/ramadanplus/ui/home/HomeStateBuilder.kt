@@ -17,7 +17,27 @@ object HomeStateBuilder {
         khatma = khatmaCard(sources.khatma),
         points = pointsCard(sources.points),
         deed = deedCard(nowMillis, sources.deed),
+        dua = duaOfTheDay(nowMillis, zone),
     )
+
+    /**
+     * The day's supplication, chosen by the calendar day rather than by a random number.
+     *
+     * A person who opens the app twice in one evening must read the same dua both times, and one who
+     * opens it tomorrow must read a different one; a random pick fails both.
+     */
+    private fun duaOfTheDay(nowMillis: Long, zone: TimeZone): DuaCard {
+        val duas = com.ramadanplus.ui.adhkar.RamadanWorshipCatalog.duas
+        val calendar = java.util.Calendar.getInstance(zone).apply { timeInMillis = nowMillis }
+        val day = calendar.get(java.util.Calendar.DAY_OF_YEAR)
+        val picked = duas[Math.floorMod(day, duas.size)]
+        return DuaCard(
+            id = picked.id,
+            titleAr = picked.title,
+            textAr = picked.text,
+            sourceAr = picked.source,
+        )
+    }
 
     private fun prayerCard(nowMillis: Long, zone: TimeZone, source: PrayerTimesSource): PrayerCard =
         when (val lookup = source.lookup(nowMillis)) {

@@ -110,12 +110,22 @@ sealed interface DeedCard {
 }
 
 /** One glance: the date, the next prayer, the khatma, the points, the day's deed. */
+/**
+ * The supplication of the day: the eighth element of his home screen, and the one that changes.
+ *
+ * It comes from the app's own sourced catalogue, never from a generator: the text and the citation
+ * are the ones the worship tab shows, so the home card cannot quote something the rest of the app
+ * would disown. The choice is by day, so it is stable for a day and different the next.
+ */
+data class DuaCard(val id: String, val titleAr: String, val textAr: String, val sourceAr: String)
+
 data class HomeState(
     val dateLineAr: String,
     val prayer: PrayerCard,
     val khatma: KhatmaCard,
     val points: PointsCard,
     val deed: DeedCard,
+    val dua: DuaCard,
 ) {
     /** Which stores this state could not read. Empty means every block has real data behind it. */
     fun missingStores(): List<HomeStore> = buildList {

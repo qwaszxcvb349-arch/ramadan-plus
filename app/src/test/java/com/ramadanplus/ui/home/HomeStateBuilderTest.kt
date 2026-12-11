@@ -5,6 +5,7 @@ import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 /**
@@ -232,5 +233,24 @@ class HomeStateBuilderTest {
             listOf(HomeStore.PrayerTimes, HomeStore.Points, HomeStore.Deeds),
             state.missingStores(),
         )
+    }
+
+    @Test
+    fun `the dua of the day is the same all day and different the next`() {
+        val zone = java.util.TimeZone.getTimeZone("Africa/Cairo")
+        fun at(hour: Int, day: Int): Long {
+            val c = java.util.Calendar.getInstance(zone)
+            c.clear()
+            c.set(2026, java.util.Calendar.DECEMBER, day, hour, 0, 0)
+            return c.timeInMillis
+        }
+        val morning = HomeStateBuilder.build(at(6, 11), zone, HomeSources.none()).dua
+        val evening = HomeStateBuilder.build(at(22, 11), zone, HomeSources.none()).dua
+        val nextDay = HomeStateBuilder.build(at(6, 12), zone, HomeSources.none()).dua
+
+        assertEquals("one day, one dua", morning.id, evening.id)
+        assertNotEquals("the next day brings another", morning.id, nextDay.id)
+        assertTrue("the words are the catalogue's own", morning.textAr.isNotBlank())
+        assertTrue("and its citation is shown with it", morning.sourceAr.isNotBlank())
     }
 }
