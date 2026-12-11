@@ -67,6 +67,16 @@ sleep 10
 } >> evidence-timezone.txt 2>&1 || true
 cat evidence-timezone.txt || true
 
+# The emulator's own position, set once the device is up and before anything is launched: its
+# built-in default is northern California, and the app resolves the nearest city from whatever
+# position it is handed, so an untouched emulator answers Marsa Matruh. -location is not a valid
+# flag on this emulator version (it rejects its own command line and never boots), so the position
+# is moved through the console, longitude first. Fed again inside the capture session, because a
+# position that arrives while nothing is listening is not kept.
+adb emu geo fix 32.7160 26.1551 >> evidence-timezone.txt 2>&1 || true
+sleep 3
+{ echo "--- the position the emulator was given ---"; adb shell dumpsys location 2>&1 | grep -iE "last location|gps provider" | head -6; } >> evidence-timezone.txt 2>&1 || true
+
 # 24-hour clock. The emulator's default 12-hour form shows 22:25 as "10:25", and a screenshot of
 # the home card at that hour reads as a prayer-card bug rather than a clock format. Every picture
 # from here on shows the hour the way the app's own screens do.
@@ -141,19 +151,10 @@ adb exec-out screencap -p > screenshot-prayer-qena.png
 grep -iE 'RamadanAdhan' logcat.txt | tail -20 > evidence-adhan.txt || true
 cat evidence-adhan.txt || true
 
-# The challenges tab is the worship loop: the day's deed with its check-off, the Fajr record with its
-# run and badges, and the points and level. Captured before the deed is ticked, so the picture shows
-# the untouched state a person meets first.
-tap_text "التحديات" || true
-sleep 3
-adb exec-out screencap -p > screenshot-deeds.png
-# Scrolled to the bottom: the badge shelf sits under the fold, and "it scrolls" is a claim that
-# needs a picture rather than an argument.
-adb shell input swipe 540 1700 540 700 300 || true
-sleep 1
-adb shell input swipe 540 1700 540 700 300 || true
-sleep 2
-adb exec-out screencap -p > screenshot-deeds-bottom.png
+# The challenges screen is photographed in the fixed-clock session at the end, not here. That
+# session wipes the app's data first, and a screen captured before the wipe comes from a different
+# install, which draws a different thirty-deed shuffle: the home card and this screen then disagree
+# about which deed today holds, on the same day with the same date on them. One install, one set.
 
 # Back to home: the glance screen reads the stores on resume, so this capture is what a person sees
 # when they return to the tab rather than a first-frame placeholder.
@@ -420,6 +421,14 @@ grep -iE 'RamadanPlayback' logcat.txt | tail -60 || true
 # this capture is a clean install, and it says so in the file beside it.
 adb shell pm clear com.ramadanplus >> evidence-fixed-clock.txt 2>&1 || true
 echo "the app's data was cleared before this capture: nothing on these screens is progress from this run" >> evidence-fixed-clock.txt 2>&1 || true
+# A location fix, so the prayer screen reads the way it reads on a phone that has allowed location
+# rather than a clean install that has not. The emulator's own GPS is given a Cairo coordinate and
+# the permission is granted outright, which is what the system dialog would have done.
+# Coarse only: the app asks for coarse by design, and a grant for fine fails outright because the
+# manifest does not request it. No coordinate is fed yet: the first prayer picture has to be the
+# fresh install that has the permission and no position, which is what a person meets in minute one.
+adb shell pm grant com.ramadanplus android.permission.ACCESS_COARSE_LOCATION >> evidence-fixed-clock.txt 2>&1 || true
+echo "coarse location granted, no position fed yet: the first prayer picture is a fresh start" >> evidence-fixed-clock.txt 2>&1 || true
 adb shell settings put global auto_time 0 || true
 adb shell settings put global auto_time_zone 0 || true
 FIXED_EPOCH=$(TZ=Africa/Cairo date -d "$(TZ=Africa/Cairo date +%Y-%m-%d) 09:00:00" +%s 2>/dev/null || echo "")
@@ -448,7 +457,32 @@ sleep 15
 adb exec-out screencap -p > screenshot-fixed-clock-home.png
 tap_text "العبادات" || true
 sleep 3
-adb exec-out screencap -p > screenshot-fixed-clock-prayer-times.png
+# The bug a person actually meets, photographed the way it happens: permission granted, no position
+# yet, so the screen shows the default city and says the location is unavailable. Then a Qena
+# coordinate arrives while the screen is up, and nothing is touched: the city and the times have to
+# change on their own. Two pictures of one screen.
+adb exec-out screencap -p > screenshot-location-before.png
+# Twice, and after the screen is up: a position that arrives before anything is listening is not
+# kept, which is why the first attempt produced the emulator's own default position instead.
+adb emu geo fix 32.7160 26.1551 >> evidence-fixed-clock.txt 2>&1 || true
+sleep 5
+adb emu geo fix 32.7160 26.1551 >> evidence-fixed-clock.txt 2>&1 || true
+sleep 10
+adb exec-out screencap -p > screenshot-location-after.png
+{
+  echo "--- the position the device holds after the Qena coordinate ---"
+  adb shell dumpsys location 2>&1 | grep -iE "last location|gps provider" | head -8
+} >> evidence-fixed-clock.txt 2>&1 || true
+tap_text "التحديات" || true
+sleep 3
+adb exec-out screencap -p > screenshot-deeds.png
+# Scrolled to the bottom: the badge shelf sits under the fold, and "it scrolls" is a claim that
+# needs a picture rather than an argument.
+adb shell input swipe 540 1700 540 700 300 || true
+sleep 1
+adb shell input swipe 540 1700 540 700 300 || true
+sleep 2
+adb exec-out screencap -p > screenshot-deeds-bottom.png
 
 echo "--- screenshots ---"
 ls -l screenshot-*.png

@@ -31,6 +31,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,15 +113,25 @@ fun PrayerTimesScreen() {
         }
     }
 
-    // A permission the person already granted needs no prompt: the last position is read once, and
-    // the screen lands on the nearest city by itself.
-    LaunchedEffect(Unit) {
-        if (mode == CityMode.AUTO && fix == null && DeviceLocation.hasPermission(context)) {
-            DeviceLocation.lastFix(context)?.let {
-                fix = it
-                cityStore.saveFix(it)
+    // Location is state that arrives, not a value read once. On a fresh install the permission
+    // dialog means the first read happens before any fix can exist, so a single read leaves a person
+    // in Qena looking at Cairo's times until they leave the screen and come back. While this screen
+    // is up in AUTO mode it watches for positions and re-resolves the city the moment one lands. A
+    // manual choice always wins: in MANUAL mode nothing here runs, so a fix cannot move a person off
+    // the city they picked.
+    DisposableEffect(mode) {
+        if (mode != CityMode.AUTO) return@DisposableEffect onDispose { }
+        if (fix == null) {
+            DeviceLocation.lastFix(context)?.let { known ->
+                fix = known
+                cityStore.saveFix(known)
             }
         }
+        val stop = DeviceLocation.watch(context) { found ->
+            fix = found
+            cityStore.saveFix(found)
+        }
+        onDispose { stop() }
     }
 
     val locationPermission = rememberLauncherForActivityResult(
@@ -283,7 +294,11 @@ fun PrayerTimesScreen() {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = PrayerNames.arabic(prayer.name) + if (isCurrent) " · الآن" else "",
+                    // أنت هنا, not الآن: the marker means the day has reached this row, and the
+                    // last row it can land on is الشروق, which is not a prayer and is not happening
+                    // at the moment the person is looking. أنت هنا says where they are without
+                    // claiming anything is taking place.
+                    text = PrayerNames.arabic(prayer.name) + if (isCurrent) " · أنت هنا" else "",
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                 )

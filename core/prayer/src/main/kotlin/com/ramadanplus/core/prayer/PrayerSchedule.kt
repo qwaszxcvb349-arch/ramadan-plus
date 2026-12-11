@@ -48,7 +48,13 @@ data class PrayerSchedule(
     /** The first prayer strictly after [nowMillis], or null once the day's prayers are over. */
     fun nextAfter(nowMillis: Long): PrayerInstant? = all().firstOrNull { it.epochMillis > nowMillis }
 
-    /** The prayer whose window contains [nowMillis], or null before Fajr. */
+    /**
+     * The last entry on the timetable whose time has passed, or null before Fajr.
+     *
+     * Deliberately not "the prayer whose window contains now": sunrise is on this list and has no
+     * window, and the row this marks says where the day has reached, not that anything is happening.
+     * The screen labels it أنت هنا for that reason.
+     */
     fun currentAt(nowMillis: Long): PrayerName? =
         all().lastOrNull { it.epochMillis <= nowMillis }?.name
 }
