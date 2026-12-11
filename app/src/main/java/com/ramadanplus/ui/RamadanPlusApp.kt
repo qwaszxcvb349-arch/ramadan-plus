@@ -68,6 +68,7 @@ fun RamadanPlusApp(
     initialQuranAyah: Int? = null,
     initialQuranPage: Int? = null,
     initialWorship: Boolean = false,
+    initialConversation: String? = null,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -83,6 +84,15 @@ fun RamadanPlusApp(
     androidx.compose.runtime.LaunchedEffect(initialWorship) {
         if (initialWorship) {
             navController.navigate(TopDestination.Worship.route) { launchSingleTop = true }
+        }
+    }
+    // A message notification carries the conversation it is about, so tapping it opens that thread
+    // rather than the home screen. The thread route takes the id as an argument, so nothing else
+    // has to be resolved here; a stale id lands on the thread screen, which reports the failure.
+    androidx.compose.runtime.LaunchedEffect(initialConversation) {
+        val conversationId = initialConversation
+        if (!conversationId.isNullOrBlank()) {
+            navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
         }
     }
 

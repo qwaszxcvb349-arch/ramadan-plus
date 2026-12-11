@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
                         initialQuranAyah = intent.getIntExtra("openAyah", 0).takeIf { it > 0 },
                         initialQuranPage = intent.getIntExtra("openPage", 0).takeIf { it > 0 },
                         initialWorship = intent.getBooleanExtra(EXTRA_OPEN_WORSHIP, false),
+                        initialConversation = intent.getStringExtra(EXTRA_OPEN_CONVERSATION),
                     )
                 }
             }
