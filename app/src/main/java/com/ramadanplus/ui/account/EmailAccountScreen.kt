@@ -31,7 +31,7 @@ import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.RamadanPlusData
 import com.ramadanplus.data.model.DeviceInfo
-import com.ramadanplus.ui.AppDeps
+import com.ramadanplus.ui.nav.AppDeps
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
