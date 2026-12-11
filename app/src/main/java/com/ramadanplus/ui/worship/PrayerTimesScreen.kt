@@ -230,9 +230,17 @@ fun PrayerTimesScreen() {
     }
 
     val day = HijriCalendar.epochDayOf(now)
-    val today = remember(city.id, day, calculation) { scheduleFor(city, now, prayerSettings = calculation) }
+    // The same coordinates the alarm will use, resolved once per fix and city.
+    val place = remember(mode, fix, city.id) {
+        com.ramadanplus.prayer.PrayerPlaces.resolve(
+            auto = mode == CityMode.AUTO,
+            position = fix?.let { com.ramadanplus.prayer.Position(it.latitude, it.longitude) },
+            city = city,
+        )
+    }
+    val today = remember(city.id, place, day, calculation) { scheduleFor(city, place, now, prayerSettings = calculation) }
     val tomorrow = remember(city.id, day, calculation) {
-        scheduleFor(city, now, dayOffset = 1, prayerSettings = calculation)
+        scheduleFor(city, place, now, dayOffset = 1, prayerSettings = calculation)
     }
     val next = AdhanPlanner.next(today, tomorrow, now)
     val iqamaNext = nextIqama(today, tomorrow, offsets, now)
@@ -741,10 +749,11 @@ private fun IqamaDialog(
  */
 private fun scheduleFor(
     city: PrayerCity,
+    place: com.ramadanplus.prayer.PrayerPlace?,
     nowMillis: Long,
     dayOffset: Int = 0,
     prayerSettings: PrayerSettings = PrayerSettings.DEFAULT,
-): PrayerSchedule = PrayerDay.scheduleFor(city, nowMillis, dayOffset, prayerSettings, PrayerCityStore(context).place())
+): PrayerSchedule = PrayerDay.scheduleFor(city, nowMillis, dayOffset, prayerSettings, place)
 
 /**
  * The prayer times as the person's own clock shows them, with Arabic-Indic digits.
