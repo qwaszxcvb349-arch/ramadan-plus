@@ -8,7 +8,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -232,12 +232,16 @@ fun RamadanPlusApp(
         // because a button that opens the screen you are on does nothing.
         floatingActionButton = {
             if (showAssistantButton) {
-                ExtendedFloatingActionButton(
+                // Round, not an extended pill. The pill was drawn as a wide label and it covered a
+                // whole line of whatever it floated over - a prayer time on the timetable, the
+                // words of the daily duaa on the home. A round button covers the corner of one card
+                // instead, and its content description is the name the pill used to print.
+                FloatingActionButton(
                     onClick = { navController.navigate(Routes.Assistant) { launchSingleTop = true } },
                     modifier = Modifier.testTag("fab_assistant"),
-                    icon = { Icon(Icons.Filled.Face, contentDescription = null) },
-                    text = { Text("المساعد") },
-                )
+                ) {
+                    Icon(Icons.Filled.Face, contentDescription = "المساعد")
+                }
             }
         },
     ) { innerPadding ->

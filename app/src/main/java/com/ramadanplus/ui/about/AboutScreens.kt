@@ -314,7 +314,9 @@ fun AccountScreenContent(
         // rather than scan: nothing said which row belonged with which. The headings are the four
         // things a person comes here for, and the rows inside each one are the same screens as
         // before, with the same tags.
-        AccountSection(titleAr = "حسابك") {
+        // Not «حسابك»: the account card above already carries that heading, and two of them read as
+        // two different things when they are the same thing.
+        AccountSection(titleAr = "هويتك ومكافآتك") {
             // First, because without it nobody can find you: your username and the code you hand out.
             AccountRow(tag = "account_row_identity", label = "اسم المستخدم وكود الصديق", onClick = onOpenIdentity)
             // The points, the badges, the certificates, the titles and the frames.
