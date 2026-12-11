@@ -13,8 +13,37 @@ package com.ramadanplus.ui.assistant
  */
 fun assistantParagraphs(answer: String): List<String> =
     answer.split("\n\n")
-        .map { paragraph -> stripEmphasis(paragraph.trim()) }
+        .map { paragraph -> tidyNestedQuotes(stripEmphasis(paragraph.trim())) }
         .filter { it.isNotEmpty() }
+
+/**
+ * A hadith that itself contains a quoted saying, placed inside the answer's own quotation, arrives
+ * with two levels of `«...»` and reads on screen like a mistake.
+ *
+ * The fix is display only: the outer pair stays, and an inner pair is drawn with `‹...›`. Not one
+ * character of the text is removed, reordered or normalised - the words and their diacritics are the
+ * proof that the quote came from the corpus, and the server substituted it precisely so they would
+ * arrive exactly as the source published them.
+ */
+fun tidyNestedQuotes(text: String): String {
+    if (!text.contains('«') && !text.contains('»')) return text
+    val out = StringBuilder(text.length)
+    var depth = 0
+    for (character in text) {
+        when (character) {
+            '«' -> {
+                depth++
+                out.append(if (depth > 1) '\u2039' else '«')
+            }
+            '»' -> {
+                out.append(if (depth > 1) '\u203A' else '»')
+                if (depth > 0) depth--
+            }
+            else -> out.append(character)
+        }
+    }
+    return out.toString()
+}
 
 /**
  * Removes the paired `**` emphasis markers the model wraps around a phrase, because a raw pair of
