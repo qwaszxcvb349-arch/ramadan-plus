@@ -227,6 +227,10 @@ internal val termsSections = listOf(
 fun AccountScreenContent(
     onOpenPage: (AboutPage) -> Unit,
     onOpenAssistant: () -> Unit,
+    onOpenFriends: () -> Unit,
+    onOpenGroups: () -> Unit,
+    onOpenChat: () -> Unit,
+    onOpenGifts: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp).testTag("screen_account"),
@@ -263,6 +267,12 @@ fun AccountScreenContent(
                 )
             }
         }
+        // The four social screens, in the contract's own row names. Each one is a real screen
+        // talking to the deployed service; none of them is a placeholder.
+        AccountRow(tag = "account_row_friends", label = "الأصدقاء", onClick = onOpenFriends)
+        AccountRow(tag = "account_row_groups", label = "المجموعات", onClick = onOpenGroups)
+        AccountRow(tag = "account_row_chat", label = "المحادثات", onClick = onOpenChat)
+        AccountRow(tag = "account_row_gifts", label = "الهدايا", onClick = onOpenGifts)
         AboutPage.entries.forEach { page ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -286,5 +296,25 @@ fun AccountScreenContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.Start),
         )
+    }
+}
+
+/** One full-width row on the account tab: a card with a label and nothing else to guess at. */
+@Composable
+private fun AccountRow(tag: String, label: String, onClick: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        TextButton(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth().testTag(tag),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }

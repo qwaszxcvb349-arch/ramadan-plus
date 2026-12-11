@@ -78,12 +78,25 @@ fun ChallengesScreen() = DeedsScreen()
  * real and reachable from here, because the recitation sources require credit now, not later.
  */
 @Composable
-fun AccountScreen(onOpenAssistant: () -> Unit) {
+fun AccountScreen(
+    onOpenAssistant: () -> Unit,
+    onOpenFriends: () -> Unit,
+    onOpenGroups: () -> Unit,
+    onOpenChat: () -> Unit,
+    onOpenGifts: () -> Unit,
+) {
     var page by remember { mutableStateOf<AboutPage?>(null) }
     val open = page
     if (open != null) {
         AboutScreen(page = open, onBack = { page = null })
         return
     }
-    AccountScreenContent(onOpenPage = { page = it }, onOpenAssistant = onOpenAssistant)
+    AccountScreenContent(
+        onOpenPage = { page = it },
+        onOpenAssistant = onOpenAssistant,
+        onOpenFriends = onOpenFriends,
+        onOpenGroups = onOpenGroups,
+        onOpenChat = onOpenChat,
+        onOpenGifts = onOpenGifts,
+    )
 }

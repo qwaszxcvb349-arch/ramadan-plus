@@ -29,8 +29,17 @@ object Routes {
     // RAMADAN CHAT.
     const val ChatList = "chats"
     const val ChatThreadPattern = "chats/{conversationId}"
+    const val ChatWithUserPattern = "chats/with/{userId}"
 
     fun chatThread(conversationId: String): String = "chats/$conversationId"
+
+    /**
+     * A thread opened by the person, not by the conversation. The profile screen never learns a
+     * conversation id - the friends endpoints return one only at the moment a request is accepted -
+     * so chat resolves or creates the direct thread from a user id, which is idempotent on the
+     * server. Three segments, so it cannot be confused with `chats/{conversationId}`.
+     */
+    fun chatWithUser(userId: String): String = "chats/with/$userId"
 
     // The assistant. No arguments: it reads the session, it does not take a subject.
     const val Assistant = "assistant"

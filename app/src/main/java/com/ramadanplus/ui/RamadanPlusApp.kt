@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -28,6 +30,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ramadanplus.core.model.TopDestination
 import com.ramadanplus.ui.assistant.AssistantScreen
+import com.ramadanplus.ui.chat.ChatListScreen
+import com.ramadanplus.ui.chat.ChatThreadScreen
+import com.ramadanplus.ui.chat.ChatWithUserScreen
+import com.ramadanplus.ui.friends.FriendRequestsScreen
+import com.ramadanplus.ui.friends.FriendsScreen
+import com.ramadanplus.ui.friends.UserProfileScreen
+import com.ramadanplus.ui.gifts.GiftSendScreen
+import com.ramadanplus.ui.gifts.GiftsScreen
+import com.ramadanplus.ui.groups.GroupDetailScreen
+import com.ramadanplus.ui.groups.GroupsScreen
 import com.ramadanplus.ui.home.HomeScreen
 import com.ramadanplus.ui.nav.Routes
 import com.ramadanplus.ui.quran.QuranScreen
@@ -117,12 +129,127 @@ fun RamadanPlusApp(
                     onOpenAssistant = {
                         navController.navigate(Routes.Assistant) { launchSingleTop = true }
                     },
+                    onOpenFriends = { navController.navigate(Routes.Friends) { launchSingleTop = true } },
+                    onOpenGroups = { navController.navigate(Routes.Groups) { launchSingleTop = true } },
+                    onOpenChat = { navController.navigate(Routes.ChatList) { launchSingleTop = true } },
+                    onOpenGifts = { navController.navigate(Routes.Gifts) { launchSingleTop = true } },
                 )
             }
             // The assistant sits outside the five tabs: it is reached from the account tab and it
             // is the only feature here that needs a session, which the screen itself reports.
             composable(Routes.Assistant) {
                 AssistantScreen(onBack = { navController.popBackStack() })
+            }
+
+            // Friends. Accepting a request is what creates the thread, so that path hands chat the
+            // conversation id; the profile only ever has a user id and hands that to chat instead.
+            composable(Routes.Friends) {
+                FriendsScreen(
+                    onOpenChat = { conversationId ->
+                        navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
+                    },
+                    onOpenProfile = { userId ->
+                        navController.navigate(Routes.userProfile(userId)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(Routes.FriendRequests) {
+                FriendRequestsScreen(
+                    onOpenChat = { conversationId ->
+                        navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
+                    },
+                    onOpenProfile = { userId ->
+                        navController.navigate(Routes.userProfile(userId)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(
+                route = Routes.UserProfilePattern,
+                arguments = listOf(navArgument(Routes.Args.UserId) { type = NavType.StringType }),
+            ) { entry ->
+                val userId = entry.arguments?.getString(Routes.Args.UserId).orEmpty()
+                UserProfileScreen(
+                    userId = userId,
+                    onOpenChat = { id ->
+                        navController.navigate(Routes.chatWithUser(id)) { launchSingleTop = true }
+                    },
+                    onGift = { id ->
+                        navController.navigate(Routes.giftSend(id)) { launchSingleTop = true }
+                    },
+                )
+            }
+
+            // Groups. Detail hands the group's own conversation id to chat; it creates nothing.
+            composable(Routes.Groups) {
+                GroupsScreen(
+                    onOpenGroup = { groupId ->
+                        navController.navigate(Routes.groupDetail(groupId)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(
+                route = Routes.GroupDetailPattern,
+                arguments = listOf(navArgument(Routes.Args.GroupId) { type = NavType.StringType }),
+            ) { entry ->
+                val groupId = entry.arguments?.getString(Routes.Args.GroupId).orEmpty()
+                GroupDetailScreen(
+                    groupId = groupId,
+                    onOpenChat = { conversationId ->
+                        navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
+                    },
+                )
+            }
+
+            // RAMADAN CHAT.
+            composable(Routes.ChatList) {
+                ChatListScreen(
+                    onOpenThread = { conversationId ->
+                        navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(
+                route = Routes.ChatThreadPattern,
+                arguments = listOf(navArgument(Routes.Args.ConversationId) { type = NavType.StringType }),
+            ) { entry ->
+                val conversationId = entry.arguments?.getString(Routes.Args.ConversationId).orEmpty()
+                ChatThreadScreen(conversationId = conversationId)
+            }
+            composable(
+                route = Routes.ChatWithUserPattern,
+                arguments = listOf(navArgument(Routes.Args.UserId) { type = NavType.StringType }),
+            ) { entry ->
+                val userId = entry.arguments?.getString(Routes.Args.UserId).orEmpty()
+                ChatWithUserScreen(
+                    userId = userId,
+                    onOpenThread = { conversationId ->
+                        // The resolution screen is done once the thread is open: leaving it on the
+                        // back stack would put a "opening the chat" panel behind the chat itself.
+                        navController.navigate(Routes.chatThread(conversationId)) {
+                            popUpTo(Routes.ChatWithUserPattern) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+
+            // Gifts. Sending is its own screen so the catalogue and the note are not a dialog.
+            composable(Routes.Gifts) {
+                GiftsScreen(
+                    onSendTo = { userId ->
+                        navController.navigate(Routes.giftSend(userId)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(
+                route = Routes.GiftSendPattern,
+                arguments = listOf(navArgument(Routes.Args.UserId) { type = NavType.StringType }),
+            ) { entry ->
+                val userId = entry.arguments?.getString(Routes.Args.UserId).orEmpty()
+                GiftSendScreen(
+                    userId = userId,
+                    onSent = { navController.popBackStack() },
+                )
             }
         }
     }
