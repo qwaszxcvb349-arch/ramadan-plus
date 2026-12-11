@@ -17,7 +17,10 @@ class AdhkarFormatTest {
     fun `the counter shows the count so far in arabic-indic digits`() {
         val label = AdhkarFormat.counterLabel(count = 2, repeat = 3, done = false)
 
-        assertEquals("عدّ ٢ / ٣", label)
+        // The two numbers are wrapped in a left-to-right isolate so bidi cannot swap them; the
+        // characters are invisible, so the expectation carries them too rather than pretending they
+        // are not there.
+        assertEquals("عدّ " + com.ramadanplus.core.design.isolated("٢ / ٣"), label)
         assertFalse("latin digits on an arabic counter: $label", latinDigits.containsMatchIn(label))
     }
 
@@ -31,7 +34,7 @@ class AdhkarFormatTest {
     fun `the hundred-count dhikr prints three digits, not a latin hundred`() {
         val label = AdhkarFormat.counterLabel(count = 47, repeat = 100, done = false)
 
-        assertEquals("عدّ ٤٧ / ١٠٠", label)
+        assertEquals("عدّ " + com.ramadanplus.core.design.isolated("٤٧ / ١٠٠"), label)
         assertFalse(latinDigits.containsMatchIn(label))
     }
 
