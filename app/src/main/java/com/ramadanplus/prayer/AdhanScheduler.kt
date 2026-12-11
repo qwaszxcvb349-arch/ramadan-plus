@@ -54,14 +54,18 @@ object AdhanScheduler {
         nowMillis: Long = System.currentTimeMillis(),
         settings: AdhanSettings = AdhanSettingsStore(context).load(),
     ): AdhanPlanner.Alarm? {
-        val city = PrayerCityStore(context).city()
+        val cityStore = PrayerCityStore(context)
+        val city = cityStore.city()
+        // The alarm must ring at the minute the screen showed, so it computes from the same
+        // coordinates the screen computed with - the phone's own position when the screen had one.
+        val place = cityStore.place()
         // The same choices the screen is using, or the alarm would ring at an Asr the timetable
         // does not show.
         val prayer = PrayerSettingsStore(context).load()
         val calendar = Calendar.getInstance(TimeZone.getDefault())
-        val today = scheduleFor(city, calendar, prayer)
+        val today = scheduleFor(city, place, calendar, prayer)
         calendar.add(Calendar.DAY_OF_MONTH, 1)
-        val tomorrow = scheduleFor(city, calendar, prayer)
+        val tomorrow = scheduleFor(city, place, calendar, prayer)
         return AdhanPlanner.next(today, tomorrow, nowMillis) { settings.notifies(it) }
     }
 
@@ -72,11 +76,12 @@ object AdhanScheduler {
 
     private fun scheduleFor(
         city: PrayerCity,
+        place: PrayerPlace?,
         calendar: Calendar,
         settings: PrayerSettings,
     ): PrayerSchedule = PrayerCalculator.forDate(
-        city.latitude,
-        city.longitude,
+        place?.latitude ?: city.latitude,
+        place?.longitude ?: city.longitude,
         calendar.get(Calendar.YEAR),
         calendar.get(Calendar.MONTH) + 1,
         calendar.get(Calendar.DAY_OF_MONTH),

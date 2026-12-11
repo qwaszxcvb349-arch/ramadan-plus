@@ -60,7 +60,7 @@ internal class DevicePrayerTimes(private val context: Context) : PrayerTimesSour
             ?: if (DeviceLocation.hasPermission(context)) DeviceLocation.lastFix(context) else null
         val city = resolveCity(cityStore.mode(), fix, savedCity.city())
 
-        val today = PrayerDay.scheduleFor(city, nowMillis, settings = prayerSettings.load())
+        val today = PrayerDay.scheduleFor(city, nowMillis, settings = prayerSettings.load(), place = PrayerCityStore(context).place())
         val next = today.all().firstOrNull {
             it.name != PrayerName.SUNRISE && it.epochMillis > nowMillis
         }
@@ -73,7 +73,7 @@ internal class DevicePrayerTimes(private val context: Context) : PrayerTimesSour
             )
         }
 
-        val tomorrow = PrayerDay.scheduleFor(city, nowMillis, dayOffset = 1, settings = prayerSettings.load())
+        val tomorrow = PrayerDay.scheduleFor(city, nowMillis, dayOffset = 1, settings = prayerSettings.load(), place = PrayerCityStore(context).place())
         return PrayerLookup.DayComplete(
             UpcomingPrayer(
                 labelAr = PrayerNames.arabic(PrayerName.FAJR),

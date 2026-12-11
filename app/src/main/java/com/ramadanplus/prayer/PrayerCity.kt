@@ -74,6 +74,34 @@ class PrayerCityStore(context: android.content.Context) {
         prefs.edit().putString(KEY_CITY, city.id).apply()
     }
 
+    /**
+     * The exact place the timetable was last computed for, when it came from the phone's position.
+     *
+     * Kept beside the city because the alarm scheduler runs with no screen and no fix of its own: it
+     * has to ring at the same minute the screen showed, so it reads the coordinates the screen used.
+     */
+    fun place(): PrayerPlace? {
+        val lat = prefs.getFloat(KEY_PLACE_LAT, Float.NaN)
+        val lon = prefs.getFloat(KEY_PLACE_LON, Float.NaN)
+        if (lat.isNaN() || lon.isNaN()) return null
+        val label = prefs.getString(KEY_PLACE_LABEL, null) ?: PrayerPlaces.FROM_DEVICE_LABEL
+        return PrayerPlace(label, lat.toDouble(), lon.toDouble(), fromDevice = true)
+    }
+
+    fun savePlace(place: PrayerPlace?) {
+        prefs.edit().apply {
+            if (place == null || !place.fromDevice) {
+                remove(KEY_PLACE_LAT)
+                remove(KEY_PLACE_LON)
+                remove(KEY_PLACE_LABEL)
+            } else {
+                putFloat(KEY_PLACE_LAT, place.latitude.toFloat())
+                putFloat(KEY_PLACE_LON, place.longitude.toFloat())
+                putString(KEY_PLACE_LABEL, place.labelAr)
+            }
+        }.apply()
+    }
+
     /** Whether the adhan should sound. On until the person turns it off, and the screen says so. */
     fun adhanEnabled(): Boolean = prefs.getBoolean(KEY_ADHAN, true)
 
@@ -83,6 +111,9 @@ class PrayerCityStore(context: android.content.Context) {
 
     private companion object {
         const val KEY_CITY = "city_id"
+        const val KEY_PLACE_LAT = "place_lat"
+        const val KEY_PLACE_LON = "place_lon"
+        const val KEY_PLACE_LABEL = "place_label"
         const val KEY_ADHAN = "adhan_enabled"
     }
 }

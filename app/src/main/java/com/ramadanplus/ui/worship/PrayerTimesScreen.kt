@@ -102,6 +102,7 @@ fun PrayerTimesScreen() {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var showingAdhanSettings by remember { mutableStateOf(false) }
     var notificationsOn by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    val lifecycleOwnerForPermissions = LocalLifecycleOwner.current
     var exactAllowed by remember { mutableStateOf(exactAlarmsAllowed(context)) }
     // Coming back from the settings screen re-reads the master switch, so the label is never stale.
     LaunchedEffect(showingAdhanSettings) { adhanOn = store.adhanEnabled() }
@@ -110,10 +111,23 @@ fun PrayerTimesScreen() {
 
     // The adhan scheduler reads the city from the prayer module's store, so whatever this screen
     // resolves is written back there: the alarm and the list can never name different cities.
-    LaunchedEffect(city.id) {
+    LaunchedEffect(city.id, fix) {
         if (city.id != savedCity.id) {
             store.save(city)
             savedCity = city
+            AdhanScheduler.scheduleNext(context)
+        }
+        // The coordinates themselves, not just the nearest capital: the timetable on this screen and
+        // the alarm that rings later both compute from these, so a person in Dendera gets Dendera's
+        // Fajr rather than Qena's.
+        val place = com.ramadanplus.prayer.PrayerPlaces.resolve(
+            auto = mode == CityMode.AUTO,
+            position = fix?.let { com.ramadanplus.prayer.Position(it.latitude, it.longitude) },
+            city = city,
+        )
+        val stored = PrayerCityStore(context)
+        if (stored.place() != place) {
+            stored.savePlace(place)
             AdhanScheduler.scheduleNext(context)
         }
     }
@@ -152,6 +166,21 @@ fun PrayerTimesScreen() {
         } else {
             locationRefused = true
         }
+    }
+
+    // A permission granted in the system settings is a fact that changes while this screen is
+    // behind them. Re-reading on resume is what makes the warning disappear when the person comes
+    // back, instead of leaving a stale "the phone will not allow exact alarms" over a phone that now
+    // does.
+    val resumeObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
+        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+            exactAllowed = exactAlarmsAllowed(context)
+            notificationsOn = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        }
+    }
+    DisposableEffect(lifecycleOwnerForPermissions) {
+        lifecycleOwnerForPermissions.lifecycle.addObserver(resumeObserver)
+        onDispose { lifecycleOwnerForPermissions.lifecycle.removeObserver(resumeObserver) }
     }
 
     // One tick a second, aligned to the second, and only while this screen is in front. A timer that
@@ -694,7 +723,7 @@ private fun scheduleFor(
     nowMillis: Long,
     dayOffset: Int = 0,
     prayerSettings: PrayerSettings = PrayerSettings.DEFAULT,
-): PrayerSchedule = PrayerDay.scheduleFor(city, nowMillis, dayOffset, prayerSettings)
+): PrayerSchedule = PrayerDay.scheduleFor(city, nowMillis, dayOffset, prayerSettings, PrayerCityStore(context).place())
 
 /**
  * The prayer times as the person's own clock shows them, with Arabic-Indic digits.

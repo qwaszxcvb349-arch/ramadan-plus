@@ -47,7 +47,11 @@ fun RamadanOrganiserScreen() {
     var streak by remember(store) { mutableStateOf(store.streak()) }
     val times = remember {
         runCatching {
-            val schedule = PrayerDay.scheduleFor(PrayerCityStore(context).city(), System.currentTimeMillis())
+            val schedule = PrayerDay.scheduleFor(
+                PrayerCityStore(context).city(),
+                System.currentTimeMillis(),
+                place = PrayerCityStore(context).place(),
+            )
             RamadanOrganiser.suhoorMillis(schedule) to RamadanOrganiser.iftarMillis(schedule)
         }.getOrNull()
     }

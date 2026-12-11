@@ -18,19 +18,24 @@ import java.util.Calendar
  */
 object PrayerDay {
 
+    /**
+     * [place] is the phone's own position when the screen had one. Passing it here is what keeps the
+     * home card, the prayer screen and the alarm on the same coordinates; the city is the fallback.
+     */
     fun scheduleFor(
         city: PrayerCity,
         nowMillis: Long,
         dayOffset: Int = 0,
         settings: PrayerSettings = PrayerSettings.DEFAULT,
+        place: PrayerPlace? = null,
     ): PrayerSchedule {
         val calendar = Calendar.getInstance().apply {
             timeInMillis = nowMillis
             add(Calendar.DAY_OF_MONTH, dayOffset)
         }
         return PrayerCalculator.forDate(
-            city.latitude,
-            city.longitude,
+            place?.latitude ?: city.latitude,
+            place?.longitude ?: city.longitude,
             calendar.get(Calendar.YEAR),
             calendar.get(Calendar.MONTH) + 1,
             calendar.get(Calendar.DAY_OF_MONTH),

@@ -37,8 +37,8 @@ object MealReminders {
         val times: MealTimes = MealReminderSettingsStore(AndroidMealReminderPrefs(context)).load()
         val city = PrayerCityStore(context).city()
         val prayer = PrayerSettingsStore(context).load()
-        val today: PrayerSchedule = PrayerDay.scheduleFor(city, nowMillis, 0, prayer)
-        val tomorrow: PrayerSchedule = PrayerDay.scheduleFor(city, nowMillis, 1, prayer)
+        val today: PrayerSchedule = PrayerDay.scheduleFor(city, nowMillis, 0, prayer, PrayerCityStore(context).place())
+        val tomorrow: PrayerSchedule = PrayerDay.scheduleFor(city, nowMillis, 1, prayer, PrayerCityStore(context).place())
         val zoneOffset = TimeZone.getDefault().getOffset(nowMillis)
 
         // One planner for every reminder in the app: it decides, this only carries the answer to
