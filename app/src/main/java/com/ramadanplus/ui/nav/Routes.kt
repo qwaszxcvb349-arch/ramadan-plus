@@ -13,6 +13,9 @@ package com.ramadanplus.ui.nav
  */
 object Routes {
 
+    // The account by email: the screen the prompt asks for beside the guest account.
+    const val EmailAccount = "account/email"
+
     // Friends.
     const val Friends = "friends"
     const val FriendRequests = "friends/requests"

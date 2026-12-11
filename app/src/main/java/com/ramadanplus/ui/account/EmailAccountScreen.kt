@@ -1,0 +1,187 @@
+package com.ramadanplus.ui.account
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ramadanplus.data.DataError
+import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.RamadanPlusData
+import com.ramadanplus.data.model.DeviceInfo
+import com.ramadanplus.ui.AppDeps
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** What the email screen is showing, and what happened to the last attempt. */
+data class EmailAccountState(
+    val busy: Boolean = false,
+    val problem: String? = null,
+    val done: Boolean = false,
+    val failed: String? = null,
+)
+
+/**
+ * The email account: a screen the prompt asks for and the client could already talk to.
+ *
+ * Both halves of the prompt's row live here - creating an account with an email, and signing back
+ * into one - because they ask for the same three fields and differ only in which call they make.
+ *
+ * The server is the authority. When it cannot create the account - and on 2026-12-11 it cannot, it
+ * is over its write budget - this screen shows its own refusal in words instead of pretending the
+ * account exists.
+ */
+class EmailAccountViewModel(
+    private val data: RamadanPlusData,
+    private val device: () -> DeviceInfo,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(EmailAccountState())
+    val state: StateFlow<EmailAccountState> = _state.asStateFlow()
+
+    fun submit(register: Boolean, email: String, password: String, displayName: String) {
+        val problem = EmailAccountRules.emailProblem(email)
+            ?: EmailAccountRules.passwordProblem(password)
+            ?: if (register) EmailAccountRules.displayNameProblem(displayName) else null
+        if (problem != null) {
+            _state.value = _state.value.copy(problem = problem, failed = null, done = false)
+            return
+        }
+        viewModelScope.launch {
+            _state.value = EmailAccountState(busy = true)
+            val address = EmailAccountRules.normalise(email)
+            val answer = if (register) {
+                data.accounts.registerEmail(address, password, displayName.trim(), device())
+            } else {
+                data.accounts.loginEmail(address, password, device())
+            }
+            _state.value = when (answer) {
+                is DataResult.Success -> EmailAccountState(done = true)
+                is DataResult.Failure -> EmailAccountState(failed = refusal(answer.error))
+            }
+        }
+    }
+
+    /** The server's own words when it has them, and a plain sentence when it does not. */
+    private fun refusal(error: DataError): String = when (error) {
+        is DataError.Validation -> "السيرفر رفض البيانات: ${error.reason}"
+        is DataError.Conflict -> "فيه حساب بالبريد ده بالفعل. جرّب تسجيل الدخول."
+        is DataError.Unauthorized -> "البريد أو كلمة السر مش صح."
+        else -> com.ramadanplus.data.net.ServerMessages.arabicFor(error)
+            ?: "مش قادر أكمل دلوقتي. جرّب تاني بعد شوية."
+    }
+
+    companion object {
+        fun factory(data: RamadanPlusData, device: () -> DeviceInfo) = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                EmailAccountViewModel(data, device) as T
+        }
+    }
+}
+
+/** The screen: one form, two buttons, and the server's answer in words. */
+@Composable
+fun EmailAccountScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val viewModel: EmailAccountViewModel = viewModel(
+        factory = EmailAccountViewModel.factory(AppDeps.data(context), { AppDeps.deviceInfo(context) }),
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
+            .testTag("screen_email_account"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "حساب بالبريد",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = "التطبيق يعمل من غير حساب. الحساب بالبريد ينفع لو عايز تلاقي حسابك على جهاز تاني، " +
+                "أو تحتفظ ببياناتك لو غيّرت الموبايل.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            label = { Text("البريد الإلكتروني") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("email_field"),
+        )
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text("كلمة السر") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth().testTag("password_field"),
+        )
+        OutlinedTextField(
+            value = displayName,
+            onValueChange = { displayName = it },
+            label = { Text("الاسم اللي يظهر للناس") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("display_name_field"),
+        )
+        state.problem?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        }
+        state.failed?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("email_failure"))
+        }
+        if (state.done) {
+            Text(
+                text = "تم. حسابك جاهز على الجهاز ده.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("email_done"),
+            )
+        }
+        Button(
+            onClick = { viewModel.submit(register = true, email, password, displayName) },
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth().testTag("email_register"),
+        ) { Text("أنشئ حساب") }
+        TextButton(
+            onClick = { viewModel.submit(register = false, email, password, displayName) },
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth().testTag("email_login"),
+        ) { Text("عندي حساب بالفعل") }
+        TextButton(onClick = onBack, modifier = Modifier.testTag("email_back")) { Text("رجوع") }
+    }
+}

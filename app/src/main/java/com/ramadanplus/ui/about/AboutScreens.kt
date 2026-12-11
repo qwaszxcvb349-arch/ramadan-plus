@@ -267,6 +267,7 @@ fun AccountScreenContent(
     onOpenFamily: () -> Unit,
     onOpenWird: () -> Unit,
     onOpenRewards: () -> Unit,
+    onOpenEmailAccount: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -319,6 +320,9 @@ fun AccountScreenContent(
         AccountSection(titleAr = "هويتك ومكافآتك") {
             // First, because without it nobody can find you: your username and the code you hand out.
             AccountRow(tag = "account_row_identity", label = "اسم المستخدم وكود الصديق", onClick = onOpenIdentity)
+            // The prompt asks for an account by email beside the guest account. The guest account is
+            // the default and this is the door to the other one.
+            AccountRow(tag = "account_row_email", label = "حساب بالبريد الإلكتروني", onClick = onOpenEmailAccount)
             // The points, the badges, the certificates, the titles and the frames.
             AccountRow(tag = "account_row_rewards", label = "المكافآت والنقاط", onClick = onOpenRewards)
         }

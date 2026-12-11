@@ -171,6 +171,14 @@ object AppDeps {
      * cannot come from the server. It is not a person's identity: signing out does not change it,
      * and clearing the app's data does.
      */
+    /** The device identity every account call carries, in one place so two screens cannot disagree. */
+    fun deviceInfo(context: Context): DeviceInfo = DeviceInfo(
+        deviceId = deviceId(context),
+        deviceName = Build.MODEL ?: "Android",
+        platform = "android",
+        locale = "ar",
+    )
+
     fun deviceId(context: Context): String {
         val prefs = context.applicationContext.getSharedPreferences(DEVICE_PREFS, Context.MODE_PRIVATE)
         prefs.getString(KEY_DEVICE_ID, null)?.let { return it }
