@@ -29,6 +29,9 @@ enum class NotificationKind(
     Wird("wird", "الورد القرآني", deliverable = true, defaultOn = false),
     Fajr("fajr", "رجال الفجر", deliverable = true, defaultOn = true),
     DailyDeed("daily_deed", "عمل اليوم", deliverable = true, defaultOn = true),
+    // The odd nights of the last ten. It has its own kind rather than riding on another one because
+    // a person may want to be reminded of Laylat al-Qadr without wanting any other reminder.
+    Qadr("qadr", "ليلة القدر", deliverable = true, defaultOn = true),
     // Messages became deliverable with the realtime socket: a pushed message now reaches a
     // notification from the foreground service, so this switch changes something real.
     Messages("messages", "الرسائل", deliverable = true, defaultOn = true),

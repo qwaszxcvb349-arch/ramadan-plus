@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.ramadanplus.core.design.RamadanPlusTheme
 import com.ramadanplus.prayer.AdhanScheduler
 import com.ramadanplus.prayer.MealReminders
+import com.ramadanplus.prayer.QadrReminders
 import com.ramadanplus.prayer.Reminders
 import com.ramadanplus.ui.RamadanPlusApp
 import com.ramadanplus.ui.chat.ChatRealtimeService
@@ -39,6 +40,8 @@ class MainActivity : ComponentActivity() {
         // And the reminders that are not meals - the adhkar, the wird, the fajr reminder and the
         // daily deed. They had defaults, a planner and a receiver, and nothing set their alarms.
         Reminders.scheduleAll(this)
+        // And the odd nights of the last ten, which are dates rather than a daily habit.
+        QadrReminders.scheduleAll(this)
         // The guest account, once per install, off the main thread and never in front of the UI: the
         // app works fully without it (prayer times, adhan, adhkar, deeds are all on the device), and
         // only the social screens need a session. A first launch with no connection must not put a

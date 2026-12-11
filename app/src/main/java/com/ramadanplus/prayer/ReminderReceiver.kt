@@ -38,6 +38,7 @@ class ReminderReceiver : BroadcastReceiver() {
         // phone that is never opened again still gets tomorrow's suhoor and iftar.
         MealReminders.scheduleAll(context)
         Reminders.scheduleAll(context)
+        QadrReminders.scheduleAll(context)
     }
 
     /** The reminder kinds that are really a prayer notification in disguise. */

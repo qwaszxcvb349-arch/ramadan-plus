@@ -57,6 +57,7 @@ import com.ramadanplus.core.prayer.PrayerSettings
 import com.ramadanplus.prayer.AdhanPlanner
 import com.ramadanplus.prayer.AdhanScheduler
 import com.ramadanplus.prayer.MealReminders
+import com.ramadanplus.prayer.QadrReminders
 import com.ramadanplus.prayer.Reminders
 import com.ramadanplus.prayer.PrayerSettingsStore
 import com.ramadanplus.prayer.PrayerCities
@@ -421,6 +422,7 @@ fun PrayerTimesScreen() {
                 AdhanScheduler.scheduleNext(context)
                 MealReminders.scheduleAll(context)
                 Reminders.scheduleAll(context)
+                QadrReminders.scheduleAll(context)
             },
         )
 
@@ -493,6 +495,7 @@ fun PrayerTimesScreen() {
             onChanged = {
                 MealReminders.scheduleAll(context)
                 Reminders.scheduleAll(context)
+                QadrReminders.scheduleAll(context)
             },
         )
 

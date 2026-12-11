@@ -57,5 +57,6 @@ class PrayerBootReceiver : BroadcastReceiver() {
         AdhanScheduler.scheduleNext(context)
         MealReminders.scheduleAll(context)
         Reminders.scheduleAll(context)
+        QadrReminders.scheduleAll(context)
     }
 }

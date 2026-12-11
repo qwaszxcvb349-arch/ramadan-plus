@@ -131,6 +131,9 @@ object HijriMonths {
 
     /** Ramadan, so the screen can say how it is going without another calendar lookup. */
     const val RAMADAN = 9
+
+    /** Shawwal, the month after Ramadan: the one the Laylat al-Qadr scan has to run past. */
+    const val SHAWWAL = 10
 }
 
 /**
