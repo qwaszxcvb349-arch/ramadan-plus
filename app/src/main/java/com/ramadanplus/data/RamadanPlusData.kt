@@ -8,7 +8,9 @@ import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.api.GiftsApi
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.api.PointsApi
+import com.ramadanplus.data.api.QuranApi
 import com.ramadanplus.data.fake.InMemoryBackend
+import com.ramadanplus.data.fake.InMemoryQuranApi
 import com.ramadanplus.data.http.HttpAccountsApi
 import com.ramadanplus.data.http.HttpAssistantApi
 import com.ramadanplus.data.http.HttpChatApi
@@ -17,6 +19,7 @@ import com.ramadanplus.data.http.HttpFriendsApi
 import com.ramadanplus.data.http.HttpGiftsApi
 import com.ramadanplus.data.http.HttpGroupsApi
 import com.ramadanplus.data.http.HttpPointsApi
+import com.ramadanplus.data.http.HttpQuranApi
 import com.ramadanplus.data.net.ApiClient
 import com.ramadanplus.data.net.BackendConfig
 import com.ramadanplus.data.net.HttpTransport
@@ -45,6 +48,12 @@ class RamadanPlusData(
     val gifts: GiftsApi,
     val points: PointsApi,
     val assistant: AssistantApi,
+    /**
+     * The Quran endpoints: the reading position, the bookmarks, sharing a verse, and a group's
+     * khatma. Defaulted so that building this object never has to know about that area; the real
+     * wiring passes the HTTP one.
+     */
+    val quran: QuranApi = InMemoryQuranApi(),
 ) {
 
     companion object {
@@ -81,6 +90,7 @@ class RamadanPlusData(
                 gifts = HttpGiftsApi(client),
                 points = HttpPointsApi(client),
                 assistant = HttpAssistantApi(client),
+                quran = HttpQuranApi(client),
             )
         }
     }

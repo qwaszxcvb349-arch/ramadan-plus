@@ -23,13 +23,26 @@ class ReadingProgressStore(context: Context) {
         return LastPosition(surah, ayah, page)
     }
 
-    fun savePosition(surah: Int, ayah: Int, page: Int) {
+    /**
+     * Saves where he stopped, and when.
+     *
+     * The instant is what the server compares when two phones have read different pages: the later
+     * one wins, and it is the phone's own clock at the moment of reading, not the moment of upload.
+     */
+    fun savePosition(surah: Int, ayah: Int, page: Int, atMillis: Long = System.currentTimeMillis()) {
         prefs.edit()
             .putInt(KEY_SURAH, surah)
             .putInt(KEY_AYAH, ayah)
             .putInt(KEY_PAGE, page)
+            .putLong(KEY_AT, atMillis)
             .apply()
     }
+
+    /** When this phone last wrote a place, or null when it never has. */
+    fun lastUpdatedAt(): Long? = prefs.getLong(KEY_AT, 0L).takeIf { it > 0L }
+
+    /** The same instant in the contract's `client_updated_at` form, for the sync comparison. */
+    fun lastUpdatedAtIso(): String? = lastUpdatedAt()?.let { QuranSyncMerge.isoUtc(it) }
 
     /** Pages he has actually opened, as the progress count. */
     fun visitedPages(): Set<Int> = prefs.getStringSet(KEY_VISITED, emptySet()).orEmpty()
@@ -61,6 +74,7 @@ class ReadingProgressStore(context: Context) {
         const val KEY_SURAH = "last_surah"
         const val KEY_AYAH = "last_ayah"
         const val KEY_PAGE = "last_page"
+        const val KEY_AT = "last_at"
         const val KEY_VISITED = "visited_pages"
         const val KEY_BOOKMARKS = "bookmarked_pages"
     }

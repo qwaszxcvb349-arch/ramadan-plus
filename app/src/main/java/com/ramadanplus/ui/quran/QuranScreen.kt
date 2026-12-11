@@ -35,6 +35,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramadanplus.core.quran.BundledQuranRepository
 import com.ramadanplus.core.quran.MushafAssets
 import com.ramadanplus.core.quran.Surah
+import com.ramadanplus.data.DataResult
+import com.ramadanplus.ui.nav.AppDeps
 
 /**
  * The three modes the owner described, and nothing else.
@@ -59,8 +61,26 @@ enum class QuranMode(val labelAr: String, val descriptionAr: String) {
  * A deep link that names a surah or a page is the capture hook the emulator checks use, so it
  * opens straight into the audio reader or the written page. Everything a person does starts here.
  */
+/** The panels the Quran tab opens on top of its own screens. */
+private sealed interface QuranPanel {
+    data object Search : QuranPanel
+    data object Marks : QuranPanel
+    data object Khatma : QuranPanel
+    data class Share(val surah: Int, val ayah: Int) : QuranPanel
+}
+
 @Composable
 fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage: Int? = null) {
+    val context = LocalContext.current
+    var panel by remember { mutableStateOf<QuranPanel?>(null) }
+    var userId by remember { mutableStateOf<String?>(null) }
+    // Only the group khatma needs to know who is reading, so the account is asked for when that
+    // panel opens and never on the way into the tab.
+    LaunchedEffect(panel) {
+        if (panel == QuranPanel.Khatma) {
+            userId = (AppDeps.data(context).accounts.me() as? DataResult.Success)?.value?.user?.id
+        }
+    }
     // A deep link is the capture hook: it opens the audio reader with the text, as the emulator
     // pictures have always shown. Only the in-app audio-only mode starts with the text hidden.
     val fromLink = initialSurah != null || initialPage != null
@@ -112,6 +132,54 @@ fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage
         )
         return
     }
+    val openPanel = panel
+    if (openPanel != null) {
+        val repository = remember { BundledQuranRepository(context) }
+        val data = remember { AppDeps.data(context) }
+        val pages = remember { MushafAssets.pages(context) }
+        val surahNameOf: (Int) -> String = remember(repository) {
+            { number -> repository.surahs().firstOrNull { it.number == number }?.nameAr ?: "سورة $number" }
+        }
+        when (openPanel) {
+            QuranPanel.Search -> QuranSearchScreen(
+                repository = repository,
+                onOpen = { surah, ayah -> panel = null; pageOpen = pages.pageOf(surah, ayah) },
+                onShare = { surah, ayah -> panel = QuranPanel.Share(surah, ayah) },
+                onBack = { panel = null },
+            )
+
+            QuranPanel.Marks -> QuranMarksScreen(
+                marks = remember { QuranMarksStore(context) },
+                progress = remember { ReadingProgressStore(context) },
+                surahName = surahNameOf,
+                onOpenPage = { number -> panel = null; pageOpen = number },
+                onOpenAyah = { surah, ayah -> panel = null; pageOpen = pages.pageOf(surah, ayah) },
+                onShare = { surah, ayah -> panel = QuranPanel.Share(surah, ayah) },
+                onBack = { panel = null },
+            )
+
+            QuranPanel.Khatma -> GroupKhatmaScreen(
+                quran = data.quran,
+                groups = data.groups,
+                userId = userId,
+                onOpenPage = { number -> panel = null; pageOpen = number },
+                onBack = { panel = null },
+            )
+
+            is QuranPanel.Share -> QuranShareScreen(
+                surah = openPanel.surah,
+                ayah = openPanel.ayah,
+                surahName = surahNameOf(openPanel.surah),
+                ayahText = repository.ayah(openPanel.surah, openPanel.ayah)?.text.orEmpty(),
+                page = pages.pageOf(openPanel.surah, openPanel.ayah),
+                quran = data.quran,
+                friends = data.friends,
+                groups = data.groups,
+                onBack = { panel = QuranPanel.Marks },
+            )
+        }
+        return
+    }
     val page = pageOpen
     if (page != null) {
         MushafPageScreen(
@@ -140,6 +208,9 @@ fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage
         onOpenSurah = { if (chosen == QuranMode.KIDS) kidsSurah = it else openSurah = it },
         onOpenPage = { pageOpen = it },
         onAskPage = { askingPage = true },
+        onOpenSearch = { panel = QuranPanel.Search },
+        onOpenMarks = { panel = QuranPanel.Marks },
+        onOpenKhatma = { panel = QuranPanel.Khatma },
         onBackToModes = { mode = null },
     )
     if (askingPage) {
@@ -208,6 +279,9 @@ private fun QuranSurahIndex(
     onOpenSurah: (Int) -> Unit,
     onOpenPage: (Int) -> Unit,
     onAskPage: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenMarks: () -> Unit,
+    onOpenKhatma: () -> Unit,
     onBackToModes: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -225,6 +299,9 @@ private fun QuranSurahIndex(
     // Coming back from a surah or a page has to show the new position, so the stored values are
     // re-read whenever this screen is composed again.
     LaunchedEffect(Unit) {
+        // Catch up with the server before drawing the place he stopped at, so a page read on his
+        // other phone is the one "متابعة القراءة" opens. A failed pull changes nothing here.
+        AppDeps.quranSync(context).pull()
         last = progress.lastPosition()
         visited = progress.visitedPages()
         marks = progress.bookmarks()
@@ -241,6 +318,21 @@ private fun QuranSurahIndex(
             }
             TextButton(onClick = onAskPage, modifier = Modifier.testTag("open_mushaf_page")) {
                 Text("المصحف بالصفحات")
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TextButton(onClick = onOpenSearch, modifier = Modifier.testTag("open_quran_search")) {
+                Text("بحث")
+            }
+            TextButton(onClick = onOpenMarks, modifier = Modifier.testTag("open_quran_marks")) {
+                Text("العلامات")
+            }
+            TextButton(onClick = onOpenKhatma, modifier = Modifier.testTag("open_group_khatma")) {
+                Text("ختمة جماعية")
             }
         }
 

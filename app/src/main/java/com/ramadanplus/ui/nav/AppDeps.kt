@@ -19,6 +19,10 @@ import com.ramadanplus.data.net.BackendConfig
 import com.ramadanplus.data.net.PrefsTokenStore
 import com.ramadanplus.data.net.TokenStore
 import com.ramadanplus.data.net.UrlConnectionTransport
+import com.ramadanplus.ui.quran.AssetMushafPages
+import com.ramadanplus.ui.quran.QuranMarksStore
+import com.ramadanplus.ui.quran.QuranSync
+import com.ramadanplus.ui.quran.ReadingProgressStore
 import java.util.UUID
 
 /**
@@ -45,6 +49,9 @@ object AppDeps {
 
     @Volatile
     private var wiredMedia: MediaApi? = null
+
+    @Volatile
+    private var wiredQuran: QuranSync? = null
 
     /** The real wiring: the deployed host, the session on disk, this phone's device id. */
     fun data(context: Context): RamadanPlusData {
@@ -135,6 +142,27 @@ object AppDeps {
                 wiredSync = coordinator
                 coordinator
             }
+        }
+    }
+
+    /**
+     * The one Quran sync for the process: the reading position and the bookmarks going to the
+     * server and coming back.
+     *
+     * It owns a scope of its own because a position is uploaded as he reads, and the reader is
+     * gone by the time the request finishes. Nothing here blocks a screen: every failure is
+     * reported to the caller that asked, and the phone keeps its own copy regardless.
+     */
+    fun quranSync(context: Context): QuranSync {
+        wiredQuran?.let { return it }
+        return synchronized(this) {
+            wiredQuran ?: QuranSync(
+                api = data(context).quran,
+                marks = QuranMarksStore(context),
+                progress = ReadingProgressStore(context),
+                pages = AssetMushafPages(context),
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            ).also { wiredQuran = it }
         }
     }
 

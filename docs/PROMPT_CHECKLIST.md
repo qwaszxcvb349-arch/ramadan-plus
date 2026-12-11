@@ -78,14 +78,14 @@ row I have not earned, and should be treated as ❓.
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
 | 4.1 | المصحف كاملًا، السور والآيات، القراءة | ✅ | Tanzil text, 604 pages, `core/quran` tests walk the text. |
-| 4.2 | البحث | ✅ | Search in `QuranViewModel`, tested. |
+| 4.2 | البحث | ✅ | `ui/quran/QuranSearchScreen.kt` searches the bundled Tanzil text from the Quran tab (the repository's `search` is the matcher, basmala rule included). `QuranSectionTextTest` holds the summary and the surah/ayah line; the core matcher is covered by `TanzilQuranTextTest`. |
 | 4.3 | الاستماع واختيار القارئ والتحكم بالصوت | ✅ | `core/recitation`, player bar, reciter picker. |
-| 4.4 | حفظ موضع القراءة | ✅ | `ReadingProgressStore`. |
-| 4.5 | العلامات المرجعية | 🟡 | Bookmarks exist in the model/store; no dedicated screen. |
-| 4.6 | الملاحظات القرآنية | ❌ | No notes feature anywhere in the client. |
+| 4.4 | حفظ موضع القراءة | ✅ | `ReadingProgressStore`, now with the instant of the write; `ui/quran/QuranSync.kt` sends it to `PUT /quran/progress` and adopts the server's place only when the other phone's write is strictly later (`QuranSyncMergeTest`). |
+| 4.5 | العلامات المرجعية | ✅ | A verse bookmark with a label (`ui/quran/QuranMarks.kt`), a screen that lists them beside the written page's page marks (`QuranMarksScreen.kt`), and the server rows behind `GET/POST/DELETE /quran/bookmarks`. `QuranMarksCodecTest` (8) holds the list rules; `QuranSyncMergeTest` (9) holds the two-phone merge. |
+| 4.6 | الملاحظات القرآنية | ❌ | No notes feature anywhere in the client. Another stream owns this row; the Quran tab does not build a second store for it. |
 | 4.7 | خطة الختمة وحساب التقدم | ✅ | Khatma progress on home and in the reader. |
-| 4.8 | مشاركة موضع القراءة مع صديق | ❌ | No share-a-position action. |
-| 4.9 | الختمة الجماعية | ❌ | No group khatma. |
+| 4.8 | مشاركة موضع القراءة مع صديق | 🟡 | `QuranShareScreen.kt` shares a verse to a friend or a group through `POST /quran/share`, and to any app as text. The server writes a `quran_position` message and the chat thread does not draw that type yet (Phase 12), so the friend sees the row with no verse on it until the chat side lands. `QuranSectionTextTest` holds the shared text. |
+| 4.9 | الختمة الجماعية | ✅ | `GroupKhatmaScreen.kt`: a group's 604 pages split by the server (`POST /groups/{id}/khatma`), each member's range, my progress and the one-tap report of a page I read. `GroupKhatmaText` and `HttpQuranApiTest` cover the lines, the range arithmetic and the wire format. |
 | 4.10 | عرض الآيات أثناء الاستماع | 🟡 | The reader highlights while playing; not a dedicated "verses during listening" view. |
 | 4.11 | مصدر موثوق للنص واختبار سلامته | ✅ | Tanzil, with a text-integrity test. |
 
