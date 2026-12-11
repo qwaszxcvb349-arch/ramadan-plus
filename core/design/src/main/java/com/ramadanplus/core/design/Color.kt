@@ -19,11 +19,14 @@ val GoldDeep = Color(RamadanPalette.GoldDeep)
 val CreamBackground = Color(RamadanPalette.CreamBackground)
 val CreamSurface = Color(RamadanPalette.CreamSurface)
 val CreamLine = Color(RamadanPalette.CreamLine)
+val CreamOutline = Color(RamadanPalette.CreamOutline)
 val InkPrimary = Color(RamadanPalette.InkPrimary)
 val InkSecondary = Color(RamadanPalette.InkSecondary)
 
 val SuccessGreen = Color(RamadanPalette.SuccessGreen)
 val AlertRed = Color(RamadanPalette.AlertRed)
+val AlertRedSoft = Color(RamadanPalette.AlertRedSoft)
+val AlertRedDeep = Color(RamadanPalette.AlertRedDeep)
 
 /** The gold of the played part of a track, and the base of the ayah highlight. */
 val GoldAccent = Color(RamadanPalette.GoldAccent)

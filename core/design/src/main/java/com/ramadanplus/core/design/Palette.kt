@@ -7,11 +7,14 @@ package com.ramadanplus.core.design
  * plain JVM test can hold each value still and measure the contrast between a pair. [Color.kt]
  * turns each one into the `Color` the screens draw with.
  *
- * Nothing here is a new colour. Every value was read out of code that is already on his phone:
- * cream, gold and navy come from this module, and the player bar, the ayah highlight and the
- * ayah-number gold come from the Quran screens, which had them as private literals scattered
- * across three files (`PlaybackBar.kt`, `QuranReaderScreen.kt`, `PrintedPageBody.kt`). Moving them
- * here changes no pixel; it gives them one home.
+ * Most of this is not a new colour. Cream, gold and navy come from this module, and the player
+ * bar, the ayah highlight and the ayah-number gold come from the Quran screens, which had them as
+ * private literals scattered across three files (`PlaybackBar.kt`, `QuranReaderScreen.kt`,
+ * `PrintedPageBody.kt`). Moving those here changes no pixel; it gives them one home.
+ *
+ * Three values are new, and they are here because the theme had no value for the roles that
+ * needed them: `CreamOutline`, `AlertRedSoft` and `AlertRedDeep`. Without them Material filled
+ * those roles with its own baseline purple, which is how a lavender chip ended up in a gold app.
  */
 object RamadanPalette {
 
@@ -19,6 +22,12 @@ object RamadanPalette {
     val CreamBackground: Int = 0xFFF7F3EA.toInt()
     val CreamSurface: Int = 0xFFFFFFFF.toInt()
     val CreamLine: Int = 0xFFE4DCCB.toInt()
+
+    /**
+     * The edge of a control, as opposed to a separator: [CreamLine] is a hairline between two
+     * blocks of cream and disappears when it has to outline something. This one reads as a line.
+     */
+    val CreamOutline: Int = 0xFFA99C82.toInt()
 
     // Ink on paper.
     val InkPrimary: Int = 0xFF16202E.toInt()
@@ -41,6 +50,9 @@ object RamadanPalette {
     // States.
     val SuccessGreen: Int = 0xFF2E7D5B.toInt()
     val AlertRed: Int = 0xFFB3453B.toInt()
+    /** The surface an error message sits on, and the red that can be read on it. */
+    val AlertRedSoft: Int = 0xFFF3D9D6.toInt()
+    val AlertRedDeep: Int = 0xFF8C2A22.toInt()
 
     // Reading.
     /** The band behind the ayah being recited: the accent gold at 20% over cream. */

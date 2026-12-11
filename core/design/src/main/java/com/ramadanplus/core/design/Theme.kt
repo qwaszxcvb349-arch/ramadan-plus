@@ -11,23 +11,62 @@ private val OnDarkPrimary = Color(0xFFF3F6FB)
 private val OnDarkSecondary = Color(0xFFA9B7CC)
 
 /**
+ * Every role of both schemes is set here on purpose, including the ones no screen draws yet.
+ *
+ * Material fills anything a scheme leaves unset with its own baseline palette, and the baseline is
+ * purple. That is not a colour that reads as "wrong" in review; it reads as wrong on the phone. It
+ * happened once already: `FilterChip` takes its selected fill from `secondaryContainer`, nothing
+ * set `secondaryContainer`, so the first chips in the app came out lavender on cream. `ThemeRolesTest`
+ * now fails if any role in either scheme is still the baseline value, so the next component with a
+ * container colour cannot do this quietly.
+ *
+ * The rule that decides each value: text that a person reads has to clear 4.5:1 against what sits
+ * behind it, and the pairs that matter are asserted in `ThemeRolesTest`.
+ */
+
+/**
  * The night scheme: navy behind everything, gold as the accent, cream text.
  *
- * Public so a screen that must stay on navy can ask for it, instead of copying the colours.
+ * Chips are the accent surface here, so they are gold with navy on them (9.71:1), which mirrors the
+ * cream scheme's gold chip with ink on it (8.72:1).
  */
 val NightScheme = darkColorScheme(
     primary = GoldSoft,
     onPrimary = NavyDeep,
+    primaryContainer = NavySurfaceHigh,
+    onPrimaryContainer = GoldSoft,
+    inversePrimary = GoldDeep,
     secondary = GoldDeep,
     onSecondary = NavyDeep,
+    secondaryContainer = GoldSoft,
+    onSecondaryContainer = NavyDeep,
+    tertiary = OnDarkSecondary,
+    onTertiary = NavyDeep,
+    tertiaryContainer = NavySurface,
+    onTertiaryContainer = OnDarkPrimary,
     background = NavyDeep,
     onBackground = OnDarkPrimary,
     surface = NavySurface,
     onSurface = OnDarkPrimary,
     surfaceVariant = NavySurfaceHigh,
     onSurfaceVariant = OnDarkSecondary,
-    outline = NavyLine,
+    surfaceTint = GoldSoft,
+    inverseSurface = OnDarkPrimary,
+    inverseOnSurface = NavyDeep,
     error = AlertRed,
+    onError = CreamSurface,
+    errorContainer = AlertRedSoft,
+    onErrorContainer = AlertRedDeep,
+    outline = NavyLine,
+    outlineVariant = NavyLine,
+    scrim = Color.Black,
+    surfaceBright = NavySurfaceHigh,
+    surfaceDim = NavyDeep,
+    surfaceContainer = NavySurface,
+    surfaceContainerLow = NavyDeep,
+    surfaceContainerLowest = NavyDeep,
+    surfaceContainerHigh = NavySurfaceHigh,
+    surfaceContainerHighest = NavySurfaceHigh,
 )
 
 /**
@@ -39,16 +78,40 @@ val NightScheme = darkColorScheme(
 val CreamScheme = lightColorScheme(
     primary = GoldDeep,
     onPrimary = CreamSurface,
+    primaryContainer = GoldBright,
+    onPrimaryContainer = InkPrimary,
+    inversePrimary = GoldSoft,
     secondary = GoldSoft,
     onSecondary = InkPrimary,
+    secondaryContainer = GoldSoft,
+    onSecondaryContainer = InkPrimary,
+    tertiary = InkSecondary,
+    onTertiary = CreamSurface,
+    tertiaryContainer = CreamLine,
+    onTertiaryContainer = InkPrimary,
     background = CreamBackground,
     onBackground = InkPrimary,
     surface = CreamSurface,
     onSurface = InkPrimary,
     surfaceVariant = CreamLine,
     onSurfaceVariant = InkSecondary,
-    outline = CreamLine,
+    surfaceTint = GoldDeep,
+    inverseSurface = NavyDeep,
+    inverseOnSurface = OnDarkPrimary,
     error = AlertRed,
+    onError = CreamSurface,
+    errorContainer = AlertRedSoft,
+    onErrorContainer = AlertRedDeep,
+    outline = CreamOutline,
+    outlineVariant = CreamLine,
+    scrim = Color.Black,
+    surfaceBright = CreamSurface,
+    surfaceDim = CreamLine,
+    surfaceContainer = CreamBackground,
+    surfaceContainerLow = CreamBackground,
+    surfaceContainerLowest = CreamSurface,
+    surfaceContainerHigh = CreamLine,
+    surfaceContainerHighest = CreamLine,
 )
 
 /**

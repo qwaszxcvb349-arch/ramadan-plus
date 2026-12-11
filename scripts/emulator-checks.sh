@@ -147,32 +147,6 @@ adb exec-out screencap -p > screenshot-prayer-cities.png
 tap_text "قنا" || true
 sleep 3
 adb exec-out screencap -p > screenshot-prayer-qena.png
-# The adhkar sit on this same tab, one chip to the left of the timetable. Two pictures, because the
-# counters are the feature: the session before anything is tapped, and the same screen after a
-# counter has been used. The taps land on the second card, "سورة الإخلاص والفلق والناس", which the
-# book repeats three times: two taps leave it at ٢ of ٣, so the change is a number rather than a
-# tick that could have been there all along, and the card stays in view without scrolling. Light mode is asked for by name: the theme follows
-# the system, and the approved screens are the cream ones.
-adb shell cmd uimode night no || true
-sleep 3
-tap_text "الأذكار" || true
-sleep 3
-adb exec-out screencap -p > screenshot-adhkar-morning.png
-tap_desc "عدّ سورة الإخلاص والفلق والناس" || true
-sleep 1
-tap_desc "عدّ سورة الإخلاص والفلق والناس" || true
-sleep 2
-# The counter's own text, read back off the device, so the second picture is not the only claim
-# that the taps landed: the label reads "عدّ ٠ / ٣" before them and "عدّ ٢ / ٣" after.
-{
-  echo "--- the counter label after two taps ---"
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'text="عدّ [٠-٩]* / [٠-٩]*"' | head -3
-} > evidence-adhkar.txt 2>&1 || true
-cat evidence-adhkar.txt || true
-adb exec-out screencap -p > screenshot-adhkar-counter.png
-tap_text "مواقيت الصلاة" || true
-sleep 2
 
 # What the alarm chain actually did, from the app's own log: which prayer, what time, exact or not.
 grep -iE 'RamadanAdhan' logcat.txt | tail -20 > evidence-adhan.txt || true
@@ -513,3 +487,66 @@ adb exec-out screencap -p > screenshot-deeds-bottom.png
 
 echo "--- screenshots ---"
 ls -l screenshot-*.png
+
+# --- The adhkar, inside the fixed-clock session ---
+#
+# The adhkar sit on the worship tab, one chip to the left of the timetable, and this runs at the end
+# of the run rather than beside the timetable captures: the clock above is already pinned to 09:00
+# and the app's data was cleared before it, so these two pictures carry the same time as every other
+# picture in the session and every counter starts at zero.
+#
+# Two pictures, because the counters are the feature. The counter to use is on the second card,
+# "سورة الإخلاص والفلق والناس", which the book repeats three times: two taps leave it at ٢ / ٣, so
+# the change is a number rather than a tick that could have been there all along.
+#
+# The first attempt tapped coordinates the dump reported for a control sitting under the bottom
+# navigation row, and both pictures came back byte-identical, which proved nothing. So the tap only
+# happens once the dump puts the control's bottom edge above the app's own navigation row, and the
+# screen is scrolled until it does.
+tap_text "العبادات" || true
+sleep 2
+tap_text "الأذكار" || true
+sleep 3
+adb exec-out screencap -p > screenshot-adhkar-morning.png
+
+COUNTER_DESC="عدّ سورة الإخلاص والفلق والناس"
+# Prints "x y" when the control is on screen and clear of the bottom row, and nothing otherwise.
+counter_centre() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui.xml || true
+  BOUNDS=$(tr '<' '\n' < /tmp/ui.xml | grep -F "$1" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+  [ -z "$BOUNDS" ] && return 0
+  NAV_TOP=$(tr '<' '\n' < /tmp/ui.xml | grep -F 'text="الرئيسية"' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]' | sed -E 's/.*\[[0-9]+,([0-9]+)\]/\1/' | head -1 || true)
+  [ -z "$NAV_TOP" ] && NAV_TOP=100000
+  set -- $(echo "$BOUNDS" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  if [ "$2" -gt 0 ] && [ "$4" -lt "$NAV_TOP" ]; then
+    echo $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  fi
+}
+TAP_XY=""
+for attempt in 1 2 3; do
+  TAP_XY=$(counter_centre "$COUNTER_DESC")
+  [ -n "$TAP_XY" ] && break
+  echo "--- the counter is not clear of the bottom row, scrolling (attempt $attempt) ---"
+  adb shell input swipe 540 1400 540 900 400 || true
+  sleep 2
+done
+if [ -n "$TAP_XY" ]; then
+  adb shell input tap $TAP_XY || true
+  sleep 1
+  adb shell input tap $TAP_XY || true
+  sleep 2
+else
+  echo "--- the counter never came fully on screen; no taps sent ---"
+fi
+# The counters' own labels, read back off the device, so the second picture is not the only claim
+# that the taps landed. No bracket range in the pattern: the runner's locale rejects a digit-range
+# class with "Invalid collation character", which is why the first attempt wrote a grep error into
+# this file and nothing else.
+{
+  echo "--- the counter labels on screen after two taps ---"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="عدّ [^"]*"' | head -6 || true
+} > evidence-adhkar.txt 2>&1 || true
+cat evidence-adhkar.txt || true
+adb exec-out screencap -p > screenshot-adhkar-counter.png
