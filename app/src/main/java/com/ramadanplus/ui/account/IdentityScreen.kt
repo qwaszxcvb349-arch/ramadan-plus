@@ -116,7 +116,8 @@ class IdentityViewModel(private val data: RamadanPlusData) : ViewModel() {
                 }
                 is DataResult.Failure -> _state.value = _state.value.copy(
                     loading = false,
-                    failed = "مش قادر أجيب بيانات حسابك دلوقتي. جرّب تاني لما يكون فيه إنترنت.",
+                    failed = com.ramadanplus.data.net.ServerMessages.arabicFor(answer.error)
+                        ?: "مش قادر أجيب بيانات حسابك دلوقتي. جرّب تاني لما يكون فيه إنترنت.",
                 )
             }
         }

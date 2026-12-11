@@ -188,17 +188,11 @@ fun MushafPageScreen(
                     modifier = Modifier.testTag("mushaf_page_label"),
                 )
             }
-            if (audio) {
-                TextButton(
-                    onClick = { playback.stop() },
-                    modifier = Modifier.testTag("mushaf_stop"),
-                ) {
-                    Text("إنهاء")
-                }
-            } else {
-                // Keeps the page label centred without a transport that would do nothing here.
-                Spacer(modifier = Modifier.width(1.dp))
-            }
+            // The header used to carry «إنهاء» beside «رجوع» - two ways out of the same screen, which
+            // is what the owner saw and called competing. Stopping the recitation is the player
+            // bar's own control now, and leaving the screen is «رجوع» alone. The spacer keeps the
+            // page label centred.
+            Spacer(modifier = Modifier.width(1.dp))
         }
 
         val printedPage = printed
@@ -280,8 +274,48 @@ fun MushafPageScreen(
             )
         }
 
+        // The player bar, not a row of words. The page screen had its transport as four text
+        // buttons - «علامة | الصفحة السابقة | تشغيل | الصفحة التالية» - which is what the owner saw
+        // and called "an audio bar written as text". A recitation screen says what is playing, offers
+        // play and pause, and draws a line you can drag; the same bar the reader screen already uses
+        // is drawn here rather than a second, worse one.
+        if (audio) {
+            PlaybackBar(
+                surahName = surahNames,
+                ayahNumber = state.ayah?.number,
+                positionMs = state.positionMs,
+                durationMs = state.durationMs,
+                isPlaying = state.isPlaying,
+                isPaused = state.isPaused,
+                loading = state.status == com.ramadanplus.playback.PlaybackState.Status.Loading,
+                repeatCount = repeatCount,
+                speed = 1f,
+                onSeek = { fraction ->
+                    val total = state.durationMs
+                    if (total > 0) playback.seekTo((total * fraction).toInt())
+                },
+                onPlayPause = {
+                    when {
+                        state.isPlaying -> playback.pause()
+                        state.isPaused -> playback.resume()
+                        else -> pageAyahs.firstOrNull()?.let { playback.play(reciter, it.surah, it) }
+                    }
+                },
+                onStop = { playback.stop() },
+                onPrevious = { playback.onSkipPrevious?.invoke() },
+                onNext = { playback.onSkipNext?.invoke() },
+                onCycleRepeat = { repeatCount = if (repeatCount >= 5) 1 else repeatCount + 1 },
+                // The page screen has one speed: a page read for memorising is read at the reciter's
+                // own pace, and a control that changed nothing would be a lie on the screen.
+                onCycleSpeed = {},
+                modifier = Modifier.testTag("mushaf_player_bar"),
+            )
+        }
+
+        // Turning the page and marking it are navigation, not transport, so they sit on their own
+        // line under the bar instead of competing with play and pause for the same row.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -292,31 +326,17 @@ fun MushafPageScreen(
             ) {
                 Text("الصفحة التالية")
             }
-            if (audio) {
-                TextButton(
-                    onClick = {
-                        when {
-                            state.isPlaying -> playback.pause()
-                            state.isPaused -> playback.resume()
-                            else -> pageAyahs.firstOrNull()?.let { playback.play(reciter, it.surah, it) }
-                        }
-                    },
-                    modifier = Modifier.testTag("mushaf_play_pause"),
-                ) {
-                    Text(if (state.isPlaying) "إيقاف مؤقت" else "تشغيل")
-                }
+            TextButton(
+                onClick = { marked = progress.toggleBookmark(page) },
+                modifier = Modifier.testTag("mushaf_bookmark"),
+            ) {
+                Text(if (marked) "محفوظة" else "علامة")
             }
             TextButton(
                 onClick = { if (page > 1) page -= 1 },
                 modifier = Modifier.testTag("mushaf_previous_page"),
             ) {
                 Text("الصفحة السابقة")
-            }
-            TextButton(
-                onClick = { marked = progress.toggleBookmark(page) },
-                modifier = Modifier.testTag("mushaf_bookmark"),
-            ) {
-                Text(if (marked) "محفوظة" else "علامة")
             }
         }
     }

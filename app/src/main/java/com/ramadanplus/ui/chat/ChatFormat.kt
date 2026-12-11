@@ -280,18 +280,23 @@ object ChatFormat {
     }
 
     /** Why a list or a thread could not be loaded, in Arabic, chosen by the contract's code. */
-    fun loadErrorLabel(error: DataError): String = when (error) {
-        is DataError.Transport -> "لا يوجد اتصال بالإنترنت. تحقّق من الشبكة وحاول مرة أخرى."
-        is DataError.NotConfigured -> "الخادم غير متاح الآن. حاول لاحقًا."
-        is DataError.Unauthorized, is DataError.TokenExpired -> "انتهت الجلسة. سجّل الدخول من جديد."
-        is DataError.Forbidden -> "لا يمكنك الوصول إلى هذه المحادثة."
-        is DataError.NotFound -> "هذه المحادثة لم تعد موجودة."
-        is DataError.RateLimited -> "طلبات كثيرة في وقت قصير. انتظر قليلًا ثم حاول."
-        is DataError.Conflict -> "تعارض في الطلب. أعد المحاولة."
-        is DataError.Malformed -> "وصل رد غير مفهوم من الخادم."
-        is DataError.Server -> "حدث خطأ في الخادم. حاول مرة أخرى."
-        is DataError.AssistantUnavailable -> "الخدمة غير متاحة الآن. حاول لاحقًا."
-        is DataError.Validation -> "الطلب غير صالح. أعد المحاولة."
+    fun loadErrorLabel(error: DataError): String {
+        // The server's own sentence wins when it wrote one for the reader: "the server is full, come
+        // back after two" is true, and "a server error happened" is not the same thing to a person.
+        com.ramadanplus.data.net.ServerMessages.arabicFor(error)?.let { return it }
+        return when (error) {
+            is DataError.Transport -> "لا يوجد اتصال بالإنترنت. تحقّق من الشبكة وحاول مرة أخرى."
+            is DataError.NotConfigured -> "الخادم غير متاح الآن. حاول لاحقًا."
+            is DataError.Unauthorized, is DataError.TokenExpired -> "انتهت الجلسة. سجّل الدخول من جديد."
+            is DataError.Forbidden -> "لا يمكنك الوصول إلى هذه المحادثة."
+            is DataError.NotFound -> "هذه المحادثة لم تعد موجودة."
+            is DataError.RateLimited -> "طلبات كثيرة في وقت قصير. انتظر قليلًا ثم حاول."
+            is DataError.Conflict -> "تعارض في الطلب. أعد المحاولة."
+            is DataError.Malformed -> "وصل رد غير مفهوم من الخادم."
+            is DataError.Server -> "حدث خطأ في الخادم. حاول مرة أخرى."
+            is DataError.AssistantUnavailable -> "الخدمة غير متاحة الآن. حاول لاحقًا."
+            is DataError.Validation -> "الطلب غير صالح. أعد المحاولة."
+        }
     }
 
     /**

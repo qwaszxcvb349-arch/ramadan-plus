@@ -3,6 +3,8 @@ package com.ramadanplus.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
@@ -123,7 +125,7 @@ fun RamadanPlusApp(
                             }
                         },
                         icon = { Icon(iconFor(destination), contentDescription = null) },
-                        label = { Text(destination.labelAr) },
+                        label = { Text(destination.labelAr, style = MaterialTheme.typography.labelSmall) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -131,6 +133,35 @@ fun RamadanPlusApp(
                         ),
                     )
                 }
+
+                // The two the bar was missing, and the reason the app felt scattered: the assistant
+                // and the conversations were reachable only from rows inside the account tab, so
+                // neither had a picture of its own. Seven slots rather than five, because hiding
+                // either of them behind «المزيد» is what made them hard to find in the first place.
+                NavigationBarItem(
+                    modifier = Modifier.testTag("tab_chats"),
+                    selected = currentRoute?.hierarchy?.any { it.route == Routes.ChatList } == true,
+                    onClick = { navController.navigate(Routes.ChatList) { launchSingleTop = true } },
+                    icon = { Icon(Icons.Filled.Email, contentDescription = null) },
+                    label = { Text("المحادثات", style = MaterialTheme.typography.labelSmall) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+                NavigationBarItem(
+                    modifier = Modifier.testTag("tab_assistant"),
+                    selected = currentRoute?.hierarchy?.any { it.route == Routes.Assistant } == true,
+                    onClick = { navController.navigate(Routes.Assistant) { launchSingleTop = true } },
+                    icon = { Icon(Icons.Filled.Face, contentDescription = null) },
+                    label = { Text("المساعد", style = MaterialTheme.typography.labelSmall) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
             }
         },
     ) { innerPadding ->
