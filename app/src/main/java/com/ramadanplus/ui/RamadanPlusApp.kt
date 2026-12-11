@@ -33,6 +33,8 @@ import com.ramadanplus.ui.assistant.AssistantScreen
 import com.ramadanplus.ui.chat.ChatListScreen
 import com.ramadanplus.ui.chat.ChatThreadScreen
 import com.ramadanplus.ui.chat.ChatWithUserScreen
+import com.ramadanplus.ui.extras.ExtrasRoutes
+import com.ramadanplus.ui.extras.extrasGraph
 import com.ramadanplus.ui.friends.FriendRequestsScreen
 import com.ramadanplus.ui.friends.FriendsScreen
 import com.ramadanplus.ui.friends.UserProfileScreen
@@ -133,6 +135,9 @@ fun RamadanPlusApp(
                     onOpenGroups = { navController.navigate(Routes.Groups) { launchSingleTop = true } },
                     onOpenChat = { navController.navigate(Routes.ChatList) { launchSingleTop = true } },
                     onOpenGifts = { navController.navigate(Routes.Gifts) { launchSingleTop = true } },
+                    onOpenExtras = {
+                        navController.navigate(ExtrasRoutes.Hub) { launchSingleTop = true }
+                    },
                 )
             }
             // The assistant sits outside the five tabs: it is reached from the account tab and it
@@ -251,6 +256,12 @@ fun RamadanPlusApp(
                     onSent = { navController.popBackStack() },
                 )
             }
+
+            // The six Phase 13 extras. One call registers all seven routes, and each screen's own
+            // back goes through the stack like every other non-tab screen here.
+            extrasGraph(onNavigate = { route ->
+                navController.navigate(route) { launchSingleTop = true }
+            })
         }
     }
 }

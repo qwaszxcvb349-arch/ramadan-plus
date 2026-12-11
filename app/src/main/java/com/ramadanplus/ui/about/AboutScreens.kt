@@ -260,6 +260,7 @@ fun AccountScreenContent(
     onOpenGroups: () -> Unit,
     onOpenChat: () -> Unit,
     onOpenGifts: () -> Unit,
+    onOpenExtras: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -309,6 +310,9 @@ fun AccountScreenContent(
         AccountRow(tag = "account_row_groups", label = "المجموعات", onClick = onOpenGroups)
         AccountRow(tag = "account_row_chat", label = "المحادثات", onClick = onOpenChat)
         AccountRow(tag = "account_row_gifts", label = "الهدايا", onClick = onOpenGifts)
+        // The six Phase 13 extras, on one screen behind one row. They are not six rows here: the
+        // tab would then be a list of everything, and the hub is where they are named and explained.
+        AccountRow(tag = "account_row_extras", label = "المزيد", onClick = onOpenExtras)
         // What account this phone has, before anything that needs one. The card reports; the first
         // launch creates the account once, in the background.
         AboutPage.entries.forEach { page ->
