@@ -53,6 +53,9 @@ object Routes {
     const val RewardsFrames = "rewards/frames"
     const val PointsHistory = "rewards/history"
 
+    /** Your own username and friend code: how another person finds you. */
+    const val Identity = "account/identity"
+
     // Phase 13 extras B: greeting cards, the family hub and the wird plan.
     const val GreetingCards = "extras/cards"
     const val FamilyHub = "extras/family"

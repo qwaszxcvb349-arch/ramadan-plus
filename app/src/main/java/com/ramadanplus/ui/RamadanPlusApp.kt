@@ -155,6 +155,7 @@ fun RamadanPlusApp(
                     onOpenExtras = {
                         navController.navigate(ExtrasRoutes.Hub) { launchSingleTop = true }
                     },
+                    onOpenIdentity = { navController.navigate(Routes.Identity) { launchSingleTop = true } },
                     onOpenCards = { navController.navigate(Routes.GreetingCards) { launchSingleTop = true } },
                     onOpenFamily = { navController.navigate(Routes.FamilyHub) { launchSingleTop = true } },
                     onOpenWird = { navController.navigate(Routes.Wird) { launchSingleTop = true } },
@@ -313,6 +314,11 @@ fun RamadanPlusApp(
                     userId = userId,
                     onSent = { navController.popBackStack() },
                 )
+            }
+
+            // Your own username and friend code, which is what makes you findable at all.
+            composable(Routes.Identity) {
+                com.ramadanplus.ui.account.IdentityScreen(onBack = { navController.popBackStack() })
             }
 
             // Phase 13 extras B: greeting cards, the family hub and the wird plan. Its voice
