@@ -30,14 +30,29 @@ object HomeDuaChoice {
      */
     fun fits(dua: Dua, inRamadan: Boolean, lastTenNights: Boolean): Boolean {
         if (dua.text.length > MAX_HOME_CHARS) return false
-        return when {
-            // The last ten nights are the season the qadr duaa was said in, so everything fits.
-            lastTenNights -> true
-            inRamadan -> DuaOccasion.QADR !in dua.occasions
-            // Outside Ramadan only the occasions that happen all year: eating, and hosting a guest.
-            else -> dua.occasions.all { it == DuaOccasion.FOOD || it == DuaOccasion.GUEST }
-        }
+        // The qadr duaa belongs to the last ten nights and to nothing else, in Ramadan or out of it.
+        if (DuaOccasion.QADR in dua.occasions) return lastTenNights
+        if (inRamadan) return true
+        // Outside Ramadan the month-start duaa is out of season too; the rest are things a person
+        // does on any day of the year, and each card carries the occasion in its own title.
+        return DuaOccasion.HILAL !in dua.occasions
     }
+
+    /**
+     * Whether one of the three supplications that ship in the code may be the card today.
+     *
+     * They exist so the card is never empty when no catalogue is wired in, and they are held to the
+     * same season rule: [QADR_ONLY] is the last ten nights' duaa and [RAMADAN_ONLY] is the iftar duaa,
+     * neither of which belongs on an ordinary day.
+     */
+    fun fallbackFits(id: String, inRamadan: Boolean, lastTenNights: Boolean): Boolean = when (id) {
+        QADR_ONLY -> lastTenNights
+        RAMADAN_ONLY -> inRamadan
+        else -> true
+    }
+
+    private const val QADR_ONLY = "dua_qadr"
+    private const val RAMADAN_ONLY = "dua_iftar"
 
     /** The supplications the home card may use today, in catalogue order. */
     fun pool(items: List<Dua>, inRamadan: Boolean, lastTenNights: Boolean): List<Dua> =

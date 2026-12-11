@@ -51,6 +51,8 @@ object HomeStateBuilder {
             return pool[Math.floorMod(day, pool.size)]
         }
         val fallback = com.ramadanplus.ui.adhkar.RamadanWorshipCatalog.duas
+            .filter { HomeDuaChoice.fallbackFits(it.id, inRamadan, lastTenNights) }
+            .ifEmpty { com.ramadanplus.ui.adhkar.RamadanWorshipCatalog.duas }
         val picked = fallback[Math.floorMod(day, fallback.size)]
         return DuaCard(
             id = picked.id,

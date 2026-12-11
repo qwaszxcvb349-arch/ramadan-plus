@@ -39,10 +39,12 @@ class HomeDuaChoiceTest {
     private val hilal = dua("hilal", setOf(DuaOccasion.HILAL))
 
     @Test
-    fun outsideRamadanOnlyTheAllYearOccasionsAreOffered() {
+    fun outsideRamadanTheSeasonalOccasionsAreLeftOut() {
         val pool = HomeDuaChoice.pool(listOf(qadr, iftar, food, guest, hilal), inRamadan = false, lastTenNights = false)
 
-        assertEquals(listOf("food", "guest"), pool.map { it.id })
+        // Iftar, food and hosting happen on any day of the year; the qadr duaa and the month-start
+        // duaa do not, so they are the two that must not be here.
+        assertEquals(listOf("iftar", "food", "guest"), pool.map { it.id })
     }
 
     @Test
@@ -50,6 +52,15 @@ class HomeDuaChoiceTest {
         val pool = HomeDuaChoice.pool(listOf(qadr, iftar, food), inRamadan = true, lastTenNights = false)
 
         assertEquals(listOf("iftar", "food"), pool.map { it.id })
+    }
+
+    @Test
+    fun theBuiltInFallbackFollowsTheSameSeasonRule() {
+        assertFalse(HomeDuaChoice.fallbackFits("dua_qadr", inRamadan = false, lastTenNights = false))
+        assertFalse(HomeDuaChoice.fallbackFits("dua_qadr", inRamadan = true, lastTenNights = false))
+        assertTrue(HomeDuaChoice.fallbackFits("dua_qadr", inRamadan = true, lastTenNights = true))
+        assertFalse(HomeDuaChoice.fallbackFits("dua_iftar", inRamadan = false, lastTenNights = false))
+        assertTrue(HomeDuaChoice.fallbackFits("dua_rabbana_atina", inRamadan = false, lastTenNights = false))
     }
 
     @Test
