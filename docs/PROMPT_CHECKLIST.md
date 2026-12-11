@@ -223,8 +223,8 @@ row I have not earned, and should be treated as ❓.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| 16.1 | Notification Engine لكل نوع | ❌ | Prayer and adhan notifications exist; there is no engine and no per-type control. |
-| 16.2 | تحكم مستقل لكل نوع | ❌ | Only the adhan has a switch. |
+| 16.1 | Notification Engine لكل نوع | 🟡 | The eleven kinds and their settings exist (`notifications/NotificationKinds.kt`), and the prayer kind already gates the adhan service. The schedules behind suhoor, imsak, iftar, adhkar, the wird, the Fajr reminder and the daily deed are not built yet. |
+| 16.2 | تحكم مستقل لكل نوع | ✅ | One switch per kind on the prayer screen (`NotificationKindsCard`), 7 tests. The three kinds that need a server event are drawn disabled with the reason, not as live switches. |
 
 ## Cross-cutting requirements added after the prompt
 
@@ -237,11 +237,11 @@ row I have not earned, and should be treated as ❓.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **119 rows — 54 ✅, 30 🟡, 35 ❌**. No row is marked ❓
+Counted from the table above, not estimated: **119 rows — 55 ✅, 31 🟡, 33 ❌**. No row is marked ❓
 yet, which means every status here is one I was willing to stand behind after reading the code; the
 legend keeps the mark for the rows that will need it as this list grows.
 
-That is 45% of the prompt fully present and 71% present in some form. The audit scored the app 55
+That is 46% of the prompt fully present and 72% present in some form. The audit scored the app 55
 out of 100 with 87 of its 111 items missing outright; the difference is not a disagreement about the
 code, it is a difference in how the rows are grouped and weighted, and it is why this file follows
 the prompt's own phases.
