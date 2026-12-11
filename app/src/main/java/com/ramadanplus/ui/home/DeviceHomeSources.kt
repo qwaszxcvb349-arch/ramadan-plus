@@ -12,6 +12,7 @@ import com.ramadanplus.prayer.PrayerCityStore
 import com.ramadanplus.prayer.PrayerDay
 import com.ramadanplus.prayer.PrayerNames
 import com.ramadanplus.prayer.PrayerSettingsStore
+import com.ramadanplus.ui.duas.DuaRepository
 import com.ramadanplus.ui.deeds.DeedsSchedule
 import com.ramadanplus.ui.deeds.DeedsStore
 import com.ramadanplus.ui.deeds.WorshipController
@@ -45,6 +46,7 @@ object DeviceHomeSources {
             khatma = DeviceKhatmaProgress(appContext),
             points = DevicePoints(appContext),
             deed = DeviceDeed(appContext),
+            duas = DeviceDuas(appContext),
         )
     }
 }
@@ -154,4 +156,20 @@ internal class DeviceDeed(private val context: Context) : DeedSource {
     }
 
     private fun controller(): WorshipController = WorshipController(storage = DeedsStore(context))
+}
+
+/**
+ * The home card's supplications, from the catalogue bundled in the APK.
+ *
+ * The same table the worship tab reads, so the card cannot quote something the rest of the app would
+ * disown, and the season's rule is [HomeDuaChoice] rather than a second copy of it here.
+ */
+internal class DeviceDuas(context: Context) : DuaSource {
+
+    private val repository = DuaRepository(context)
+
+    override fun pool(inRamadan: Boolean, lastTenNights: Boolean): List<DuaCard> =
+        HomeDuaChoice.pool(repository.items(), inRamadan, lastTenNights).map { dua ->
+            DuaCard(id = dua.id, titleAr = dua.title, textAr = dua.text, sourceAr = dua.reference)
+        }
 }

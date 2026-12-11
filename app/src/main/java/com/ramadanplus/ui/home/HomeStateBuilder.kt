@@ -18,7 +18,7 @@ object HomeStateBuilder {
         khatma = khatmaCard(sources.khatma),
         points = pointsCard(sources.points),
         deed = deedCard(nowMillis, sources.deed),
-        dua = duaOfTheDay(nowMillis, zone),
+        dua = duaOfTheDay(nowMillis, zone, sources.duas),
     )
 
     /**
@@ -33,11 +33,25 @@ object HomeStateBuilder {
         return if (hijri?.month == 9) "رمضان مبارك" else "أهلاً بك"
     }
 
-    private fun duaOfTheDay(nowMillis: Long, zone: TimeZone): DuaCard {
-        val duas = com.ramadanplus.ui.adhkar.RamadanWorshipCatalog.duas
+    /**
+     * The day's supplication, out of the season's pool.
+     *
+     * The pool is filtered first ([HomeDuaChoice]) so a duaa for the last ten nights cannot appear in
+     * December, and only then chosen by the day. When nothing is wired in, the three supplications
+     * that ship in the code are the pool: the card is never empty, and never invents one.
+     */
+    private fun duaOfTheDay(nowMillis: Long, zone: TimeZone, source: DuaSource): DuaCard {
+        val hijri = com.ramadanplus.ui.worship.HijriCalendar.of(nowMillis, zone)
+        val inRamadan = hijri?.month == 9
+        val lastTenNights = inRamadan && (hijri?.day ?: 0) >= 21
         val calendar = java.util.Calendar.getInstance(zone).apply { timeInMillis = nowMillis }
         val day = calendar.get(java.util.Calendar.DAY_OF_YEAR)
-        val picked = duas[Math.floorMod(day, duas.size)]
+        val pool = source.pool(inRamadan, lastTenNights)
+        if (pool.isNotEmpty()) {
+            return pool[Math.floorMod(day, pool.size)]
+        }
+        val fallback = com.ramadanplus.ui.adhkar.RamadanWorshipCatalog.duas
+        val picked = fallback[Math.floorMod(day, fallback.size)]
         return DuaCard(
             id = picked.id,
             titleAr = picked.title,

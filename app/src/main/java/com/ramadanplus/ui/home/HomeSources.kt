@@ -51,12 +51,24 @@ fun interface DeedSource {
     fun today(nowMillis: Long): DailyDeed?
 }
 
+/**
+ * The supplications the home card may choose from, already narrowed to the season.
+ *
+ * The filtering rule lives in [HomeDuaChoice] and is pure; this interface only carries the result,
+ * because reading the catalogue needs the APK's assets.
+ */
+fun interface DuaSource {
+    /** The supplications that suit the day: [inRamadan], and whether it is one of [lastTenNights]. */
+    fun pool(inRamadan: Boolean, lastTenNights: Boolean): List<DuaCard>
+}
+
 /** Everything the home screen reads, in one place, so a test can swap any single one. */
 data class HomeSources(
     val prayer: PrayerTimesSource,
     val khatma: KhatmaProgressSource,
     val points: PointsSource,
     val deed: DeedSource,
+    val duas: DuaSource = DuaSource { _, _ -> emptyList() },
 ) {
     companion object {
         /** Nothing connected: every block renders its "قيد التوصيل" line. */
@@ -65,6 +77,7 @@ data class HomeSources(
             khatma = KhatmaProgressSource { null },
             points = PointsSource { null },
             deed = DeedSource { null },
+            duas = DuaSource { _, _ -> emptyList() },
         )
     }
 }

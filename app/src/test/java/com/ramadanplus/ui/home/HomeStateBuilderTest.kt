@@ -30,7 +30,8 @@ class HomeStateBuilderTest {
         khatma: KhatmaProgressSource = KhatmaProgressSource { null },
         points: PointsSource = PointsSource { null },
         deed: DeedSource = DeedSource { null },
-    ): HomeSources = HomeSources(prayer = prayer, khatma = khatma, points = points, deed = deed)
+        duas: DuaSource = DuaSource { _, _ -> emptyList() },
+    ): HomeSources = HomeSources(prayer = prayer, khatma = khatma, points = points, deed = deed, duas = duas)
 
     @Test
     fun anEmptyWiringReportsEveryStoreAsMissingAndShowsNoNumber() {
@@ -265,5 +266,27 @@ class HomeStateBuilderTest {
             HomeSources.none(),
         )
         assertEquals("أهلاً بك", december.greetingAr)
+    }
+
+    @Test
+    fun theCardComesFromTheSeasonsPoolWhenOneIsWiredIn() {
+        val fromCatalogue = DuaCard(id = "food_1", titleAr = "دعاء الطعام", textAr = "نص", sourceAr = "مرجع")
+        var askedInRamadan: Boolean? = null
+        var askedLastTen: Boolean? = null
+        val state = HomeStateBuilder.build(
+            at(6, 11),
+            cairo,
+            sources(
+                duas = DuaSource { inRamadan, lastTen ->
+                    askedInRamadan = inRamadan
+                    askedLastTen = lastTen
+                    listOf(fromCatalogue)
+                },
+            ),
+        )
+
+        assertEquals("the card is the catalogue's duaa, not the built-in fallback", "food_1", state.dua.id)
+        assertEquals("December is not Ramadan", false, askedInRamadan)
+        assertEquals("and not the last ten nights", false, askedLastTen)
     }
 }
