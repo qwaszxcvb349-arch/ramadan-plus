@@ -12,9 +12,13 @@ import com.ramadanplus.data.RamadanPlusData
 import com.ramadanplus.data.guest.GuestAccount
 import com.ramadanplus.data.guest.PrefsGuestFlags
 import com.ramadanplus.data.model.DeviceInfo
+import com.ramadanplus.data.api.MediaApi
+import com.ramadanplus.data.http.HttpMediaApi
+import com.ramadanplus.data.net.ApiClient
 import com.ramadanplus.data.net.BackendConfig
 import com.ramadanplus.data.net.PrefsTokenStore
 import com.ramadanplus.data.net.TokenStore
+import com.ramadanplus.data.net.UrlConnectionTransport
 import java.util.UUID
 
 /**
@@ -39,6 +43,9 @@ object AppDeps {
     @Volatile
     private var wiredSync: SyncCoordinator? = null
 
+    @Volatile
+    private var wiredMedia: MediaApi? = null
+
     /** The real wiring: the deployed host, the session on disk, this phone's device id. */
     fun data(context: Context): RamadanPlusData {
         wired?.let { return it }
@@ -52,6 +59,27 @@ object AppDeps {
     }
 
     fun session(context: Context): SessionStore = SessionStore(PrefsTokenStore(context))
+
+    /**
+     * Uploading and reading chat media.
+     *
+     * It is not part of [RamadanPlusData] because it is not a JSON area: it shares the same host,
+     * the same session and the same device id, so it is built here from the same pieces rather
+     * than through a second set of constants.
+     */
+    fun media(context: Context): MediaApi {
+        wiredMedia?.let { return it }
+        return synchronized(this) {
+            wiredMedia ?: HttpMediaApi(
+                ApiClient(
+                    transport = UrlConnectionTransport(),
+                    config = BackendConfig(BASE_URL),
+                    tokens = session(context).tokens,
+                    deviceId = { deviceId(context) },
+                ),
+            ).also { wiredMedia = it }
+        }
+    }
 
     /**
      * The guest account for this install: the same session store the client reads, the flag that

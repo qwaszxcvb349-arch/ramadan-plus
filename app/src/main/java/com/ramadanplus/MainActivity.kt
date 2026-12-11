@@ -1,5 +1,6 @@
 package com.ramadanplus
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,6 +11,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.ramadanplus.core.design.RamadanPlusTheme
 import com.ramadanplus.prayer.AdhanScheduler
 import com.ramadanplus.ui.RamadanPlusApp
+import com.ramadanplus.ui.chat.ChatRealtimeService
 import com.ramadanplus.ui.nav.AppDeps
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -19,6 +21,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Set by the adhan notification so tapping it lands on the prayer times. */
         const val EXTRA_OPEN_WORSHIP = "openWorship"
+
+        /** Set by a message notification so tapping it lands in that conversation. */
+        const val EXTRA_OPEN_CONVERSATION = "openConversation"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,6 +43,10 @@ class MainActivity : ComponentActivity() {
         // waiting offline, so a phone that first ran with no network gets its account the moment
         // there is one, without anyone opening a screen.
         runCatching { AppDeps.sync(this) }
+        // RAMADAN CHAT receives while the app is not on screen: the connection lives in a small
+        // foreground service, so a message that arrives with the app closed still reaches a
+        // notification instead of waiting for the next time a screen is opened.
+        runCatching { startForegroundService(Intent(this, ChatRealtimeService::class.java)) }
         enableEdgeToEdge()
         setContent {
             RamadanPlusTheme {

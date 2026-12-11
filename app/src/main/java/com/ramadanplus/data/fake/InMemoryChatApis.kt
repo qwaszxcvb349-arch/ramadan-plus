@@ -6,6 +6,7 @@ import com.ramadanplus.data.api.GiftsApi
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.GiftOffer
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.MessageMedia
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.UserGift
 
@@ -123,6 +124,78 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
         stored.messages += message
         backend.messageByClientId[key] = message
         DataResult.Success(message)
+    }
+
+    override suspend fun sendMedia(
+        conversationId: String,
+        clientId: String,
+        type: String,
+        mediaId: String,
+        body: String?,
+        replyToMessageId: String?,
+        durationMs: Long?,
+    ): DataResult<Message> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        if (clientId.isBlank()) return@synchronized validation("a client message id is required")
+        if (type !in ChatApi.MEDIA_TYPES) return@synchronized validation("$type is not a media message type")
+        if (mediaId.isBlank()) return@synchronized validation("this message type needs media_id")
+        val stored = backend.conversations[conversationId] ?: return@synchronized notFound("conversation")
+        if (me !in stored.memberIds) return@synchronized notFound("conversation")
+
+        val key = "$conversationId|$clientId"
+        backend.messageByClientId[key]?.let { existing -> return@synchronized DataResult.Success(existing) }
+        if (stored.type == "direct") {
+            val peer = stored.memberIds.firstOrNull { it != me }
+            if (peer == null || !backend.areFriends(me, peer)) {
+                return@synchronized forbidden("you can only message accepted friends")
+            }
+        }
+
+        val message = Message(
+            id = backend.nextId("msg"),
+            conversationId = conversationId,
+            seq = stored.nextSeq++,
+            senderId = me,
+            senderName = backend.users.getValue(me).displayName,
+            type = type,
+            body = body?.trim()?.takeIf { it.isNotEmpty() },
+            media = MessageMedia(mediaId, "memory://media/$mediaId", type, null),
+            durationMs = durationMs,
+            replyToMessageId = replyToMessageId,
+            state = "sent",
+            createdAt = backend.now(),
+            deletedAt = null,
+        )
+        stored.messages += message
+        backend.messageByClientId[key] = message
+        DataResult.Success(message)
+    }
+
+    override suspend fun search(
+        conversationId: String,
+        query: String,
+        limit: Int,
+    ): DataResult<Page<Message>> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.conversations[conversationId] ?: return@synchronized notFound("conversation")
+        if (me !in stored.memberIds) return@synchronized notFound("conversation")
+        val q = query.trim()
+        if (q.length < 2) return@synchronized DataResult.Success(Page(emptyList(), nextCursor = null))
+        val hits = stored.messages
+            .filter { it.deletedAt == null && it.body?.contains(q, ignoreCase = true) == true }
+            .sortedByDescending { it.seq }
+            .take(limit.coerceIn(1, ChatApi.MAX_PAGE_SIZE))
+        DataResult.Success(Page(hits, nextCursor = null))
+    }
+
+    override suspend fun markDelivered(
+        conversationId: String,
+        messageIds: List<String>,
+    ): DataResult<Unit> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.conversations[conversationId] ?: return@synchronized notFound("conversation")
+        if (me !in stored.memberIds) return@synchronized notFound("conversation")
+        DataResult.Success(Unit)
     }
 
     override suspend fun markRead(conversationId: String, upToSeq: Long): DataResult<Unit> =

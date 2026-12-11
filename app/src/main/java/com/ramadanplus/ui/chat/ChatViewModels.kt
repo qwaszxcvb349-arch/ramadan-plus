@@ -7,7 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.AccountsApi
 import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.api.MediaApi
+import com.ramadanplus.data.chat.ChatEvent
 import com.ramadanplus.ui.nav.AppDeps
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,24 +43,52 @@ class ChatListViewModel(private val controller: ChatListController) : ViewModel(
 }
 
 /**
- * Holds one conversation: its messages, the composer, and a send that failed and can be retried.
+ * Holds one conversation: its messages, the composer, media, the realtime stream and the search.
  *
  * The signed-in user's id is read from the session before the thread is built, because the id is
  * what decides which bubbles are the reader's own. If it cannot be read, the screen says so rather
  * than drawing the person's own words on the other side.
+ *
+ * While this view model is alive it is the screen the notification path knows about: a message in
+ * the conversation being read does not buzz, because it is already on screen.
  */
 class ChatThreadViewModel(
     private val chat: ChatApi,
     private val accounts: AccountsApi,
+    private val media: MediaApi,
     private val conversationId: String,
+    private val recorder: VoiceNoteRecorder? = null,
+    private val player: VoiceNotePlayer? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ChatThreadUiState(conversationId = conversationId))
     val state: StateFlow<ChatThreadUiState> = _state.asStateFlow()
 
+    private val _recording = MutableStateFlow(false)
+    val recording: StateFlow<Boolean> = _recording.asStateFlow()
+
+    private val _playingKey = MutableStateFlow<String?>(null)
+    val playingKey: StateFlow<String?> = _playingKey.asStateFlow()
+
     private var controller: ChatThreadController? = null
 
+    private val realtime: (ChatEvent) -> Unit = { event ->
+        controller?.let { active ->
+            _state.value = active.onEvent(event)
+            when (event) {
+                is ChatEvent.NewMessage -> viewModelScope.launch {
+                    active.markDelivered()
+                    active.markReadUpToNewest()
+                }
+                is ChatEvent.Typing -> expireTypingLater()
+                else -> Unit
+            }
+        }
+    }
+
     init {
+        MessageNotifier.openConversationId = conversationId
+        ChatRealtimeHub.addListener(realtime)
         reload()
     }
 
@@ -72,7 +103,12 @@ class ChatThreadViewModel(
                 )
                 is DataResult.Success -> {
                     val ready = controller
-                        ?: ChatThreadController(chat, conversationId, me.value.user.id).also { controller = it }
+                        ?: ChatThreadController(
+                            api = chat,
+                            conversationId = conversationId,
+                            myUserId = me.value.user.id,
+                            media = media,
+                        ).also { controller = it }
                     _state.value = ready.load()
                 }
             }
@@ -99,6 +135,97 @@ class ChatThreadViewModel(
         viewModelScope.launch { _state.value = active.loadOlder() }
     }
 
+    /** The bytes of a picture or a recording, read with the session's own header. */
+    suspend fun loadMedia(url: String): DataResult<ByteArray> = media.download(url)
+
+    fun sendImage(bytes: ByteArray, fileName: String) {
+        val active = controller ?: return
+        viewModelScope.launch { _state.value = active.sendImage(bytes, fileName) }
+    }
+
+    /** Sends one of the app's own bundled stickers. */
+    fun sendSticker(context: Context, sticker: String) {
+        val active = controller ?: return
+        val bytes = runCatching {
+            context.assets.open(StickerCatalogue.assetPath(sticker)).use { it.readBytes() }
+        }.getOrNull() ?: return
+        viewModelScope.launch {
+            _state.value = active.sendSticker(bytes, StickerCatalogue.fileName(sticker))
+        }
+    }
+
+    /** Starts or stops the microphone. Nothing is sent until a recording is stopped. */
+    fun toggleRecording() {
+        val active = controller ?: return
+        val recorder = recorder ?: return
+        if (recorder.isRecording) {
+            val recorded = recorder.stop()
+            _recording.value = false
+            if (recorded != null) {
+                viewModelScope.launch { _state.value = active.sendVoice(recorded.bytes, recorded.durationMs) }
+            }
+            return
+        }
+        _recording.value = recorder.start()
+    }
+
+    /** Plays a voice note, or stops the one already playing. */
+    fun playVoice(bubble: ChatBubble) {
+        val player = player ?: return
+        if (player.playingKey == bubble.key) {
+            player.stop()
+            _playingKey.value = null
+            return
+        }
+        val local = bubble.localBytes
+        if (local != null) {
+            if (player.play(bubble.key, local) { _playingKey.value = null }) _playingKey.value = bubble.key
+            return
+        }
+        val url = bubble.mediaUrl ?: return
+        viewModelScope.launch {
+            val bytes = media.download(url)
+            if (bytes is DataResult.Success) {
+                if (player.play(bubble.key, bytes.value) { _playingKey.value = null }) {
+                    _playingKey.value = bubble.key
+                }
+            }
+        }
+    }
+
+    fun openSearch() {
+        _state.value = controller?.openSearch() ?: _state.value
+    }
+
+    fun closeSearch() {
+        _state.value = controller?.closeSearch() ?: _state.value
+    }
+
+    fun onSearchQueryChange(text: String) {
+        _state.value = controller?.updateSearchQuery(text) ?: _state.value
+    }
+
+    fun submitSearch() {
+        val active = controller ?: return
+        viewModelScope.launch { _state.value = active.search() }
+    }
+
+    private fun expireTypingLater() {
+        viewModelScope.launch {
+            delay(ChatThreadController.TYPING_WINDOW_MILLIS + 100)
+            val active = controller ?: return@launch
+            _state.value = active.expireTyping()
+        }
+    }
+
+    override fun onCleared() {
+        ChatRealtimeHub.removeListener(realtime)
+        if (MessageNotifier.openConversationId == conversationId) MessageNotifier.openConversationId = null
+        recorder?.cancel()
+        player?.stop()
+        super.onCleared()
+    }
+
     class Factory(
         private val context: Context,
         private val conversationId: String,
@@ -106,7 +233,14 @@ class ChatThreadViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val data = AppDeps.data(context)
-            return ChatThreadViewModel(data.chat, data.accounts, conversationId) as T
+            return ChatThreadViewModel(
+                chat = data.chat,
+                accounts = data.accounts,
+                media = AppDeps.media(context),
+                conversationId = conversationId,
+                recorder = VoiceNoteRecorder(context),
+                player = VoiceNotePlayer(context),
+            ) as T
         }
     }
 }

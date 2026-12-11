@@ -169,12 +169,12 @@ row I have not earned, and should be treated as ❓.
 | 12.1 | قائمة محادثات بصورة واسم وusername وآخر رسالة ووقت وغير مقروء | 🟡 | List, last message, time and unread exist; no avatars. |
 | 12.2 | البحث وبدء محادثة | ✅ | `ChatListScreen`, `chatWithUser`. |
 | 12.3 | شريط سفلي للشات: محادثات، مجموعات، حالات، أصدقاء، إعدادات | 🟡 | Reached from the account tab; not the five-tab chat bar the prompt draws. |
-| 12.4 | رسائل نصية | ✅ | Full path with send, retry, ordering by seq, read receipts. |
-| 12.5 | الصور والرسائل الصوتية والملصقات والستيكرات | ❌ | Text only. The server supports media; the app does not call it. |
+| 12.4 | رسائل نصية | ✅ | Full path with send, retry, ordering by seq, read receipts. Read state is now drawn: «تمت القراءة» on my own bubble, only from a live `message.read` event, and only for a seq that event covers (`ChatThreadRealtimeTest`). Nothing claims "delivered", because the client has no such evidence. |
+| 12.5 | الصور والرسائل الصوتية والملصقات والستيكرات | 🟡 | The whole send path is built and tested over a real socket: `POST /media` as multipart with the file's bytes verbatim, then a message with `type`, `media_id` and the same `client_id` on a retry, then a download with the session's header that returns the bytes unchanged (`MediaApiTest`, `ChatMediaAndSearchApiTest`). A voice note carries its length in `metadata`. A file that is the wrong type or too large is refused on the phone before a byte is uploaded. Four stickers are bundled as the app's own PNGs. What is **not** verified: the composer, the recorder, the player and the bubbles have never been drawn or heard on a device - the sandbox has no emulator, so this row stays 🟡 until a device run shows a picture, plays a note and records one. |
 | 12.6 | الهدايا الرقمية وبطاقات التهنئة | 🟡 | Gifts are real; greeting cards are not. |
 | 12.7 | مشاركة ختمة القرآن والإنجازات | ❌ | None. |
-| 12.8 | البحث داخل المحادثة | ❌ | None. |
-| 12.9 | استقبال فوري وإشعارات | ❌ | No WebSocket and no message notifications; refresh happens on open. |
+| 12.8 | البحث داخل المحادثة | 🟡 | `GET /conversations/{id}/search` is called with the query as an encoded parameter and the hits are drawn newest first with the matched text marked (`ChatThreadRealtimeTest` covers the call, the ordering and the marked ranges; a one-letter query is answered without a request). What is not verified: the search panel has never been drawn on a device. |
+| 12.9 | استقبال فوري وإشعارات | 🟡 | A real WebSocket client (`data/net/WebSocket.kt`, handshake with the accept value checked, masked frames, fragmented text, ping/pong) drives a reconnect loop (`ChatRealtime`), proved against a real WebSocket server in `ChatRealtimeSocketTest`: an event pushed by the server reaches the screen's controller, a closed socket reconnects, and a dead port backs off instead of spinning. Pushed messages merge by id, so a message cannot appear twice, and a delete or a read receipt is applied in place (`ChatThreadRealtimeTest`). Message notifications exist as a channel plus a poster that honours the «الرسائل» switch and the system permission, and a foreground service keeps the socket alive off-screen. What is not verified: nothing here has run on a device, so no notification has actually appeared and the service has never been started by Android. |
 | 12.10 | حماية: أصدقاء فقط، أعضاء فقط، حظر، إبلاغ، خصوصية | 🟡 | Friends-only and members-only are enforced and tested; block, report and privacy settings are not there. |
 | 12.11 | لا ادعاء E2EE | ✅ | Nothing claims encryption. |
 | 12.12 | الهدايا رمزية وليست عملة | ✅ | Stated on screen; no points move. |
@@ -237,7 +237,7 @@ row I have not earned, and should be treated as ❓.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **119 rows — 55 ✅, 31 🟡, 33 ❌**. No row is marked ❓
+Counted from the table above, not estimated: **119 rows — 55 ✅, 34 🟡, 30 ❌**. No row is marked ❓
 yet, which means every status here is one I was willing to stand behind after reading the code; the
 legend keeps the mark for the rows that will need it as this list grows.
 

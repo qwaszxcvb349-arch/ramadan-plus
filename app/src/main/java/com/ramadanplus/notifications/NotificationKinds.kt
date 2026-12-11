@@ -29,7 +29,9 @@ enum class NotificationKind(
     Wird("wird", "الورد القرآني", deliverable = true, defaultOn = false),
     Fajr("fajr", "رجال الفجر", deliverable = true, defaultOn = true),
     DailyDeed("daily_deed", "عمل اليوم", deliverable = true, defaultOn = true),
-    Messages("messages", "الرسائل", deliverable = false, defaultOn = true),
+    // Messages became deliverable with the realtime socket: a pushed message now reaches a
+    // notification from the foreground service, so this switch changes something real.
+    Messages("messages", "الرسائل", deliverable = true, defaultOn = true),
     Gifts("gifts", "الهدايا", deliverable = false, defaultOn = true),
     GroupReminders("group_reminders", "تذكيرات المجموعات", deliverable = false, defaultOn = true),
     ;

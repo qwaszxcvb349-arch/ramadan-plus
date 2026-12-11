@@ -3,6 +3,7 @@ package com.ramadanplus.data.http
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.json.jsonArray
 import com.ramadanplus.data.json.jsonLong
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
@@ -78,6 +79,71 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
                 "reply_to_message_id" to jsonString(replyToMessageId),
             ),
         ) { json -> Message.read(json) }
+    }
+
+    override suspend fun sendMedia(
+        conversationId: String,
+        clientId: String,
+        type: String,
+        mediaId: String,
+        body: String?,
+        replyToMessageId: String?,
+        durationMs: Long?,
+    ): DataResult<Message> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        if (clientId.isBlank()) {
+            // Without a stable client id a retry after a timeout would upload and send twice.
+            return DataResult.Failure(DataError.Validation("a client message id is required"))
+        }
+        if (type !in ChatApi.MEDIA_TYPES) {
+            return DataResult.Failure(DataError.Validation("$type is not a media message type"))
+        }
+        badPathId(mediaId, "media id")?.let { return DataResult.Failure(it) }
+        val text = body?.trim()?.takeIf { it.isNotEmpty() }
+        return client.post(
+            "/conversations/$conversationId/messages",
+            jsonObject(
+                "client_id" to jsonString(clientId),
+                "type" to jsonString(type),
+                "media_id" to jsonString(mediaId),
+                "body" to jsonString(text),
+                "reply_to_message_id" to jsonString(replyToMessageId),
+                // A voice note's length is the one thing the other side needs before the bytes
+                // arrive, so it travels with the message rather than after a download.
+                "metadata" to jsonObject("duration_ms" to durationMs?.let { jsonLong(it) }),
+            ),
+        ) { json -> Message.read(json) }
+    }
+
+    override suspend fun search(
+        conversationId: String,
+        query: String,
+        limit: Int,
+    ): DataResult<Page<Message>> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        val q = query.trim()
+        // The server searches from two characters up and answers an empty page below that, so a
+        // one-letter query is answered here instead of costing a round trip.
+        if (q.length < 2) return DataResult.Success(Page(emptyList(), nextCursor = null))
+        val size = limit.coerceIn(1, ChatApi.MAX_PAGE_SIZE)
+        return client.get(
+            "/conversations/$conversationId/search",
+            mapOf("q" to q, "limit" to size.toString()),
+        ) { json -> Page.read(json) { Message.read(it) } }
+    }
+
+    override suspend fun markDelivered(
+        conversationId: String,
+        messageIds: List<String>,
+    ): DataResult<Unit> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        val ids = messageIds.filter { it.isNotBlank() }.distinct().take(ChatApi.MAX_DELIVERED_IDS)
+        // Nothing to report is not a failure, and it is not a request either.
+        if (ids.isEmpty()) return DataResult.Success(Unit)
+        return client.post(
+            "/conversations/$conversationId/delivered",
+            jsonObject("message_ids" to jsonArray(ids.map { jsonString(it) })),
+        ) { Unit }
     }
 
     override suspend fun markRead(conversationId: String, upToSeq: Long): DataResult<Unit> {

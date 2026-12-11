@@ -13,6 +13,10 @@
          Refused or missing, the screen simply keeps the city the person picked. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- RAMADAN CHAT keeps one socket open to receive messages while the app is not on screen. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- A voice note is recorded from the microphone, only while the person holds the button. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Voice search hands the audio to the phone's own speech recogniser. Android 11 hides an
          installed app from an intent unless the intent is named here, so without this block the
@@ -50,6 +54,11 @@
             android:name=".ui.extras.radio.RadioPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name=".ui.chat.ChatRealtimeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name=".prayer.AdhanPlaybackService"

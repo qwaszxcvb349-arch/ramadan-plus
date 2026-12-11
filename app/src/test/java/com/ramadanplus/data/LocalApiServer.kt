@@ -23,12 +23,19 @@ internal class LocalApiServer : AutoCloseable {
         val query: String?,
         val headers: Map<String, List<String>>,
         val body: String,
+        /** The same body as bytes, which is what a multipart upload or a picture has to be read as. */
+        val bodyBytes: ByteArray = body.toByteArray(Charsets.UTF_8),
     ) {
         /** The value of a request header, matched case-insensitively. */
         fun header(name: String): List<String>? = headers[name.lowercase()]
     }
 
-    private data class Scripted(val status: Int, val body: String)
+    private data class Scripted(
+        val status: Int,
+        val body: String,
+        val bodyBytes: ByteArray = body.toByteArray(Charsets.UTF_8),
+        val contentType: String = "application/json",
+    )
 
     private val socket: ServerSocket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     private val responses = HashMap<String, MutableList<Scripted>>()
@@ -50,6 +57,30 @@ internal class LocalApiServer : AutoCloseable {
     fun respond(method: String, path: String, status: Int, body: String): LocalApiServer {
         synchronized(responses) {
             responses.getOrPut("$method $path") { mutableListOf() } += Scripted(status, body)
+        }
+        return this
+    }
+
+    /**
+     * Answers with raw bytes instead of JSON text.
+     *
+     * A picture or a recording is not UTF-8, so a harness that only ever handed back a string
+     * could not prove the client keeps the bytes it downloaded intact.
+     */
+    fun respondBytes(
+        method: String,
+        path: String,
+        status: Int,
+        bytes: ByteArray,
+        contentType: String = "application/octet-stream",
+    ): LocalApiServer {
+        synchronized(responses) {
+            responses.getOrPut("$method $path") { mutableListOf() } += Scripted(
+                status = status,
+                body = String(bytes, Charsets.UTF_8),
+                bodyBytes = bytes,
+                contentType = contentType,
+            )
         }
         return this
     }
@@ -106,7 +137,7 @@ internal class LocalApiServer : AutoCloseable {
         }
 
         val length = headers["content-length"]?.firstOrNull()?.toIntOrNull() ?: 0
-        val body = if (length > 0) {
+        val bodyBytes = if (length > 0) {
             val bytes = ByteArray(length)
             var read = 0
             while (read < length) {
@@ -114,10 +145,11 @@ internal class LocalApiServer : AutoCloseable {
                 if (count < 0) break
                 read += count
             }
-            String(bytes, 0, read, Charsets.UTF_8)
+            bytes.copyOf(read)
         } else {
-            ""
+            ByteArray(0)
         }
+        val body = String(bodyBytes, Charsets.UTF_8)
 
         val path = target.substringBefore('?')
         val query = target.substringAfter('?', "").ifEmpty { null }
@@ -127,6 +159,7 @@ internal class LocalApiServer : AutoCloseable {
             query = query,
             headers = headers.mapValues { (_, values) -> values.toList() },
             body = body,
+            bodyBytes = bodyBytes,
         )
         synchronized(recorded) { recorded += request }
 
@@ -148,9 +181,9 @@ internal class LocalApiServer : AutoCloseable {
     }
 
     private fun write(client: Socket, scripted: Scripted) {
-        val bytes = scripted.body.toByteArray(Charsets.UTF_8)
+        val bytes = scripted.bodyBytes
         val head = "HTTP/1.1 ${scripted.status} ${reason(scripted.status)}\r\n" +
-            "Content-Type: application/json\r\n" +
+            "Content-Type: ${scripted.contentType}\r\n" +
             "Content-Length: ${bytes.size}\r\n" +
             "Connection: close\r\n" +
             "\r\n"

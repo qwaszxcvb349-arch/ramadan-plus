@@ -64,6 +64,45 @@ class ApiClient(
     suspend fun delete(path: String): DataResult<Unit> =
         call("DELETE", path, emptyMap(), null, auth = true, deviceHeader = false) { Unit }
 
+    /**
+     * Performs one call and maps every way it can fail before any decoding happens: an unset host,
+     * a missing session, a transport failure, an error status. The caller then reads the body,
+     * which is JSON for the contract's endpoints and bytes for a media download.
+     */
+    private suspend fun exchange(
+        method: String,
+        path: String?,
+        absoluteUrl: String?,
+        query: Map<String, String?>,
+        body: JsonValue?,
+        bodyBytes: ByteArray?,
+        contentType: String?,
+        auth: Boolean,
+        deviceHeader: Boolean,
+    ): DataResult<HttpResponse> {
+        val label = "$method ${path ?: absoluteUrl?.substringBefore('?')}"
+        if (!config.isConfigured) return DataResult.Failure(DataError.NotConfigured(label))
+
+        val accessToken = if (auth) {
+            tokens.read()?.accessToken
+                ?: return DataResult.Failure(DataError.Unauthorized("not signed in; $label needs a session"))
+        } else {
+            null
+        }
+
+        val first = executeHttp(method, path, absoluteUrl, query, body, bodyBytes, contentType, accessToken, deviceHeader)
+        if (first is DataResult.Failure && first.error is DataError.TokenExpired && accessToken != null) {
+            return when (val refreshed = refresh(accessToken)) {
+                is DataResult.Failure -> refreshed
+                is DataResult.Success -> executeHttp(
+                    method, path, absoluteUrl, query, body, bodyBytes, contentType,
+                    tokens.read()?.accessToken, deviceHeader,
+                )
+            }
+        }
+        return first
+    }
+
     private suspend fun <T> call(
         method: String,
         path: String,
@@ -73,75 +112,133 @@ class ApiClient(
         deviceHeader: Boolean,
         decode: (JsonValue) -> T,
     ): DataResult<T> {
-        if (!config.isConfigured) return DataResult.Failure(DataError.NotConfigured("$method $path"))
+        val raw = exchange(
+            method = method,
+            path = path,
+            absoluteUrl = null,
+            query = query,
+            body = body,
+            bodyBytes = null,
+            contentType = null,
+            auth = auth,
+            deviceHeader = deviceHeader,
+        )
+        if (raw is DataResult.Failure) return raw
+        return decodeBody(method, path, (raw as DataResult.Success).value, decode)
+    }
 
-        val accessToken = if (auth) {
-            tokens.read()?.accessToken
-                ?: return DataResult.Failure(DataError.Unauthorized("not signed in; $method $path needs a session"))
+    private fun <T> decodeBody(
+        method: String,
+        path: String,
+        http: HttpResponse,
+        decode: (JsonValue) -> T,
+    ): DataResult<T> {
+        val json = if (http.statusCode == 204 || http.body.isBlank()) {
+            JsonValue.Null
         } else {
-            null
-        }
-
-        val first = execute(method, path, query, body, accessToken, deviceHeader, decode)
-        if (first is DataResult.Failure && first.error is DataError.TokenExpired && accessToken != null) {
-            return when (val refreshed = refresh(accessToken)) {
-                is DataResult.Failure -> refreshed
-                is DataResult.Success -> execute(
-                    method, path, query, body, tokens.read()?.accessToken, deviceHeader, decode,
+            try {
+                Json.parse(http.body)
+            } catch (error: Exception) {
+                return DataResult.Failure(
+                    DataError.Malformed("$method $path answered with a body that is not JSON"),
                 )
             }
         }
-        return first
+        return try {
+            DataResult.Success(decode(json))
+        } catch (error: Exception) {
+            DataResult.Failure(
+                DataError.Malformed(
+                    "$method $path answered with JSON this client cannot read: " +
+                        (error.message ?: error.javaClass.simpleName),
+                ),
+            )
+        }
     }
 
-    private suspend fun <T> execute(
+    private suspend fun executeHttp(
         method: String,
-        path: String,
+        path: String?,
+        absoluteUrl: String?,
         query: Map<String, String?>,
         body: JsonValue?,
+        bodyBytes: ByteArray?,
+        contentType: String?,
         accessToken: String?,
         deviceHeader: Boolean,
-        decode: (JsonValue) -> T,
-    ): DataResult<T> {
+    ): DataResult<HttpResponse> {
         val headers = LinkedHashMap<String, String>()
         headers["Accept"] = "application/json"
-        val payload = body?.toJsonString()
-        if (payload != null) headers["Content-Type"] = "application/json"
+        val payload = bodyBytes ?: body?.toJsonString()?.toByteArray(Charsets.UTF_8)
+        if (payload != null) headers["Content-Type"] = contentType ?: "application/json"
         if (accessToken != null) headers["Authorization"] = "Bearer $accessToken"
         if (deviceHeader) deviceId()?.let { headers["X-Device-Id"] = it }
 
-        val request = HttpRequest(method, config.endpoint(path, query), headers, payload)
+        val url = absoluteUrl ?: config.endpoint(requireNotNull(path), query)
+        val request = HttpRequest(method, url, headers, body?.toJsonString(), bodyBytes)
         return when (val response = transport.execute(request)) {
             is DataResult.Failure -> response
             is DataResult.Success -> {
                 val http = response.value
-                if (!http.isSuccess) {
-                    DataResult.Failure(mapError(http))
-                } else {
-                    val json = if (http.statusCode == 204 || http.body.isBlank()) {
-                        JsonValue.Null
-                    } else {
-                        try {
-                            Json.parse(http.body)
-                        } catch (error: Exception) {
-                            return DataResult.Failure(
-                                DataError.Malformed("$method $path answered with a body that is not JSON"),
-                            )
-                        }
-                    }
-                    try {
-                        DataResult.Success(decode(json))
-                    } catch (error: Exception) {
-                        DataResult.Failure(
-                            DataError.Malformed(
-                                "$method $path answered with JSON this client cannot read: " +
-                                    (error.message ?: error.javaClass.simpleName),
-                            ),
-                        )
-                    }
-                }
+                if (http.isSuccess) DataResult.Success(http) else DataResult.Failure(mapError(http))
             }
         }
+    }
+
+    /**
+     * `POST` with a body that is not JSON, which in this app is one thing: a multipart media
+     * upload. The answer is JSON like every other call, so it goes through the same decoder.
+     */
+    suspend fun <T> postBytes(
+        path: String,
+        contentType: String,
+        bytes: ByteArray,
+        decode: (JsonValue) -> T,
+    ): DataResult<T> {
+        val raw = exchange(
+            method = "POST",
+            path = path,
+            absoluteUrl = null,
+            query = emptyMap(),
+            body = null,
+            bodyBytes = bytes,
+            contentType = contentType,
+            auth = true,
+            deviceHeader = false,
+        )
+        if (raw is DataResult.Failure) return raw
+        return decodeBody("POST", path, (raw as DataResult.Success).value, decode)
+    }
+
+    /**
+     * `GET` an absolute media URL and hand back the bytes exactly as they arrived.
+     *
+     * The URL is the server's own (`/v1/media/{id}`) and is only ever read with the session's
+     * header, because the service refuses media to anyone who is not a member of the conversation
+     * it was sent in. A URL on any other host is refused here rather than sent a token: nothing in
+     * the contract needs it, and a message body must never be able to point the session elsewhere.
+     */
+    suspend fun getBytes(url: String): DataResult<ByteArray> {
+        val base = config.baseUrl?.trimEnd('/')
+            ?: return DataResult.Failure(DataError.NotConfigured("GET media"))
+        if (!url.startsWith("$base/")) {
+            return DataResult.Failure(
+                DataError.Validation("media is only read from this app's own host"),
+            )
+        }
+        val raw = exchange(
+            method = "GET",
+            path = null,
+            absoluteUrl = url,
+            query = emptyMap(),
+            body = null,
+            bodyBytes = null,
+            contentType = null,
+            auth = true,
+            deviceHeader = false,
+        )
+        if (raw is DataResult.Failure) return raw
+        return DataResult.Success((raw as DataResult.Success).value.bodyBytes)
     }
 
     /**

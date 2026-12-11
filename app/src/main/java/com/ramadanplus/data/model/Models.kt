@@ -317,6 +317,29 @@ data class Conversation(
 }
 
 /**
+ * The media a message carries: an image, a voice note or a sticker.
+ *
+ * [url] is absolute and is served only to a signed-in member of the conversation, so it is never
+ * handed to an image loader that would fetch it anonymously: the bytes are read with the
+ * session's own header, which is what [com.ramadanplus.data.api.MediaApi.download] is for.
+ */
+data class MessageMedia(
+    val id: String,
+    val url: String,
+    val kind: String,
+    val mimeType: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): MessageMedia = MessageMedia(
+            id = json.requiredString("id"),
+            url = json.string("url") ?: "",
+            kind = json.string("kind") ?: "",
+            mimeType = json.string("mime_type"),
+        )
+    }
+}
+
+/**
  * One message.
  *
  * [seq] is the per-conversation, gap-free number the server assigns. It is the only ordering
@@ -335,6 +358,10 @@ data class Message(
     val senderDeleted: Boolean = false,
     val type: String,
     val body: String?,
+    /** The image, voice note or sticker this message carries, when it carries one. */
+    val media: MessageMedia? = null,
+    /** How long a voice note runs, from the metadata the sender attached to it. */
+    val durationMs: Long? = null,
     val replyToMessageId: String?,
     val state: String,
     val createdAt: String,
@@ -352,6 +379,8 @@ data class Message(
                 senderDeleted = sender?.boolean("deleted") == true,
                 type = json.string("type") ?: "text",
                 body = json.string("body"),
+                media = json.objectOrNull("media")?.let { MessageMedia.read(it) },
+                durationMs = json.nested("metadata")?.long("duration_ms")?.takeIf { it > 0 },
                 replyToMessageId = json.string("reply_to_message_id"),
                 state = json.string("state") ?: "sent",
                 createdAt = json.string("created_at") ?: "",

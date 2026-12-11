@@ -24,12 +24,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramadanplus.core.design.Space
+import com.ramadanplus.data.DataError
+import com.ramadanplus.data.DataResult
 
 /**
  * RAMADAN CHAT: one conversation.
@@ -49,6 +55,8 @@ fun ChatThreadScreen(conversationId: String) {
         factory = ChatThreadViewModel.Factory(context, conversationId),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val recording by viewModel.recording.collectAsStateWithLifecycle()
+    val playingKey by viewModel.playingKey.collectAsStateWithLifecycle()
     ChatThreadContent(
         state = state,
         onDraftChange = viewModel::onDraftChange,
@@ -56,6 +64,16 @@ fun ChatThreadScreen(conversationId: String) {
         onRetry = viewModel::retry,
         onLoadOlder = viewModel::loadOlder,
         onReload = viewModel::reload,
+        onLoadMedia = viewModel::loadMedia,
+        onSearchOpen = viewModel::openSearch,
+        onSearchClose = viewModel::closeSearch,
+        onSearchQueryChange = viewModel::onSearchQueryChange,
+        onSearchSubmit = viewModel::submitSearch,
+        onPickSticker = { sticker -> viewModel.sendSticker(context, sticker) },
+        onRecordToggle = viewModel::toggleRecording,
+        recording = recording,
+        playingKey = playingKey,
+        onPlayVoice = viewModel::playVoice,
     )
 }
 
@@ -69,6 +87,18 @@ fun ChatThreadContent(
     onLoadOlder: () -> Unit,
     onReload: () -> Unit,
     modifier: Modifier = Modifier,
+    onLoadMedia: suspend (String) -> DataResult<ByteArray> = {
+        DataResult.Failure(DataError.NotConfigured("media"))
+    },
+    onSearchOpen: () -> Unit = {},
+    onSearchClose: () -> Unit = {},
+    onSearchQueryChange: (String) -> Unit = {},
+    onSearchSubmit: () -> Unit = {},
+    onPickSticker: (String) -> Unit = {},
+    onRecordToggle: () -> Unit = {},
+    recording: Boolean = false,
+    playingKey: String? = null,
+    onPlayVoice: (ChatBubble) -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxSize().testTag("screen_chat_thread"),
@@ -86,6 +116,15 @@ fun ChatThreadContent(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            TextButton(
+                onClick = if (state.search.open) onSearchClose else onSearchOpen,
+                modifier = Modifier.testTag("chat_search_toggle"),
+            ) {
+                Text(
+                    text = if (state.search.open) ChatFormat.SEARCH_CLOSE else ChatFormat.SEARCH,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
             if (state.hasOlder) {
                 TextButton(
                     onClick = onLoadOlder,
@@ -95,6 +134,15 @@ fun ChatThreadContent(
                     Text(ChatFormat.LOAD_OLDER, style = MaterialTheme.typography.labelMedium)
                 }
             }
+        }
+
+        if (state.peerTyping) {
+            Text(
+                text = ChatFormat.TYPING,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Space.screen).testTag("chat_typing"),
+            )
         }
 
         when {
@@ -110,6 +158,13 @@ fun ChatThreadContent(
                     actionTag = "chat_thread_retry",
                 )
             }
+
+            state.search.open -> SearchPanel(
+                state = state.search,
+                onQueryChange = onSearchQueryChange,
+                onSubmit = onSearchSubmit,
+                onClose = onSearchClose,
+            )
 
             state.isEmpty -> Column(modifier = Modifier.padding(horizontal = Space.screen)) {
                 ChatMessageBlock(
@@ -129,21 +184,119 @@ fun ChatThreadContent(
                 verticalArrangement = Arrangement.spacedBy(Space.xs),
             ) {
                 items(state.bubbles, key = { it.key }) { bubble ->
-                    ChatBubbleRow(bubble = bubble, onRetry = onRetry)
+                    ChatBubbleRow(
+                        bubble = bubble,
+                        onRetry = onRetry,
+                        onLoadMedia = onLoadMedia,
+                        playing = playingKey == bubble.key,
+                        onPlayVoice = onPlayVoice,
+                    )
                 }
             }
         }
 
-        Composer(
-            state = state,
-            onDraftChange = onDraftChange,
-            onSend = onSend,
-        )
+        if (!state.search.open) {
+            StickerSheet(onPick = onPickSticker)
+            Composer(
+                state = state,
+                onDraftChange = onDraftChange,
+                onSend = onSend,
+                onRecordToggle = onRecordToggle,
+                recording = recording,
+            )
+        }
     }
 }
 
 @Composable
-private fun ChatBubbleRow(bubble: ChatBubble, onRetry: (String) -> Unit) {
+private fun SearchPanel(
+    state: ChatSearchUiState,
+    onQueryChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen).testTag("chat_search_panel")) {
+        OutlinedTextField(
+            value = state.query,
+            onValueChange = onQueryChange,
+            placeholder = { Text(ChatFormat.SEARCH_HINT) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("chat_search_field"),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onSubmit, modifier = Modifier.testTag("chat_search_submit")) {
+                Text(ChatFormat.SEARCH)
+            }
+            TextButton(onClick = onClose, modifier = Modifier.testTag("chat_search_close")) {
+                Text(ChatFormat.SEARCH_CLOSE)
+            }
+        }
+        when {
+            state.loading -> ChatLoadingBlock("chat_search_loading")
+            state.error != null -> Text(
+                text = ChatFormat.loadErrorLabel(state.error),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("chat_search_error"),
+            )
+            state.needsMoreCharacters -> Text(
+                text = ChatFormat.SEARCH_TOO_SHORT,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("chat_search_too_short"),
+            )
+            state.isEmpty -> Text(
+                text = ChatFormat.SEARCH_EMPTY,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("chat_search_empty"),
+            )
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxWidth().testTag("chat_search_hits"),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                items(state.hits, key = { it.messageId }) { hit ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = bubbleShape(mine = false),
+                        modifier = Modifier.fillMaxWidth().testTag("chat_search_hit_${hit.messageId}"),
+                    ) {
+                        Column(modifier = Modifier.padding(Space.s)) {
+                            Text(
+                                text = hit.senderName + " · " + hit.timeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = buildAnnotatedString {
+                                    var cursor = 0
+                                    for (range in hit.ranges) {
+                                        if (range.first > cursor) append(hit.text.substring(cursor, range.first))
+                                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                            append(hit.text.substring(range.first, range.last + 1))
+                                        }
+                                        cursor = range.last + 1
+                                    }
+                                    if (cursor < hit.text.length) append(hit.text.substring(cursor))
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatBubbleRow(
+    bubble: ChatBubble,
+    onRetry: (String) -> Unit,
+    onLoadMedia: suspend (String) -> DataResult<ByteArray>,
+    playing: Boolean,
+    onPlayVoice: (ChatBubble) -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val container = when {
         bubble.state == ChatBubbleState.Failed -> colors.errorContainer
@@ -159,6 +312,14 @@ private fun ChatBubbleRow(bubble: ChatBubble, onRetry: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (bubble.mine) Arrangement.End else Arrangement.Start,
     ) {
+        // A sticker is the picture itself, with nothing drawn around it.
+        if (bubble.isSticker) {
+            Column(modifier = Modifier.widthIn(max = 320.dp).testTag("chat_bubble_${bubble.key}")) {
+                ChatPicture(bubble = bubble, load = onLoadMedia)
+                BubbleFooter(bubble = bubble, onRetry = onRetry)
+            }
+            return@Row
+        }
         Surface(
             color = container,
             contentColor = content,
@@ -179,12 +340,39 @@ private fun ChatBubbleRow(bubble: ChatBubble, onRetry: (String) -> Unit) {
                         color = colors.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = if (bubble.deleted) ChatFormat.DELETED_MESSAGE else bubble.body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = if (bubble.deleted) FontStyle.Italic else FontStyle.Normal,
-                    color = if (bubble.deleted) colors.onSurfaceVariant else content,
-                )
+                when {
+                    bubble.deleted -> Text(
+                        text = ChatFormat.DELETED_MESSAGE,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontStyle = FontStyle.Italic,
+                        color = colors.onSurfaceVariant,
+                    )
+
+                    bubble.hasPicture -> Column {
+                        ChatPicture(bubble = bubble, load = onLoadMedia)
+                        if (bubble.body.isNotBlank()) {
+                            Text(
+                                text = bubble.body,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = content,
+                                modifier = Modifier.padding(top = Space.xxs),
+                            )
+                        }
+                    }
+
+                    bubble.isVoice -> ChatVoice(
+                        bubble = bubble,
+                        playing = playing,
+                        enabled = bubble.mediaUrl != null || bubble.localBytes != null,
+                        onToggle = { onPlayVoice(bubble) },
+                    )
+
+                    else -> Text(
+                        text = bubble.body,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = content,
+                    )
+                }
                 BubbleFooter(bubble = bubble, onRetry = onRetry)
             }
         }
@@ -196,6 +384,8 @@ private fun Composer(
     state: ChatThreadUiState,
     onDraftChange: (String) -> Unit,
     onSend: () -> Unit,
+    onRecordToggle: () -> Unit,
+    recording: Boolean,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen, vertical = Space.s)) {
         state.sendError?.let { message ->
@@ -215,12 +405,26 @@ private fun Composer(
                 modifier = Modifier.weight(1f).testTag("chat_draft"),
             )
             Button(
+                onClick = onRecordToggle,
+                modifier = Modifier.padding(start = Space.xs).testTag("chat_record"),
+            ) {
+                Text(if (recording) ChatFormat.RECORD_STOP else ChatFormat.RECORD_START)
+            }
+            Button(
                 onClick = onSend,
                 enabled = state.canSend,
-                modifier = Modifier.padding(start = Space.s).testTag("chat_send"),
+                modifier = Modifier.padding(start = Space.xs).testTag("chat_send"),
             ) {
                 Text(ChatFormat.SEND)
             }
+        }
+        if (recording) {
+            Text(
+                text = ChatFormat.RECORDING,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = Space.xxs).testTag("chat_recording"),
+            )
         }
     }
 }

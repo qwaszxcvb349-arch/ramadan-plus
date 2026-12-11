@@ -3,8 +3,14 @@ package com.ramadanplus.ui.chat
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.api.MediaApi
+import com.ramadanplus.data.chat.ChatEvent
+import com.ramadanplus.data.media.MediaTypes
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 
@@ -35,7 +41,8 @@ class ChatListController(
 }
 
 /**
- * One conversation's work: loading it, sending into it, and retrying a send that failed.
+ * One conversation's work: loading it, sending into it, retrying a send that failed, receiving
+ * what the realtime socket pushes, and searching inside it.
  *
  * The three rules the API imposes are kept here, not in the screen:
  *
@@ -49,6 +56,9 @@ class ChatListController(
  * [myUserId] is the signed-in user's id, which decides which bubbles are the reader's own. It is
  * passed in rather than guessed: a screen that guesses puts the person's own words on the wrong
  * side of their own conversation.
+ *
+ * [media] is the uploader. It is null only in a wiring that has no backend at all, and a send of a
+ * file then says so instead of drawing a bubble that was never going anywhere.
  */
 class ChatThreadController(
     private val api: ChatApi,
@@ -57,6 +67,7 @@ class ChatThreadController(
     private val zone: TimeZone = TimeZone.getDefault(),
     private val newClientId: () -> String = { UUID.randomUUID().toString() },
     private val clock: () -> Long = { System.currentTimeMillis() },
+    private val media: MediaApi? = null,
 ) {
 
     /** A message this app is trying to send: it exists here until the server gives it an id. */
@@ -65,12 +76,26 @@ class ChatThreadController(
         val body: String,
         val createdAtMillis: Long,
         val state: ChatBubbleState,
+        val kind: String = ChatApi.TYPE_TEXT,
+        val localBytes: ByteArray? = null,
+        val durationMs: Long? = null,
+        /** Set once the file is on the server, so a retry sends the message without uploading again. */
+        val mediaId: String? = null,
     )
 
     private var conversation: Conversation? = null
     private val sent = LinkedHashMap<String, Message>()
     private val pending = mutableListOf<Pending>()
     private var nextCursor: String? = null
+
+    /** The highest seq the other side is known to have read, from the realtime channel only. */
+    private var peerReadSeq: Long = 0L
+
+    /** When the other side's typing indicator goes quiet on its own. */
+    private var typingUntil: Long = 0L
+
+    /** Messages received here and not yet reported as delivered, so the sender can be told. */
+    private val awaitingDelivery = LinkedHashSet<String>()
 
     var state: ChatThreadUiState = ChatThreadUiState(conversationId = conversationId)
         private set
@@ -83,7 +108,15 @@ class ChatThreadController(
             is DataResult.Failure -> return fail(page.error)
             is DataResult.Success -> {
                 sent.clear()
-                page.value.items.forEach { sent[it.id] = it }
+                awaitingDelivery.clear()
+                page.value.items.forEach { message ->
+                    sent[message.id] = message
+                    // A message this phone now holds is delivered, and the sender is entitled to
+                    // know it. The report goes out after the header below, once per load.
+                    if (message.senderId.isNotEmpty() && message.senderId != myUserId) {
+                        awaitingDelivery += message.id
+                    }
+                }
                 nextCursor = page.value.nextCursor
             }
         }
@@ -97,10 +130,8 @@ class ChatThreadController(
         // were shown. The position is the server's: the app never keeps a count of its own. A
         // failure here is not shown, because it changes nothing on this screen - the unread count
         // simply stays where the server has it.
-        val newest = sent.values.maxOfOrNull { it.seq } ?: 0L
-        if (newest > (conversation?.myLastReadSeq ?: 0L)) {
-            api.markRead(conversationId, newest)
-        }
+        markReadUpToNewest()
+        markDelivered()
 
         publish()
         return state
@@ -113,7 +144,12 @@ class ChatThreadController(
         state = state.copy(loadingOlder = true)
         when (val page = api.messages(conversationId, cursor)) {
             is DataResult.Success -> {
-                page.value.items.forEach { sent[it.id] = it }
+                page.value.items.forEach { message ->
+                    sent[message.id] = message
+                    if (message.senderId.isNotEmpty() && message.senderId != myUserId) {
+                        awaitingDelivery += message.id
+                    }
+                }
                 nextCursor = page.value.nextCursor
                 state = state.copy(loadingOlder = false)
             }
@@ -148,7 +184,15 @@ class ChatThreadController(
     suspend fun retry(clientId: String): ChatThreadUiState {
         val failed = pending.firstOrNull { it.clientId == clientId } ?: return state
         if (failed.state == ChatBubbleState.Sending) return state
-        return dispatch(clientId = clientId, body = failed.body)
+        if (failed.kind == ChatApi.TYPE_TEXT) return dispatch(clientId = clientId, body = failed.body)
+        // A file that failed on the wire is retried from the bytes still held for it; one that
+        // failed after the upload reuses the media id, so the same picture is not stored twice.
+        val bytes = failed.localBytes ?: return state
+        val mime = MediaTypes.sniff(bytes) ?: return state
+        pending[pending.indexOfFirst { it.clientId == clientId }] = failed.copy(state = ChatBubbleState.Sending)
+        state = state.copy(sendError = null)
+        publish()
+        return deliver(clientId, failed.kind, bytes, mime, failed.durationMs)
     }
 
     private suspend fun dispatch(clientId: String, body: String): ChatThreadUiState {
@@ -185,6 +229,246 @@ class ChatThreadController(
         return state
     }
 
+    // --- media -------------------------------------------------------------------------------
+
+    /**
+     * Sends a picture.
+     *
+     * The bytes are checked against the same rules the server applies before anything is uploaded,
+     * so a file that could never be accepted costs no data. A file the server refuses for its own
+     * reason is reported with that reason.
+     */
+    suspend fun sendImage(bytes: ByteArray, fileName: String = "image.jpg"): ChatThreadUiState =
+        sendMediaFile(kind = ChatApi.TYPE_IMAGE, bytes = bytes, fileName = fileName, durationMs = null)
+
+    /** Sends a voice note, with the length its recording actually had. */
+    suspend fun sendVoice(bytes: ByteArray, durationMs: Long): ChatThreadUiState =
+        sendMediaFile(kind = ChatApi.TYPE_VOICE, bytes = bytes, fileName = "voice.m4a", durationMs = durationMs)
+
+    /** Sends a sticker. A sticker is an image the other side draws without a bubble around it. */
+    suspend fun sendSticker(bytes: ByteArray, fileName: String = "sticker.png"): ChatThreadUiState =
+        sendMediaFile(kind = ChatApi.TYPE_STICKER, bytes = bytes, fileName = fileName, durationMs = null)
+
+    private suspend fun sendMediaFile(
+        kind: String,
+        bytes: ByteArray,
+        fileName: String,
+        durationMs: Long?,
+    ): ChatThreadUiState {
+        if (state.sending) return state
+        if (media == null) {
+            state = state.copy(sendError = ChatFormat.MEDIA_NOT_AVAILABLE)
+            return state
+        }
+        val mime = MediaTypes.sniff(bytes)
+        if (mime == null || MediaTypes.check(kind, bytes) != null) {
+            state = state.copy(sendError = ChatFormat.MEDIA_REJECTED)
+            return state
+        }
+        val clientId = newClientId()
+        pending += Pending(
+            clientId = clientId,
+            body = "",
+            createdAtMillis = clock(),
+            state = ChatBubbleState.Sending,
+            kind = kind,
+            localBytes = bytes,
+            durationMs = durationMs,
+        )
+        state = state.copy(sendError = null)
+        publish()
+        return deliver(clientId, kind, bytes, mime, durationMs)
+    }
+
+    private suspend fun deliver(
+        clientId: String,
+        kind: String,
+        bytes: ByteArray,
+        mime: String,
+        durationMs: Long?,
+    ): ChatThreadUiState {
+        val uploader = media
+        if (uploader == null) {
+            markFailed(clientId, ChatFormat.MEDIA_NOT_AVAILABLE)
+            return state
+        }
+        val index = pending.indexOfFirst { it.clientId == clientId }
+        if (index < 0) return state
+
+        var mediaId = pending[index].mediaId
+        if (mediaId == null) {
+            val fileName = when (kind) {
+                ChatApi.TYPE_VOICE -> "voice.m4a"
+                ChatApi.TYPE_STICKER -> "sticker.png"
+                else -> "image.jpg"
+            }
+            when (val upload = uploader.upload(kind, mime, fileName, bytes)) {
+                is DataResult.Failure -> {
+                    markFailed(clientId, ChatFormat.mediaErrorLabel(upload.error))
+                    return state
+                }
+                is DataResult.Success -> {
+                    mediaId = upload.value.id
+                    val at = pending.indexOfFirst { it.clientId == clientId }
+                    if (at >= 0) pending[at] = pending[at].copy(mediaId = mediaId)
+                }
+            }
+        }
+
+        when (val result = api.sendMedia(conversationId, clientId, kind, mediaId, durationMs = durationMs)) {
+            is DataResult.Success -> {
+                pending.removeAll { it.clientId == clientId }
+                sent[result.value.id] = result.value
+                state = state.copy(sendError = null)
+            }
+            is DataResult.Failure -> {
+                if (result.error is DataError.Validation) {
+                    // The server refused the message itself; the file is on the server but no
+                    // message points at it, so no bubble may stay behind claiming one does.
+                    pending.removeAll { it.clientId == clientId }
+                    state = state.copy(sendError = ChatFormat.mediaErrorLabel(result.error))
+                } else {
+                    markFailed(clientId, ChatFormat.mediaErrorLabel(result.error))
+                }
+            }
+        }
+        publish()
+        return state
+    }
+
+    private fun markFailed(clientId: String, label: String) {
+        val index = pending.indexOfFirst { it.clientId == clientId }
+        if (index >= 0) pending[index] = pending[index].copy(state = ChatBubbleState.Failed)
+        state = state.copy(sendError = label)
+        publish()
+    }
+
+    // --- realtime ----------------------------------------------------------------------------
+
+    /**
+     * Applies one event from the socket to this conversation.
+     *
+     * Every event is additive or a correction of something already on screen; none of them can
+     * remove a message the server holds, and a message that arrives twice (over the socket and in
+     * the answer to a send) is stored by id, so it can only appear once.
+     */
+    fun onEvent(event: ChatEvent): ChatThreadUiState {
+        when (event) {
+            is ChatEvent.NewMessage -> {
+                val message = event.message
+                if (message.conversationId == conversationId) {
+                    sent[message.id] = message
+                    if (message.senderId != myUserId) {
+                        awaitingDelivery += message.id
+                        typingUntil = 0L
+                    }
+                }
+            }
+
+            is ChatEvent.ReadReceipt -> {
+                if (event.conversationId == conversationId && event.userId != myUserId) {
+                    peerReadSeq = maxOf(peerReadSeq, event.upToSeq)
+                }
+            }
+
+            is ChatEvent.MessageDeleted -> {
+                if (event.conversationId == conversationId) {
+                    sent[event.messageId]?.let { message ->
+                        sent[event.messageId] = message.copy(body = null, deletedAt = isoNow())
+                    }
+                }
+            }
+
+            is ChatEvent.Typing -> {
+                if (event.conversationId == conversationId && event.userId != myUserId) {
+                    typingUntil = if (event.typing) clock() + TYPING_WINDOW_MILLIS else 0L
+                }
+            }
+
+            else -> Unit
+        }
+        publish()
+        return state
+    }
+
+    /** Drops the typing indicator once its window has passed. */
+    fun expireTyping(): ChatThreadUiState {
+        if (typingUntil != 0L && clock() >= typingUntil) typingUntil = 0L
+        publish()
+        return state
+    }
+
+    /** Moves this device's read position to the newest message it is showing. */
+    suspend fun markReadUpToNewest(): ChatThreadUiState {
+        val newest = sent.values.maxOfOrNull { it.seq } ?: 0L
+        val known = conversation?.myLastReadSeq ?: 0L
+        if (newest > known) {
+            if (api.markRead(conversationId, newest) is DataResult.Success) {
+                conversation = conversation?.copy(myLastReadSeq = newest)
+            }
+        }
+        return state
+    }
+
+    /**
+     * Tells the server which messages this device now holds.
+     *
+     * It is the sender's only evidence that a message reached the other phone, and the service
+     * stores one receipt per message per person, so reporting the same id twice is harmless.
+     */
+    suspend fun markDelivered(): ChatThreadUiState {
+        val ids = awaitingDelivery.toList()
+        if (ids.isEmpty()) return state
+        if (api.markDelivered(conversationId, ids) is DataResult.Success) {
+            awaitingDelivery.removeAll(ids.toSet())
+        }
+        return state
+    }
+
+    // --- search ------------------------------------------------------------------------------
+
+    fun openSearch(): ChatThreadUiState {
+        state = state.copy(search = ChatSearchUiState(open = true))
+        return state
+    }
+
+    fun closeSearch(): ChatThreadUiState {
+        state = state.copy(search = ChatSearchUiState())
+        return state
+    }
+
+    fun updateSearchQuery(text: String): ChatThreadUiState {
+        state = state.copy(search = state.search.copy(query = text, error = null))
+        return state
+    }
+
+    /**
+     * Searches inside this conversation, newest match first.
+     *
+     * The query is the server's to match; this only decides when it is worth asking. One character
+     * is answered with an empty result and no request, which is the same answer the contract gives.
+     */
+    suspend fun search(): ChatThreadUiState {
+        val query = state.search.trimmed
+        if (query.length < 2) {
+            state = state.copy(search = state.search.copy(hits = emptyList(), loading = false, error = null))
+            return state
+        }
+        state = state.copy(search = state.search.copy(loading = true, error = null))
+        state = when (val result = api.search(conversationId, query)) {
+            is DataResult.Success -> state.copy(
+                search = state.search.copy(
+                    loading = false,
+                    hits = result.value.items.map { ChatFormat.searchHit(it, myUserId, query, zone) },
+                ),
+            )
+            is DataResult.Failure -> state.copy(
+                search = state.search.copy(loading = false, error = result.error),
+            )
+        }
+        return state
+    }
+
     private fun fail(error: DataError): ChatThreadUiState {
         state = state.copy(error = error)
         publish()
@@ -194,27 +478,39 @@ class ChatThreadController(
     private fun publish() {
         val sentBubbles = sent.values
             .sortedByDescending { it.seq }
-            .map { it.toBubble(myUserId, zone) }
+            .map { it.toBubble(myUserId, zone, peerReadSeq) }
         val pendingBubbles = pending.asReversed().map { it.toBubble(zone) }
         state = state.copy(
             loading = false,
             bubbles = pendingBubbles + sentBubbles,
             sending = pending.any { it.state == ChatBubbleState.Sending },
             hasOlder = nextCursor != null,
+            peerReadSeq = peerReadSeq,
+            peerTyping = typingUntil != 0L && clock() < typingUntil,
         )
     }
 
-    private fun Message.toBubble(myUserId: String, zone: TimeZone): ChatBubble = ChatBubble(
-        key = id,
-        clientId = null,
-        body = body.orEmpty(),
-        deleted = deletedAt != null,
-        mine = myUserId.isNotEmpty() && senderId == myUserId,
-        senderName = senderName,
-        senderDeleted = senderDeleted,
-        timeLabel = ChatFormat.timeLabel(createdAt, zone),
-        state = ChatBubbleState.Sent,
-    )
+    private fun Message.toBubble(myUserId: String, zone: TimeZone, peerReadSeq: Long): ChatBubble {
+        val mine = myUserId.isNotEmpty() && senderId == myUserId
+        return ChatBubble(
+            key = id,
+            clientId = null,
+            body = body.orEmpty(),
+            deleted = deletedAt != null,
+            mine = mine,
+            senderName = senderName,
+            senderDeleted = senderDeleted,
+            timeLabel = ChatFormat.timeLabel(createdAt, zone),
+            state = ChatBubbleState.Sent,
+            kind = type,
+            mediaUrl = media?.url,
+            localBytes = null,
+            durationMs = durationMs,
+            // Only a message the server has stored has a seq to compare with a read position, and
+            // only a receipt the other phone caused can say it was read.
+            receipt = if (mine && peerReadSeq > 0 && seq <= peerReadSeq) BubbleReceipt.Read else BubbleReceipt.Sent,
+        )
+    }
 
     private fun Pending.toBubble(zone: TimeZone): ChatBubble = ChatBubble(
         key = clientId,
@@ -226,5 +522,21 @@ class ChatThreadController(
         senderDeleted = false,
         timeLabel = ChatFormat.timeLabelFromMillis(createdAtMillis, zone),
         state = state,
+        kind = kind,
+        mediaUrl = null,
+        localBytes = localBytes,
+        durationMs = durationMs,
+        receipt = BubbleReceipt.Sent,
     )
+
+    private fun isoNow(): String {
+        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+        format.timeZone = TimeZone.getTimeZone("UTC")
+        return format.format(Date(clock()))
+    }
+
+    companion object {
+        /** How long "جارٍ الكتابة..." stays on screen after a typing event, with no repeat. */
+        const val TYPING_WINDOW_MILLIS = 4_000L
+    }
 }

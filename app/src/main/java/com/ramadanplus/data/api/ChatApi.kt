@@ -57,11 +57,58 @@ interface ChatApi {
     /** `POST /conversations/{id}/read` with the highest seq the user has seen. */
     suspend fun markRead(conversationId: String, upToSeq: Long): DataResult<Unit>
 
+    /**
+     * `POST /conversations/{id}/messages` with `type` set to one of [MEDIA_TYPES] and a
+     * `media_id` the same user uploaded. [durationMs] rides along in `metadata` so the other side
+     * can draw a voice note's length before it has downloaded anything.
+     *
+     * The same rules as [send] hold: the [clientId] is stable across retries, and the server
+     * refuses a media type without a `media_id` it knows belongs to the sender.
+     */
+    suspend fun sendMedia(
+        conversationId: String,
+        clientId: String,
+        type: String,
+        mediaId: String,
+        body: String? = null,
+        replyToMessageId: String? = null,
+        durationMs: Long? = null,
+    ): DataResult<Message>
+
+    /**
+     * `GET /conversations/{id}/search?q=`: the conversation's own messages whose text matches.
+     * Newest first, by `seq`, exactly like [messages]. The server matches from two characters up
+     * and answers an empty page below that rather than searching the whole conversation.
+     */
+    suspend fun search(
+        conversationId: String,
+        query: String,
+        limit: Int = DEFAULT_PAGE_SIZE,
+    ): DataResult<Page<Message>>
+
+    /**
+     * `POST /conversations/{id}/delivered`: the ids this device now holds. It is the sender's
+     * only evidence that a message reached the other phone, and the server stores one receipt
+     * per message per person.
+     */
+    suspend fun markDelivered(conversationId: String, messageIds: List<String>): DataResult<Unit>
+
     /** `DELETE /messages/{id}`: own message only, within 24 hours. */
     suspend fun deleteMessage(messageId: String): DataResult<Unit>
 
     companion object {
         const val DEFAULT_PAGE_SIZE = 50
         const val MAX_PAGE_SIZE = 100
+
+        const val TYPE_TEXT = "text"
+        const val TYPE_IMAGE = "image"
+        const val TYPE_VOICE = "voice"
+        const val TYPE_STICKER = "sticker"
+
+        /** The message types that carry media, and therefore need a `media_id` to be accepted. */
+        val MEDIA_TYPES = setOf(TYPE_IMAGE, TYPE_VOICE, TYPE_STICKER)
+
+        /** The server stores at most this many delivery receipts in one call. */
+        const val MAX_DELIVERED_IDS = 200
     }
 }

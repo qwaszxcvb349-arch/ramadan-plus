@@ -9,18 +9,32 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-/** One HTTP request, as the API client builds it. The URL is absolute and already encoded. */
+/**
+ * One HTTP request, as the API client builds it. The URL is absolute and already encoded.
+ *
+ * [bodyBytes] is for the one body in this app that is not text: a multipart media upload. When it
+ * is set it wins over [body], because a JSON string and a file cannot be the same body.
+ */
 data class HttpRequest(
     val method: String,
     val url: String,
     val headers: Map<String, String> = emptyMap(),
     val body: String? = null,
+    val bodyBytes: ByteArray? = null,
 )
 
+/**
+ * One HTTP response.
+ *
+ * [body] is the same bytes read as UTF-8 text, which is what a JSON answer is. [bodyBytes] keeps
+ * them exactly as they arrived, because an image or a voice note put through a text decoder comes
+ * back corrupted. Both come from one read of the stream.
+ */
 data class HttpResponse(
     val statusCode: Int,
     val body: String,
     val headers: Map<String, String> = emptyMap(),
+    val bodyBytes: ByteArray = body.toByteArray(Charsets.UTF_8),
 ) {
     val isSuccess: Boolean get() = statusCode in 200..299
 }
@@ -66,20 +80,19 @@ class UrlConnectionTransport(
                     instanceFollowRedirects = false
                     for ((name, value) in request.headers) setRequestProperty(name, value)
                 }
-                val payload = request.body
+                val payload = request.bodyBytes ?: request.body?.toByteArray(Charsets.UTF_8)
                 if (payload != null) {
-                    val bytes = payload.toByteArray(Charsets.UTF_8)
                     connection.doOutput = true
-                    connection.setFixedLengthStreamingMode(bytes.size)
-                    connection.outputStream.use { it.write(bytes) }
+                    connection.setFixedLengthStreamingMode(payload.size)
+                    connection.outputStream.use { it.write(payload) }
                 }
                 val status = connection.responseCode
                 val stream = if (status >= 400) connection.errorStream else connection.inputStream
-                val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+                val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
                 val headers = connection.headerFields
                     .filterKeys { it != null }
                     .mapValues { (_, values) -> values.joinToString(",") }
-                DataResult.Success(HttpResponse(status, text, headers))
+                DataResult.Success(HttpResponse(status, bytes.toString(Charsets.UTF_8), headers, bytes))
             } catch (io: IOException) {
                 // The query string can hold a cursor, never a token; the path alone is enough to
                 // say which call failed without putting anything sensitive in a log line.

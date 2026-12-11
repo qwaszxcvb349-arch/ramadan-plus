@@ -59,6 +59,38 @@ object ChatFormat {
 
     const val UNREAD_MANY = "٩+"
 
+    // --- media -------------------------------------------------------------------------------
+
+    const val IMAGE_MESSAGE = "📷 صورة"
+    const val VOICE_MESSAGE = "🎤 رسالة صوتية"
+    const val STICKER_MESSAGE = "ملصق"
+
+    const val ATTACH = "إرفاق"
+    const val ATTACH_IMAGE = "صورة"
+    const val ATTACH_VOICE = "تسجيل صوتي"
+    const val ATTACH_STICKER = "ملصقات"
+    const val RECORD_START = "تسجيل"
+    const val RECORD_STOP = "إيقاف"
+    const val RECORDING = "جارٍ التسجيل"
+    const val VOICE_PLAY = "تشغيل"
+    const val VOICE_STOP = "إيقاف"
+    const val IMAGE_LOADING = "جارٍ تحميل الصورة"
+    const val IMAGE_FAILED = "تعذّر تحميل الصورة"
+
+    /** Why a file could not be sent. The reason is the server's or the local check's, in Arabic. */
+    const val MEDIA_REJECTED = "هذا الملف غير مناسب: النوع أو الحجم غير مسموح"
+    const val MEDIA_NOT_AVAILABLE = "لا يمكن إرسال ملفات في هذه النسخة"
+
+    // --- read state, typing, search ----------------------------------------------------------
+
+    const val READ = "تمت القراءة"
+    const val TYPING = "جارٍ الكتابة..."
+    const val SEARCH = "بحث"
+    const val SEARCH_HINT = "ابحث في المحادثة"
+    const val SEARCH_CLOSE = "إغلاق البحث"
+    const val SEARCH_EMPTY = "لا نتائج في هذه المحادثة"
+    const val SEARCH_TOO_SHORT = "اكتب حرفين على الأقل"
+
     /** The badge text: Arabic-Indic digits, ٩+ above nine, and nothing at all for zero. */
     fun unreadLabel(count: Int): String? = when {
         count <= 0 -> null
@@ -72,13 +104,92 @@ object ChatFormat {
         return named?.takeIf { it.isNotBlank() } ?: UNKNOWN_TITLE
     }
 
-    /** The one line under the title, which must never be a body the server refused to give us. */
+    /**
+     * The one line under the title, which must never be a body the server refused to give us.
+     *
+     * A picture, a voice note and a sticker have no text of their own, so the list names them
+     * instead of drawing an empty row. A caption a sender attached to a picture stays visible.
+     */
     fun preview(message: Message?): String {
         if (message == null) return NO_MESSAGES_YET
         if (message.deletedAt != null) return DELETED_MESSAGE
-        if (message.type == "gift") return GIFT_MESSAGE
-        val body = message.body?.trim().orEmpty()
-        return if (body.isEmpty()) NO_MESSAGES_YET else body.replace('\n', ' ')
+        val flat = message.body?.trim().orEmpty().replace('\n', ' ')
+        return when (message.type) {
+            "gift" -> GIFT_MESSAGE
+            "image" -> if (flat.isEmpty()) IMAGE_MESSAGE else IMAGE_MESSAGE + " " + flat
+            "voice" -> VOICE_MESSAGE
+            "sticker" -> STICKER_MESSAGE
+            else -> if (flat.isEmpty()) NO_MESSAGES_YET else flat
+        }
+    }
+
+    /** What a bubble says when it carries media: its caption, or the name of what it is. */
+    fun mediaLabel(kind: String, body: String?): String {
+        val caption = body?.trim().orEmpty()
+        if (caption.isNotEmpty()) return caption
+        return when (kind) {
+            "image" -> IMAGE_MESSAGE
+            "voice" -> VOICE_MESSAGE
+            "sticker" -> STICKER_MESSAGE
+            else -> ""
+        }
+    }
+
+    /**
+     * A length as "٠:٠٧", in Arabic-Indic digits.
+     *
+     * A recording shorter than a second still reads ٠:٠٠ rather than disappearing, and a negative
+     * or unreadable length reads ٠:٠٠ instead of a plausible wrong number.
+     */
+    fun duration(millis: Long): String {
+        val total = if (millis > 0) millis / 1000 else 0
+        return ArabicText.digits((total / 60).toInt()) + ":" + twoDigits((total % 60).toInt())
+    }
+
+    /**
+     * Where [query] occurs in [text], case-insensitively, as merged character ranges.
+     *
+     * The screen marks these; the search itself is the server's. A query that occurs nowhere
+     * yields an empty list, which is also what an empty query yields.
+     */
+    fun highlight(text: String, query: String): List<IntRange> {
+        val needle = query.trim()
+        if (needle.isEmpty() || text.isEmpty()) return emptyList()
+        val ranges = mutableListOf<IntRange>()
+        var from = 0
+        while (from <= text.length - needle.length) {
+            val at = text.indexOf(needle, from, ignoreCase = true)
+            if (at < 0) break
+            val range = at until at + needle.length
+            val last = ranges.lastOrNull()
+            if (last != null && range.first <= last.last + 1) {
+                ranges[ranges.size - 1] = last.first..range.last
+            } else {
+                ranges += range
+            }
+            from = at + needle.length
+        }
+        return ranges
+    }
+
+    /** One search result, formatted for the list the search bar draws. */
+    fun searchHit(
+        message: Message,
+        myUserId: String,
+        query: String,
+        zone: TimeZone = TimeZone.getDefault(),
+    ): ChatSearchHit {
+        val text = mediaLabel(message.type, message.body).ifEmpty { NO_MESSAGES_YET }
+        val mine = myUserId.isNotEmpty() && message.senderId == myUserId
+        return ChatSearchHit(
+            messageId = message.id,
+            seq = message.seq,
+            senderName = if (mine) YOU else message.senderName,
+            mine = mine,
+            timeLabel = timeLabel(message.createdAt, zone),
+            text = text,
+            ranges = highlight(text, query),
+        )
     }
 
     fun row(conversation: Conversation, zone: TimeZone = TimeZone.getDefault()): ChatRow = ChatRow(
@@ -156,6 +267,21 @@ object ChatFormat {
         is DataError.Server -> "حدث خطأ في الخادم. حاول مرة أخرى."
         is DataError.AssistantUnavailable -> "الخدمة غير متاحة الآن. حاول لاحقًا."
         is DataError.Validation -> "الطلب غير صالح. أعد المحاولة."
+    }
+
+    /**
+     * Why a file was refused, in Arabic.
+     *
+     * A validation failure on a media send is about the file itself - its type or its size - so it
+     * does not reuse the empty-message sentence.
+     */
+    fun mediaErrorLabel(error: DataError): String = when (error) {
+        is DataError.Validation -> MEDIA_REJECTED
+        is DataError.Transport -> "لم يُرسل الملف: لا يوجد اتصال. اضغط إعادة المحاولة."
+        is DataError.RateLimited -> "لم يُرسل الملف: أرسلت ملفات كثيرة في وقت قصير."
+        is DataError.NotFound -> "لم يُرسل الملف: المحادثة لم تعد موجودة."
+        is DataError.Forbidden -> "لا يمكنك إرسال ملف في هذه المحادثة."
+        else -> "لم يُرسل الملف: " + sendErrorLabel(error).removePrefix("لم تصل الرسالة: ")
     }
 
     /**
