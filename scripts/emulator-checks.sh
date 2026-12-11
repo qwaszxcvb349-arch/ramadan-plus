@@ -452,8 +452,12 @@ sleep 3
 # coordinate arrives while the screen is up, and nothing is touched: the city and the times have to
 # change on their own. Two pictures of one screen.
 adb exec-out screencap -p > screenshot-location-before.png
+# Twice, and after the screen is up: a position that arrives before anything is listening is not
+# kept, which is why the first attempt produced the emulator's own default position instead.
 adb emu geo fix 32.7160 26.1551 >> evidence-fixed-clock.txt 2>&1 || true
-sleep 12
+sleep 5
+adb emu geo fix 32.7160 26.1551 >> evidence-fixed-clock.txt 2>&1 || true
+sleep 10
 adb exec-out screencap -p > screenshot-location-after.png
 {
   echo "--- the position the device holds after the Qena coordinate ---"

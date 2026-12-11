@@ -167,7 +167,10 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # The emulator's own position is Qena rather than its built-in default: the app resolves the
+          # nearest city from whatever position it is given, and a device sitting in California would
+          # resolve to Marsa Matruh, which is a true answer to a question nobody asked.
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -location 26.1551,32.7160
           script: |
             bash scripts/emulator-checks.sh
 
