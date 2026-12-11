@@ -94,8 +94,10 @@ class AdhanPlaybackServiceTest {
         val first = AdhanPlaybackService.runningPlayer?.positionMillis ?: -1
         assertTrue("the recording has a position", first >= 0)
         assertTrue(
+            // Fifteen seconds, not five: the emulator's audio stack needed longer than five on the
+            // run of 2026-12-11 20:02 and failed a check that was passing a moment earlier.
             "the position moves, so the recording is being played and not merely loaded",
-            waitFor(5_000) { (AdhanPlaybackService.runningPlayer?.positionMillis ?: -1) > first },
+            waitFor(15_000) { (AdhanPlaybackService.runningPlayer?.positionMillis ?: -1) > first },
         )
 
         context.stopService(Intent(context, AdhanPlaybackService::class.java))

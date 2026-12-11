@@ -19,6 +19,15 @@ class AdhanReceiver : BroadcastReceiver() {
             Log.w(TAG, "alarm fired with no prayer name; nothing shown")
             return
         }
+        // Written before anything else: if posting the notification or starting the player throws,
+        // the record of when the alarm arrived is still there, which is the fact a late adhan is
+        // diagnosed from.
+        AdhanFireLog.record(
+            context = context,
+            name = name,
+            scheduledAt = intent.getLongExtra(AdhanScheduler.EXTRA_AT, 0L),
+            firedAt = System.currentTimeMillis(),
+        )
         val choice = AdhanSettingsStore(context).load().choiceFor(name)
         Log.i(TAG, "adhan fired for ${name.name} ($choice)")
         if (choice == AdhanChoice.RING) {
