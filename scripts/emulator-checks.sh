@@ -141,19 +141,10 @@ adb exec-out screencap -p > screenshot-prayer-qena.png
 grep -iE 'RamadanAdhan' logcat.txt | tail -20 > evidence-adhan.txt || true
 cat evidence-adhan.txt || true
 
-# The challenges tab is the worship loop: the day's deed with its check-off, the Fajr record with its
-# run and badges, and the points and level. Captured before the deed is ticked, so the picture shows
-# the untouched state a person meets first.
-tap_text "التحديات" || true
-sleep 3
-adb exec-out screencap -p > screenshot-deeds.png
-# Scrolled to the bottom: the badge shelf sits under the fold, and "it scrolls" is a claim that
-# needs a picture rather than an argument.
-adb shell input swipe 540 1700 540 700 300 || true
-sleep 1
-adb shell input swipe 540 1700 540 700 300 || true
-sleep 2
-adb exec-out screencap -p > screenshot-deeds-bottom.png
+# The challenges screen is photographed in the fixed-clock session at the end, not here. That
+# session wipes the app's data first, and a screen captured before the wipe comes from a different
+# install, which draws a different thirty-deed shuffle: the home card and this screen then disagree
+# about which deed today holds, on the same day with the same date on them. One install, one set.
 
 # Back to home: the glance screen reads the stores on resume, so this capture is what a person sees
 # when they return to the tab rather than a first-frame placeholder.
@@ -420,6 +411,13 @@ grep -iE 'RamadanPlayback' logcat.txt | tail -60 || true
 # this capture is a clean install, and it says so in the file beside it.
 adb shell pm clear com.ramadanplus >> evidence-fixed-clock.txt 2>&1 || true
 echo "the app's data was cleared before this capture: nothing on these screens is progress from this run" >> evidence-fixed-clock.txt 2>&1 || true
+# A location fix, so the prayer screen reads the way it reads on a phone that has allowed location
+# rather than a clean install that has not. The emulator's own GPS is given a Cairo coordinate and
+# the permission is granted outright, which is what the system dialog would have done.
+adb shell pm grant com.ramadanplus android.permission.ACCESS_FINE_LOCATION >> evidence-fixed-clock.txt 2>&1 || true
+adb shell pm grant com.ramadanplus android.permission.ACCESS_COARSE_LOCATION >> evidence-fixed-clock.txt 2>&1 || true
+adb emu geo fix 31.2357 30.0444 >> evidence-fixed-clock.txt 2>&1 || true
+echo "a Cairo coordinate was fed to the emulator's GPS and location permission was granted" >> evidence-fixed-clock.txt 2>&1 || true
 adb shell settings put global auto_time 0 || true
 adb shell settings put global auto_time_zone 0 || true
 FIXED_EPOCH=$(TZ=Africa/Cairo date -d "$(TZ=Africa/Cairo date +%Y-%m-%d) 09:00:00" +%s 2>/dev/null || echo "")
@@ -449,6 +447,16 @@ adb exec-out screencap -p > screenshot-fixed-clock-home.png
 tap_text "العبادات" || true
 sleep 3
 adb exec-out screencap -p > screenshot-fixed-clock-prayer-times.png
+tap_text "التحديات" || true
+sleep 3
+adb exec-out screencap -p > screenshot-deeds.png
+# Scrolled to the bottom: the badge shelf sits under the fold, and "it scrolls" is a claim that
+# needs a picture rather than an argument.
+adb shell input swipe 540 1700 540 700 300 || true
+sleep 1
+adb shell input swipe 540 1700 540 700 300 || true
+sleep 2
+adb exec-out screencap -p > screenshot-deeds-bottom.png
 
 echo "--- screenshots ---"
 ls -l screenshot-*.png
