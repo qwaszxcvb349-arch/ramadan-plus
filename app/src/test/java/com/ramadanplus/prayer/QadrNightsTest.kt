@@ -48,9 +48,13 @@ class QadrNightsTest {
     @Test
     fun theScanStopsAtTheLookaheadRatherThanGuessing() {
         val today = HijriDate(1448, HijriMonths.SHAWWAL, 2)
-        val far = mapOf(400 to HijriDate(1449, HijriMonths.RAMADAN, 21))
-        assertNull(scan(today, far, lookahead = 399))
-        assertEquals(400, scan(today, far, lookahead = 400))
+        // A dense table, because the scan ends at the first day the calendar cannot name: only the
+        // four hundredth day here is an odd night, and every day before it is an ordinary one.
+        val dense = (1..400).associateWith { days ->
+            if (days == 400) HijriDate(1449, HijriMonths.RAMADAN, 21) else HijriDate(1448, HijriMonths.SHAWWAL, 3)
+        }
+        assertNull("399 days of lookahead must not reach a night on day 400", scan(today, dense, lookahead = 399))
+        assertEquals("the four hundredth day is an odd night and must be found", 400, scan(today, dense, lookahead = 400) ?: -1)
     }
 
     @Test

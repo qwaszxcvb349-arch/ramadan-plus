@@ -25,7 +25,7 @@ class NotificationSettingsTest {
     @Test
     fun `every kind in the prompt has a switch`() {
         val labels = NotificationKind.entries.map { it.labelAr }
-        assertEquals("eleven kinds", 11, labels.size)
+        assertEquals("twelve kinds", 12, labels.size)
         assertTrue(labels.contains("مواقيت الصلاة والأذان"))
         assertTrue(labels.contains("السحور"))
         assertTrue(labels.contains("الإمساك"))
@@ -37,6 +37,7 @@ class NotificationSettingsTest {
         assertTrue(labels.contains("الرسائل"))
         assertTrue(labels.contains("الهدايا"))
         assertTrue(labels.contains("تذكيرات المجموعات"))
+        assertTrue(labels.contains("ليلة القدر"))
     }
 
     @Test
