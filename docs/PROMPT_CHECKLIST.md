@@ -97,7 +97,7 @@ row I have not earned, and should be treated as ❓.
 | 5.2 | مواقيت الصلوات الخمس وطرق حساب معتمدة واختيارها | ✅ | `core/prayer`, method picker, city list. |
 | 5.3 | تحديد المذهب عند الحاجة | 🟡 | Method selection exists; no separate madhhab option. |
 | 5.4 | الأذان بأصوات تتوفر حقوقها وتغيير المؤذن | ✅ | Three licensed recordings in the APK, picker, credits page, playback service. |
-| 5.5 | تنبيهات الصلاة والسحور والإفطار | 🟡 | Prayer alarms and adhan exist; suhoor and iftar alarms do not. |
+| 5.5 | تنبيهات الصلاة والسحور والإفطار | 🟡 | Prayer alarms and adhan exist. Suhoor and iftar now have a plan, a default time and a tested planner (`ReminderPlan.kt`), and the alarm and receiver exist - but nothing schedules them at start-up yet, so they do not fire. |
 | 5.6 | عداد الصلاة القادمة | ✅ | `PrayerCountdown`, tested. |
 | 5.7 | اختبار اختلاف التوقيت بين المدن والمناطق الزمنية | ✅ | Prayer schedule tests across cities and zones. |
 | 5.8 | عمل التنبيهات دون إنترنت | ✅ | Alarms are local; `setAlarmClock` with the exemption. |
@@ -223,7 +223,7 @@ row I have not earned, and should be treated as ❓.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| 16.1 | Notification Engine لكل نوع | 🟡 | The eleven kinds and their settings exist (`notifications/NotificationKinds.kt`), and the prayer kind already gates the adhan service. The schedules behind suhoor, imsak, iftar, adhkar, the wird, the Fajr reminder and the daily deed are not built yet. |
+| 16.1 | Notification Engine لكل نوع | 🟡 | Kinds, per-kind settings, the editable reminder plan with its defaults, `ReminderScheduler` (one alarm per kind, so a changed time replaces the old one), and `ReminderReceiver` (re-checks the switch, posts silently) all exist and are tested - 15 tests. What is missing is the call that schedules them at start-up and when a switch changes, so today the alarms are built but not set. |
 | 16.2 | تحكم مستقل لكل نوع | ✅ | One switch per kind on the prayer screen (`NotificationKindsCard`), 7 tests. The three kinds that need a server event are drawn disabled with the reason, not as live switches. |
 
 ## Cross-cutting requirements added after the prompt
