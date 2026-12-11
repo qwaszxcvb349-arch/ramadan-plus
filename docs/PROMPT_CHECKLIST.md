@@ -95,7 +95,7 @@ row I have not earned, and should be treated as ❓.
 | --- | --- | --- | --- |
 | 5.1 | تحديد الموقع بإذن المستخدم | ✅ | `DeviceLocation`, permission flow on the prayer screen. |
 | 5.2 | مواقيت الصلوات الخمس وطرق حساب معتمدة واختيارها | ✅ | `core/prayer`, method picker, city list. |
-| 5.3 | تحديد المذهب عند الحاجة | 🟡 | Method selection exists; no separate madhhab option. |
+| 5.3 | تحديد المذهب عند الحاجة | ✅ | `PrayerCalculationCard` draws «المذهب في العصر» as its own row (`calculation_madhab`) with its own dialog (`calculation_dialog_madhab`), choosing between الجمهور (one shadow) and الحنفي (two), and the choice goes into the same `PrayerSettings` the calculation and the adhan alarm read. The row said there was no madhhab option; there is. |
 | 5.4 | الأذان بأصوات تتوفر حقوقها وتغيير المؤذن | ✅ | Three licensed recordings in the APK, picker, credits page, playback service. |
 | 5.5 | تنبيهات الصلاة والسحور والإفطار | ✅ | Prayer alarms and adhan fire and are measured on a device (see 5.8). Suhoor, imsak and iftar are planned, defaulted and scheduled by `MealReminders.scheduleAll`, called at app start, on boot, on a change on the screen and after a fire (`ReminderScheduling` tests; `RemindersTest` asserts every kind with a default is owned by one of the two schedulers). What is not proven: none of the three has been heard ringing on a device. |
 | 5.6 | عداد الصلاة القادمة | ✅ | `PrayerCountdown`, tested. |
@@ -255,7 +255,7 @@ thing a person outside the build has to be able to open, run or repeat.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **126 rows — 79 ✅, 44 🟡, 3 ❌**. This line is the
+Counted from the table above, not estimated: **126 rows — 80 ✅, 43 🟡, 3 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
