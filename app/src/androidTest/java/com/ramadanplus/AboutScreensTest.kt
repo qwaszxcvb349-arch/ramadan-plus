@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -49,7 +50,9 @@ class AboutScreensTest {
             "about_row_privacy" to "screen_privacy",
             "about_row_terms" to "screen_terms",
         ).forEach { (row, screen) ->
-            rule.onNodeWithTag(row).performClick()
+            // The account tab scrolls: the guest-account card and the four social rows push the about
+            // pages below the fold, and a click on a node that is off screen lands on nothing.
+            rule.onNodeWithTag(row).performScrollTo().performClick()
             awaitScreen(screen)
             rule.onNodeWithTag("about_back").performClick()
             awaitScreen("screen_account")

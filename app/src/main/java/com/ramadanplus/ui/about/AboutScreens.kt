@@ -234,7 +234,11 @@ fun AccountScreenContent(
     onOpenGifts: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp).testTag("screen_account"),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
+            .testTag("screen_account"),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(

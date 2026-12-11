@@ -32,6 +32,23 @@ tap_text() {
   sleep 2
 }
 
+# The same tap, but the screen is scrolled until the control is actually in the tree. The account tab
+# scrolls now that it carries the guest card and four social rows, and a tap on a node that is below
+# the fold lands on whatever happens to be at those coordinates.
+tap_text_scrolled() {
+  for attempt in 1 2 3 4; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    if adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q "text=\"$1\""; then
+      tap_text "$1" && return 0
+    fi
+    echo "--- $1 is not on screen yet, scrolling (attempt $attempt) ---"
+    adb shell input swipe 540 1700 540 900 300 || true
+    sleep 1
+  done
+  echo "--- no control matching $1 after scrolling ---"
+  return 1
+}
+
 # The emulator's own launcher can ANR under a headless run and its dialog lands on top of the
 # screenshot, which reads as a broken app. Suppress system error dialogs.
 adb shell settings put global hide_error_dialogs 1 || true
@@ -321,7 +338,7 @@ adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 4
 tap_text "حسابي" || true
-tap_text "الاعتمادات والمصادر" || true
+tap_text_scrolled "الاعتمادات والمصادر" || true
 SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
 W=${SIZE%x*}; H=${SIZE#*x}
 adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 400
@@ -578,7 +595,7 @@ cat evidence-account-tab.txt || true
 # One row: tap it, photograph it, read its text back, come back to the tab.
 social_row() {
   LABEL="$1"; NAME="$2"
-  tap_text "$LABEL" || true
+  tap_text_scrolled "$LABEL" || true
   sleep 4
   adb exec-out screencap -p > "screenshot-$NAME.png"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
