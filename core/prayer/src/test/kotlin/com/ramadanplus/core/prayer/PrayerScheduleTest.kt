@@ -51,6 +51,43 @@ class PrayerScheduleTest {
         assertNear("2026-12-10T16:09:00Z", s.isha, "Makkah Isha", 3.0)
     }
 
+    /**
+     * The phone Ahmed actually holds: Dendera, Qena. Published civil times for 2026-12-10 from the
+     * AlAdhan timetable API at these coordinates with the Egyptian General Authority method, which
+     * is the app's default.
+     */
+    @Test fun denderaMatchesPublishedTimetable() {
+        val s = PrayerCalculator.forDate(26.1422, 32.6697, 2026, 12, 10, CalculationConvention.EGYPTIAN)
+        assertNear("2026-12-10T02:57:00Z", s.fajr, "Dendera Fajr", 2.0)
+        assertNear("2026-12-10T04:26:00Z", s.sunrise, "Dendera Sunrise", 2.0)
+        assertNear("2026-12-10T09:42:00Z", s.dhuhr, "Dendera Dhuhr", 2.0)
+        assertNear("2026-12-10T12:39:00Z", s.asr, "Dendera Asr", 2.0)
+        assertNear("2026-12-10T14:58:00Z", s.maghrib, "Dendera Maghrib", 2.0)
+        assertNear("2026-12-10T16:18:00Z", s.isha, "Dendera Isha", 2.0)
+    }
+
+    /**
+     * Egypt's latitude never needs the high-latitude rule, so choosing one must not move a single
+     * time there. If this ever fails, the rule has started reaching a place it was not meant for.
+     */
+    @Test fun theHighLatitudeRuleDoesNothingInEgypt() {
+        val midnight = PrayerCalculator.forDate(26.1422, 32.6697, 2026, 12, 10, PrayerSettings(highLatitude = HighLatitudePolicy.MIDDLE_OF_NIGHT))
+        val seventh = PrayerCalculator.forDate(26.1422, 32.6697, 2026, 12, 10, PrayerSettings(highLatitude = HighLatitudePolicy.SEVENTH_OF_NIGHT))
+        val angle = PrayerCalculator.forDate(26.1422, 32.6697, 2026, 12, 10, PrayerSettings(highLatitude = HighLatitudePolicy.TWILIGHT_ANGLE))
+        assertTrue("Fajr moved with the high-latitude rule at Dendera", midnight.fajr == seventh.fajr && midnight.fajr == angle.fajr)
+        assertTrue("Isha moved with the high-latitude rule at Dendera", midnight.isha == seventh.isha && midnight.isha == angle.isha)
+    }
+
+    /**
+     * The same test one rule further north, so the check above is known to be able to fail: at a
+     * summer latitude where the sun never reaches the twilight angle, the rule does move Fajr.
+     */
+    @Test fun theHighLatitudeRuleDoesMoveFajrWhereTheSunNeverReachesTheAngle() {
+        val midnight = PrayerCalculator.forDate(59.91, 10.75, 2026, 6, 21, PrayerSettings(convention = CalculationConvention.MUSLIM_WORLD_LEAGUE, highLatitude = HighLatitudePolicy.MIDDLE_OF_NIGHT))
+        val seventh = PrayerCalculator.forDate(59.91, 10.75, 2026, 6, 21, PrayerSettings(convention = CalculationConvention.MUSLIM_WORLD_LEAGUE, highLatitude = HighLatitudePolicy.SEVENTH_OF_NIGHT))
+        assertTrue("the high-latitude rule made no difference at Oslo in June", midnight.fajr != seventh.fajr)
+    }
+
     @Test fun nextPrayerIsTheFirstOneAfterNow() {
         val s = PrayerCalculator.forDate(30.0444, 31.2357, 2026, 12, 10)
         val justAfterDhuhr = s.dhuhr + 60_000
