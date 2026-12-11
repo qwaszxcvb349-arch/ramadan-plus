@@ -39,9 +39,6 @@ fun JsonValue.long(name: String, fallback: Long = 0L): Long =
 /** Reads an integer, or null when the field is absent, null, or not a number. */
 fun JsonValue.intOrNull(name: String): Int? = (field(name) as? JsonValue.Num)?.value?.toInt()
 
-/** Reads an integer, or null when the field is absent, null, or not a number. */
-fun JsonValue.intOrNull(name: String): Int? = (field(name) as? JsonValue.Num)?.value?.toInt()
-
 fun JsonValue.boolean(name: String, fallback: Boolean = false): Boolean =
     (field(name) as? JsonValue.Bool)?.value ?: fallback
 
