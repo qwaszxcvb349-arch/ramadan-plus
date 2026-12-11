@@ -147,6 +147,11 @@ sleep 8
 echo "--- focused window (must be com.ramadanplus) ---"
 adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
 adb exec-out screencap -p > screenshot-home.png
+adb shell input swipe 540 1700 540 600 300 || true
+sleep 1
+adb shell input swipe 540 1700 540 600 300 || true
+sleep 2
+adb exec-out screencap -p > screenshot-home-bottom.png
 
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity
@@ -172,6 +177,12 @@ adb exec-out screencap -p > screenshot-quran-juz.png
 tap_text "العبادات" || true
 sleep 3
 adb exec-out screencap -p > screenshot-prayer-times.png
+# Scrolled to its end, so "cut off at the bar" can be told apart from "there is more below".
+adb shell input swipe 540 1700 540 600 300 || true
+sleep 1
+adb shell input swipe 540 1700 540 600 300 || true
+sleep 2
+adb exec-out screencap -p > screenshot-prayer-times-bottom.png
 tap_text "تغيير" || true
 sleep 2
 adb exec-out screencap -p > screenshot-prayer-cities.png
@@ -599,6 +610,14 @@ sleep 5
 tap_text "حسابي" || true
 sleep 2
 adb exec-out screencap -p > screenshot-account-tab.png
+# The same screen at its end: the last row must clear the bottom bar.
+adb shell input swipe 540 1700 540 600 300 || true
+sleep 1
+adb shell input swipe 540 1700 540 600 300 || true
+sleep 1
+adb shell input swipe 540 1700 540 600 300 || true
+sleep 2
+adb exec-out screencap -p > screenshot-account-tab-bottom.png
 {
   echo "--- the account tab's own rows, read back off the device ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true

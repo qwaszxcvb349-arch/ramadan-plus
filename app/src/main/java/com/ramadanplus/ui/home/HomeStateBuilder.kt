@@ -13,6 +13,7 @@ object HomeStateBuilder {
 
     fun build(nowMillis: Long, zone: TimeZone, sources: HomeSources): HomeState = HomeState(
         dateLineAr = HomeFormat.dateLine(nowMillis, zone),
+        greetingAr = greeting(nowMillis, zone),
         prayer = prayerCard(nowMillis, zone, sources.prayer),
         khatma = khatmaCard(sources.khatma),
         points = pointsCard(sources.points),
@@ -26,6 +27,12 @@ object HomeStateBuilder {
      * A person who opens the app twice in one evening must read the same dua both times, and one who
      * opens it tomorrow must read a different one; a random pick fails both.
      */
+    /** Ramadan's greeting inside Ramadan, a plain welcome outside it. */
+    private fun greeting(nowMillis: Long, zone: TimeZone): String {
+        val hijri = com.ramadanplus.ui.worship.HijriCalendar.of(nowMillis, zone)
+        return if (hijri?.month == 9) "رمضان مبارك" else "أهلاً بك"
+    }
+
     private fun duaOfTheDay(nowMillis: Long, zone: TimeZone): DuaCard {
         val duas = com.ramadanplus.ui.adhkar.RamadanWorshipCatalog.duas
         val calendar = java.util.Calendar.getInstance(zone).apply { timeInMillis = nowMillis }

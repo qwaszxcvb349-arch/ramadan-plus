@@ -21,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -49,7 +50,7 @@ import kotlinx.coroutines.delay
  * the shell needs one line in the navigation shell, which this stream does not own.
  */
 @Composable
-fun HomeScreen() {
+fun HomeScreen(onOpenFriends: () -> Unit = {}) {
     val context = LocalContext.current
     val factory = remember(context) { HomeViewModel.Factory(DeviceHomeSources.create(context)) }
     val viewModel: HomeViewModel = viewModel(factory = factory)
@@ -78,11 +79,11 @@ fun HomeScreen() {
         }
     }
 
-    HomeScreenContent(uiState = uiState)
+    HomeScreenContent(uiState = uiState, onOpenFriends = onOpenFriends)
 }
 
 @Composable
-fun HomeScreenContent(uiState: HomeUiState) {
+fun HomeScreenContent(uiState: HomeUiState, onOpenFriends: () -> Unit = {}) {
     val nowMillis = rememberTickingNow()
 
     Column(
@@ -105,11 +106,12 @@ fun HomeScreenContent(uiState: HomeUiState) {
             }
 
             is HomeUiState.Ready -> {
-                Header(dateLineAr = uiState.home.dateLineAr)
+                Header(dateLineAr = uiState.home.dateLineAr, greetingAr = uiState.home.greetingAr)
                 PrayerBlock(card = uiState.home.prayer, nowMillis = nowMillis)
                 KhatmaBlock(card = uiState.home.khatma)
                 PointsBlock(card = uiState.home.points)
                 DeedBlock(card = uiState.home.deed)
+                FriendsBlock(onOpen = onOpenFriends)
                 DuaBlock(card = uiState.home.dua)
             }
         }
@@ -127,6 +129,28 @@ private fun rememberTickingNow(): Long {
         }
     }
     return nowMillis
+}
+
+/**
+ * Friends, the sixth element of his list.
+ *
+ * It is a way in rather than a count: a number here would be a request to the server on every home
+ * screen load, and on 2026-12-11 the server could not even create the account that number belongs
+ * to. The row is honest about what it is - a door, not a figure.
+ */
+@Composable
+private fun FriendsBlock(onOpen: () -> Unit) {
+    HomeBlock(tag = "home_friends", title = "الأصدقاء") {
+        Text(
+            text = "أصدقاؤك وحالاتهم والمحادثات بينكم.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(
+            onClick = onOpen,
+            modifier = Modifier.testTag("home_friends_open"),
+        ) { Text("افتح الأصدقاء") }
+    }
 }
 
 /**
@@ -152,10 +176,10 @@ private fun DuaBlock(card: DuaCard) {
 }
 
 @Composable
-private fun Header(dateLineAr: String) {
+private fun Header(dateLineAr: String, greetingAr: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            text = "الرئيسية",
+            text = greetingAr,
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onBackground,
         )

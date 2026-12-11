@@ -121,6 +121,13 @@ data class DuaCard(val id: String, val titleAr: String, val textAr: String, val 
 
 data class HomeState(
     val dateLineAr: String,
+    /**
+     * The greeting, which is the second element of his home list.
+     *
+     * It is Ramadan's own greeting inside Ramadan and a plain welcome outside it: a phone that says
+     * «رمضان مبارك» in Sha'ban is a phone that does not know what day it is.
+     */
+    val greetingAr: String,
     val prayer: PrayerCard,
     val khatma: KhatmaCard,
     val points: PointsCard,

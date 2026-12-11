@@ -253,4 +253,17 @@ class HomeStateBuilderTest {
         assertTrue("the words are the catalogue's own", morning.textAr.isNotBlank())
         assertTrue("and its citation is shown with it", morning.sourceAr.isNotBlank())
     }
+
+    @Test
+    fun `the greeting is Ramadan's only inside Ramadan`() {
+        val zone = java.util.TimeZone.getTimeZone("Africa/Cairo")
+        // 1 Ramadan 1448 falls in February 2027 by this app's own Hijri table; December 2026 is
+        // Jumada, so the home screen must not greet anyone with Ramadan outside it.
+        val december = HomeStateBuilder.build(
+            java.util.Calendar.getInstance(zone).apply { clear(); set(2026, 11, 11, 9, 0, 0) }.timeInMillis,
+            zone,
+            HomeSources.none(),
+        )
+        assertEquals("أهلاً بك", december.greetingAr)
+    }
 }

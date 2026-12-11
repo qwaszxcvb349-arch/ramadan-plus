@@ -170,7 +170,11 @@ fun RamadanPlusApp(
             startDestination = TopDestination.Home.route,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable(TopDestination.Home.route) { HomeScreen() }
+            composable(TopDestination.Home.route) {
+                HomeScreen(
+                    onOpenFriends = { navController.navigate(Routes.Friends) { launchSingleTop = true } },
+                )
+            }
             composable(TopDestination.Quran.route) { QuranScreen(initialSurah = initialQuranSurah, initialAyah = initialQuranAyah, initialPage = initialQuranPage) }
             composable(TopDestination.Worship.route) { WorshipScreen() }
             composable(TopDestination.Challenges.route) { ChallengesScreen() }
