@@ -105,6 +105,9 @@ data class KhatmaAssignment(
     /** The same count as [pages], under the name the reading screens use for it. */
     val pageCount: Int get() = pages
 
+    /** Pages still unread in this range. Never negative, whatever the server reports. */
+    val remaining: Int get() = (pageCount - pagesRead).coerceAtLeast(0)
+
     /** The page this member reads next, or the last page of the range when the range is done. */
     val nextPage: Int get() = (fromPage + pagesRead).coerceIn(fromPage, toPage)
 
