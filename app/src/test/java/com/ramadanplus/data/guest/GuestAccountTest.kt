@@ -255,4 +255,64 @@ class GuestAccountTest {
         assertTrue(guest.ensure() is GuestOutcome.MayExist)
         assertEquals(GuestAccount.ATTEMPTING, flags.read())
     }
+
+    @Test
+    fun `deleting the account clears the session only after the server agrees`() = runBlocking {
+        val tokens = FakeTokens(session.tokens)
+        val flags = FakeFlags(GuestAccount.CREATED)
+        var deleted = 0
+        val guest = GuestAccount(
+            tokens = tokens,
+            flags = flags,
+            device = { device },
+            create = { DataResult.Failure(DataError.NotConfigured("create")) },
+            delete = {
+                deleted++
+                DataResult.Success(Unit)
+            },
+        )
+
+        assertEquals(GuestOutcome.Deleted, guest.deleteAccount())
+        assertEquals("the server was asked once", 1, deleted)
+        assertNull("the session is gone", tokens.read())
+        assertEquals("the flag goes back to never, so a fresh launch may make a new guest", GuestAccount.NEVER, flags.read())
+    }
+
+    @Test
+    fun `a failed delete keeps the account and the session`() = runBlocking {
+        val tokens = FakeTokens(session.tokens)
+        val flags = FakeFlags(GuestAccount.CREATED)
+        val guest = GuestAccount(
+            tokens = tokens,
+            flags = flags,
+            device = { device },
+            create = { DataResult.Failure(DataError.NotConfigured("create")) },
+            delete = { DataResult.Failure(DataError.Transport("offline")) },
+        )
+
+        val outcome = guest.deleteAccount()
+        assertTrue("a failure is reported as a failure", outcome is GuestOutcome.DeleteFailed)
+        assertEquals("the session survives so the account stays reachable", session.tokens, tokens.read())
+        assertEquals("the flag still says an account exists", GuestAccount.CREATED, flags.read())
+    }
+
+    @Test
+    fun `with no session the delete never reaches the server`() = runBlocking {
+        val tokens = FakeTokens(null)
+        val flags = FakeFlags(GuestAccount.CREATED)
+        var deleted = 0
+        val guest = GuestAccount(
+            tokens = tokens,
+            flags = flags,
+            device = { device },
+            create = { DataResult.Failure(DataError.NotConfigured("create")) },
+            delete = {
+                deleted++
+                DataResult.Success(Unit)
+            },
+        )
+
+        assertEquals(GuestOutcome.Lost, guest.deleteAccount())
+        assertEquals("nothing was called", 0, deleted)
+    }
 }

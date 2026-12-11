@@ -5,13 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -66,6 +70,34 @@ class GuestAccountViewModel(private val guest: GuestAccount) : ViewModel() {
                 is GuestOutcome.Offline -> "مفيش اتصال بالإنترنت. جرّب تاني لما الشبكة ترجع."
                 is GuestOutcome.MayExist -> "السيرفر مردّش. جرّب تاني بعد شوية."
                 is GuestOutcome.Lost -> "الحساب القديم مش موجود."
+                is GuestOutcome.Deleted -> null
+                is GuestOutcome.DeleteFailed -> "مقدرناش نحذف الحساب. جرّب تاني."
+            }
+            _state.value = guest.state()
+            _busy.value = false
+        }
+    }
+
+    /**
+     * Destroys the account on the server. The screen asks first, and says what goes; this only runs
+     * after the person has read that and pressed the destructive button themselves.
+     */
+    fun deleteAccount() {
+        if (_busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            _messageAr.value = when (val outcome = guest.deleteAccount()) {
+                is GuestOutcome.Deleted -> "اتحذف الحساب وكل اللي عليه. مفيش حاجة على السيرفر باسمك."
+                is GuestOutcome.DeleteFailed -> when (val error = outcome.error) {
+                    is com.ramadanplus.data.DataError.Server ->
+                        "السيرفر مش قادر يحذف دلوقتي. جرّب تاني بعد شوية."
+                    is com.ramadanplus.data.DataError.Transport ->
+                        "مفيش اتصال بالإنترنت. جرّب تاني لما الشبكة ترجع."
+                    is com.ramadanplus.data.DataError.NotFound ->
+                        "الحساب ده مش موجود على السيرفر أصلًا."
+                    else -> "مقدرناش نحذف الحساب. جرّب تاني."
+                }
+                else -> null
             }
             _state.value = guest.state()
             _busy.value = false
@@ -86,14 +118,47 @@ fun GuestAccountCard(modifier: Modifier = Modifier) {
     val state by model.state.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val message by model.messageAr.collectAsStateWithLifecycle()
+    var confirmingDelete by remember { mutableStateOf(false) }
 
     GuestAccountCardContent(
         state = state,
         busy = busy,
         messageAr = message,
         onCreate = model::createNewAccount,
+        onDelete = { confirmingDelete = true },
         modifier = modifier,
     )
+
+    if (confirmingDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmingDelete = false },
+            title = { Text("تحذف حسابك؟") },
+            text = {
+                Text(
+                    "ده بيمسح حسابك من السيرفر ومعاه أصدقاؤك ومجموعاتك ورسائلك وهداياك ونقاطك " +
+                        "وسجل الفجر بتاعك. مفيش رجوع بعدها.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmingDelete = false
+                        model.deleteAccount()
+                    },
+                    modifier = Modifier.testTag("account_delete_confirm"),
+                ) {
+                    Text(text = "احذف حسابي", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            // The safe answer is the filled one, so the reflex tap keeps the account.
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmingDelete = false },
+                    modifier = Modifier.testTag("account_delete_cancel"),
+                ) { Text("إلغاء") }
+            },
+        )
+    }
 }
 
 /** The card without the view model, so the four states can be drawn from a fixed one. */
@@ -103,6 +168,7 @@ fun GuestAccountCardContent(
     busy: Boolean,
     messageAr: String?,
     onCreate: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -131,6 +197,19 @@ fun GuestAccountCardContent(
                     modifier = Modifier.testTag("account_create_guest"),
                 ) {
                     Text(text = "أنشئ حسابًا جديدًا", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            if (state == GuestState.SignedIn) {
+                TextButton(
+                    onClick = onDelete,
+                    enabled = !busy,
+                    modifier = Modifier.testTag("account_delete_row"),
+                ) {
+                    Text(
+                        text = "احذف حسابي",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
             messageAr?.let { line ->

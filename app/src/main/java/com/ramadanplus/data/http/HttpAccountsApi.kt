@@ -37,6 +37,8 @@ class HttpAccountsApi(
     override suspend fun anonymous(device: DeviceInfo): DataResult<AuthSession> =
         session("/auth/anonymous", deviceBody(device))
 
+    override suspend fun deleteAccount(): DataResult<Unit> = client.delete("/accounts/me")
+
     override suspend fun google(idToken: String, device: DeviceInfo): DataResult<AuthSession> {
         if (idToken.isBlank()) return DataResult.Failure(DataError.Validation("a Google ID token is required"))
         return session(

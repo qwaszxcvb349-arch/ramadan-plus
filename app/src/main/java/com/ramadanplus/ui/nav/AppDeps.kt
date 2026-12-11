@@ -65,6 +65,7 @@ object AppDeps {
                 )
             },
             create = { info -> wired.accounts.anonymous(info) },
+            delete = { wired.accounts.deleteAccount() },
         )
     }
 

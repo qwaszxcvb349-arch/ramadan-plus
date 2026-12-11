@@ -28,6 +28,16 @@ interface AccountsApi {
      */
     suspend fun anonymous(device: DeviceInfo): DataResult<AuthSession>
 
+    /**
+     * `DELETE /accounts/me`: destroys the account on the server.
+     *
+     * The app cannot do this locally: the account, its friends, groups, messages, gifts, points and
+     * Fajr record live on the server, and clearing the phone's token would only hide them. This is
+     * the proposed path, sent to the backend stream with the request; until it answers, the call
+     * fails and the screen says the service is not available yet rather than pretending.
+     */
+    suspend fun deleteAccount(): DataResult<Unit>
+
     /** `POST /auth/google`: the ID token from Google Sign-In. */
     suspend fun google(idToken: String, device: DeviceInfo): DataResult<AuthSession>
 

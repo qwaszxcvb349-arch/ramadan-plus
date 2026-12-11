@@ -162,6 +162,19 @@ internal class InMemoryAccountsApi(private val backend: InMemoryBackend) : Accou
             DataResult.Success(Page(matches, nextCursor = null))
         }
 
+    override suspend fun deleteAccount(): DataResult<Unit> =
+        synchronized(backend.lock) {
+            val userId = backend.meOrNull() ?: return@synchronized unauthorized()
+            // The real service has to remove the account and everything hanging off it; the fake does
+            // the same so a screen cannot be built against a service that only pretends.
+            backend.users.remove(userId)
+            backend.devicesByUser.remove(userId)
+            backend.accessTokens.entries.removeIf { it.value == userId }
+            backend.refreshTokens.entries.removeIf { it.value == userId }
+            backend.signOutOfEverything()
+            DataResult.Success(Unit)
+        }
+
     private fun signIn(user: User): DataResult<AuthSession> {
         backend.signInAs(user.id)
         val access = backend.newOpaqueToken("at")

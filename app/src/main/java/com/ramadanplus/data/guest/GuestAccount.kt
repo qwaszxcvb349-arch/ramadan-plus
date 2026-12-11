@@ -51,6 +51,12 @@ sealed interface GuestOutcome {
 
     /** The flag says an account was created and the tokens are gone. Nothing was called. */
     data object Lost : GuestOutcome
+
+    /** The account was destroyed on the server and the session on this phone was cleared. */
+    data object Deleted : GuestOutcome
+
+    /** The delete call failed; the session and the account are untouched. */
+    data class DeleteFailed(val error: DataError) : GuestOutcome
 }
 
 /**
@@ -75,6 +81,9 @@ class GuestAccount(
     private val flags: GuestFlags,
     private val device: () -> DeviceInfo,
     private val create: suspend (DeviceInfo) -> DataResult<AuthSession>,
+    private val delete: suspend () -> DataResult<Unit> = {
+        DataResult.Failure(DataError.NotConfigured("DELETE /accounts/me"))
+    },
 ) {
 
     /** What the account tab draws. */
@@ -114,6 +123,27 @@ class GuestAccount(
      * where the person has been told so and pressed the button themselves.
      */
     suspend fun createNew(): GuestOutcome = createAccount()
+
+    /**
+     * Destroys the account on the server, then forgets it here.
+     *
+     * The order matters: the phone's session is cleared only after the server says the account is
+     * gone, because clearing it first would leave an account nobody can reach and no way to delete
+     * it. The flag goes back to "never tried" on success, because after a deletion there is nothing
+     * on the server to protect and the next launch may make a fresh guest account.
+     */
+    suspend fun deleteAccount(): GuestOutcome {
+        if (tokens.read() == null) return GuestOutcome.Lost
+        return when (val result = delete()) {
+            is DataResult.Success -> {
+                tokens.clear()
+                flags.write(NEVER)
+                lastOutcome = null
+                GuestOutcome.Deleted
+            }
+            is DataResult.Failure -> GuestOutcome.DeleteFailed(result.error)
+        }
+    }
 
     private suspend fun createAccount(): GuestOutcome {
         val outcome = createAccountAndRemember()
