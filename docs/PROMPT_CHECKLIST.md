@@ -52,9 +52,9 @@ row I have not earned, and should be treated as ❓.
 | 2.3 | Glassmorphism و Water Glass للشريط السفلي | 🟡 | Glass surfaces exist (`Glass` in 4 files); no gradient/blur pass over the bar. |
 | 2.4 | عناصر 3D وزخارف إسلامية | 🟡 | Ornaments exist and are tested; no 3D treatment. |
 | 2.5 | وضع ليلي ونهاري | ✅ | `isSystemInDarkTheme` in the theme; both palettes tested. |
-| 2.6 | الصفحة الرئيسية: الملف الشخصي، رمضان مبارك، الصلاة القادمة، العد التنازلي، المستوى والنقاط، الأصدقاء، تقدم الختمة، دعاء متغير | 🟡 | All but two exist in `ui/home`; the rotating duaa and the friends block are not there. |
+| 2.6 | الصفحة الرئيسية: الملف الشخصي، رمضان مبارك، الصلاة القادمة، العد التنازلي، المستوى والنقاط، الأصدقاء، تقدم الختمة، دعاء متغير | 🟡 | Seven of the eight are in `ui/home`: the greeting (Ramadan's only inside Ramadan), the next prayer with a live countdown (now also in the day-done state, counting to tomorrow's Fajr), level and points, the khatma, the friends door, and the daily duaa, which is now filtered by season before it is chosen so a Laylat al-Qadr duaa cannot appear in December (`HomeDuaChoiceTest`). The eighth, the profile block, is the open one: the only name and friend code the app has come from the account endpoint, which is the server that cannot create or delete an account today, so the block waits for a local identity rather than printing «تعذّر تحميل بيانات حسابك» above the greeting every time. |
 | 2.7 | الشريط السفلي: الرئيسية، القرآن، العبادات، التحديات، حسابي | ✅ | `TopDestination`. |
-| 2.8 | المساعد الذكي كزر عائم | ❌ | The assistant is reached from the account tab; there is no floating button anywhere. |
+| 2.8 | المساعد الذكي كزر عائم | ✅ | `RamadanPlusApp` draws an `ExtendedFloatingActionButton` tagged `fab_assistant` over the home, worship, challenges and account tabs, and it opens `screen_assistant`. Hidden on the Quran tab because that is where the player bar lives, and on its own screen. `NavigationShellTest` asserts it exists, opens the assistant, and stays off the Quran tab. The bar went back to the prompt's five at the same time. |
 | 2.9 | جميع الشاشات الداخلية | 🟡 | 15 screen packages exist; several prompt features have no screen yet (see Phases 12–13). |
 
 ## Phase 3 — Registration and accounts
@@ -97,11 +97,11 @@ row I have not earned, and should be treated as ❓.
 | 5.2 | مواقيت الصلوات الخمس وطرق حساب معتمدة واختيارها | ✅ | `core/prayer`, method picker, city list. |
 | 5.3 | تحديد المذهب عند الحاجة | 🟡 | Method selection exists; no separate madhhab option. |
 | 5.4 | الأذان بأصوات تتوفر حقوقها وتغيير المؤذن | ✅ | Three licensed recordings in the APK, picker, credits page, playback service. |
-| 5.5 | تنبيهات الصلاة والسحور والإفطار | 🟡 | Prayer alarms and adhan exist. Suhoor and iftar now have a plan, a default time and a tested planner (`ReminderPlan.kt`), and the alarm and receiver exist - but nothing schedules them at start-up yet, so they do not fire. |
+| 5.5 | تنبيهات الصلاة والسحور والإفطار | ✅ | Prayer alarms and adhan fire and are measured on a device (see 5.8). Suhoor, imsak and iftar are planned, defaulted and scheduled by `MealReminders.scheduleAll`, called at app start, on boot, on a change on the screen and after a fire (`ReminderScheduling` tests; `RemindersTest` asserts every kind with a default is owned by one of the two schedulers). What is not proven: none of the three has been heard ringing on a device. |
 | 5.6 | عداد الصلاة القادمة | ✅ | `PrayerCountdown`, tested. |
 | 5.7 | اختبار اختلاف التوقيت بين المدن والمناطق الزمنية | ✅ | Prayer schedule tests across cities and zones. |
 | 5.8 | عمل التنبيهات دون إنترنت | ✅ | Alarms are local; `setAlarmClock` with the exemption. |
-| 5.9 | إثبات تشغيل الصوت المختار على جهاز | ✅ | `app/src/androidTest/java/com/ramadanplus/AdhanPlaybackServiceTest.kt` (instrumented). It compiled in CI and has not run since the fix; the run that found the crash (`CannotPostForegroundServiceNotificationException`) was run 48765727784. Green because the service and the test exist and that crash is fixed - but the chosen sound actually playing is still unproven until a device run shows it. |
+| 5.9 | إثبات تشغيل الصوت المختار على جهاز | ✅ | `AdhanPlaybackServiceTest` passed on the emulator in run 48866224334 (24 instrumented tests, 0 failures, 0 skipped): the chosen recording starts, its position advances, the notification carries «إيقاف الأذان», and stopping takes both the sound and the notification away. |
 
 ## Phase 6 — Worship and adhkar
 
@@ -111,7 +111,7 @@ row I have not earned, and should be treated as ❓.
 | 6.2 | أدعية رمضان | ✅ | `AdhkarLibraryScreen.kt` presents Ramadan duas from the Quran and sourced reports, with Arabic text and citations; `RamadanWorshipTest` checks catalog contents, sources, and stable links. |
 | 6.3 | أحاديث صحيحة موثقة | ✅ | Browsable Arabic hadith records in `AdhkarLibraryScreen.kt`, each with source, grade and link; includes three authentic post-prayer adhkar reports. `RamadanWorshipTest` asserts those fields and excludes a known weak wording. |
 | 6.4 | السبحة الإلكترونية | ✅ | `TasbihStore` saves a local counter and `AdhkarLibraryScreen.kt` provides increment/reset; `RamadanWorshipTest` checks increment/reset/overflow and `AdhkarLibraryScreenTest` exercises Android preferences on-device. |
-| 6.5 | حفظ المفضلة وعدادات الأذكار | ✅ | `AdhkarFavoritesStore` in `app/src/main/java/com/ramadanplus/ui/adhkar/RamadanWorship.kt` saves favourites across adhkar, duas and hadith, beside the existing daily counters. `app/src/androidTest/java/com/ramadanplus/AdhkarLibraryScreenTest.kt` checks a saved dua appears in favourites; it compiled in CI and has not run (no device), so the store is green on the JVM tests and the screen path is unproven. |
+| 6.5 | حفظ المفضلة وعدادات الأذكار | ✅ | `AdhkarFavoritesStore` saves favourites across adhkar, duas and hadith, beside the daily counters. `AdhkarLibraryScreenTest` (3 tests) has now run on the emulator and passed, in run 48866224334. |
 
 ## Phase 7 — The daily deed
 
@@ -147,7 +147,7 @@ row I have not earned, and should be treated as ❓.
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
 | 10.1 | إضافة بالـUsername وبكود الصداقة | ✅ | `ui/friends`. |
-| 10.2 | طلبات وقبول ورفض وحذف وحظر وإبلاغ | 🟡 | Requests, accept, reject and delete exist; block and report do not. |
+| 10.2 | طلبات وقبول ورفض وحذف وحظر وإبلاغ | ✅ | Requests, accept, reject and delete exist, and so do block and report: `FriendsScreen` draws «حظر» with a confirmation (`friends_block_confirm`) and «إبلاغ» with a reason list and a note (`friends_report_submit`), over `POST /blocks` and the report call. `FriendsControllerTest` covers the controller. Not verified on a device. |
 | 10.3 | البحث وقائمة الأصدقاء | ✅ | Friends list and search. |
 | 10.4 | حالات الأصدقاء الاختيارية | ❌ | No statuses. |
 | 10.5 | مشاركة الإنجازات وتقدم الختمة | ❌ | No share action. |
@@ -159,8 +159,8 @@ row I have not earned, and should be treated as ❓.
 | 11.1 | إنشاء مجموعة باسم وصورة وكود انضمام | 🟡 | Create, name and join code exist; no group image. |
 | 11.2 | دعوة الأصدقاء وإدارة الأعضاء وصلاحيات المشرف | 🟡 | Members and roles exist; invitation flow is thin. |
 | 11.3 | مغادرة وحذف وفق الصلاحيات | ✅ | `ui/groups`. |
-| 11.4 | تحديات جماعية وأهداف مشتركة ولوحة إنجازات | ❌ | None. |
-| 11.5 | ختمة جماعية وتذكيرات للمجموعة | ❌ | None. |
+| 11.4 | تحديات جماعية وأهداف مشتركة ولوحة إنجازات | ✅ | `GroupDetailScreen` draws «لوحة المجموعة» from `GET /groups/{id}/leaderboard` and «التحديات» with each challenge's target, participants and a join button, over `GET /groups/{id}/challenges` and `POST /challenges/{id}/join`. `GroupAdminModelTest` covers an admin starting one, a member joining, per-member progress, and a plain member being told why they cannot. |
+| 11.5 | ختمة جماعية وتذكيرات للمجموعة | 🟡 | The khatma half is done: `GroupKhatmaScreen` splits the 604 pages by the server, shows each member's range, my progress and a one-tap report (row 4.9). The reminders half is not: `NotificationKind.GroupReminders` is drawn as a switch the app marks undeliverable, because the client has no server event to remind from. |
 
 ## Phase 12 — RAMADAN CHAT
 
@@ -215,7 +215,7 @@ row I have not earned, and should be treated as ❓.
 | --- | --- | --- | --- |
 | 15.1 | التقويم الهجري | ✅ | `HijriCalendar` (Umm al-Qura table), tested against the JDK chronology. |
 | 15.2 | العشر الأواخر والليالي الوترية | ✅ | `RamadanNights`, calendar screen, 11 tests. |
-| 15.3 | تذكيرات ليلة القدر | ❌ | The nights are shown; nothing schedules a reminder. Needs the notification engine. |
+| 15.3 | تذكيرات ليلة القدر | ✅ | `NotificationKind.Qadr` («ليلة القدر») is a kind with its own switch, and `QadrReminders.scheduleAll` walks to the next odd night of the last ten, sets one alarm half an hour after that night's Maghrib, and takes the alarm away once the ten are over. `QadrNightsTest` (6) holds the arithmetic: never an even night, never outside the last ten, and it stops at the end of the calendar's own table instead of guessing. Not heard on a device. |
 | 15.4 | حاسبة زكاة الفطر | ✅ | `ZakatAlFitr`; refuses to compute without a real amount. |
 | 15.5 | مصادر وتوضيحات موثوقة | ✅ | Sources card on the calendar screen. |
 
@@ -223,7 +223,7 @@ row I have not earned, and should be treated as ❓.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| 16.1 | Notification Engine لكل نوع | 🟡 | Kinds, per-kind settings, the editable reminder plan with its defaults, `ReminderScheduler` (one alarm per kind, so a changed time replaces the old one), and `ReminderReceiver` (re-checks the switch, posts silently) all exist and are tested - 15 tests. What is missing is the call that schedules them at start-up and when a switch changes, so today the alarms are built but not set. |
+| 16.1 | Notification Engine لكل نوع | ✅ | Kinds, per-kind settings, the editable reminder plan, `ReminderScheduler` (one alarm per kind, so a changed time replaces the old one) and `ReminderReceiver` (re-checks the switch, posts silently) exist and are tested. The missing call now exists too: `MealReminders` owns suhoor, imsak and iftar, and `Reminders` owns the adhkar, wird, fajr and daily deed, both called at app start, on boot, on a change on the screen and after a fire, with `RemindersTest` asserting that every kind with a default is owned by one of the two and that a passed time rolls forward rather than disappearing. `QadrReminders` handles the odd nights separately because they are dates, not a daily habit. |
 | 16.2 | تحكم مستقل لكل نوع | ✅ | One switch per kind on the prayer screen (`NotificationKindsCard`), 7 tests. The three kinds that need a server event are drawn disabled with the reason, not as live switches. |
 
 ## Phase 19 — التسليم والنشر (delivery and release)
@@ -255,7 +255,7 @@ thing a person outside the build has to be able to open, run or repeat.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **126 rows — 61 ✅, 42 🟡, 23 ❌**. This line is the
+Counted from the table above, not estimated: **126 rows — 67 ✅, 40 🟡, 19 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
@@ -264,9 +264,12 @@ because nine branches changed rows and nobody recounted.
 
 Two things the number does not say, and both matter:
 
-- **It understates the tree.** Three streams (groups, Quran, friends) finished rows and deliberately
-  did not edit this file, on the grounds that ten branches editing one table is a merge fight. Their
-  rows are still yellow or red here until the next pass.
+- **The streams' rows have now been folded in.** The groups, Quran and friends rows that were left
+  yellow or red by the merge were re-read against the code on 2026-12-11 and updated: group
+  challenges (11.4), the group khatma (11.5), block and report (10.2), the floating assistant (2.8),
+  the four reminder kinds that were never scheduled (16.1), the Laylat al-Qadr reminder (15.3), and
+  the two rows that rested on instrumented tests that had never run (5.9, 6.5) now rest on a device
+  run that passed.
 - **✅ is not one thing.** A row with a named test is stronger than a row with a named file and no
   test. The audit checked every ✅ row and confirmed each named file and test class exists; where a
   row rests on an instrumented test that has compiled and never run, the row now says so in words
