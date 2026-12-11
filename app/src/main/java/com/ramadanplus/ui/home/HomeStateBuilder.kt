@@ -67,10 +67,14 @@ object HomeStateBuilder {
     private fun deedCard(nowMillis: Long, source: DeedSource): DeedCard {
         val deed = source.today(nowMillis) ?: return DeedCard.NotConnected()
         val totalDays = deed.totalDays.coerceAtLeast(1)
-        val day = deed.dayNumber.coerceIn(1, totalDays)
+        val day = deed.dayNumber
         return DeedCard.Today(
             textAr = deed.textAr,
-            dayTextAr = "اليوم ${HomeFormat.arabicDigits(day)} من ${HomeFormat.arabicDigits(totalDays)}",
+            dayTextAr = if (day != null && day in 1..totalDays) {
+                "اليوم ${HomeFormat.arabicDigits(day)} من ${HomeFormat.arabicDigits(totalDays)}"
+            } else {
+                null
+            },
             done = deed.done,
         )
     }

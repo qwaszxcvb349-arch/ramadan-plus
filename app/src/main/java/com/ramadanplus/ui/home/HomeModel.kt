@@ -90,13 +90,21 @@ sealed interface PointsCard {
 /** The deed chosen for a Ramadan day. [done] is null when the store does not track completion. */
 data class DailyDeed(
     val textAr: String,
-    val dayNumber: Int,
+    /**
+     * Which day of Ramadan this is, or null when the day is not in Ramadan at all.
+     *
+     * Null is the honest answer outside the month: the plan has thirty deeds and the store hands
+     * one out every day of the year, but "اليوم ١٢ من ٣٠" in Shawwal is a claim about a month that
+     * is not happening. The home card says the deed and drops the day counter instead.
+     */
+    val dayNumber: Int?,
     val totalDays: Int,
     val done: Boolean?,
 )
 
 sealed interface DeedCard {
-    data class Today(val textAr: String, val dayTextAr: String, val done: Boolean?) : DeedCard
+    /** [dayTextAr] is null when the day is outside Ramadan, and the card then shows no counter. */
+    data class Today(val textAr: String, val dayTextAr: String?, val done: Boolean?) : DeedCard
 
     data class NotConnected(val store: HomeStore = HomeStore.Deeds) : DeedCard
 }

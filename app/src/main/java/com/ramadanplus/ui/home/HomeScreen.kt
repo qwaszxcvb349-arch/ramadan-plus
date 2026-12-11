@@ -271,11 +271,13 @@ private fun DeedBlock(card: DeedCard) {
     HomeBlock(tag = "home_deed", title = "عمل اليوم") {
         when (card) {
             is DeedCard.Today -> {
-                Text(
-                    text = card.dayTextAr,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                card.dayTextAr?.let { dayText ->
+                    Text(
+                        text = dayText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
                     text = card.textAr,
                     style = MaterialTheme.typography.bodyLarge,

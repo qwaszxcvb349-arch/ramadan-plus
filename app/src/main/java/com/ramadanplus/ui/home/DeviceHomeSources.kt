@@ -1,6 +1,8 @@
 package com.ramadanplus.ui.home
 
 import android.content.Context
+import com.ramadanplus.ui.worship.HijriMonths
+import com.ramadanplus.ui.worship.HijriCalendar
 import com.ramadanplus.core.points.PointsEngine
 import com.ramadanplus.core.points.RamadanDeedPlan
 import com.ramadanplus.core.prayer.PrayerName
@@ -136,9 +138,14 @@ internal class DeviceDeed(private val context: Context) : DeedSource {
 
     override fun today(nowMillis: Long): DailyDeed {
         val state = controller().state(nowMillis, TimeZone.getDefault().getOffset(nowMillis))
+        // The day of Ramadan comes from the Hijri date, which is the thing a person would check.
+        // Outside the month there is no such day, so the card shows the deed without a counter
+        // rather than a number that would be true of no month.
+        val hijri = HijriCalendar.of(nowMillis)
+        val ramadanDay = hijri?.takeIf { it.month == HijriMonths.RAMADAN }?.day
         return DailyDeed(
             textAr = state.deed.deed.titleAr,
-            dayNumber = schedule.planDayNumber(null, state.day),
+            dayNumber = ramadanDay,
             totalDays = RamadanDeedPlan.PLAN_SIZE,
             done = state.deedChecked,
         )

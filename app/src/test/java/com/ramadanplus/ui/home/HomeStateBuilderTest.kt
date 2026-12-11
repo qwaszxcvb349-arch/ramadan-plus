@@ -198,11 +198,26 @@ class HomeStateBuilderTest {
     }
 
     @Test
-    fun aDeedDayOutsideTheMonthIsClampedToItsBounds() {
+    fun aDeedDayOutsideTheMonthShowsNoCounterRatherThanAClampedOne() {
+        // "اليوم ٣٠ من ٣٠" would have been a claim about a day that does not exist. The deed still
+        // draws; the day counter is the part that goes away.
         val deed = DailyDeed(textAr = "اذكر الله", dayNumber = 40, totalDays = 30, done = null)
         val state = HomeStateBuilder.build(now, cairo, sources(deed = { deed }))
 
-        assertEquals("اليوم ٣٠ من ٣٠", (state.deed as DeedCard.Today).dayTextAr)
+        val card = state.deed as DeedCard.Today
+        assertEquals("اذكر الله", card.textAr)
+        assertNull("no day counter for a day that is not in Ramadan", card.dayTextAr)
+    }
+
+    @Test
+    fun aDeedOutsideRamadanKeepsItsTextAndLosesTheDayNumber() {
+        val deed = DailyDeed(textAr = "اذكر الله", dayNumber = null, totalDays = 30, done = false)
+        val state = HomeStateBuilder.build(now, cairo, sources(deed = { deed }))
+
+        val card = state.deed as DeedCard.Today
+        assertEquals("اذكر الله", card.textAr)
+        assertNull(card.dayTextAr)
+        assertEquals(false, card.done)
     }
 
     @Test
