@@ -15,17 +15,24 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- RAMADAN CHAT keeps one socket open to receive messages while the app is not on screen. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- A voice note is recorded from the microphone, only while the person holds the button, and
-         the voice assistant listens only while its own button is held. One line for both: two
-         declarations of the same permission is a lint failure, not extra safety. -->
+    <!-- The microphone, for three features: a chat voice note while the person holds the button,
+         the assistant's «اسأل بصوتك», and voice search. Each asks at the moment of use and each
+         keeps a typed path when the permission is refused. One declaration, because the same
+         permission declared twice is a lint failure rather than extra safety. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Voice search hands the audio to the phone's own speech recogniser. Android 11 hides an
-         installed app from an intent unless the intent is named here, so without this block the
-         microphone button would find nothing on a current phone. -->
+    <!-- The phone's own speech recogniser and voice are services in other packages, and Android 11
+         hides an installed app from an intent unless the intent is named here. Without these the
+         microphone button finds nothing on a current phone. -->
     <queries>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 

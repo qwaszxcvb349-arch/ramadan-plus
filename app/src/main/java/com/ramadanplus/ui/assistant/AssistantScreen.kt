@@ -1,5 +1,10 @@
 package com.ramadanplus.ui.assistant
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramadanplus.data.api.AssistantApi
@@ -80,8 +86,26 @@ private fun AssistantContent(
     modifier: Modifier,
     onBack: (() -> Unit)?,
 ) {
+    val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
+    val listening by viewModel.listening.collectAsStateWithLifecycle()
+    val speaking by viewModel.speaking.collectAsStateWithLifecycle()
+    val voiceError by viewModel.voiceError.collectAsStateWithLifecycle()
+
+    // The microphone is opened only after the system grants the permission, so a refused
+    // permission is a sentence on screen rather than a button that does nothing.
+    val askPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) viewModel.startListening()
+    }
+
+    // A spoken question is read back once, when its answer lands.
+    val answered = state as? AssistantUiState.Answered
+    LaunchedEffect(answered) {
+        answered?.let { viewModel.onAnswerShown(it.answer) }
+    }
 
     Column(
         modifier = modifier
@@ -124,11 +148,26 @@ private fun AssistantContent(
         ) {
             val asking = state is AssistantUiState.Asking
             TextButton(
-                onClick = { viewModel.ask() },
+                onClick = { viewModel.askTyped() },
                 enabled = !asking && draft.isNotBlank(),
                 modifier = Modifier.testTag("assistant_ask"),
             ) {
                 Text(if (asking) "جارٍ الإرسال" else "اسأل")
+            }
+            TextButton(
+                onClick = {
+                    if (listening) {
+                        viewModel.stopListening()
+                    } else {
+                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                            PackageManager.PERMISSION_GRANTED
+                        if (granted) viewModel.startListening() else askPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                },
+                enabled = !asking,
+                modifier = Modifier.testTag("assistant_voice"),
+            ) {
+                Text(if (listening) "أوقف الاستماع" else "اسأل بصوتك")
             }
             val current = state
             if (current is AssistantUiState.Failed && current.canRetry) {
@@ -136,6 +175,33 @@ private fun AssistantContent(
                     Text("أعد المحاولة")
                 }
             }
+            if (current is AssistantUiState.Answered) {
+                TextButton(
+                    onClick = { if (speaking) viewModel.stopSpeaking() else viewModel.speakAnswer(current.answer) },
+                    modifier = Modifier.testTag("assistant_speak"),
+                ) {
+                    Text(if (speaking) "أوقف القراءة" else "اسمع الجواب")
+                }
+            }
+        }
+
+        if (listening) {
+            Text(
+                text = "أتكلّم… اسأل سؤالك ثم اسكت.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().testTag("assistant_listening"),
+            )
+        }
+
+        // A microphone that failed says why, in Arabic, in the same place every time.
+        voiceError?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth().testTag("assistant_voice_error"),
+            )
         }
 
         when (val current = state) {
