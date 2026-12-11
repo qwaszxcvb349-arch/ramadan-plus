@@ -3,6 +3,11 @@ package com.ramadanplus.data.api
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.model.FriendAcceptance
 import com.ramadanplus.data.model.FriendRequest
+import com.ramadanplus.data.model.CreateReport
+import com.ramadanplus.data.model.ReportReceipt
+import com.ramadanplus.data.model.Conversation
+import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.FriendsSharePayload
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.PublicUser
 
@@ -43,4 +48,20 @@ interface FriendsApi {
      * the two are friends again: the app must not promise the thread will keep working.
      */
     suspend fun remove(userId: String): DataResult<Unit>
+
+    /** `POST /blocks`, removes friendship and pending requests as one server operation. */
+    suspend fun block(userId: String): DataResult<Unit> =
+        DataResult.Failure(com.ramadanplus.data.DataError.NotConfigured("POST /blocks"))
+
+    /** `POST /reports`; the server rate-limits reports and returns an opaque receipt. */
+    suspend fun report(report: CreateReport): DataResult<ReportReceipt> =
+        DataResult.Failure(com.ramadanplus.data.DataError.NotConfigured("POST /reports"))
+
+    /** Existing conversations for an explicit recipient choice on the sharing screen. */
+    suspend fun shareConversations(): DataResult<Page<Conversation>> =
+        DataResult.Failure(com.ramadanplus.data.DataError.NotConfigured("GET /conversations"))
+
+    /** Sends a typed achievement/khatma share to only the conversation chosen by the person. */
+    suspend fun shareToConversation(conversationId: String, payload: FriendsSharePayload): DataResult<Message> =
+        DataResult.Failure(com.ramadanplus.data.DataError.NotConfigured("POST /conversations/{id}/messages"))
 }

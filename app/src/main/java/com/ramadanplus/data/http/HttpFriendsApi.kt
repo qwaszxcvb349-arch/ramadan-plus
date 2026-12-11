@@ -6,6 +6,9 @@ import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.model.FriendAcceptance
+import com.ramadanplus.data.model.CreateReport
+import com.ramadanplus.data.model.ReportReceipt
+import com.ramadanplus.data.model.FriendsSharePayload
 import com.ramadanplus.data.model.FriendRequest
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.PublicUser
@@ -13,6 +16,14 @@ import com.ramadanplus.data.net.ApiClient
 
 /** The contract's friend endpoints (section 4). */
 class HttpFriendsApi(private val client: ApiClient) : FriendsApi {
+
+    private val social = HttpSocialFriends(client)
+
+    override suspend fun block(userId: String) = social.block(userId)
+    override suspend fun report(report: CreateReport) = social.report(report)
+    override suspend fun shareConversations() = social.shareConversations()
+    override suspend fun shareToConversation(conversationId: String, payload: FriendsSharePayload) =
+        social.shareToConversation(conversationId, payload)
 
     override suspend fun request(
         username: String?,

@@ -6,6 +6,11 @@ import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.objectOrNull
 import com.ramadanplus.data.json.string
 import com.ramadanplus.data.model.PointsEventKind
+import com.ramadanplus.data.model.CreateReport
+import com.ramadanplus.data.model.ReportReason
+import com.ramadanplus.data.model.ReportTargetType
+import com.ramadanplus.data.model.FriendsShareType
+import com.ramadanplus.data.model.FriendsSharePayload
 import com.ramadanplus.data.model.Tokens
 import com.ramadanplus.data.net.BackendConfig
 import com.ramadanplus.data.net.InMemoryTokenStore
@@ -114,6 +119,52 @@ class HttpApisTest {
         val query = server.requestsTo("GET", "/v1/conversations/cnv_1/messages").single().query!!
         assertTrue("limit must be clamped to the contract maximum: $query", query.contains("limit=100"))
         assertTrue("the cursor must be encoded: $query", query.contains("cursor=seq%3A42"))
+    }
+
+    @Test
+    fun `blocking sends user id to the contract and blocks path`() = runBlocking {
+        server.respond("POST", "/v1/blocks", 201, "")
+        data.friends.block("usr_2").value()
+        val request = server.requestsTo("POST", "/v1/blocks").single()
+        assertEquals("{\"user_id\":\"usr_2\"}", request.body)
+        assertEquals(listOf("Bearer at-1"), request.header("Authorization"))
+    }
+
+    @Test
+    fun `report carries the user target reason and optional note`() = runBlocking {
+        server.respond("POST", "/v1/reports", 201, """{"report_id":"rpt_7"}""")
+        val receipt = data.friends.report(CreateReport(
+            targetUserId = "usr_2", targetType = ReportTargetType.USER, reason = ReportReason.HARASSMENT, note = "  يرسل إزعاجًا  ",
+        )).value()
+        assertEquals("rpt_7", receipt.reportId)
+        val body = Json.parse(server.requestsTo("POST", "/v1/reports").single().body)
+        assertEquals("usr_2", body.string("target_user_id"))
+        assertEquals("user", body.string("target_type"))
+        assertEquals("harassment", body.string("reason"))
+        assertEquals("يرسل إزعاجًا", body.string("note"))
+    }
+
+    @Test
+    fun `friend share adapter loads existing chats and sends chosen typed message`() = runBlocking {
+        server.respond("GET", "/v1/conversations", 200, """{"items":[{"id":"cnv_1","type":"direct","peer":{"id":"usr_2","display_name":"منى"},"unread_count":0,"my_last_read_seq":0}],"next_cursor":null}""")
+        val conversations = data.friends.shareConversations().value().items
+        assertEquals("cnv_1", conversations.single().id)
+        assertEquals("منى", conversations.single().peer?.displayName)
+
+        server.respond("POST", "/v1/conversations/cnv_1/messages", 201, """{"id":"msg_share","conversation_id":"cnv_1","seq":1,"sender":{"user_id":"usr_1","display_name":"أحمد"},"type":"achievement","body":"إنجاز","state":"sent","created_at":"2026-12-11T02:15:31.412Z"}""")
+        val message = data.friends.shareToConversation("cnv_1", FriendsSharePayload(
+            FriendsShareType.ACHIEVEMENT, "إنجاز", mapOf("badges_count" to JsonValue.Num(2.0)),
+        )).value()
+        assertEquals("achievement", message.type)
+        assertEquals("msg_share", message.id)
+        val body = Json.parse(server.requestsTo("POST", "/v1/conversations/cnv_1/messages").single().body)
+        assertEquals("achievement", body.string("type"))
+        assertEquals("إنجاز", body.string("body"))
+        assertTrue(body.string("client_id")!!.isNotBlank())
+        assertEquals("validation_failed", data.friends.shareToConversation("bad/id", FriendsSharePayload(
+            FriendsShareType.KHATMA, "ختمة", emptyMap(),
+        )).errorCode())
+        assertEquals(1, server.requestsTo("POST", "/v1/conversations/cnv_1/messages").size)
     }
 
     @Test

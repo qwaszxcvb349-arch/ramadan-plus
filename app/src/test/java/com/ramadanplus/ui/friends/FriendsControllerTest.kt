@@ -8,6 +8,11 @@ import com.ramadanplus.data.model.FriendAcceptance
 import com.ramadanplus.data.model.FriendRequest
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.PublicUser
+import com.ramadanplus.data.model.CreateReport
+import com.ramadanplus.data.model.ReportReason
+import com.ramadanplus.data.model.ReportTargetType
+import com.ramadanplus.data.model.FriendsShareType
+import com.ramadanplus.data.json.JsonValue
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -126,6 +131,35 @@ class FriendsControllerTest {
         assertFalse(removed.failed)
         assertTrue(removed.view.friends.isEmpty())
         assertTrue("the removal must not promise the conversation is gone", removed.messageAr!!.contains("تبقى المحادثة"))
+    }
+
+    @Test
+    fun blockingRemovesFriendshipAndPreventsThemReappearingInSearchOrFriends() = runBlocking {
+        val session = signedIn()
+        val mona = session.backend.addAccount("منى", username = "mona")
+        session.backend.befriend(session.meId, mona.id)
+        val blocked = session.controller.block(mona.id, mona.displayName)
+        assertFalse(blocked.failed)
+        assertTrue(blocked.view.friends.isEmpty())
+        assertTrue(blocked.messageAr!!.contains("حظرت"))
+        assertTrue("server records the block", "${session.meId}|${mona.id}" in session.backend.blockedUsers)
+        assertEquals("forbidden", session.backend.chat.directConversation(mona.id).let { (it as DataResult.Failure).error.code })
+    }
+
+    @Test
+    fun sharingUsesOnlyAConversationThePersonAlreadyHasAndSendsTypedKhatma() = runBlocking {
+        val session = signedIn()
+        val empty = session.controller.shareConversations()
+        assertTrue((empty as DataResult.Success).value.isEmpty())
+        val mona = session.backend.addAccount("منى", username = "mona")
+        session.backend.befriend(session.meId, mona.id)
+        val existing = session.backend.conversationBetween(session.meId, mona.id)!!
+        val choices = session.controller.shareConversations()
+        assertEquals(existing, (choices as DataResult.Success).value.single().id)
+        val sent = session.controller.share(existing, FriendsShareType.KHATMA, "تقدم ختمتي", emptyMap())
+        assertEquals("khatma_share", (sent as DataResult.Success).value.type)
+        assertEquals(1, session.backend.messagesIn(existing).size)
+        assertEquals("تقدم ختمتي", session.backend.messagesIn(existing).single().body)
     }
 
     @Test

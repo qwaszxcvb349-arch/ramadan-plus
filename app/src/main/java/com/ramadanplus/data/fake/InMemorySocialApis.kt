@@ -5,6 +5,12 @@ import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.model.ChallengeProgress
 import com.ramadanplus.data.model.FriendAcceptance
+import com.ramadanplus.data.model.CreateReport
+import com.ramadanplus.data.model.ReportReceipt
+import com.ramadanplus.data.model.Conversation
+import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.FriendsSharePayload
+import com.ramadanplus.data.model.ReportTargetType
 import com.ramadanplus.data.model.FriendRequest
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupChallenge
@@ -44,6 +50,7 @@ internal class InMemoryFriendsApi(private val backend: InMemoryBackend) : Friend
             else -> userId?.trim()?.takeIf { backend.users.containsKey(it) }
         } ?: return@synchronized notFound("user")
 
+        if (backend.isBlocked(me, targetId)) return@synchronized forbidden("a block prevents friend requests")
         if (targetId == me) return@synchronized conflict("you cannot add yourself")
         if (backend.areFriends(me, targetId)) return@synchronized conflict("you are already friends")
         val pending = backend.requests.values.firstOrNull {
@@ -110,6 +117,53 @@ internal class InMemoryFriendsApi(private val backend: InMemoryBackend) : Friend
         backend.friendships -= backend.friendKey(me, userId)
         DataResult.Success(Unit)
     }
+
+    override suspend fun block(userId: String): DataResult<Unit> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        if (userId == me) return@synchronized validation("you cannot block yourself")
+        if (backend.requireUser(userId) == null) return@synchronized notFound("user")
+        backend.blockedUsers += "$me|$userId"
+        backend.friendships -= backend.friendKey(me, userId)
+        backend.requests.values.filter { (it.from == me && it.to == userId) || (it.from == userId && it.to == me) }
+            .forEach { if (it.status == "pending") it.status = "cancelled" }
+        DataResult.Success(Unit)
+    }
+
+    override suspend fun report(report: CreateReport): DataResult<ReportReceipt> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        if (backend.requireUser(report.targetUserId) == null) return@synchronized notFound("user")
+        val id = backend.nextId("report")
+        backend.reports += me to report
+        DataResult.Success(ReportReceipt(id))
+    }
+
+    override suspend fun shareConversations(): DataResult<Page<Conversation>> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val rows = backend.conversations.values.filter { me in it.memberIds }
+            .map { backend.conversationView(it, me) }
+        DataResult.Success(Page(rows, null))
+    }
+
+    override suspend fun shareToConversation(conversationId: String, payload: FriendsSharePayload): DataResult<Message> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val convo = backend.conversations[conversationId] ?: return@synchronized notFound("conversation")
+            if (me !in convo.memberIds) return@synchronized notFound("conversation")
+            if (convo.type == "direct") {
+                val other = convo.memberIds.firstOrNull { it != me } ?: return@synchronized notFound("conversation")
+                if (!backend.areFriends(me, other)) return@synchronized forbidden("not friends")
+            }
+            val clientId = "friends-share-${backend.nextId("client")}"
+            val message = Message(
+                id = backend.nextId("msg"), conversationId = conversationId, seq = convo.nextSeq++,
+                senderId = me, senderName = backend.users.getValue(me).displayName,
+                type = payload.type.wire, body = payload.body, replyToMessageId = null, state = "sent",
+                createdAt = backend.now(), deletedAt = null,
+            )
+            convo.messages += message
+            backend.messageByClientId["$conversationId|$clientId"] = message
+            DataResult.Success(message)
+        }
 
     private fun view(stored: InMemoryBackend.StoredRequest): FriendRequest {
         val me = backend.meOrNull()

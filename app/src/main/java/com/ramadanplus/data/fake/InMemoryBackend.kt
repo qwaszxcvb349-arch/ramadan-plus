@@ -9,6 +9,8 @@ import com.ramadanplus.data.api.GiftsApi
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.api.PointsApi
 import com.ramadanplus.data.model.Conversation
+import com.ramadanplus.data.model.CreateReport
+import com.ramadanplus.data.model.ReportReceipt
 import com.ramadanplus.data.model.Device
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupMember
@@ -55,6 +57,8 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     internal val refreshTokens = HashMap<String, String>()
     internal val devicesByUser = LinkedHashMap<String, MutableList<Device>>()
     internal val friendships = LinkedHashSet<String>()
+    internal val blockedUsers = LinkedHashSet<String>()
+    internal val reports = mutableListOf<Pair<String, CreateReport>>()
     internal val requests = LinkedHashMap<String, StoredRequest>()
     internal val groupsById = LinkedHashMap<String, StoredGroup>()
     internal val invites = LinkedHashMap<String, StoredInvite>()
@@ -178,7 +182,10 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
         if (first <= second) "$first|$second" else "$second|$first"
 
     internal fun areFriends(first: String, second: String): Boolean =
-        friendships.contains(friendKey(first, second))
+        friendships.contains(friendKey(first, second)) && !isBlocked(first, second)
+
+    internal fun isBlocked(first: String, second: String): Boolean =
+        "$first|$second" in blockedUsers || "$second|$first" in blockedUsers
 
     internal fun pendingState(viewer: String, other: String): String? {
         val request = requests.values.firstOrNull {

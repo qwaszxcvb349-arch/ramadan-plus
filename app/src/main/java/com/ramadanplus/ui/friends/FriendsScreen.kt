@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -36,6 +37,8 @@ import com.ramadanplus.core.design.SectionHeading
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.data.model.FriendRequest
 import com.ramadanplus.data.model.PublicUser
+import com.ramadanplus.data.model.FriendsShareType
+import com.ramadanplus.data.model.ReportReason
 
 /**
  * The friends list: who I am friends with, who is asking to be, and the way to add someone.
@@ -62,6 +65,9 @@ fun FriendsScreen(
     var kind by remember { mutableStateOf(AddKind.USERNAME) }
     var text by remember { mutableStateOf("") }
     var removing by remember { mutableStateOf<PublicUser?>(null) }
+    var blocking by remember { mutableStateOf<PublicUser?>(null) }
+    var reporting by remember { mutableStateOf<PublicUser?>(null) }
+    var shareType by remember { mutableStateOf<FriendsShareType?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("friends_screen"),
@@ -167,6 +173,21 @@ fun FriendsScreen(
             }
         }
 
+        item {
+            RamadanCard(modifier = Modifier.fillMaxWidth().testTag("friends_share_card")) {
+                SectionHeading(text = "مشاركة مع صديق")
+                Text("اختر إنجازًا أو تقدّم ختمتك، ثم اختر محادثة موجودة.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    TextButton(onClick = { shareType = FriendsShareType.ACHIEVEMENT; model.openSharePicker() }, modifier = Modifier.testTag("friends_share_achievement")) { Text("إنجازاتي") }
+                    TextButton(onClick = { shareType = FriendsShareType.KHATMA; model.openSharePicker() }, modifier = Modifier.testTag("friends_share_khatma")) { Text("تقدّم الختمة") }
+                }
+                state.shareDialogMessageAr?.let {
+                    Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("friends_share_message"))
+                }
+            }
+        }
+
         // --- asking me ----------------------------------------------------------------------
         if (state.view.incoming.isNotEmpty()) {
             item { SectionHeading(text = "طلبات بانتظارك", modifier = Modifier.padding(top = Space.section)) }
@@ -189,6 +210,8 @@ fun FriendsScreen(
                     friend = friend,
                     onOpenProfile = { onOpenProfile(friend.id) },
                     onRemove = { removing = friend },
+                    onBlock = { blocking = friend },
+                    onReport = { reporting = friend },
                 )
             }
         }
@@ -238,6 +261,85 @@ fun FriendsScreen(
         }
     }
 
+    if (state.shareLoading || state.shareConversations.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { model.closeSharePicker(); shareType = null },
+            title = { Text("اختر محادثة") },
+            text = {
+                Column {
+                    if (state.shareLoading) Text("جارٍ تحميل المحادثات…")
+                    if (state.shareConversations.isEmpty() && !state.shareLoading) {
+                        Text(state.shareDialogMessageAr ?: "لا توجد لديك محادثة فردية بعد. ابدأ محادثة أولًا ثم شارك.")
+                    }
+                    state.shareConversations.forEach { conversation ->
+                        TextButton(
+                            onClick = {
+                                when (shareType) {
+                                    FriendsShareType.ACHIEVEMENT -> model.shareAchievement(conversation.id)
+                                    FriendsShareType.KHATMA -> model.shareKhatma(conversation.id)
+                                    null -> Unit
+                                }
+                                model.closeSharePicker()
+                                shareType = null
+                            },
+                            modifier = Modifier.testTag("friends_share_conversation_${conversation.id}"),
+                        ) { Text(conversation.peer?.displayName ?: "المحادثة") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { model.closeSharePicker(); shareType = null }) { Text("إغلاق") } },
+        )
+    }
+
+    blocking?.let { friend ->
+        AlertDialog(
+            onDismissRequest = { blocking = null },
+            title = { Text("حظر ${friend.displayName}؟") },
+            text = { Text("ستُزال الصداقة والطلبات المعلّقة، ولن تظهر لكما الحالات أو الرسائل.") },
+            confirmButton = {
+                TextButton(onClick = { model.block(friend.id, friend.displayName); blocking = null }, modifier = Modifier.testTag("friends_block_confirm")) {
+                    Text("حظر", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { Button(onClick = { blocking = null }, modifier = Modifier.testTag("friends_block_cancel")) { Text("إلغاء") } },
+        )
+    }
+
+    reporting?.let { friend ->
+        var reason by remember(friend.id) { mutableStateOf(ReportReason.OTHER) }
+        var note by remember(friend.id) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { reporting = null },
+            title = { Text("الإبلاغ عن ${friend.displayName}") },
+            text = {
+                Column {
+                    ReportReason.entries.forEach { option ->
+                        TextButton(
+                            onClick = { reason = option },
+                            modifier = Modifier.testTag("friends_report_reason_${option.wire}"),
+                        ) { Text(if (reason == option) "✓ ${option.labelAr}" else option.labelAr) }
+                    }
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = { if (it.length <= 1000) note = it },
+                        label = { Text("تفاصيل اختيارية") },
+                        modifier = Modifier.fillMaxWidth().testTag("friends_report_note"),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { model.reportUser(friend.id, reason, note); reporting = null },
+                    enabled = state.busy == null,
+                    modifier = Modifier.testTag("friends_report_submit"),
+                ) { Text("إرسال البلاغ", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                Button(onClick = { reporting = null }, modifier = Modifier.testTag("friends_report_cancel")) { Text("إلغاء") }
+            },
+        )
+    }
+
     removing?.let { friend ->
         AlertDialog(
             onDismissRequest = { removing = null },
@@ -275,6 +377,8 @@ internal fun FriendRow(
     friend: PublicUser,
     onOpenProfile: () -> Unit,
     onRemove: () -> Unit,
+    onBlock: () -> Unit,
+    onReport: () -> Unit,
 ) {
     RamadanCard(modifier = Modifier.fillMaxWidth().testTag("friends_row_${friend.id}")) {
         Row(
@@ -298,12 +402,13 @@ internal fun FriendRow(
                     modifier = Modifier.testTag("friends_detail_${friend.id}"),
                 )
             }
-            TextButton(
-                onClick = onRemove,
-                modifier = Modifier.testTag("friends_remove_${friend.id}"),
-            ) {
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            TextButton(onClick = onRemove, modifier = Modifier.testTag("friends_remove_${friend.id}")) {
                 Text("إزالة", color = MaterialTheme.colorScheme.error)
             }
+            OutlinedButton(onClick = onBlock, modifier = Modifier.testTag("friends_block_${friend.id}")) { Text("حظر") }
+            TextButton(onClick = onReport, modifier = Modifier.testTag("friends_report_${friend.id}")) { Text("إبلاغ") }
         }
     }
 }

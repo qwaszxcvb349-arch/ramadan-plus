@@ -4,6 +4,14 @@ import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.model.FriendRequest
+import com.ramadanplus.data.model.CreateReport
+import com.ramadanplus.data.model.ReportReceipt
+import com.ramadanplus.data.model.ReportReason
+import com.ramadanplus.data.model.ReportTargetType
+import com.ramadanplus.data.model.FriendsSharePayload
+import com.ramadanplus.data.model.FriendsShareType
+import com.ramadanplus.data.model.Conversation
+import com.ramadanplus.data.model.Message
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.PublicUser
 
@@ -169,6 +177,25 @@ class FriendsController(private val friends: FriendsApi) {
             failed = false,
         )
     }
+
+    suspend fun block(userId: String, displayName: String): FriendsUpdate {
+        val result = friends.block(userId)
+        if (result is DataResult.Failure) {
+            return FriendsUpdate(FriendsView(), actionProblemAr(result.error), failed = true)
+        }
+        return load().copy(messageAr = "حظرت $displayName. أُزيلت الصداقة وأي طلب معلّق بينكما.")
+    }
+
+    suspend fun reportUser(userId: String, reason: ReportReason, note: String?): DataResult<ReportReceipt> =
+        friends.report(CreateReport(userId, ReportTargetType.USER, reason = reason, note = note))
+
+    suspend fun shareConversations(): DataResult<List<Conversation>> = when (val result = friends.shareConversations()) {
+        is DataResult.Success -> DataResult.Success(result.value.items.filter { !it.isGroup })
+        is DataResult.Failure -> DataResult.Failure(result.error)
+    }
+
+    suspend fun share(conversationId: String, type: FriendsShareType, body: String, metadata: Map<String, com.ramadanplus.data.json.JsonValue>): DataResult<Message> =
+        friends.shareToConversation(conversationId, FriendsSharePayload(type, body, metadata))
 
     private fun <T> DataResult<Page<T>>.items(): List<T> =
         (this as? DataResult.Success)?.value?.items.orEmpty()

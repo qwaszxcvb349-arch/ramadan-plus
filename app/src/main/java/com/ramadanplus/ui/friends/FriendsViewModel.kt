@@ -7,7 +7,16 @@ import androidx.lifecycle.viewModelScope
 import com.ramadanplus.data.api.AccountsApi
 import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.model.PublicUser
+import com.ramadanplus.data.model.ReportReason
+import com.ramadanplus.data.model.Conversation
+import com.ramadanplus.data.model.FriendsShareType
+import com.ramadanplus.ui.deeds.DeedsStore
+import com.ramadanplus.ui.deeds.WorshipController
+import com.ramadanplus.core.quran.MushafAssets
+import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.ui.nav.AppDeps
+import com.ramadanplus.ui.quran.ReadingProgressStore
+import java.util.TimeZone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +35,9 @@ data class FriendsScreenState(
     val busy: String? = null,
     val messageAr: String? = null,
     val messageIsError: Boolean = false,
+    val shareLoading: Boolean = false,
+    val shareConversations: List<Conversation> = emptyList(),
+    val shareDialogMessageAr: String? = null,
 )
 
 /**
@@ -38,6 +50,7 @@ data class FriendsScreenState(
 class FriendsViewModel(
     private val friends: FriendsApi,
     private val accounts: AccountsApi,
+    private val context: Context,
 ) : ViewModel() {
 
     private val controller = FriendsController(friends)
@@ -90,6 +103,93 @@ class FriendsViewModel(
 
     fun remove(userId: String, displayName: String) = act(userId) { controller.remove(userId, displayName) }
 
+    fun block(userId: String, displayName: String) = act("block:$userId") { controller.block(userId, displayName) }
+
+    fun reportUser(userId: String, reason: ReportReason, note: String?) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = "report:$userId")
+            when (val result = controller.reportUser(userId, reason, note)) {
+                is com.ramadanplus.data.DataResult.Success -> _state.value = _state.value.copy(
+                    busy = null, messageAr = "وصل بلاغك. شكرًا لمساعدتنا على حماية المجتمع.", messageIsError = false,
+                )
+                is com.ramadanplus.data.DataResult.Failure -> _state.value = _state.value.copy(
+                    busy = null, messageAr = actionProblemAr(result.error), messageIsError = true,
+                )
+            }
+        }
+    }
+
+    fun openSharePicker() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(shareLoading = true, shareDialogMessageAr = null)
+            when (val result = controller.shareConversations()) {
+                is com.ramadanplus.data.DataResult.Success -> _state.value = _state.value.copy(
+                    shareLoading = false, shareConversations = result.value,
+                    shareDialogMessageAr = if (result.value.isEmpty()) "لا توجد لديك محادثة فردية بعد. ابدأ محادثة أولًا ثم شارك." else null,
+                )
+                is com.ramadanplus.data.DataResult.Failure -> _state.value = _state.value.copy(
+                    shareLoading = false, shareConversations = emptyList(), shareDialogMessageAr = loadProblemAr(result.error),
+                )
+            }
+        }
+    }
+
+    fun shareTo(conversationId: String, type: FriendsShareType, body: String, metadata: Map<String, JsonValue>) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = "share:$conversationId", shareDialogMessageAr = null)
+            when (val result = controller.share(conversationId, type, body, metadata)) {
+                is com.ramadanplus.data.DataResult.Success -> _state.value = _state.value.copy(
+                    busy = null, messageAr = "أُرسلت المشاركة في المحادثة التي اخترتها.", messageIsError = false,
+                    shareConversations = emptyList(),
+                )
+                is com.ramadanplus.data.DataResult.Failure -> _state.value = _state.value.copy(
+                    busy = null, messageAr = actionProblemAr(result.error), messageIsError = true,
+                )
+            }
+        }
+    }
+
+    fun shareAchievement(conversationId: String) {
+        viewModelScope.launch {
+            val account = accounts.me()
+            val badges = (account as? com.ramadanplus.data.DataResult.Success)?.value?.user?.badgesCount
+            if (badges == null) {
+                _state.value = _state.value.copy(messageAr = "تعذّر تحميل إنجازاتك. حاول مرة أخرى.", messageIsError = true)
+                return@launch
+            }
+            val now = System.currentTimeMillis()
+            val summary = WorshipController(DeedsStore(context)).state(now, TimeZone.getDefault().getOffset(now))
+            val body = "مستواي ${arabicFigures(summary.level)}، مجموع نقاطي ${arabicFigures(summary.totalPoints)}، وأوسمتي ${arabicFigures(badges)}"
+            shareTo(conversationId, FriendsShareType.ACHIEVEMENT, body, mapOf(
+                "level" to JsonValue.Num(summary.level.toDouble()),
+                "points" to JsonValue.Num(summary.totalPoints.toDouble()),
+                "badges_count" to JsonValue.Num(badges.toDouble()),
+            ))
+        }
+    }
+
+    fun shareKhatma(conversationId: String) {
+        viewModelScope.launch {
+            val progress = ReadingProgressStore(context)
+            val pagesRead = progress.visitedPages().size
+            val total = MushafAssets.pages(context).pageCount
+            val body = "تقدم ختمتي: ${arabicFigures(pagesRead)} من ${arabicFigures(total)} صفحة"
+            val last = progress.lastPosition()
+            shareTo(conversationId, FriendsShareType.KHATMA, body, buildMap {
+                put("pages_read", JsonValue.Num(pagesRead.toDouble()))
+                put("total_pages", JsonValue.Num(total.toDouble()))
+                last?.let {
+                    put("surah", JsonValue.Num(it.surah.toDouble()))
+                    put("ayah", JsonValue.Num(it.ayah.toDouble()))
+                }
+            })
+        }
+    }
+
+    fun closeSharePicker() {
+        _state.value = _state.value.copy(shareConversations = emptyList(), shareDialogMessageAr = null, shareLoading = false)
+    }
+
     private fun act(key: String, action: suspend () -> FriendsUpdate) {
         viewModelScope.launch {
             _state.value = _state.value.copy(busy = key)
@@ -98,7 +198,7 @@ class FriendsViewModel(
     }
 
     private fun apply(update: FriendsUpdate) {
-        _state.value = FriendsScreenState(
+        _state.value = _state.value.copy(
             view = _state.value.view.after(update),
             loading = false,
             busy = null,
@@ -112,7 +212,7 @@ class FriendsViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val data = AppDeps.data(context)
-            return FriendsViewModel(data.friends, data.accounts) as T
+            return FriendsViewModel(data.friends, data.accounts, context.applicationContext) as T
         }
     }
 }

@@ -230,6 +230,37 @@ data class FriendAcceptance(val friend: PublicUser, val conversationId: String) 
     }
 }
 
+// --- social: block and report contracts --------------------------------------------------
+
+enum class ReportReason(val wire: String, val labelAr: String) {
+    ABUSE("abuse", "محتوى مسيء"),
+    SPAM("spam", "رسائل مزعجة"),
+    HARASSMENT("harassment", "مضايقة"),
+    OTHER("other", "سبب آخر"),
+}
+
+enum class ReportTargetType(val wire: String) { USER("user"), MESSAGE("message"), GROUP("group"), STATUS("status") }
+
+data class ReportReceipt(val reportId: String)
+
+data class CreateReport(
+    val targetUserId: String,
+    val targetType: ReportTargetType = ReportTargetType.USER,
+    val targetId: String? = null,
+    val reason: ReportReason,
+    val note: String? = null,
+)
+
+// --- friends-scoped shares ---------------------------------------------------------------
+
+enum class FriendsShareType(val wire: String) { ACHIEVEMENT("achievement"), KHATMA("khatma_share") }
+
+data class FriendsSharePayload(
+    val type: FriendsShareType,
+    val body: String,
+    val metadata: Map<String, JsonValue>,
+)
+
 // --- groups --------------------------------------------------------------------------------
 
 data class Group(
