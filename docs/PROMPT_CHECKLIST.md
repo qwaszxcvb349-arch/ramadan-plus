@@ -239,7 +239,7 @@ thing a person outside the build has to be able to open, run or repeat.
 | 19.3 | حزمة AAB للنشر على المتجر | ❌ | `assembleDebug` produces an APK. No bundle is built, and release signing needs a keystore we do not have - which is a decision for him, not a step to invent. |
 | 19.4 | سكربتات البناء قابلة للتشغيل من خارج هذا الوكيل | 🟡 | `.github/workflows` builds and tests on every push, so CI is reproducible by anyone with the repo. There is no single script a person runs locally that says "do what CI does". |
 | 19.5 | قياس أداء على جهاز حقيقي: فتح التطبيق، التمرير في المصحف، الشات | ❌ | Nothing has been measured on a device. The instrumented tests compile; no profile, no frame timing, no cold-start number exists. |
-| 19.6 | تغطية الشاشات: كل شاشة موجودة تُفتح وتُصوَّر | ❌ | No screenshot set exists. `app/src/androidTest` has screen tests, and they have compiled and not run; no one has opened every screen on a phone and captured it. |
+| 19.6 | تغطية الشاشات: كل شاشة موجودة تُفتح وتُصوَّر | 🟡 | A set exists and is rebuilt on every device run: `scripts/emulator-checks.sh` drives the app and captures 53 frames, from the home and its end of scroll through the Quran reader, the prayer screen with its refusals, the adhkar, the deeds, the account tab, the adhan picker and the sleep timer, plus a fixed-clock session and the location steps. What it does not cover: the extras hub and its six screens, the chat screens (they need a server that can create an account), and the rewards screens. So: many screens, not every screen. |
 | 19.7 | سيناريو حسابين: شخصان يضيفان بعضهما ويتحدثان | 🟡 | The gap is closed in the app: `ui/account/IdentityScreen.kt` shows the account's own friend code with a copy button and sets a username, and the account tab leads with it (`account_row_identity`). `UsernameRulesTest` covers the validation. What is not done is the scenario itself: nobody has run two phones through add, accept and message, so the row stays yellow until someone does. |
 
 ---
@@ -255,7 +255,7 @@ thing a person outside the build has to be able to open, run or repeat.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **126 rows — 77 ✅, 40 🟡, 9 ❌**. This line is the
+Counted from the table above, not estimated: **126 rows — 77 ✅, 41 🟡, 8 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
