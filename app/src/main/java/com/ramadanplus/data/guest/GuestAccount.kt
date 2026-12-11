@@ -25,7 +25,15 @@ interface GuestFlags {
  * both mean a guest account may already exist on the server and the phone no longer holds its
  * tokens; they are the states in which the app must NOT quietly create a second one.
  */
-enum class GuestState { SignedIn, NoAccount, Unfinished, Lost }
+enum class GuestState {
+    SignedIn,
+    NoAccount,
+
+    /** The server could not save a moment ago. Nothing is wrong with the phone or the app. */
+    Capacity,
+    Unfinished,
+    Lost,
+}
 
 /** What [GuestAccount.ensure] did, so a caller can say something true about it. */
 sealed interface GuestOutcome {
@@ -74,8 +82,19 @@ class GuestAccount(
         tokens.read() != null -> GuestState.SignedIn
         flags.read() == CREATED -> GuestState.Lost
         flags.read() == ATTEMPTING -> GuestState.Unfinished
+        capacity -> GuestState.Capacity
         else -> GuestState.NoAccount
     }
+
+    /**
+     * What the last call did, for this process only. Not persisted on purpose: it is a statement about
+     * right now, and a capacity error from this morning says nothing about this evening.
+     */
+    @Volatile
+    private var lastOutcome: GuestOutcome? = null
+
+    private val capacity: Boolean
+        get() = (lastOutcome as? GuestOutcome.Offline)?.error?.isCapacity == true
 
     /**
      * Called once at app start. Creates the guest account if this install has never tried, and does
@@ -97,6 +116,12 @@ class GuestAccount(
     suspend fun createNew(): GuestOutcome = createAccount()
 
     private suspend fun createAccount(): GuestOutcome {
+        val outcome = createAccountAndRemember()
+        lastOutcome = outcome
+        return outcome
+    }
+
+    private suspend fun createAccountAndRemember(): GuestOutcome {
         // Written before the call, so a crash in the middle of it cannot look like "never tried".
         flags.write(ATTEMPTING)
         return when (val result = create(device())) {
@@ -129,13 +154,18 @@ class GuestAccount(
     }
 }
 
+/** The one server answer that means "nothing was written, try again later" rather than a bug. */
+private val DataError.isCapacity: Boolean
+    get() = this is DataError.Server && statusCode == 503
+
 /**
  * True when the request never created anything, so the next launch may try again: no connection, no
  * host configured, or a server that answered before it got as far as writing.
  *
- * 503 is the one server answer that belongs here: `storage_exhausted` is the database's daily
- * row-write limit, the backend writes nothing when it returns it, and it says when it resets. A 500
- * is NOT here on purpose - it may have created the account before it failed.
+ * 503 is the one server answer that belongs here: `storage_exhausted` is the database's write
+ * allowance, the backend writes nothing when it returns it, and the allowance comes back by itself
+ * (measured: it trickles back rather than resetting at a fixed hour). A 500 is NOT here on purpose -
+ * it may have created the account before it failed.
  */
 private val DataError.createdNothing: Boolean
     get() = when (this) {

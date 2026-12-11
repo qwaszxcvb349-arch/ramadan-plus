@@ -158,6 +158,7 @@ fun GuestAccountCardContent(
 internal fun guestTitleAr(state: GuestState): String = when (state) {
     GuestState.SignedIn -> "حسابك"
     GuestState.NoAccount -> "مفيش حساب لسه"
+    GuestState.Capacity -> "السيرفر مش قادر يسجّل دلوقتي"
     GuestState.Unfinished -> "إنشاء الحساب ما كملش"
     GuestState.Lost -> "الحساب ضاع"
 }
@@ -167,6 +168,11 @@ internal fun guestBodyAr(state: GuestState): String = when (state) {
     GuestState.NoAccount ->
         "الأذكار والمواقيت والأذان والأعمال شغالة من غير حساب. الأصدقاء والجروبات والمحادثات " +
             "والهدايا محتاجة إنترنت."
+    // No time, no countdown: the write allowance comes back by itself and the backend measured that
+    // it trickles back rather than resetting at an hour we could name.
+    GuestState.Capacity ->
+        "المشكلة مؤقتة وبترجع لوحدها، ومفيش حاجة محتاجة تعملها. المواقيت والأذان والأذكار والأعمال " +
+            "شغالة من غير حساب، والأصدقاء والجروبات والهدايا هتشتغل أول ما السيرفر يرجع."
     GuestState.Unfinished ->
         "جرّبنا نعمل حساب وما وصلناش لآخر الخطوة. لو الحساب اتكوّن فعلًا، مش هينفع نرجّعه من غير " +
             "بياناته، وعشان كده مش بنعمل حساب تاني لوحده."

@@ -230,6 +230,22 @@ class GuestAccountTest {
     }
 
     @Test
+    fun `a full database is shown as its own state, and forgotten when the process ends`() = runBlocking {
+        val tokens = FakeTokens()
+        val flags = FakeFlags()
+        val server = FakeServer {
+            DataResult.Failure(DataError.Server(503, "storage_exhausted", "السيرفر مش قادر يسجّل دلوقتي."))
+        }
+        val guest = account(tokens, flags, server)
+
+        guest.ensure()
+        assertEquals("the card says the server cannot save, not that something is broken", GuestState.Capacity, guest.state())
+
+        // A fresh instance is a fresh process: yesterday's capacity error must not colour today.
+        assertEquals(GuestState.NoAccount, account(tokens, flags, server).state())
+    }
+
+    @Test
     fun `a 500 is still treated as maybe-created, because it may have written first`() = runBlocking {
         val tokens = FakeTokens()
         val flags = FakeFlags()
