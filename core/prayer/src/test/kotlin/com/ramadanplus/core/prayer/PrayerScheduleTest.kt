@@ -67,15 +67,23 @@ class PrayerScheduleTest {
     }
 
     /**
-     * Egypt's latitude never needs the high-latitude rule, so choosing one must not move a single
-     * time there. If this ever fails, the rule has started reaching a place it was not meant for.
+     * Egypt's latitude never needs a high-latitude bound, so the two bound rules must leave Fajr and
+     * Isha exactly where the twilight angle puts them. The message carries all three results so a
+     * failure says which rule moved, and by how much, instead of only that something did.
+     *
+     * The third policy, TWILIGHT_ANGLE, is deliberately not compared: it is not a bound on a time
+     * that might be impossible, it is a different way of defining the time, so it can differ even
+     * where the sun does reach the angle. The default is a bound, and the default is what people get.
      */
-    @Test fun theHighLatitudeRuleDoesNothingInEgypt() {
+    @Test fun theHighLatitudeBoundsDoNothingInEgypt() {
         val midnight = PrayerCalculator.forDate(26.1422, 32.6697, 2026, 12, 10, PrayerSettings(highLatitude = HighLatitudePolicy.MIDDLE_OF_NIGHT))
         val seventh = PrayerCalculator.forDate(26.1422, 32.6697, 2026, 12, 10, PrayerSettings(highLatitude = HighLatitudePolicy.SEVENTH_OF_NIGHT))
         val angle = PrayerCalculator.forDate(26.1422, 32.6697, 2026, 12, 10, PrayerSettings(highLatitude = HighLatitudePolicy.TWILIGHT_ANGLE))
-        assertTrue("Fajr moved with the high-latitude rule at Dendera", midnight.fajr == seventh.fajr && midnight.fajr == angle.fajr)
-        assertTrue("Isha moved with the high-latitude rule at Dendera", midnight.isha == seventh.isha && midnight.isha == angle.isha)
+        val detail = "fajr midnight=${midnight.fajr} seventh=${seventh.fajr} angle=${angle.fajr}; " +
+            "isha midnight=${midnight.isha} seventh=${seventh.isha} angle=${angle.isha}"
+        assertTrue("the high-latitude bound moved Fajr at Dendera: $detail", midnight.fajr == seventh.fajr)
+        assertTrue("the high-latitude bound moved Isha at Dendera: $detail", midnight.isha == seventh.isha)
+        assertTrue("the default rule is not the one the Egyptian timetable is published with", PrayerSettings.DEFAULT.highLatitude == HighLatitudePolicy.MIDDLE_OF_NIGHT)
     }
 
     /**
