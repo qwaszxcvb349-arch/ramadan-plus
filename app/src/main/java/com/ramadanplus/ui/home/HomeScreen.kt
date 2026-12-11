@@ -159,6 +159,27 @@ private fun FriendsBlock(onOpen: () -> Unit) {
  * It is the last block on purpose: it is the one a person reads while the page is already open, and
  * putting it above the prayer would push the next prayer below the fold on a small phone.
  */
+/**
+ * One share action, the same everywhere it appears.
+ *
+ * The share sheet belongs to the phone, so nothing here needs a server: the text is the app's own
+ * words about the person's own progress, and where it goes is their choice.
+ */
+@Composable
+private fun ShareButton(tag: String, text: String, chooserTitle: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    TextButton(
+        onClick = {
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_TEXT, text)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(android.content.Intent.createChooser(send, chooserTitle))
+        },
+        modifier = Modifier.testTag(tag),
+    ) { Text("شارك") }
+}
+
 @Composable
 private fun DuaBlock(card: DuaCard) {
     HomeBlock(tag = "home_dua", title = card.titleAr) {
@@ -283,6 +304,11 @@ private fun KhatmaBlock(card: KhatmaCard) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                ShareButton(
+                    tag = "home_khatma_share",
+                    text = ShareFormat.khatmaText(card.pagesRead, card.pageCount, card.lastPlaceAr),
+                    chooserTitle = "مشاركة تقدم الختمة",
+                )
             }
 
             is KhatmaCard.NotConnected -> NotConnectedText(what = "تقدم الختمة")
@@ -316,6 +342,11 @@ private fun PointsBlock(card: PointsCard) {
                     text = card.toNextTextAr,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ShareButton(
+                    tag = "home_points_share",
+                    text = ShareFormat.achievementText(card.levelTextAr, card.totalTextAr),
+                    chooserTitle = "مشاركة إنجازك",
                 )
             }
 
