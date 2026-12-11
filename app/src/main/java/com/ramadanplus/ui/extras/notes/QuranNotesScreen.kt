@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
+import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.core.design.HairlineRule
 import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.ScreenHeading
@@ -70,7 +71,7 @@ fun QuranNotesScreen() {
                 subtitle = "محفوظة على جهازك مع الآية التي كتبتها عندها",
             )
             Text(
-                text = if (notes.isEmpty()) "لا ملاحظات بعد." else "${notes.size} ملاحظة محفوظة",
+                text = if (notes.isEmpty()) "لا ملاحظات بعد." else ArabicText.digits(notes.size) + " ملاحظة محفوظة",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("notes_count"),
@@ -110,7 +111,14 @@ fun QuranNotesScreen() {
                     }
                     OutlinedTextField(
                         value = ayahInput,
-                        onValueChange = { ayahInput = it.filter { character -> character in '0'..'9' } },
+                        // An Arabic keyboard types ٢٥٥, not 255. Both are accepted and both mean
+                        // the same number; refusing the Arabic digits would have made the field
+                        // look broken to the person this app is for.
+                        onValueChange = { typed ->
+                            ayahInput = typed.filter { character ->
+                                character in '0'..'9' || character in '٠'..'٩' || character in '۰'..'۹'
+                            }
+                        },
                         label = { Text("رقم الآية") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -130,10 +138,10 @@ fun QuranNotesScreen() {
                     ) {
                         Button(
                             onClick = {
-                                val ayahNumber = ayahInput.toIntOrNull()
+                                val ayahNumber = numberOf(ayahInput)
                                 val target = chosen
                                 if (target == null || ayahNumber == null || ayahNumber !in 1..target.ayahCount) {
-                                    message = "رقم الآية غير موجود في ${target?.nameAr ?: "السورة"}."
+                                    message = "رقم الآية غير موجود في " + (target?.nameAr ?: "السورة") + "."
                                 } else {
                                     val before = notes.size
                                     notes = store.add(surah, ayahNumber, draft)
@@ -158,10 +166,13 @@ fun QuranNotesScreen() {
             }
 
             items(notes, key = { it.id }) { note ->
-                val surahName = surahs.firstOrNull { it.number == note.surah }?.nameAr ?: "سورة ${note.surah}"
+                val surahName = surahs.firstOrNull { it.number == note.surah }?.nameAr
+                    ?: "سورة " + ArabicText.digits(note.surah)
                 val ayah = quran.ayah(note.surah, note.ayah)
                 RamadanCard(modifier = Modifier.fillMaxWidth().testTag("notes_item")) {
-                    SectionHeading(text = "$surahName · الآية ${note.ayah}")
+                    SectionHeading(
+                        text = surahName + " · الآية " + ArabicText.digits(note.ayah),
+                    )
                     if (ayah != null) {
                         Text(
                             text = ayah.text,
@@ -226,4 +237,23 @@ fun QuranNotesScreen() {
             }
         }
     }
+}
+
+/**
+ * The ayah number a person typed, whichever digits their keyboard produced.
+ *
+ * Arabic-Indic (٠-٩), Extended Arabic-Indic (۰-۹) and Latin digits all mean the same number here.
+ * A field that only understood Latin digits would reject the number a phone set to Arabic types.
+ */
+private fun numberOf(typed: String): Int? {
+    val ascii = buildString(typed.length) {
+        for (character in typed) {
+            when {
+                character in '0'..'9' -> append(character)
+                character in '٠'..'٩' -> append('0' + (character - '٠'))
+                character in '۰'..'۹' -> append('0' + (character - '۰'))
+            }
+        }
+    }
+    return ascii.toIntOrNull()
 }

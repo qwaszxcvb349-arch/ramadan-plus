@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.core.design.HairlineRule
 import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.ScreenHeading
@@ -152,7 +153,7 @@ fun FriendStatusesScreen() {
                     text = if (state.loading) {
                         "جارٍ تحميل حالات أصدقائك…"
                     } else {
-                        "أصدقاؤك (" + FriendStatus.withStatus(state.rows) + " بحالة)"
+                        "أصدقاؤك (" + ArabicText.digits(FriendStatus.withStatus(state.rows)) + " بحالة)"
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,

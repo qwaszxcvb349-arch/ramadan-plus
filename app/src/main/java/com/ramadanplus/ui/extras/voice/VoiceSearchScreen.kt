@@ -164,7 +164,7 @@ fun VoiceSearchScreen() {
             verticalArrangement = Arrangement.spacedBy(Space.stack),
         ) {
             items(results, key = { it.surah * 1000 + it.number }) { ayah ->
-                val surahName = surahs.firstOrNull { it.number == ayah.surah }?.nameAr ?: "سورة ${ayah.surah}"
+                val surahName = surahs.firstOrNull { it.number == ayah.surah }?.nameAr ?: "سورة " + ArabicText.digits(ayah.surah)
                 RamadanCard(modifier = Modifier.fillMaxWidth().testTag("voice_result")) {
                     SectionHeading(
                         text = surahName + " · الآية " + ArabicText.digits(ayah.number),

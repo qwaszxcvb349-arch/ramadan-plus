@@ -44,7 +44,7 @@ fun DailySurpriseScreen() {
 
     val ayah = remember(reference) { quran.ayah(reference.surah, reference.ayah) }
     val surahName = remember(reference) {
-        quran.surahs().firstOrNull { it.number == reference.surah }?.nameAr ?: "سورة ${reference.surah}"
+        quran.surahs().firstOrNull { it.number == reference.surah }?.nameAr ?: "سورة " + ArabicText.digits(reference.surah)
     }
 
     Column(
