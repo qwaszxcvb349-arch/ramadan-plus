@@ -43,6 +43,7 @@ do not build one by hand - use the builder function.
 | Group detail | `groups/{groupId}` | `Routes.groupDetail(groupId)` | groups list row, invite acceptance |
 | Chat list | `chats` | `Routes.ChatList` | account tab row "المحادثات" |
 | Chat thread | `chats/{conversationId}` | `Routes.chatThread(conversationId)` | chat list row, friend row, group detail, after accepting a friend request |
+| Chat with a person | `chats/with/{userId}` | `Routes.chatWithUser(userId)` | user profile "المحادثة" |
 | Gifts | `gifts` | `Routes.Gifts` | account tab row "الهدايا" |
 | Send a gift | `gifts/send/{userId}` | `Routes.giftSend(userId)` | user profile, "أهدِ هدية" |
 
@@ -70,7 +71,7 @@ rename or a reordered parameter breaks the build for everyone.
 // ui/friends/UserProfileScreen.kt
 @Composable fun UserProfileScreen(
     userId: String,
-    onOpenChat: (conversationId: String) -> Unit,
+    onOpenChat: (userId: String) -> Unit,
     onGift: (userId: String) -> Unit,
 )
 
@@ -89,12 +90,24 @@ rename or a reordered parameter breaks the build for everyone.
 // ui/chat/ChatThreadScreen.kt
 @Composable fun ChatThreadScreen(conversationId: String)
 
+// ui/chat/ChatWithUserScreen.kt
+@Composable fun ChatWithUserScreen(
+    userId: String,
+    onOpenThread: (conversationId: String) -> Unit,
+)
+
 // ui/gifts/GiftsScreen.kt
 @Composable fun GiftsScreen(onSendTo: (userId: String) -> Unit)
 
 // ui/gifts/GiftSendScreen.kt
 @Composable fun GiftSendScreen(userId: String, onSent: () -> Unit)
 ```
+
+The profile's `onOpenChat` takes a user id, not a conversation id, and the registration sends it to
+`chats/with/{userId}`: the profile never learns a conversation id (the friends endpoints return one
+only at the moment a request is accepted), and chat resolves or creates the direct thread from a
+user id, which the server makes idempotent. The friends list and the requests page keep the
+conversation id they were just given, because accepting a request is what creates the thread.
 
 Cross-feature movement happens only through these callbacks. `ui/chat/` never imports
 `ui/friends/`, and a thread is opened by its id string, nothing else.
@@ -144,7 +157,9 @@ its API.
   `group.conversationId` and calls `onOpenChat(it)`; it does not create the conversation.
 - **chat**: `chat.conversations()`, `chat.conversation()`, `chat.messages()`, `chat.send()`,
   `chat.markRead()`, `chat.deleteMessage()`, and the two creators `chat.directConversation()` and
-  `chat.groupConversation()` - the only place a conversation is created.
+  `chat.groupConversation()` - the only place a conversation is created. `chat.directConversation()`
+  is what `ChatWithUserScreen` calls, so a screen that holds a user id and no conversation id still
+  reaches the thread without creating one of its own.
 - **gifts**: `gifts.catalogue()`, `gifts.send()`, `gifts.received()`, `gifts.sent()`,
   `gifts.thank()`.
 
