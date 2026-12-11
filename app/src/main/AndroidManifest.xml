@@ -15,7 +15,9 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- RAMADAN CHAT keeps one socket open to receive messages while the app is not on screen. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- A voice note is recorded from the microphone, only while the person holds the button. -->
+    <!-- A voice note is recorded from the microphone, only while the person holds the button, and
+         the voice assistant listens only while its own button is held. One line for both: two
+         declarations of the same permission is a lint failure, not extra safety. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Voice search hands the audio to the phone's own speech recogniser. Android 11 hides an
@@ -75,6 +77,21 @@
 
         <receiver
             android:name=".prayer.PrayerBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The wird alarm (Phase 13): fires the daily Quran reminder, and re-arms itself after a
+             reboot the way the adhan does. -->
+        <receiver
+            android:name=".ui.extrasb.WirdAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".ui.extrasb.WirdBootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

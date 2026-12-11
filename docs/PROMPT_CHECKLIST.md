@@ -189,15 +189,15 @@ row I have not earned, and should be treated as ❓.
 | 13.3 | منظم رمضان | ❌ | No organiser. |
 | 13.4 | مفاجأة اليوم | ❌ | No daily surprise. |
 | 13.5 | حالات الأصدقاء | ❌ | No statuses. |
-| 13.6 | بطاقات التهنئة | ❌ | No cards. |
-| 13.7 | تحدي العائلة | ❌ | No family challenge. |
-| 13.8 | لوحة الإنجازات المشتركة | ❌ | No shared board. |
+| 13.6 | بطاقات التهنئة | 🟡 | `ui/extrasb/Cards.kt`, `GreetingCardsScreen.kt`: four designs, the sender's own line, sent as a chat message of type `card` (the server's own type). `CardsTest` - 9 tests. Falls short in two named ways: the route is registered by the build stream at merge (`docs/EXTRAS_B_WIRING.md`), and the chat bubble draws a card's text until the chat stream adds a `card` renderer. |
+| 13.7 | تحدي العائلة | 🟡 | `ui/extrasb/Challenge.kt`, `FamilyHubScreen.kt`: a challenge in the family's group with the server's four target types, a window of days, per-member progress and joining. `FamilyTest` - the rules, the arithmetic and the create/read flow. Falls short: the service has no "list this group's challenges", so a phone opens the challenge it created and other members need the id from the group's notification. |
+| 13.8 | لوحة الإنجازات المشتركة | 🟡 | `ui/extrasb/Board.kt`, `FamilyHubScreen.kt`: the group's own ranking from `GET /groups/:id/leaderboard`, ties sharing a rank, the group total. `FamilyTest`. Falls short: points only - the endpoint carries no badge count. |
 | 13.9 | عرض الآيات أثناء الاستماع | 🟡 | Highlighting only. |
 | 13.10 | البحث الصوتي | ❌ | No speech input. |
-| 13.11 | منبه الورد | ❌ | No wird alarm. |
-| 13.12 | المساعد الصوتي | ❌ | Text assistant only; no speech in or out. |
-| 13.13 | رفيق الختمة الجماعية | ❌ | None. |
-| 13.14 | منبه الورد القرآني | ❌ | None. |
+| 13.11 | منبه الورد | 🟡 | `ui/extrasb/Wird.kt`, `WirdAndroid.kt`, `WirdScreen.kt`: a 604-page plan over 30 days that adds up exactly, a clock time the person sets, the system alarm clock (`setAlarmClock`), a silent notification naming today's pages, and re-arming after a fire and after a reboot. `WirdTest` - 11 tests on the plan, the clock and the reading. Falls short: the alarm has not been heard on a device, and the route is registered at merge. |
+| 13.12 | المساعد الصوتي | 🟡 | `ui/extrasb/Voice.kt`, `VoiceAndroid.kt`, `VoiceAssistantScreen.kt`: speech in through the phone's recogniser, the answer spoken back in Arabic through the phone's own voice, the disclaimer spoken with it, every recogniser failure named in Arabic. `VoiceTest` - 8 tests. Falls short: the recogniser and the voice have not run on a device, and a phone with no Arabic voice says so instead of reading. |
+| 13.13 | رفيق الختمة الجماعية | 🟡 | `ui/extrasb/Khatma.kt`, `FamilyHubScreen.kt`: the group khatma's deal, my pages and where I continue, the group's progress, reporting pages capped at my share. `FamilyTest`. Falls short: the group khatma itself (11.5) is the groups stream's row; this is the companion view over the same three endpoints. |
+| 13.14 | منبه الورد القرآني | 🟡 | The same feature as 13.11, closed once: `ui/extrasb/Wird.kt`, `WirdAndroid.kt`, `WirdScreen.kt`, `WirdTest`. The prompt lists it twice; there is one wird, not two. |
 
 ## Phase 14 — The assistant
 
