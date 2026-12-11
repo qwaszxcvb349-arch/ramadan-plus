@@ -339,6 +339,42 @@ fun PrayerTimesScreen() {
             }
         }
 
+        // The two refusals come before the timetable, not after it. They were at the bottom of the
+        // screen, below the five prayers and the calculation card, which is where nobody looks for a
+        // warning that says the adhan may be late: the frame of 2026-12-11 23:34 had to be scrolled
+        // past the whole timetable to find it.
+        if (!notificationsOn) {
+            WarningLine(
+                text = "الإشعارات موقوفة لهذا التطبيق، فلن يظهر تنبيه الأذان.",
+                action = "افتح إعدادات الإشعارات",
+                tag = "prayer_notifications_warning",
+                onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                },
+            )
+        }
+        if (!exactAllowed) {
+            WarningLine(
+                text = "الهاتف لا يسمح بالمنبهات الدقيقة لهذا التطبيق، فقد يتأخر التنبيه دقائق.",
+                action = "اسمح بالمنبهات الدقيقة",
+                tag = "prayer_exact_warning",
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        context.startActivity(
+                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                .setData(Uri.parse("package:${context.packageName}"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                },
+            )
+        }
+
+
         Text(
             text = "مواقيت اليوم",
             style = MaterialTheme.typography.titleMedium,
@@ -498,37 +534,6 @@ fun PrayerTimesScreen() {
                 QadrReminders.scheduleAll(context)
             },
         )
-
-        if (!notificationsOn) {
-            WarningLine(
-                text = "الإشعارات موقوفة لهذا التطبيق، فلن يظهر تنبيه الأذان.",
-                action = "افتح إعدادات الإشعارات",
-                tag = "prayer_notifications_warning",
-                onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                },
-            )
-        }
-        if (!exactAllowed) {
-            WarningLine(
-                text = "الهاتف لا يسمح بالمنبهات الدقيقة لهذا التطبيق، فقد يتأخر التنبيه دقائق.",
-                action = "اسمح بالمنبهات الدقيقة",
-                tag = "prayer_exact_warning",
-                onClick = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        context.startActivity(
-                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                                .setData(Uri.parse("package:${context.packageName}"))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
-                },
-            )
-        }
 
         Text(
             text = "تُحسب المواقيت على الجهاز بلا إنترنت. الطريقة الافتراضية زوايا الهيئة المصرية العامة للمساحة " +

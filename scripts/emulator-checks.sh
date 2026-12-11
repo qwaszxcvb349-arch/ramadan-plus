@@ -193,15 +193,15 @@ adb exec-out screencap -p > screenshot-prayer-qena.png
 # The state a person lands in on Android 14 and up before they switch "Alarms & reminders" on: the
 # permission is refused, the alarm is inexact, and the screen has to say so in words rather than
 # quietly ring late. Denied on purpose here, photographed, then granted again so nothing after this
-# point runs on a phone that refuses exact alarms.
+# point runs on a phone that refuses exact alarms. No scroll: the warnings belong above the
+# timetable, where a person actually sees them, and the first version of this step photographed the
+# bottom of the screen and missed them entirely.
 adb shell appops set com.ramadanplus SCHEDULE_EXACT_ALARM deny || true
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 6
 tap_text "العبادات" || true
 sleep 3
-adb shell input swipe 540 1700 540 600 300 || true
-sleep 2
 adb exec-out screencap -p > screenshot-prayer-exact-denied.png
 
 # And the other refusal that silences the adhan completely: notifications off.
@@ -211,8 +211,6 @@ adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 6
 tap_text "العبادات" || true
 sleep 3
-adb shell input swipe 540 1700 540 600 300 || true
-sleep 2
 adb exec-out screencap -p > screenshot-prayer-notifications-denied.png
 adb shell pm grant com.ramadanplus android.permission.POST_NOTIFICATIONS || true
 adb shell appops set com.ramadanplus SCHEDULE_EXACT_ALARM allow || true
