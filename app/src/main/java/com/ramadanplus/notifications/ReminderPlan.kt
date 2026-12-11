@@ -81,6 +81,7 @@ object ReminderPlanner {
         anchorMillis: Long?,
         nowMillis: Long,
         zoneOffsetMillis: Int,
+        rollForward: Boolean = false,
     ): Result {
         val fireAt = when (schedule.anchor) {
             ReminderAnchor.Clock -> {
@@ -93,7 +94,12 @@ object ReminderPlanner {
                 anchor + schedule.offsetMinutes * MINUTE_MILLIS
             }
         }
-        return if (fireAt <= nowMillis) Result.AlreadyPassed else Result.At(fireAt)
+        if (fireAt > nowMillis) return Result.At(fireAt)
+        // A meal reminder is the one kind that must still exist after its moment has gone: a phone
+        // opened at noon has to be holding tomorrow's suhoor, not nothing. Everything else stays
+        // silent rather than ringing for a time that has passed.
+        if (rollForward) return Result.At(fireAt + DAY_MILLIS)
+        return Result.AlreadyPassed
     }
 
     private const val MINUTE_MILLIS = 60_000L

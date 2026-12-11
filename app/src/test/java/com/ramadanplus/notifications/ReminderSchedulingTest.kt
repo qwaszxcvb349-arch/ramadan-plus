@@ -25,6 +25,7 @@ class ReminderSchedulingTest {
     }
 
     private val offset = cairo.getOffset(at(12, 0))
+    private val DAY = 86_400_000L
     private val allOn = NotificationKind.entries.associateWith { true }
     private val earlyMorning = at(2, 0)
 
@@ -66,13 +67,72 @@ class ReminderSchedulingTest {
             zoneOffsetMillis = offset,
         )
 
-        assertNull("suhoor was at 04:10", plan.first { it.kind == NotificationKind.Suhoor }.fireAtMillis)
-        assertNull("imsak was at 05:00", plan.first { it.kind == NotificationKind.Imsak }.fireAtMillis)
+        // The adhkar reminder sits half an hour after Fajr, and the Fajr reminder twenty minutes
+        // before it: at midday both have gone, and neither may ring for a moment that has passed.
+        assertNull("the adhkar reminder was at 05:40", plan.first { it.kind == NotificationKind.Adhkar }.fireAtMillis)
+        assertNull("the Fajr reminder was at 04:50", plan.first { it.kind == NotificationKind.Fajr }.fireAtMillis)
         assertEquals(
             "iftar is still ahead at midday",
             at(17, 5),
             plan.first { it.kind == NotificationKind.Iftar }.fireAtMillis,
         )
+    }
+
+    @Test
+    fun `the three meal reminders come back tomorrow instead of disappearing`() {
+        val plan = ReminderScheduling.plan(
+            settings = allOn,
+            schedules = ReminderDefaults.all,
+            anchors = anchors,
+            nowMillis = at(12, 0),
+            zoneOffsetMillis = offset,
+            // Tomorrow's own times, a minute later than today's: the answer must be tomorrow's, not
+            // today's plus twenty-four hours.
+            tomorrowAnchors = mapOf(
+                ReminderAnchor.Fajr to at(5, 10) + DAY,
+                ReminderAnchor.Maghrib to at(17, 5) + DAY,
+            ),
+        )
+
+        assertEquals(
+            "tomorrow's suhoor, not nothing",
+            at(4, 10) + DAY,
+            plan.first { it.kind == NotificationKind.Suhoor }.fireAtMillis,
+        )
+        assertEquals(
+            at(5, 0) + DAY,
+            plan.first { it.kind == NotificationKind.Imsak }.fireAtMillis,
+        )
+    }
+
+    @Test
+    fun `without tomorrow's times a meal reminder still lands a day later`() {
+        val plan = ReminderScheduling.plan(
+            settings = allOn,
+            schedules = ReminderDefaults.all,
+            anchors = anchors,
+            nowMillis = at(21, 0),
+            zoneOffsetMillis = offset,
+        )
+
+        assertEquals(
+            "today's iftar plus a day",
+            at(17, 5) + DAY,
+            plan.first { it.kind == NotificationKind.Iftar }.fireAtMillis,
+        )
+    }
+
+    @Test
+    fun `a kind outside the meal three keeps the strict rule`() {
+        val plan = ReminderScheduling.plan(
+            settings = allOn,
+            schedules = listOf(ReminderSchedule(NotificationKind.Wird, ReminderAnchor.Clock, clockMinuteOfDay = 21 * 60)),
+            anchors = anchors,
+            nowMillis = at(22, 0),
+            zoneOffsetMillis = offset,
+        )
+
+        assertNull("the wird does not roll to tomorrow", plan.single().fireAtMillis)
     }
 
     @Test

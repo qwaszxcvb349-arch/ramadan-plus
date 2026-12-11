@@ -101,9 +101,9 @@ object MealReminderPlan {
     /**
      * When this reminder should next ring, or null when it cannot be placed.
      *
-     * Today first. If today's moment has already gone - the app was opened at noon, after suhoor -
-     * the answer is tomorrow's, not nothing: a reminder that is only ever scheduled in the morning
-     * is a reminder that never rings for anyone who opens the app in the evening.
+     * The decision itself lives in [ReminderScheduling], which is the only planner in the app: the
+     * meal kinds are the ones it rolls forward to tomorrow, and this function is the two lines that
+     * hand it today's and tomorrow's prayer times.
      */
     fun nextFire(
         kind: NotificationKind,
@@ -114,16 +114,15 @@ object MealReminderPlan {
         zoneOffsetMillis: Int,
     ): Long? {
         val schedule = scheduleFor(kind, times) ?: return null
-        val todayResult = ReminderPlanner.next(schedule, anchorMillis(kind, today), nowMillis, zoneOffsetMillis)
-        if (todayResult is ReminderPlanner.Result.At) return todayResult.epochMillis
-        if (todayResult is ReminderPlanner.Result.NoAnchor) return null
-        val tomorrowResult = ReminderPlanner.next(
-            schedule,
-            anchorMillis(kind, tomorrow),
-            nowMillis,
-            zoneOffsetMillis,
-        )
-        return (tomorrowResult as? ReminderPlanner.Result.At)?.epochMillis
+        val anchor = schedule.anchor
+        return ReminderScheduling.plan(
+            settings = mapOf(kind to true),
+            schedules = listOf(schedule),
+            anchors = mapOf(anchor to anchorMillis(kind, today)),
+            nowMillis = nowMillis,
+            zoneOffsetMillis = zoneOffsetMillis,
+            tomorrowAnchors = mapOf(anchor to anchorMillis(kind, tomorrow)),
+        ).single().fireAtMillis
     }
 }
 

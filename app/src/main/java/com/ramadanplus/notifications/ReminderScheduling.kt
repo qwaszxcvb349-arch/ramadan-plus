@@ -16,12 +16,30 @@ data class PlannedReminder(val kind: NotificationKind, val fireAtMillis: Long?)
 
 object ReminderScheduling {
 
+    /**
+     * The kinds whose reminder must survive its own moment: the three meals.
+     *
+     * Suhoor at 04:10 is a reminder for a meal, not an appointment: a phone that is opened at noon
+     * still has to hold tomorrow's, or the person who sets it up in the evening never gets one.
+     */
+    val ROLL_FORWARD_KINDS: Set<NotificationKind> = setOf(
+        NotificationKind.Suhoor,
+        NotificationKind.Imsak,
+        NotificationKind.Iftar,
+    )
+
+    /**
+     * [tomorrowAnchors] lets a rolling kind land on tomorrow's real prayer time rather than today's
+     * plus twenty-four hours, which drifts across a daylight-saving change.
+     */
     fun plan(
         settings: Map<NotificationKind, Boolean>,
         schedules: List<ReminderSchedule>,
         anchors: Map<ReminderAnchor, Long?>,
         nowMillis: Long,
         zoneOffsetMillis: Int,
+        rollForward: Set<NotificationKind> = ROLL_FORWARD_KINDS,
+        tomorrowAnchors: Map<ReminderAnchor, Long?> = emptyMap(),
     ): List<PlannedReminder> = schedules.map { schedule ->
         val kind = schedule.kind
         val on = settings[kind] ?: kind.defaultOn
@@ -34,7 +52,21 @@ object ReminderScheduling {
             nowMillis = nowMillis,
             zoneOffsetMillis = zoneOffsetMillis,
         )
-        PlannedReminder(kind, (result as? ReminderPlanner.Result.At)?.epochMillis)
+        if (result is ReminderPlanner.Result.At) {
+            return@map PlannedReminder(kind, result.epochMillis)
+        }
+        if (result is ReminderPlanner.Result.AlreadyPassed && kind in rollForward) {
+            // Tomorrow's own prayer time when the caller has it, and today's plus a day when it
+            // does not: a minute of drift is better than a reminder that never comes back.
+            val tomorrow = tomorrowAnchors[schedule.anchor]
+            val rolled = if (tomorrow != null && schedule.anchor != ReminderAnchor.Clock) {
+                ReminderPlanner.next(schedule, tomorrow, nowMillis, zoneOffsetMillis)
+            } else {
+                ReminderPlanner.next(schedule, anchors[schedule.anchor], nowMillis, zoneOffsetMillis, rollForward = true)
+            }
+            return@map PlannedReminder(kind, (rolled as? ReminderPlanner.Result.At)?.epochMillis)
+        }
+        PlannedReminder(kind, null)
     }
 
     /**

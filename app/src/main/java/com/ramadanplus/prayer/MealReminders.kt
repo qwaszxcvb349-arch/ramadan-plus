@@ -7,6 +7,8 @@ import com.ramadanplus.notifications.AndroidMealReminderPrefs
 import com.ramadanplus.notifications.AndroidNotificationPrefs
 import com.ramadanplus.notifications.MealReminderPlan
 import com.ramadanplus.notifications.MealReminderSettingsStore
+import com.ramadanplus.notifications.ReminderAnchor
+import com.ramadanplus.notifications.ReminderScheduling
 import com.ramadanplus.notifications.MealTimes
 import com.ramadanplus.notifications.NotificationSettingsStore
 import com.ramadanplus.notifications.ReminderScheduler
@@ -39,18 +41,33 @@ object MealReminders {
         val tomorrow: PrayerSchedule = PrayerDay.scheduleFor(city, nowMillis, 1, prayer)
         val zoneOffset = TimeZone.getDefault().getOffset(nowMillis)
 
-        MealReminderPlan.KINDS.forEach { kind ->
-            val at = if (switches.isOn(kind)) {
-                MealReminderPlan.nextFire(kind, times, today, tomorrow, nowMillis, zoneOffset)
-            } else {
-                null
-            }
-            if (at == null) {
+        // One planner for every reminder in the app: it decides, this only carries the answer to
+        // the alarm manager. The three meal kinds are the ones it rolls to tomorrow.
+        val schedules = MealReminderPlan.KINDS.mapNotNull { MealReminderPlan.scheduleFor(it, times) }
+        val settings = MealReminderPlan.KINDS.associateWith { switches.isOn(it) }
+        val anchors = mapOf(
+            ReminderAnchor.Fajr to today.fajr,
+            ReminderAnchor.Maghrib to today.maghrib,
+        )
+        val tomorrowAnchors = mapOf(
+            ReminderAnchor.Fajr to tomorrow.fajr,
+            ReminderAnchor.Maghrib to tomorrow.maghrib,
+        )
+        val plan = ReminderScheduling.plan(
+            settings = settings,
+            schedules = schedules,
+            anchors = anchors,
+            nowMillis = nowMillis,
+            zoneOffsetMillis = zoneOffset,
+            tomorrowAnchors = tomorrowAnchors,
+        )
+        ReminderScheduling.apply(
+            plan = plan,
+            schedule = { kind, at -> ReminderScheduler.scheduleAt(context, kind, at) },
+            cancel = { kind ->
                 ReminderScheduler.cancel(context, kind)
                 Log.i(TAG, "${kind.key} is off or cannot be placed; no alarm")
-            } else {
-                ReminderScheduler.scheduleAt(context, kind, at)
-            }
-        }
+            },
+        )
     }
 }

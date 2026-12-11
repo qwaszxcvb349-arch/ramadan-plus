@@ -141,11 +141,29 @@ object PrayerCalculator {
         month: Int,
         day: Int,
         settings: PrayerSettings = PrayerSettings.DEFAULT,
-    ): PrayerSchedule {
+    ): PrayerSchedule = forDateOrNull(latitude, longitude, year, month, day, settings)
+        ?: throw PrayerCalculationException(latitude, longitude, year, month, day)
+
+    /**
+     * The same calculation, answering null instead of throwing when the day cannot be computed.
+     *
+     * Some latitudes have days the sun never sets on, and the library answers those with no times at
+     * all. Reaching into a null time would crash on someone's Fajr, so the failure is caught here
+     * and named. The city list is Egyptian governorates today, which is why this has never fired;
+     * it fires the moment a city north of the arctic circle is added.
+     */
+    fun forDateOrNull(
+        latitude: Double,
+        longitude: Double,
+        year: Int,
+        month: Int,
+        day: Int,
+        settings: PrayerSettings = PrayerSettings.DEFAULT,
+    ): PrayerSchedule? = try {
         val coordinates = Coordinates(latitude, longitude)
         val parameters = settings.convention.parameters(settings.madhab, settings.highLatitude)
         val times = PrayerTimes(coordinates, DateComponents(year, month, day), parameters)
-        return PrayerSchedule(
+        PrayerSchedule(
             fajr = times.fajr.time,
             sunrise = times.sunrise.time,
             dhuhr = times.dhuhr.time,
@@ -153,6 +171,10 @@ object PrayerCalculator {
             maghrib = times.maghrib.time,
             isha = times.isha.time,
         )
+    } catch (impossible: RuntimeException) {
+        // A null time inside the library arrives as a NullPointerException; the catch is what turns
+        // "it crashed" into "this day has no times", which the caller can show.
+        null
     }
 
     /** The same calculation for a caller that only has the convention to hand. */
@@ -164,6 +186,17 @@ object PrayerCalculator {
         day: Int,
         convention: CalculationConvention,
     ): PrayerSchedule = forDate(latitude, longitude, year, month, day, PrayerSettings(convention))
+
+    /** The day has no prayer times: no sun to reckon by, at that latitude and date. */
+    class PrayerCalculationException(
+        latitude: Double,
+        longitude: Double,
+        year: Int,
+        month: Int,
+        day: Int,
+    ) : IllegalStateException(
+        "no prayer times for $latitude,$longitude on $year-$month-$day",
+    )
 
     /** Qibla direction in degrees clockwise from true north. */
     fun qiblaDirection(latitude: Double, longitude: Double): Double =

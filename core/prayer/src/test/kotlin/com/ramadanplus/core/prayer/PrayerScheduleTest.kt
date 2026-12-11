@@ -71,4 +71,28 @@ class PrayerScheduleTest {
         val direction = PrayerCalculator.qiblaDirection(30.0444, 31.2357)
         assertTrue("Cairo qibla is roughly ESE, got $direction", direction in 130.0..142.0)
     }
+
+    @Test
+    fun `a day the sun never sets on answers null instead of crashing`() {
+        // Tromso in late December: no sunrise and no sunset, so the library has no times to give.
+        // Whatever it answers, it must not be a NullPointerException from inside a library field:
+        // that is a crash on someone's Fajr, and the app can only report what it is told.
+        val schedule = PrayerCalculator.forDateOrNull(69.6492, 18.9553, 2026, 12, 21)
+        if (schedule == null) {
+            val thrown = runCatching { PrayerCalculator.forDate(69.6492, 18.9553, 2026, 12, 21) }
+            assertTrue(
+                "a day with no times fails by name, not by a null",
+                thrown.exceptionOrNull() is PrayerCalculator.PrayerCalculationException,
+            )
+        } else {
+            assertTrue("a schedule it did give has a Fajr", schedule.fajr > 0)
+        }
+    }
+
+    @Test
+    fun `an ordinary day still computes`() {
+        val cairo = PrayerCalculator.forDateOrNull(30.0444, 31.2357, 2026, 12, 11)
+        assertNotNull("Cairo always has a day", cairo)
+        assertTrue("Fajr is before sunrise", cairo!!.fajr < cairo.sunrise)
+    }
 }
