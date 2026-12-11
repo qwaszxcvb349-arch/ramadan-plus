@@ -666,3 +666,41 @@ social_row "الأصدقاء" "friends-offline"
 adb shell svc wifi enable || true
 adb shell svc data enable || true
 sleep 3
+
+# --- The adhan sound picker, with a recording selected ---
+#
+# The three recordings and the person's own file are only real if a screen can reach them, so this
+# opens the settings the way a person does - worship tab, الإعدادات - and photographs the picker with
+# a recording chosen. The selection is made by tapping the row, then read back off the device so the
+# picture is not the only claim that it took.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity
+sleep 5
+tap_text "العبادات" || true
+sleep 3
+tap_text_scrolled "الإعدادات" || true
+sleep 3
+adb exec-out screencap -p > screenshot-adhan-settings.png
+{
+  echo "--- the adhan settings as the device draws them ---"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
+} > evidence-adhan-settings.txt 2>&1 || true
+cat evidence-adhan-settings.txt || true
+
+# Scroll to the sound section and choose the third recording, then photograph the chosen state.
+tap_text_scrolled "أذان من الحرم المكي (٢٠١٣)" || true
+sleep 2
+adb exec-out screencap -p > screenshot-adhan-picker-selected.png
+{
+  echo "--- the picker's own rows and the selected one, read back ---"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -24
+} > evidence-adhan-picker.txt 2>&1 || true
+cat evidence-adhan-picker.txt || true
+
+# What the store actually holds now, from the app's own preferences, so "selected" is not only a
+# radio button someone drew.
+adb shell run-as com.ramadanplus cat /data/data/com.ramadanplus/shared_prefs/adhan_settings.xml 2>/dev/null \
+  > evidence-adhan-store.xml || true
+cat evidence-adhan-store.xml || true
