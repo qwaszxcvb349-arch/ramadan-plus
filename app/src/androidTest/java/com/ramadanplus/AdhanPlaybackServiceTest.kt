@@ -92,10 +92,13 @@ class AdhanPlaybackServiceTest {
 
         context.stopService(Intent(context, AdhanPlaybackService::class.java))
 
+        // One wait for the whole shutdown, not two assertions in a row: onDestroy is asynchronous,
+        // so checking the player in the same breath as the notification is a race the first run of
+        // this test lost - the notification was gone a moment before the service was destroyed.
         assertTrue(
-            "stopping the service stops the sound and takes its notification away",
-            waitFor(10_000) {
-                AdhanPlaybackService.runningPlayer?.isPlaying != true && !serviceNotificationPosted()
+            "stopping the service stops the sound, takes its notification away and clears the player",
+            waitFor(15_000) {
+                !serviceNotificationPosted() && AdhanPlaybackService.runningPlayer == null
             },
         )
         assertNull("nothing is left playing", AdhanPlaybackService.runningPlayer)
