@@ -1,0 +1,101 @@
+package com.ramadanplus.ui.chat
+
+import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.fake.InMemoryBackend
+import java.util.TimeZone
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The conversation list, against the real [com.ramadanplus.data.api.ChatApi] interface and the
+ * contract's in-memory implementation.
+ *
+ * The fake is a test double, not the thing under test: the screen calls `ChatApi`, and these tests
+ * drive that same interface, so what is proved here is the code the app ships, not a mock of it.
+ */
+class ChatListControllerTest {
+
+    private val cairo = TimeZone.getTimeZone("Africa/Cairo")
+    private var now = 1_800_000_000_000L
+    private val backend = InMemoryBackend(clock = { now })
+    private val chat = backend.chat
+    private val ahmed = backend.addAccount("أحمد")
+    private val sara = backend.addAccount("سارة")
+    private val khaled = backend.addAccount("خالد")
+
+    @Test
+    fun `no conversations is an empty state, not an error and not a spinner`() = runBlocking {
+        backend.signInAs(ahmed.id)
+        val controller = ChatListController(chat, cairo)
+
+        assertEquals(ChatListUiState.Empty, controller.load())
+        assertEquals(ChatListUiState.Empty, controller.state)
+    }
+
+    @Test
+    fun `a session that is not signed in fails with the contract's code`() = runBlocking {
+        backend.signOutOfEverything()
+        val state = ChatListController(chat, cairo).load()
+
+        assertTrue("expected a failure, got $state", state is ChatListUiState.Failed)
+        assertEquals("unauthorized", (state as ChatListUiState.Failed).error.code)
+    }
+
+    @Test
+    fun `rows arrive in the server's order with the server's unread count`() = runBlocking {
+        backend.befriend(ahmed.id, sara.id)
+        backend.befriend(ahmed.id, khaled.id)
+        val withSara = backend.conversationBetween(ahmed.id, sara.id)!!
+        val withKhaled = backend.conversationBetween(ahmed.id, khaled.id)!!
+
+        backend.signInAs(ahmed.id)
+        chat.send(withSara, "c-1", "السلام عليكم").value()
+        now += 60_000L
+        chat.send(withKhaled, "c-2", "كيف حالك؟").value()
+        // Sara answers after Khaled, so hers is the most recent conversation and comes first.
+        now += 60_000L
+        backend.signInAs(sara.id)
+        chat.send(withSara, "c-3", "وعليكم السلام").value()
+        chat.send(withSara, "c-4", "أخبارك؟").value()
+        backend.signInAs(ahmed.id)
+
+        val state = ChatListController(chat, cairo).load()
+        assertTrue("expected rows, got $state", state is ChatListUiState.Ready)
+        val rows = (state as ChatListUiState.Ready).rows
+
+        assertEquals(listOf(withSara, withKhaled), rows.map { it.conversationId })
+        assertEquals("سارة", rows[0].title)
+        assertEquals("أخبارك؟", rows[0].preview)
+        // Two messages from Sara that Ahmed has not read: the server counts them, not the app.
+        assertEquals(2, rows[0].unreadCount)
+        assertEquals("٢", rows[0].unreadLabel)
+        assertEquals(0, rows[1].unreadCount)
+        assertNull(rows[1].unreadLabel)
+        assertEquals("خالد", rows[1].title)
+        assertTrue(rows[0].timeLabel.isNotEmpty())
+    }
+
+    @Test
+    fun `a group conversation is titled with the group, not with a member`() = runBlocking {
+        backend.signInAs(ahmed.id)
+        val group = backend.groups.create("أسرة أحمد", null).value()
+        val conversation = chat.groupConversation(group.id).value()
+
+        val state = ChatListController(chat, cairo).load()
+        assertTrue("expected rows, got $state", state is ChatListUiState.Ready)
+        val row = (state as ChatListUiState.Ready).rows.first { it.conversationId == conversation.id }
+
+        assertEquals("أسرة أحمد", row.title)
+        assertTrue(row.isGroup)
+        // A conversation with no messages yet says so rather than showing an empty line.
+        assertEquals(ChatFormat.NO_MESSAGES_YET, row.preview)
+    }
+
+    private fun <T> DataResult<T>.value(): T = when (this) {
+        is DataResult.Success -> value
+        is DataResult.Failure -> throw AssertionError("expected success, got ${error.code}: ${error.message}")
+    }
+}

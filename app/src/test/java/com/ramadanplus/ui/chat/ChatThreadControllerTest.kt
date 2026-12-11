@@ -1,0 +1,273 @@
+package com.ramadanplus.ui.chat
+
+import com.ramadanplus.data.DataError
+import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.fake.InMemoryBackend
+import com.ramadanplus.data.model.Conversation
+import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.Page
+import java.util.TimeZone
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * One conversation, against the real [ChatApi] interface.
+ *
+ * The four rules the API imposes are the subject here, because each one, broken, makes the screen
+ * show something false: order by `seq` and never by the device clock, a retry that reuses the same
+ * client id, a read position that comes from the server, and a body the server refused that leaves
+ * no message behind.
+ */
+class ChatThreadControllerTest {
+
+    private val cairo = TimeZone.getTimeZone("Africa/Cairo")
+    private var now = 1_800_000_000_000L
+    private val backend = InMemoryBackend(clock = { now })
+    private val chat = backend.chat
+    private val ahmed = backend.addAccount("أحمد")
+    private val sara = backend.addAccount("سارة")
+
+    private val clientIds = ArrayDeque(listOf("client-1", "client-2", "client-3", "client-4"))
+    private lateinit var conversationId: String
+
+    private fun controller(api: ChatApi = chat) = ChatThreadController(
+        api = api,
+        conversationId = conversationId,
+        myUserId = ahmed.id,
+        zone = cairo,
+        newClientId = { clientIds.removeFirst() },
+        clock = { now },
+    )
+
+    private fun setUpConversation() {
+        backend.befriend(ahmed.id, sara.id)
+        conversationId = backend.conversationBetween(ahmed.id, sara.id)!!
+        backend.signInAs(ahmed.id)
+    }
+
+    @Test
+    fun `an empty conversation is an empty state with the other person's name`() = runBlocking {
+        setUpConversation()
+        val state = controller().load()
+
+        assertFalse(state.loading)
+        assertNull(state.error)
+        assertTrue(state.isEmpty)
+        assertEquals("سارة", state.title)
+        assertFalse(state.canSend)
+    }
+
+    @Test
+    fun `messages are newest first, ordered by seq even when the clock goes backwards`() = runBlocking {
+        setUpConversation()
+        chat.send(conversationId, "c-1", "الأول").value()
+        // The phone's clock jumps back an hour, as it does on a timezone or NTP correction.
+        now -= 3_600_000L
+        chat.send(conversationId, "c-2", "الثاني").value()
+
+        val state = controller().load()
+
+        assertEquals(listOf("الثاني", "الأول"), state.bubbles.map { it.body })
+        assertTrue("the sent messages are the reader's own", state.bubbles.all { it.mine })
+        assertEquals(ChatBubbleState.Sent, state.bubbles.first().state)
+    }
+
+    @Test
+    fun `someone else's message is theirs, and carries their name`() = runBlocking {
+        setUpConversation()
+        backend.signInAs(sara.id)
+        chat.send(conversationId, "c-1", "السلام عليكم").value()
+        backend.signInAs(ahmed.id)
+
+        val bubble = controller().load().bubbles.single()
+
+        assertFalse(bubble.mine)
+        assertEquals("سارة", bubble.senderName)
+    }
+
+    @Test
+    fun `sending puts the words on screen and clears the composer`() = runBlocking {
+        setUpConversation()
+        val controller = controller()
+        controller.load()
+        controller.updateDraft("كيف حالك؟")
+
+        val state = controller.send()
+
+        assertEquals("", state.draft)
+        assertNull(state.sendError)
+        val bubble = state.bubbles.single()
+        assertEquals("كيف حالك؟", bubble.body)
+        assertEquals(ChatBubbleState.Sent, bubble.state)
+        assertTrue(bubble.mine)
+        assertEquals(1, backend.messagesIn(conversationId).size)
+    }
+
+    @Test
+    fun `a send that fails keeps the message visible and retrying it sends one copy`() = runBlocking {
+        setUpConversation()
+        val flaky = FlakyChat(chat)
+        val controller = controller(flaky)
+        controller.load()
+        controller.updateDraft("رسالة على وشك أن تفشل")
+
+        flaky.failSends = true
+        val failed = controller.send()
+
+        // The message is still there, marked as not sent, with the retry the person needs.
+        val bubble = failed.bubbles.single()
+        assertEquals(ChatBubbleState.Failed, bubble.state)
+        assertEquals("رسالة على وشك أن تفشل", bubble.body)
+        assertEquals("client-1", bubble.clientId)
+        assertTrue("the failure must be named on screen", failed.sendError!!.isNotEmpty())
+        assertEquals(0, backend.messagesIn(conversationId).size)
+
+        // Retrying sends the same client id, so the server cannot end up with two of them.
+        flaky.failSends = false
+        val retried = controller.retry(bubble.clientId!!)
+
+        assertEquals(ChatBubbleState.Sent, retried.bubbles.single().state)
+        assertEquals(1, backend.messagesIn(conversationId).size)
+        // The retry sent the same client id again: that, and only that, is what stops a resend
+        // from becoming a second message when the first one did arrive.
+        assertEquals(listOf("client-1", "client-1"), flaky.clientIdsSeen)
+    }
+
+    @Test
+    fun `a retry after the message actually landed does not duplicate it`() = runBlocking {
+        setUpConversation()
+        val flaky = FlakyChat(chat)
+        val controller = controller(flaky)
+        controller.load()
+        controller.updateDraft("وصلت فعلًا")
+
+        // The request reached the server, and the answer was lost on the way back.
+        flaky.loseTheAnswer = true
+        val failed = controller.send()
+        assertEquals(ChatBubbleState.Failed, failed.bubbles.single().state)
+        assertEquals(1, backend.messagesIn(conversationId).size)
+
+        flaky.loseTheAnswer = false
+        val retried = controller.retry(failed.bubbles.single().clientId!!)
+
+        assertEquals("the server must still hold exactly one copy", 1, backend.messagesIn(conversationId).size)
+        assertEquals(1, retried.bubbles.size)
+        assertEquals(ChatBubbleState.Sent, retried.bubbles.single().state)
+    }
+
+    @Test
+    fun `a whitespace-only body is refused by the server and leaves no bubble behind`() = runBlocking {
+        setUpConversation()
+        val controller = controller()
+        controller.load()
+        controller.updateDraft("   ")
+
+        val state = controller.send()
+
+        // Nothing was sent, so nothing may stay on screen as if it had been.
+        assertTrue(state.bubbles.isEmpty())
+        assertEquals("   ", state.draft)
+        assertEquals(ChatFormat.EMPTY_BODY_REJECTED, state.sendError)
+        assertEquals(0, backend.messagesIn(conversationId).size)
+    }
+
+    @Test
+    fun `a deleted message keeps its place and stops showing a body`() = runBlocking {
+        setUpConversation()
+        val message = chat.send(conversationId, "c-1", "سأحذفها").value()
+        chat.deleteMessage(message.id).value()
+
+        val bubble = controller().load().bubbles.single()
+
+        assertTrue(bubble.deleted)
+        assertEquals("", bubble.body)
+        assertTrue(bubble.timeLabel.isNotEmpty())
+    }
+
+    @Test
+    fun `opening a conversation moves the server's read position`() = runBlocking {
+        setUpConversation()
+        backend.signInAs(sara.id)
+        chat.send(conversationId, "c-1", "أول رسالة").value()
+        chat.send(conversationId, "c-2", "ثانية رسالة").value()
+        backend.signInAs(ahmed.id)
+
+        assertEquals(2, chat.conversation(conversationId).value().unreadCount)
+
+        controller().load()
+
+        assertEquals(0, chat.conversation(conversationId).value().unreadCount)
+    }
+
+    @Test
+    fun `a conversation that is not there fails with the contract's code, not an empty screen`() = runBlocking {
+        backend.signInAs(ahmed.id)
+        conversationId = "cnv_missing"
+
+        val state = controller().load()
+
+        assertEquals("not_found", state.error?.code)
+        assertFalse("an error is not an empty conversation", state.isEmpty)
+        assertTrue(state.bubbles.isEmpty())
+    }
+
+    private fun <T> DataResult<T>.value(): T = when (this) {
+        is DataResult.Success -> value
+        is DataResult.Failure -> throw AssertionError("expected success, got ${error.code}: ${error.message}")
+    }
+
+    /**
+     * The contract's chat, with two faults a real network produces: a request that never leaves and
+     * a request that lands while its answer is lost. The screen must survive both without lying.
+     */
+    private class FlakyChat(private val delegate: ChatApi) : ChatApi {
+
+        var failSends = false
+        var loseTheAnswer = false
+        val clientIdsSeen = mutableListOf<String>()
+
+        override suspend fun send(
+            conversationId: String,
+            clientId: String,
+            body: String,
+            replyToMessageId: String?,
+        ): DataResult<Message> {
+            clientIdsSeen += clientId
+            if (failSends) return DataResult.Failure(DataError.Transport("offline"))
+            val answer = delegate.send(conversationId, clientId, body, replyToMessageId)
+            if (loseTheAnswer && answer is DataResult.Success) {
+                return DataResult.Failure(DataError.Transport("answer lost"))
+            }
+            return answer
+        }
+
+        override suspend fun directConversation(userId: String): DataResult<Conversation> =
+            delegate.directConversation(userId)
+
+        override suspend fun groupConversation(groupId: String): DataResult<Conversation> =
+            delegate.groupConversation(groupId)
+
+        override suspend fun conversations(cursor: String?): DataResult<Page<Conversation>> =
+            delegate.conversations(cursor)
+
+        override suspend fun conversation(conversationId: String): DataResult<Conversation> =
+            delegate.conversation(conversationId)
+
+        override suspend fun messages(
+            conversationId: String,
+            cursor: String?,
+            limit: Int,
+        ): DataResult<Page<Message>> = delegate.messages(conversationId, cursor, limit)
+
+        override suspend fun markRead(conversationId: String, upToSeq: Long): DataResult<Unit> =
+            delegate.markRead(conversationId, upToSeq)
+
+        override suspend fun deleteMessage(messageId: String): DataResult<Unit> =
+            delegate.deleteMessage(messageId)
+    }
+}

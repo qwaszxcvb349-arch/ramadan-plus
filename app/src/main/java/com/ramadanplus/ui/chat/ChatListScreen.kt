@@ -1,0 +1,136 @@
+package com.ramadanplus.ui.chat
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ramadanplus.core.design.RamadanCard
+import com.ramadanplus.core.design.ScreenHeading
+import com.ramadanplus.core.design.Space
+
+/**
+ * RAMADAN CHAT: the conversations this person is in.
+ *
+ * The signature is fixed by `docs/NAVIGATION_CONTRACT.md` section 3, because the registration file
+ * calls it. The only way out of the screen is [onOpenThread], which carries a server conversation
+ * id; this screen never opens a route itself and never imports another feature's package.
+ */
+@Composable
+fun ChatListScreen(onOpenThread: (conversationId: String) -> Unit) {
+    val context = LocalContext.current
+    val viewModel: ChatListViewModel = viewModel(factory = ChatListViewModel.Factory(context))
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ChatListContent(
+        state = state,
+        onOpenThread = onOpenThread,
+        onRetry = viewModel::refresh,
+    )
+}
+
+/** The same screen without the view model, so it can be drawn from a fixed state. */
+@Composable
+fun ChatListContent(
+    state: ChatListUiState,
+    onOpenThread: (conversationId: String) -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(horizontal = Space.screen).testTag("screen_chat_list"),
+        verticalArrangement = Arrangement.spacedBy(Space.section),
+    ) {
+        ScreenHeading(
+            title = ChatFormat.LIST_TITLE,
+            subtitle = ChatFormat.LIST_SUBTITLE,
+            modifier = Modifier.padding(top = Space.screen),
+        )
+
+        when (state) {
+            ChatListUiState.Loading -> ChatLoadingBlock("chat_list_loading")
+
+            ChatListUiState.Empty -> ChatMessageBlock(
+                title = ChatFormat.EMPTY_LIST_TITLE,
+                body = ChatFormat.EMPTY_LIST_BODY,
+                tag = "chat_list_empty",
+            )
+
+            is ChatListUiState.Failed -> ChatMessageBlock(
+                title = ChatFormat.LIST_TITLE,
+                body = ChatFormat.loadErrorLabel(state.error),
+                tag = "chat_list_error",
+                actionLabel = ChatFormat.RETRY,
+                onAction = onRetry,
+                actionTag = "chat_list_retry",
+            )
+
+            is ChatListUiState.Ready -> LazyColumn(
+                // The list takes the height that is left. Without the weight it measures as tall
+                // as its content inside a Column and runs under the bottom bar.
+                modifier = Modifier.fillMaxWidth().weight(1f).testTag("chat_list_rows"),
+                verticalArrangement = Arrangement.spacedBy(Space.s),
+            ) {
+                items(state.rows, key = { it.conversationId }) { row ->
+                    ChatRowCard(row = row, onOpenThread = onOpenThread)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatRowCard(row: ChatRow, onOpenThread: (String) -> Unit) {
+    RamadanCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpenThread(row.conversationId) }
+            .testTag("chat_row_${row.conversationId}"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = row.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = row.preview,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = Space.xxs),
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                if (row.timeLabel.isNotEmpty()) {
+                    Text(
+                        text = row.timeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                row.unreadLabel?.let { label ->
+                    UnreadBadge(label = label, conversationId = row.conversationId)
+                }
+            }
+        }
+    }
+}
