@@ -248,12 +248,15 @@ fun AccountScreenContent(
         )
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Text(
-                text = "قيد البناء. المرحلة 3: تسجيل الدخول، الاسم واسم المستخدم، النقاط والأوسمة، والإعدادات.",
+                text = "من هنا تفتح المساعد والأصدقاء والمجموعات والمحادثات والهدايا، وتعرف حالة حسابك.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp),
             )
         }
+        // The state of the account, before the things that live in it: a person should not read five
+        // links and only then find out whether they are signed in.
+        GuestAccountCard()
         // The assistant is the one feature on this tab that is a real screen already. It is not
         // listed with the pages below because it is not a page about the app: it talks to the
         // server and needs a session, and the screen says so itself when there is none.
@@ -280,7 +283,6 @@ fun AccountScreenContent(
         AccountRow(tag = "account_row_gifts", label = "الهدايا", onClick = onOpenGifts)
         // What account this phone has, before anything that needs one. The card reports; the first
         // launch creates the account once, in the background.
-        GuestAccountCard()
         AboutPage.entries.forEach { page ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

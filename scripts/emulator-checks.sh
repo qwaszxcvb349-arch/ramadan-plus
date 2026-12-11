@@ -32,20 +32,34 @@ tap_text() {
   sleep 2
 }
 
-# The same tap, but the screen is scrolled until the control is actually in the tree. The account tab
-# scrolls now that it carries the guest card and four social rows, and a tap on a node that is below
-# the fold lands on whatever happens to be at those coordinates.
+# The same tap, but the control has to be VISIBLE, not merely present. A scrollable column keeps its
+# off-screen children in the semantics tree, so the first version of this found "المجموعات" in the
+# dump, tapped coordinates below the screen, navigated nowhere, and the BACK press that followed
+# walked the app out to the launcher - three pictures of the wrong screen that looked fine in a file
+# listing. So: the node must be below the top edge and clear of the bottom navigation row, and the
+# screen is scrolled until it is.
 tap_text_scrolled() {
-  for attempt in 1 2 3 4; do
+  for attempt in 1 2 3 4 5; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-    if adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q "text=\"$1\""; then
-      tap_text "$1" && return 0
+    adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_scrolled.xml || true
+    B=$(tr '<' '\n' < /tmp/ui_scrolled.xml | grep -F "text=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+    if [ -n "$B" ]; then
+      SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
+      H=${SIZE#*x}
+      set -- $(echo "$B" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+      if [ "$2" -gt 0 ] && [ "$4" -lt $(( H * 88 / 100 )) ]; then
+        adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+        sleep 2
+        return 0
+      fi
+      echo "--- $1 is in the tree but off screen (top $2, bottom $4 of $H), scrolling (attempt $attempt) ---"
+    else
+      echo "--- $1 is not in the tree at all, scrolling (attempt $attempt) ---"
     fi
-    echo "--- $1 is not on screen yet, scrolling (attempt $attempt) ---"
-    adb shell input swipe 540 1700 540 900 300 || true
+    adb shell input swipe 540 1600 540 1000 300 || true
     sleep 1
   done
-  echo "--- no control matching $1 after scrolling ---"
+  echo "--- no control matching $1 on screen after scrolling ---"
   return 1
 }
 
@@ -592,10 +606,30 @@ adb exec-out screencap -p > screenshot-account-tab.png
 } > evidence-account-tab.txt 2>&1 || true
 cat evidence-account-tab.txt || true
 
-# One row: tap it, photograph it, read its text back, come back to the tab.
+# One row: make sure the account tab is the screen we are on, tap the row only when it is really
+# visible, photograph it, read its text back, and go back only if the tap landed. A row that could not
+# be reached records why and takes no picture, because a picture of the wrong screen is worse than no
+# picture: it looks like evidence.
+back_to_account_tab() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  if adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q 'text="الهدايا"'; then
+    return 0
+  fi
+  adb shell input keyevent KEYCODE_BACK || true
+  sleep 1
+  tap_text "حسابي" || true
+  sleep 2
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q 'text="الهدايا"'
+}
+
 social_row() {
   LABEL="$1"; NAME="$2"
-  tap_text_scrolled "$LABEL" || true
+  back_to_account_tab || { echo "--- $NAME: the account tab never came back, no picture taken ---"; return 1; }
+  if ! tap_text_scrolled "$LABEL"; then
+    echo "--- $NAME: could not reach \"$LABEL\" on screen, no picture taken ---"
+    return 1
+  fi
   sleep 4
   adb exec-out screencap -p > "screenshot-$NAME.png"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -604,6 +638,7 @@ social_row() {
   cat "evidence-$NAME.txt" || true
   adb shell input keyevent KEYCODE_BACK || true
   sleep 2
+  return 0
 }
 social_row "الأصدقاء" "friends-empty"
 social_row "المجموعات" "groups-empty"
@@ -612,7 +647,8 @@ social_row "الهدايا" "gifts-empty"
 
 # The assistant with no session: it is the one screen that must say "sign in" rather than draw a
 # blank panel or a retry that cannot help.
-tap_text "المساعد" || true
+back_to_account_tab || true
+tap_text_scrolled "المساعد" || true
 sleep 3
 adb exec-out screencap -p > screenshot-assistant-no-session.png
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
