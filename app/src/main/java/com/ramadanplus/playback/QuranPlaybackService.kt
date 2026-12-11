@@ -219,7 +219,8 @@ class QuranPlaybackService : Service() {
 
     companion object {
         private const val TAG = "RamadanPlayback"
-        private const val CHANNEL_ID = "quran_playback"
+        /** The channel this service posts on. Named here so a test can check it exists. */
+        internal const val CHANNEL_ID = "quran_playback"
         private const val NOTIFICATION_ID = 101
         const val ACTION_TOGGLE = "com.ramadanplus.playback.TOGGLE"
         const val ACTION_STOP = "com.ramadanplus.playback.STOP"
