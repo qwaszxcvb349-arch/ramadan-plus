@@ -1,15 +1,26 @@
 package com.ramadanplus.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.ramadanplus.core.design.Space
 import com.ramadanplus.ui.about.AboutPage
 import com.ramadanplus.ui.about.AboutScreen
 import com.ramadanplus.ui.about.AccountScreenContent
+import com.ramadanplus.ui.adhkar.AdhkarScreen
 import com.ramadanplus.ui.deeds.DeedsScreen
-import com.ramadanplus.ui.home.HomeScreen
 import com.ramadanplus.ui.worship.PrayerTimesScreen
 
 /**
@@ -18,12 +29,42 @@ import com.ramadanplus.ui.worship.PrayerTimesScreen
  * has nothing real behind it yet is not drawn as an empty control.
  */
 
+/** The two screens the worship tab holds: the timetable, and the adhkar that belong with it. */
+enum class WorshipPage(val labelAr: String, val tag: String) {
+    Prayer("مواقيت الصلاة", "worship_prayer"),
+    Adhkar("الأذكار", "worship_adhkar"),
+}
+
 /**
- * The worship tab opens on the prayer times, which are real and computed on the device. The adhkar
- * and the tasbih are still to come and are not drawn as empty controls.
+ * The worship tab: prayer times first, because that is what the adhan notification opens, with the
+ * adhkar one tap away on the same tab. The switch sits above both screens rather than inside
+ * either, so neither screen has to know the other exists.
  */
 @Composable
-fun WorshipScreen() = PrayerTimesScreen()
+fun WorshipScreen() {
+    var page by remember { mutableStateOf(WorshipPage.Prayer) }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = Space.screen, end = Space.screen, top = Space.sm),
+            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+        ) {
+            WorshipPage.entries.forEach { option ->
+                FilterChip(
+                    modifier = Modifier.testTag(option.tag),
+                    selected = option == page,
+                    onClick = { page = option },
+                    label = { Text(option.labelAr) },
+                )
+            }
+        }
+        when (page) {
+            WorshipPage.Prayer -> PrayerTimesScreen()
+            WorshipPage.Adhkar -> AdhkarScreen()
+        }
+    }
+}
 
 /**
  * The challenges tab opens on the worship loop: the day's deed, the Fajr record with its run and

@@ -2,6 +2,7 @@ package com.ramadanplus.ui.adhkar
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,10 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -30,22 +28,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.ramadanplus.core.design.HairlineRule
+import com.ramadanplus.core.design.RamadanCard
+import com.ramadanplus.core.design.ScreenHeading
+import com.ramadanplus.core.design.SectionHeading
+import com.ramadanplus.core.design.Space
 import com.ramadanplus.core.design.SuccessGreen
 import java.util.Calendar
 
 /**
- * Morning and evening adhkar with a counter on each one.
+ * Morning and evening adhkar with a counter on each.
  *
  * The counters are the point of the screen: a dhikr said a hundred times cannot be tracked in the
  * head, and a number that resets when the phone is locked is not a counter. Each tap is saved, and
  * the session reports itself complete only when every dhikr has reached the count the book prints.
  *
+ * Drawn with the app's own design system (cream ground, gold headings, the shared card) so it reads
+ * as part of the app rather than a screen beside it, and every figure on it is Arabic-Indic.
+ *
  * [onSessionCompleted] fires once, the first time a session reaches complete, so the points layer
- * can award the morning or evening adhkar once per day rather than on every recomposition. Points
- * are not awarded here: this screen does not own the points engine.
+ * can award the morning or evening adhkar once a day rather than on every recomposition. Points are
+ * not awarded here: this screen does not own the points engine.
  */
 @Composable
 fun AdhkarScreen(
@@ -83,32 +89,63 @@ fun AdhkarScreen(
     }
 
     Column(modifier = modifier.fillMaxSize().testTag("adhkar_screen")) {
-        AdhkarHeader(
-            time = time,
-            done = done,
-            total = session.size,
-            taps = progress.tapCount(time, items),
-            totalTaps = progress.totalTaps(time, items),
-            complete = complete,
-            onPickTime = { time = it },
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = Space.screen, end = Space.screen, top = Space.stack),
+            verticalArrangement = Arrangement.spacedBy(Space.sm),
+        ) {
+            ScreenHeading(
+                title = "أذكار الصباح والمساء",
+                subtitle = "من حصن المسلم، بتخريج المؤلف",
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.chip)) {
+                AdhkarTime.entries.forEach { option ->
+                    FilterChip(
+                        modifier = Modifier.testTag("adhkar_tab_${option.key}"),
+                        selected = option == time,
+                        onClick = { time = option },
+                        label = { Text(option.titleAr) },
+                    )
+                }
+            }
+            Text(
+                text = AdhkarFormat.doneLabel(done, session.size),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (complete) SuccessGreen else MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.testTag("adhkar_done_count"),
+            )
+            LinearProgressIndicator(
+                progress = {
+                    val total = progress.totalTaps(time, items)
+                    if (total == 0) 0f else (progress.tapCount(time, items).toFloat() / total).coerceIn(0f, 1f)
+                },
+                modifier = Modifier.fillMaxWidth().testTag("adhkar_progress"),
+                color = if (complete) SuccessGreen else MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+            Text(
+                text = AdhkarFormat.tapsLabel(progress.tapCount(time, items), progress.totalTaps(time, items)),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 4.dp,
-                bottom = 24.dp,
+            contentPadding = PaddingValues(
+                start = Space.screen,
+                end = Space.screen,
+                top = Space.stack,
+                bottom = Space.xxl,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.stack),
         ) {
             if (complete) {
                 item(key = "session_complete") {
                     SessionCompleteCard(
                         time = time,
-                        onReset = {
-                            progress = progress.resetSession(time, items).also(store::save)
-                        },
+                        onReset = { progress = progress.resetSession(time, items).also(store::save) },
                     )
                 }
             }
@@ -128,55 +165,6 @@ fun AdhkarScreen(
 }
 
 @Composable
-private fun AdhkarHeader(
-    time: AdhkarTime,
-    done: Int,
-    total: Int,
-    taps: Int,
-    totalTaps: Int,
-    complete: Boolean,
-    onPickTime: (AdhkarTime) -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = "الأذكار",
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AdhkarTime.entries.forEach { option ->
-                FilterChip(
-                    modifier = Modifier.testTag("adhkar_tab_${option.key}"),
-                    selected = option == time,
-                    onClick = { onPickTime(option) },
-                    label = { Text(option.titleAr) },
-                )
-            }
-        }
-        Text(
-            text = if (complete) "تمّت ${time.titleAr}" else "$done من $total ذكرًا",
-            style = MaterialTheme.typography.titleMedium,
-            color = if (complete) SuccessGreen else MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.testTag("adhkar_done_count"),
-        )
-        LinearProgressIndicator(
-            progress = { if (totalTaps == 0) 0f else (taps.toFloat() / totalTaps).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().testTag("adhkar_progress"),
-            color = if (complete) SuccessGreen else MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-        )
-        Text(
-            text = "$taps من $totalTaps عدّة",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
 private fun AdhkarCard(
     dhikr: Dhikr,
     time: AdhkarTime,
@@ -185,66 +173,60 @@ private fun AdhkarCard(
     onTap: () -> Unit,
     onReset: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().testTag("adhkar_item_${dhikr.id}"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = dhikr.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
-                if (done) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = SuccessGreen,
-                        modifier = Modifier.testTag("adhkar_done_${dhikr.id}"),
-                    )
-                }
-            }
-            Text(
-                text = dhikr.textFor(time),
-                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 34.sp),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Start,
-            )
-            if (dhikr.note.isNotBlank()) {
-                Text(
-                    text = dhikr.note,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    RamadanCard(modifier = Modifier.fillMaxWidth().testTag("adhkar_item_${dhikr.id}")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionHeading(text = dhikr.title, modifier = Modifier.weight(1f))
+            if (done) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = SuccessGreen,
+                    modifier = Modifier.testTag("adhkar_done_${dhikr.id}"),
                 )
             }
+        }
+        Text(
+            text = dhikr.textFor(time),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.padding(top = Space.xs),
+        )
+        if (dhikr.note.isNotBlank()) {
             Text(
-                text = "المصدر: ${dhikr.reference}",
+                text = dhikr.note,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Space.xs),
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        }
+        Text(
+            text = AdhkarFormat.referenceLabel(dhikr.reference),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xs),
+        )
+        Row(
+            modifier = Modifier.padding(top = Space.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+        ) {
+            val description = AdhkarFormat.counterDescription(dhikr.title)
+            Button(
+                onClick = onTap,
+                enabled = !done,
+                modifier = Modifier
+                    .testTag("adhkar_counter_${dhikr.id}")
+                    .semantics { contentDescription = description },
             ) {
-                Button(
-                    onClick = onTap,
-                    enabled = !done,
-                    modifier = Modifier.testTag("adhkar_counter_${dhikr.id}"),
+                Text(AdhkarFormat.counterLabel(count, dhikr.repeat, done))
+            }
+            if (count > 0) {
+                TextButton(
+                    onClick = onReset,
+                    modifier = Modifier.testTag("adhkar_reset_${dhikr.id}"),
                 ) {
-                    Text(if (done) "تمّ" else "عدّ  $count / ${dhikr.repeat}")
-                }
-                if (count > 0) {
-                    TextButton(
-                        onClick = onReset,
-                        modifier = Modifier.testTag("adhkar_reset_${dhikr.id}"),
-                    ) {
-                        Text("تصفير")
-                    }
+                    Text("تصفير")
                 }
             }
         }
@@ -253,27 +235,16 @@ private fun AdhkarCard(
 
 @Composable
 private fun SessionCompleteCard(time: AdhkarTime, onReset: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().testTag("adhkar_session_complete"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = "تمّت ${time.titleAr}",
-                style = MaterialTheme.typography.titleMedium,
-                color = SuccessGreen,
-            )
-            Text(
-                text = "بلغت كل ذكر عدده. تُعاد في وقتها من الغد، والعدّ يبدأ من جديد.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(onClick = onReset, modifier = Modifier.testTag("adhkar_reset_session")) {
-                Text("إعادة العدّ")
-            }
+    RamadanCard(modifier = Modifier.fillMaxWidth().testTag("adhkar_session_complete")) {
+        SectionHeading(text = AdhkarFormat.sessionCompleteTitle(time.titleAr))
+        Text(
+            text = "بلغت كل ذكر عدده. تُعاد في وقتها من الغد، والعدّ يبدأ من جديد.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xs),
+        )
+        TextButton(onClick = onReset, modifier = Modifier.testTag("adhkar_reset_session")) {
+            Text("إعادة العدّ")
         }
     }
 }
@@ -281,27 +252,16 @@ private fun SessionCompleteCard(time: AdhkarTime, onReset: () -> Unit) {
 /** Whose text this is. Shown on the screen, not only in the repository. */
 @Composable
 private fun SourcesCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth().testTag("adhkar_sources"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+    RamadanCard(modifier = Modifier.fillMaxWidth().testTag("adhkar_sources")) {
+        SectionHeading(text = "المصدر والحقوق")
+        HairlineRule(modifier = Modifier.padding(vertical = Space.sm))
+        AdhkarCredits.lines.forEachIndexed { index, line ->
             Text(
-                text = "المصدر والحقوق",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                text = line,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = if (index == 0) Space.xs else Space.sm),
             )
-            HorizontalDivider()
-            AdhkarCredits.lines.forEach { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
         }
     }
 }
@@ -309,14 +269,10 @@ private fun SourcesCard() {
 @Composable
 private fun AdhkarFailure(message: String?, modifier: Modifier) {
     Column(
-        modifier = modifier.fillMaxSize().padding(24.dp).testTag("adhkar_error"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.fillMaxSize().padding(Space.screen).testTag("adhkar_error"),
+        verticalArrangement = Arrangement.spacedBy(Space.stack),
     ) {
-        Text(
-            text = "تعذّر تحميل الأذكار",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+        ScreenHeading(title = "تعذّر تحميل الأذكار")
         Text(
             text = message ?: "ملف الأذكار داخل التطبيق غير صالح.",
             style = MaterialTheme.typography.bodyMedium,

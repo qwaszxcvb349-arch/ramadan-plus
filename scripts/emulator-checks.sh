@@ -147,6 +147,33 @@ adb exec-out screencap -p > screenshot-prayer-cities.png
 tap_text "قنا" || true
 sleep 3
 adb exec-out screencap -p > screenshot-prayer-qena.png
+# The adhkar sit on this same tab, one chip to the left of the timetable. Two pictures, because the
+# counters are the feature: the session before anything is tapped, and the same screen after a
+# counter has been used. The taps land on the second card, "سورة الإخلاص والفلق والناس", which the
+# book repeats three times: two taps leave it at ٢ of ٣, so the change is a number rather than a
+# tick that could have been there all along, and the card stays in view without scrolling. Light mode is asked for by name: the theme follows
+# the system, and the approved screens are the cream ones.
+adb shell cmd uimode night no || true
+sleep 3
+tap_text "الأذكار" || true
+sleep 3
+adb exec-out screencap -p > screenshot-adhkar-morning.png
+tap_desc "عدّ سورة الإخلاص والفلق والناس" || true
+sleep 1
+tap_desc "عدّ سورة الإخلاص والفلق والناس" || true
+sleep 2
+# The counter's own text, read back off the device, so the second picture is not the only claim
+# that the taps landed: the label reads "عدّ ٠ / ٣" before them and "عدّ ٢ / ٣" after.
+{
+  echo "--- the counter label after two taps ---"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'text="عدّ [٠-٩]* / [٠-٩]*"' | head -3
+} > evidence-adhkar.txt 2>&1 || true
+cat evidence-adhkar.txt || true
+adb exec-out screencap -p > screenshot-adhkar-counter.png
+tap_text "مواقيت الصلاة" || true
+sleep 2
+
 # What the alarm chain actually did, from the app's own log: which prayer, what time, exact or not.
 grep -iE 'RamadanAdhan' logcat.txt | tail -20 > evidence-adhan.txt || true
 cat evidence-adhan.txt || true
