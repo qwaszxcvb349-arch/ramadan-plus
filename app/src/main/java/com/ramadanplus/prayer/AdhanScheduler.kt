@@ -79,12 +79,27 @@ object AdhanScheduler {
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
         val intent = pending(context, name, atMillis)
         if (exact) {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, intent)
+            // setAlarmClock, not setExactAndAllowWhileIdle: this is the API for a time the person is
+            // waiting for. It survives Doze, it shows the next prayer in the system UI (which for a
+            // prayer app is a feature), and an alarm-clock delivery is one of the documented cases
+            // where a foreground service may be started from the background - which is what plays
+            // the adhan itself. The permission is the same one, SCHEDULE_EXACT_ALARM.
+            manager.setAlarmClock(AlarmManager.AlarmClockInfo(atMillis, showIntent(context)), intent)
         } else {
+            // No exact-alarm permission: still set, still rings, and may be late. The screen says so.
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, intent)
         }
         Log.i(TAG, "adhan for ${name.name} at $atMillis exact=$exact now=${System.currentTimeMillis()}")
     }
+
+    /** What the system's own alarm UI opens when the person taps the next prayer it shows. */
+    private fun showIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+        context,
+        0,
+        Intent(context, com.ramadanplus.MainActivity::class.java)
+            .putExtra(com.ramadanplus.MainActivity.EXTRA_OPEN_WORSHIP, true),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun pending(context: Context, name: PrayerName, atMillis: Long): PendingIntent {
         val intent = Intent(context, AdhanReceiver::class.java)
