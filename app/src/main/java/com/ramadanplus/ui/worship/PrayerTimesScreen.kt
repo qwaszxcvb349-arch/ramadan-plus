@@ -361,7 +361,7 @@ fun PrayerTimesScreen() {
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "اختر لكل صلاة: رنين أو إشعار صامت أو إيقاف. لا يوجد تسجيل أذان مضاف، والتنبيه يستخدم صوت المنبه في الهاتف.",
+                    text = "اختر لكل صلاة: رنين أو إشعار صامت أو إيقاف. الرنين بيشغّل الصوت اللي تختاره في «صوت الأذان» تحت.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

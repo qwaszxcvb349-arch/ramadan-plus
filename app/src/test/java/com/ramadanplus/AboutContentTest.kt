@@ -35,7 +35,10 @@ class AboutContentTest {
         listOf(
             "cdn.islamic.network", "everyayah.com", "audio.qurancdn.com",
             "quranicaudio.com", "api.quran.com",
-            "لا إعلانات", "لا حساب",
+            "لا إعلانات",
+            // The app does have an account now - a guest one, made once per install, with no email and
+            // no password - so the policy says that instead of claiming there is none.
+            "حساب ضيف", "من غير إيميل",
         ).forEach { expected ->
             assertTrue("privacy policy no longer mentions $expected", privacy.contains(expected))
         }

@@ -136,15 +136,17 @@ object AdhanAudioLicensing {
     )
 
     /**
-     * The fallback, if the owner wants a voice in the app.
+     * What happened, in the past tense it deserves: the search is finished and three recordings are
+     * in the APK. This text is kept because the reasoning behind it is the reason the bundled files
+     * are what they are, not because the app is still looking.
      *
      * 1. Commission or record one, or get written permission from a muezzin or a mosque: the only
      *    route to a recording that sounds like the adhan people hear from a minaret.
-     * 2. Use a CC0 file above as a stopgap, bundled byte for byte, with a line in About saying what
-     *    it is. Its quality is the trade: none of them is a studio recording.
-     * 3. Until then the app keeps the phone's own alarm sound, which needs no licence at all.
+     * 2. The three Commons recordings that shipped (two CC BY 3.0, one CC0), bundled byte for byte
+     *    and cut where the call ends, with their credits in About.
+     * 3. The phone's own alarm sound stays as an option for someone who wants no adhan audio.
      */
     const val fallbackAr: String =
-        "البدائل: تسجيل مُرخَّص كتابةً من مؤذن أو مسجد، أو ملف CC0 كما هو مع ذكر مصدره في «حول»، " +
-            "أو الإبقاء على صوت المنبه في الهاتف كما هو الآن."
+        "التسجيلات التلاتة اللي في التطبيق مأخوذة من ويكيميديا كومنز برخص سليمة، ومذكور مصدرها في «حول». " +
+            "وفي اختيار رابع: صوت المنبه في الهاتف."
 }

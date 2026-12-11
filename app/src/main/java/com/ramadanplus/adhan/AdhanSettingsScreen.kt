@@ -72,7 +72,7 @@ fun AdhanSettingsScreen(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
         )
         Text(
-            text = "اختر لكل صلاة: رنين بصوت المنبه، أو إشعار صامت، أو إيقاف تام.",
+            text = "اختر لكل صلاة: رنين، أو إشعار صامت، أو إيقاف تام.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 12.dp),
