@@ -10,6 +10,7 @@ import com.ramadanplus.data.model.PointsAward
 import com.ramadanplus.data.model.PointsEventKind
 import com.ramadanplus.data.model.PointsSnapshot
 import com.ramadanplus.data.model.PointsTransaction
+import com.ramadanplus.data.model.RewardsView
 
 /**
  * The contract's points behaviour, in memory.
@@ -20,6 +21,15 @@ import com.ramadanplus.data.model.PointsTransaction
  * anything here, because there is no parameter to carry one.
  */
 internal class InMemoryPointsApi(private val backend: InMemoryBackend) : PointsApi {
+
+    /** The rewards the contract's section 7 describes, on the same backend and the same lock. */
+    val rewards = InMemoryRewards(backend)
+
+    override suspend fun rewards(): DataResult<RewardsView> = rewards.view()
+
+    override suspend fun selectTitle(titleId: String?): DataResult<RewardsView> = rewards.selectTitle(titleId)
+
+    override suspend fun selectFrame(frameId: String?): DataResult<RewardsView> = rewards.selectFrame(frameId)
 
     override suspend fun snapshot(): DataResult<PointsSnapshot> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()

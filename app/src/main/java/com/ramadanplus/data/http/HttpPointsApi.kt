@@ -10,6 +10,8 @@ import com.ramadanplus.data.model.PointsAward
 import com.ramadanplus.data.model.PointsEventKind
 import com.ramadanplus.data.model.PointsSnapshot
 import com.ramadanplus.data.model.PointsTransaction
+import com.ramadanplus.data.model.RewardsView
+import com.ramadanplus.data.model.rewardChoiceBody
 import com.ramadanplus.data.net.ApiClient
 
 /**
@@ -27,6 +29,15 @@ class HttpPointsApi(private val client: ApiClient) : PointsApi {
         client.get("/points/transactions", mapOf("cursor" to cursor)) { json ->
             Page.read(json) { PointsTransaction.read(it) }
         }
+
+    override suspend fun rewards(): DataResult<RewardsView> =
+        client.get("/me/rewards") { json -> RewardsView.read(json) }
+
+    override suspend fun selectTitle(titleId: String?): DataResult<RewardsView> =
+        client.put("/me/rewards", rewardChoiceBody("title_id", titleId)) { json -> RewardsView.read(json) }
+
+    override suspend fun selectFrame(frameId: String?): DataResult<RewardsView> =
+        client.put("/me/rewards", rewardChoiceBody("frame_id", frameId)) { json -> RewardsView.read(json) }
 
     override suspend fun report(kind: PointsEventKind, sourceId: String): DataResult<PointsAward> {
         val source = sourceId.trim()

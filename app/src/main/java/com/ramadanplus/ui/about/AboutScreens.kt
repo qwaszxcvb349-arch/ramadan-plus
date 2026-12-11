@@ -261,6 +261,7 @@ fun AccountScreenContent(
     onOpenChat: () -> Unit,
     onOpenGifts: () -> Unit,
     onOpenExtras: () -> Unit,
+    onOpenRewards: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -313,6 +314,9 @@ fun AccountScreenContent(
         // The six Phase 13 extras, on one screen behind one row. They are not six rows here: the
         // tab would then be a list of everything, and the hub is where they are named and explained.
         AccountRow(tag = "account_row_extras", label = "المزيد", onClick = onOpenExtras)
+        // The rewards tab of the prompt's account section: the points, the badges, the
+        // certificates, the titles and the frames, all read from the server.
+        AccountRow(tag = "account_row_rewards", label = "المكافآت والنقاط", onClick = onOpenRewards)
         // What account this phone has, before anything that needs one. The card reports; the first
         // launch creates the account once, in the background.
         AboutPage.entries.forEach { page ->

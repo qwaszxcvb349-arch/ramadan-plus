@@ -104,6 +104,7 @@ fun AccountScreen(
     onOpenChat: () -> Unit,
     onOpenGifts: () -> Unit,
     onOpenExtras: () -> Unit,
+    onOpenRewards: () -> Unit,
 ) {
     var page by remember { mutableStateOf<AboutPage?>(null) }
     val open = page
@@ -119,5 +120,6 @@ fun AccountScreen(
         onOpenChat = onOpenChat,
         onOpenGifts = onOpenGifts,
         onOpenExtras = onOpenExtras,
+        onOpenRewards = onOpenRewards,
     )
 }

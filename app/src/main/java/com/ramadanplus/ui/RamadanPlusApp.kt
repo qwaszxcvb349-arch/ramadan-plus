@@ -45,6 +45,12 @@ import com.ramadanplus.ui.groups.GroupsScreen
 import com.ramadanplus.ui.home.HomeScreen
 import com.ramadanplus.ui.nav.Routes
 import com.ramadanplus.ui.quran.QuranScreen
+import com.ramadanplus.ui.rewards.BadgesScreen
+import com.ramadanplus.ui.rewards.CertificatesScreen
+import com.ramadanplus.ui.rewards.FramesScreen
+import com.ramadanplus.ui.rewards.PointsHistoryScreen
+import com.ramadanplus.ui.rewards.RewardsScreen
+import com.ramadanplus.ui.rewards.TitlesScreen
 
 private fun iconFor(destination: TopDestination): ImageVector = when (destination) {
     TopDestination.Home -> Icons.Filled.Home
@@ -148,6 +154,7 @@ fun RamadanPlusApp(
                     onOpenExtras = {
                         navController.navigate(ExtrasRoutes.Hub) { launchSingleTop = true }
                     },
+                    onOpenRewards = { navController.navigate(Routes.Rewards) { launchSingleTop = true } },
                 )
             }
             // The assistant sits outside the five tabs: it is reached from the account tab and it
@@ -246,6 +253,34 @@ fun RamadanPlusApp(
                         }
                     },
                 )
+            }
+
+            // Rewards. The hub and the four lists under it read one endpoint; each screen asks for
+            // itself so a deep link or a back-stack restore never depends on the hub having run.
+            composable(Routes.Rewards) {
+                RewardsScreen(
+                    onOpenBadges = { navController.navigate(Routes.RewardsBadges) { launchSingleTop = true } },
+                    onOpenCertificates = { navController.navigate(Routes.RewardsCertificates) { launchSingleTop = true } },
+                    onOpenTitles = { navController.navigate(Routes.RewardsTitles) { launchSingleTop = true } },
+                    onOpenFrames = { navController.navigate(Routes.RewardsFrames) { launchSingleTop = true } },
+                    onOpenHistory = { navController.navigate(Routes.PointsHistory) { launchSingleTop = true } },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(Routes.RewardsBadges) {
+                BadgesScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.RewardsCertificates) {
+                CertificatesScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.RewardsTitles) {
+                TitlesScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.RewardsFrames) {
+                FramesScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.PointsHistory) {
+                PointsHistoryScreen(onBack = { navController.popBackStack() })
             }
 
             // Gifts. Sending is its own screen so the catalogue and the note are not a dialog.

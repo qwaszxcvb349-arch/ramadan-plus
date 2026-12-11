@@ -44,6 +44,15 @@ object Routes {
     // The assistant. No arguments: it reads the session, it does not take a subject.
     const val Assistant = "assistant"
 
+    // Rewards: points, badges, certificates, titles and frames. Every screen reads the server;
+    // none of them takes an id, because the account in the session is the subject of all of them.
+    const val Rewards = "rewards"
+    const val RewardsBadges = "rewards/badges"
+    const val RewardsCertificates = "rewards/certificates"
+    const val RewardsTitles = "rewards/titles"
+    const val RewardsFrames = "rewards/frames"
+    const val PointsHistory = "rewards/history"
+
     // Gifts.
     const val Gifts = "gifts"
     const val GiftSendPattern = "gifts/send/{userId}"

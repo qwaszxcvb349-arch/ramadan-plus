@@ -135,3 +135,30 @@ run now tells the alarm service the zone and restarts SystemUI before anything i
 - Assistant text: `tidyNestedQuotes` draws a quotation inside a quotation with inner marks and changes nothing else; the answer is otherwise displayed exactly as received. Fixture is the live `/v1/references/search` row h:65479 (صحيح البخاري 627, HadeethEnc). Five tests in `AssistantQuoteTest`.
 - Device run 48740184603 FAILED one instrumented test: `AboutScreensTest.everyAboutPageOpensFromTheAccountTabAndReturns`, "screen_terms never appeared", because the account tab was not scrollable once the guest card and four rows were on it. No screenshots were taken (the script refuses to photograph a broken build). Fixed in 5078c66: the tab scrolls, the test scrolls to the row, and `tap_text_scrolled` in `scripts/emulator-checks.sh` scrolls the capture until its control is on screen. Re-dispatched as run 48744129534.
 - OPEN: the adhan sound pipeline does not exist yet. `AdhanChoice.RING` posts the notification with the phone's own alarm sound and none of the three chosen recordings is in the APK, so the "add your own adhan" feature and the three bundled adhans are one piece of work: one picker over bundled recordings plus the person's own file, feeding the notification and the in-app player.
+
+## 2026-12-11 14:30 EET - rewards: the server owns points, badges, certificates, titles and frames
+- Phase 9 row 9.2 is closed. The app had points and a level from its own ledger and one Fajr badge
+  on the deeds screen; certificates, titles and frames did not exist anywhere. They now exist on the
+  server and in the app, and the app draws them and decides nothing.
+- Server (`ramadan-plus-backend`, `dev/points`): `GET /me/rewards` answers the points summary, the
+  badge, title and frame catalogues with `earned_at` (null = not earned), the certificates and the
+  chosen title and frame; `PUT /me/rewards` records a choice and answers 403 for one that was not
+  earned. Titles and frames are seeded catalogues with a `rule_kind`/`rule_value` like badges, so a
+  new title is a row and not an app release. Certificates issue once per account per type
+  (khatma, fajr 30, ramadan complete) with a serial the server derives; the unique index on
+  `(user_id, type, serial)` is what makes a second issue impossible. `tests/rewards.test.ts`, 6
+  tests against the real service; whole backend suite 121 passed.
+- App: `data/model/Rewards.kt`, three calls added to `PointsApi` (`rewards`, `selectTitle`,
+  `selectFrame`) and to the in-memory backend, and `ui/rewards/` with the hub plus badges,
+  certificates, titles, frames and the points history, reached from the account tab row
+  «المكافآت والنقاط». The rule sentence is written by the app from the server's rule; an unknown
+  rule says «شرط غير معروف» instead of guessing. A failed call draws the failure and no numbers,
+  because a stale balance shown as current is the one lie this screen must not tell.
+- Tests: 26 new JVM tests - `RewardsControllerTest` (10), `RewardsFormatTest` (9), and
+  `RewardsHttpTest` (7) over `LocalApiServer`, which is a real socket, so the paths, the bodies and
+  the JSON reading are exercised for real. `:app:testDebugUnitTest` 494 passed, 0 failed.
+- Not proven: no device run and no screenshot. The sandbox has no emulator, so the six new screens
+  are compiled and unit-tested and have not been looked at. That needs the emulator CI run.
+- Still the deeds stream's call: the challenges tab (`ui/deeds`) still shows the device ledger's
+  points, not the server's. `PointsApi.rewards()` and `report()` are the calls to use; the row
+  belongs to that stream's files, so it was not touched here.

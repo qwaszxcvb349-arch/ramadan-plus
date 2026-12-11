@@ -68,7 +68,7 @@ row I have not earned, and should be treated as ❓.
 | 3.5 | استعادة الحساب | ❌ | No flow. |
 | 3.6 | مزامنة الحساب بين الأجهزة | 🟡 | Server-side; the client does not reconcile two devices yet. |
 | 3.7 | صورة شخصية، اسم، Username فريد، نبذة | 🟡 | Model and endpoints exist (`/me`, `/me/username`); the account tab does not draw the editor yet. |
-| 3.8 | النقاط، المستوى، الأوسمة، الشهادات، الإنجازات | 🟡 | Points and level are real; badges exist for Fajr only; certificates and achievements do not exist. |
+| 3.8 | النقاط، المستوى، الأوسمة، الشهادات، الإنجازات | 🟡 | Points, level, badges, certificates and the achievements they stand for now exist as real screens, reached from the account tab row «المكافآت والنقاط» (`ui/rewards/`), and every number on them is the server's. What is still short of the row: the account tab does not draw them beside the profile itself, and the profile editor (avatar, name, username, bio) is not drawn yet - that half is the accounts stream's. |
 | 3.9 | التحقق من Username قبل الاعتماد | ✅ | Server 409 handling in `HttpAccountsApi`. |
 | 3.10 | كود صداقة تلقائي | ✅ | `friend_code` on the account, drawn on the account tab. |
 | 3.11 | رقم الهاتف غير إلزامي وغير مكشوف | ✅ | No phone field on any account path. |
@@ -137,7 +137,7 @@ row I have not earned, and should be treated as ❓.
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
 | 9.1 | Points Engine مستقل بالنسب المحددة | ✅ | `core/points`, values tested. |
-| 9.2 | مستويات وأوسمة وشهادات وإطارات وألقاب وسجل نقاط | 🟡 | Levels and a points log exist; certificates, frames and titles do not. |
+| 9.2 | مستويات وأوسمة وشهادات وإطارات وألقاب وسجل نقاط | ✅ | All six exist and all six come from the server. `core/points` keeps the level table; `GET /me/rewards` answers the badge, title and frame catalogues with `earned_at` plus the certificates; `PUT /me/rewards` records the chosen title and frame and refuses one that was not earned (403); `GET /points/transactions` is the log. Screens: `ui/rewards/` (hub, badges, certificates, titles, frames, points history). Tests: `RewardsControllerTest` (10), `RewardsFormatTest` (9), `RewardsHttpTest` (7) over a real loopback socket, and `tests/rewards.test.ts` (6) against the real service. |
 | 9.3 | منع احتساب الإنجاز مرتين | ✅ | Duplicate guard by kind + source id, tested on both sides. |
 | 9.4 | منع تعديل النقاط من التطبيق | ✅ | The client posts a kind and a source id, never an amount. |
 | 9.5 | العمليات الحساسة محمية من السيرفر | ✅ | Server-side award; 401/403 tests. |
@@ -237,11 +237,11 @@ row I have not earned, and should be treated as ❓.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **119 rows — 55 ✅, 34 🟡, 30 ❌**. No row is marked ❓
+Counted from the table above, not estimated: **119 rows — 56 ✅, 33 🟡, 30 ❌**. No row is marked ❓
 yet, which means every status here is one I was willing to stand behind after reading the code; the
 legend keeps the mark for the rows that will need it as this list grows.
 
-That is 46% of the prompt fully present and 72% present in some form. The audit scored the app 55
+That is 47% of the prompt fully present and 72% present in some form. The audit scored the app 55
 out of 100 with 87 of its 111 items missing outright; the difference is not a disagreement about the
 code, it is a difference in how the rows are grouped and weighted, and it is why this file follows
 the prompt's own phases.
