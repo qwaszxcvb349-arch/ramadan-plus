@@ -88,6 +88,24 @@ object AppDeps {
         }
     }
 
+    @Volatile
+    private var wiredStatuses: com.ramadanplus.data.api.StatusApi? = null
+
+    /** The statuses endpoints, built from the same host, session and device id as everything else. */
+    fun statuses(context: Context): com.ramadanplus.data.api.StatusApi {
+        wiredStatuses?.let { return it }
+        return synchronized(this) {
+            wiredStatuses ?: com.ramadanplus.data.http.HttpStatusApi(
+                ApiClient(
+                    transport = UrlConnectionTransport(),
+                    config = BackendConfig(BASE_URL),
+                    tokens = session(context).tokens,
+                    deviceId = { deviceId(context) },
+                ),
+            ).also { wiredStatuses = it }
+        }
+    }
+
     /**
      * The guest account for this install: the same session store the client reads, the flag that
      * says whether a call was ever made, and the one call that creates an account.

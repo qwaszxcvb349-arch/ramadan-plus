@@ -23,6 +23,7 @@ class HttpMediaApi(private val client: ApiClient) : MediaApi {
         mimeType: String,
         fileName: String,
         bytes: ByteArray,
+        purpose: String?,
     ): DataResult<MediaUpload> {
         if (kind !in MediaTypes.KINDS) {
             return DataResult.Failure(DataError.Validation("$kind is not a media kind"))
@@ -30,7 +31,7 @@ class HttpMediaApi(private val client: ApiClient) : MediaApi {
         // The same rule the server applies, applied before a byte leaves the phone.
         MediaTypes.check(kind, bytes)?.let { return DataResult.Failure(DataError.Validation(it)) }
         val boundary = Multipart.newBoundary()
-        val body = Multipart.body(boundary, kind, fileName, mimeType, bytes)
+        val body = Multipart.body(boundary, kind, fileName, mimeType, bytes, purpose)
         return client.postBytes(
             path = "/media",
             contentType = "multipart/form-data; boundary=$boundary",
@@ -66,12 +67,20 @@ internal object Multipart {
         fileName: String,
         mimeType: String,
         bytes: ByteArray,
+        purpose: String? = null,
     ): ByteArray {
         val out = ByteArrayOutputStream(bytes.size + 512)
         val head = buildString {
             append("--").append(boundary).append("\r\n")
             append("Content-Disposition: form-data; name=\"kind\"\r\n\r\n")
             append(kind).append("\r\n")
+            // Only sent when there is one: an empty purpose field would read as a purpose the
+            // server does not know.
+            if (!purpose.isNullOrBlank()) {
+                append("--").append(boundary).append("\r\n")
+                append("Content-Disposition: form-data; name=\"purpose\"\r\n\r\n")
+                append(purpose.trim()).append("\r\n")
+            }
             append("--").append(boundary).append("\r\n")
             append("Content-Disposition: form-data; name=\"file\"; filename=\"")
             append(safeFileName(fileName)).append("\"\r\n")

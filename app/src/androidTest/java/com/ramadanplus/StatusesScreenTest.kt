@@ -1,25 +1,23 @@
 package com.ramadanplus
 
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import com.ramadanplus.ui.statuses.StatusStore
-import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * الحالات on a real device: written, kept, reopened after a restart, and deleted - all without a
- * server, because there is no status endpoint yet. The screen must say that rather than pretend.
+ * الحالات on a real device.
+ *
+ * The screen is the server's now: the tray, the rings and the counts come from one call, and there is
+ * no local copy of anybody's status. So this test asserts what is true on a phone with no session and
+ * on a phone with one - the screen opens, and it either draws the trays or says in Arabic what went
+ * wrong and offers to retry. It never asserts an empty list, because an empty list is what a failure
+ * would look like if the screen lied.
  */
 @RunWith(AndroidJUnit4::class)
 class StatusesScreenTest {
@@ -27,20 +25,8 @@ class StatusesScreenTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
 
-    private val context
-        get() = InstrumentationRegistry.getInstrumentation().targetContext
-
-    @Before
-    fun clearStatuses() {
-        context.getSharedPreferences("statuses", android.content.Context.MODE_PRIVATE)
-            .edit().clear().commit()
-    }
-
     private fun openStatuses() {
         rule.onNodeWithTag("tab_home").performClick()
-        // The home screen composes its blocks as its model answers, so the door is waited for
-        // rather than assumed: the first version of this test asked for it immediately and found
-        // nothing on a cold start.
         rule.waitUntil(timeoutMillis = 20_000) {
             rule.onAllNodesWithTag("home_friends_open").fetchSemanticsNodes().isNotEmpty()
         }
@@ -55,43 +41,26 @@ class StatusesScreenTest {
     }
 
     @Test
-    fun aStatusIsWrittenKeptAcrossARestartAndDeleted() {
-        val text = "الحمد لله على نعمة رمضان"
+    fun theScreenOpensAndSaysWhatHappenedInsteadOfShowingAnEmptyList() {
         openStatuses()
 
-        rule.onNodeWithTag("status_tray_mine").performClick()
-        rule.onNodeWithTag("status_text_field").performTextInput(text)
-        rule.onNodeWithTag("status_post").performClick()
-
-        // Written, shown, and honest about not having reached a server.
-        rule.onNodeWithText(text).assertExists()
-        rule.onNodeWithText("لم تُرفع بعد").assertExists()
-
-        // Kept on the device rather than in the composable: a fresh activity still has it.
-        rule.activityRule.scenario.recreate()
-        openStatuses()
-        rule.onNodeWithText(text).assertExists()
-
-        // Opened as its author and deleted for real.
-        rule.onNodeWithTag("status_tray_mine").performClick()
-        rule.onNodeWithTag("screen_status_viewer").assertExists()
-        rule.onNodeWithTag("status_viewer_text").assertTextContains(text)
-        rule.onNodeWithTag("status_delete").performClick()
-        rule.onNodeWithTag("screen_statuses").assertExists()
-        rule.onNodeWithText(text).assertDoesNotExist()
+        // One of these two must be on screen once loading ends: the trays, or the reason there are
+        // none. An empty screen with neither is the failure this test exists to catch.
+        rule.waitUntil(timeoutMillis = 25_000) {
+            val settled = rule.onAllNodesWithTag("statuses_loading").fetchSemanticsNodes().isEmpty()
+            val answered = rule.onAllNodesWithTag("statuses_failed").fetchSemanticsNodes().isNotEmpty() ||
+                rule.onAllNodesWithTag("status_tray_mine").fetchSemanticsNodes().isNotEmpty()
+            settled && answered
+        }
     }
 
     @Test
-    fun aStatusWrittenYesterdayIsNotShown() {
-        val store = StatusStore(context)
-        val yesterday = System.currentTimeMillis() - 25L * 60L * 60L * 1000L
-        store.add(authorId = "me", authorName = "أنا", text = "حالة قديمة", nowMs = yesterday)
-        assertTrue(
-            "a status past its day must not be readable back",
-            store.load().none { it.text == "حالة قديمة" },
-        )
-
+    fun theComposeDialogOpensWithItsTextAndItsPictureChoice() {
         openStatuses()
-        rule.onNodeWithText("حالة قديمة").assertDoesNotExist()
+        rule.onNodeWithTag("statuses_write").performScrollTo().performClick()
+        rule.onNodeWithTag("status_text_field").assertExists()
+        rule.onNodeWithTag("status_pick_picture").assertExists()
+        rule.onNodeWithTag("status_cancel").performClick()
+        rule.onNodeWithTag("status_text_field").assertDoesNotExist()
     }
 }
