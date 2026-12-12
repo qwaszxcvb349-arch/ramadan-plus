@@ -26,17 +26,30 @@ def apksigner() -> str:
     return str(candidates[0])
 
 
-def fingerprint(apk: str) -> str:
+def digests(apk: str) -> dict[str, str]:
+    """Both fingerprints of the signing certificate, as apksigner reports them.
+
+    The SHA-256 is what this file pins. The SHA-1 is what Google Cloud asks for when an Android
+    OAuth client is registered for the app - an API key tied to the package name and the signing
+    certificate - so it is printed on every build as well, and it changes exactly when the SHA-256
+    does.
+    """
     out = subprocess.run(
         [apksigner(), "verify", "--print-certs", apk],
         capture_output=True, text=True, check=False,
     )
     text = out.stdout + out.stderr
-    match = re.search(r"certificate SHA-256 digest:\s*([0-9a-f]+)", text)
-    if not match:
-        print(text)
-        raise SystemExit("no certificate SHA-256 in apksigner's output")
-    return match.group(1).lower()
+    found = {}
+    for label, pattern in (
+        ("sha256", r"certificate SHA-256 digest:\s*([0-9a-f]+)"),
+        ("sha1", r"certificate SHA-1 digest:\s*([0-9a-f]+)"),
+    ):
+        match = re.search(pattern, text)
+        if not match:
+            print(text)
+            raise SystemExit(f"no certificate {label.upper()} in apksigner's output")
+        found[label] = match.group(1).lower()
+    return found
 
 
 def pinned() -> str | None:
@@ -49,8 +62,10 @@ def pinned() -> str | None:
 def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
-    digest = fingerprint(sys.argv[1])
+    digests_found = digests(sys.argv[1])
+    digest = digests_found["sha256"]
     print(f"signing certificate SHA-256: {digest}")
+    print(f"signing certificate SHA-1:   {digests_found['sha1']}")
     expected = pinned()
     if expected is None:
         print("docs/SIGNING.md has no pinned fingerprint yet; recording this one is the next step.")
