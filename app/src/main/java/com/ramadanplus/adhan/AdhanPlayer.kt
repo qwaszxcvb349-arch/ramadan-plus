@@ -123,6 +123,41 @@ class AdhanPlayer(private val context: Context) {
 
     val isPlaying: Boolean get() = player?.isPlaying == true || ringtone?.isPlaying == true
 
+    /** True between [pause] and [resume]: the recording is loaded, at a position, and silent. */
+    var isPaused: Boolean = false
+        private set
+
+    /**
+     * Holds the adhan where it is without losing it.
+     *
+     * The person asked to be able to leave it playing or stop it from the notification. Pausing is
+     * the "leave it for a moment" answer: the position stays, so resuming continues the same
+     * recording instead of starting the call again from the beginning.
+     */
+    fun pause(): Boolean {
+        val current = player ?: return false
+        return try {
+            if (current.isPlaying) {
+                current.pause()
+                isPaused = true
+            }
+            true
+        } catch (refused: IllegalStateException) {
+            false
+        }
+    }
+
+    fun resume(): Boolean {
+        val current = player ?: return false
+        return try {
+            current.start()
+            isPaused = false
+            true
+        } catch (refused: IllegalStateException) {
+            false
+        }
+    }
+
     /**
      * How far into the recording the player is, in milliseconds, or -1 when nothing is loaded.
      *
@@ -179,6 +214,7 @@ class AdhanPlayer(private val context: Context) {
     }
 
     fun stop() {
+        isPaused = false
         player?.runCatching {
             if (isPlaying) stop()
             release()

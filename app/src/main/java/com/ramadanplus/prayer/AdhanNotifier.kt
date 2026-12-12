@@ -98,6 +98,80 @@ object AdhanNotifier {
      * while it does. It is the same notification, so the person sees one thing whether the sound comes
      * from the channel or from the player.
      */
+    /**
+     * The notification that goes with a playing adhan: media-style, with the two controls a person
+     * asked for - hold it where it is, or stop it - reachable from the lock screen.
+     *
+     * MediaStyle needs a session token so the system treats it as playback rather than as an alarm
+     * that cannot be touched; on API 26 and up the platform builder carries it. Below that the same
+     * actions are posted without the media shell, because a working stop button matters more than
+     * the shape of the card.
+     */
+    fun buildPlaying(
+        context: Context,
+        name: PrayerName,
+        paused: Boolean,
+        sessionToken: android.media.session.MediaSession.Token?,
+    ): android.app.Notification {
+        ensureChannels(context)
+        val arabic = PrayerNames.arabic(name)
+        val open = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_WORSHIP, true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val hold = PendingIntent.getService(
+            context,
+            2,
+            Intent(context, AdhanPlaybackService::class.java)
+                .setAction(if (paused) AdhanPlaybackService.ACTION_RESUME else AdhanPlaybackService.ACTION_PAUSE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stop = PendingIntent.getService(
+            context,
+            1,
+            Intent(context, AdhanPlaybackService::class.java)
+                .setAction(AdhanPlaybackService.ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val style = android.app.Notification.MediaStyle().setShowActionsInCompactView(0, 1)
+            if (sessionToken != null) style.setMediaSession(sessionToken)
+            return android.app.Notification.Builder(context, CHANNEL_SILENT_ID)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("حان وقت صلاة $arabic")
+                .setContentText(if (paused) "الأذان متوقف مؤقتًا" else "الأذان شغال")
+                .setContentIntent(open)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
+                .addAction(
+                    android.app.Notification.Action.Builder(
+                        null,
+                        if (paused) "استكمال" else "إيقاف مؤقت",
+                        hold,
+                    ).build(),
+                )
+                .addAction(
+                    android.app.Notification.Action.Builder(null, "إيقاف الأذان", stop).build(),
+                )
+                .setStyle(style)
+                .build()
+        }
+        return NotificationCompat.Builder(context, CHANNEL_SILENT_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("حان وقت صلاة $arabic")
+            .setContentText(if (paused) "الأذان متوقف مؤقتًا" else "الأذان شغال")
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .addAction(0, if (paused) "استكمال" else "إيقاف مؤقت", hold)
+            .addAction(0, "إيقاف الأذان", stop)
+            .build()
+    }
+
     fun build(
         context: Context,
         name: PrayerName,

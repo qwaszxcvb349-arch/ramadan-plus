@@ -1,6 +1,8 @@
 package com.ramadanplus.prayer
 
 import android.app.Service
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
@@ -32,12 +34,30 @@ class AdhanPlaybackService : Service() {
 
     private var player: AdhanPlayer? = null
 
+    /** The session the notification's controls talk through, and the system reads as playback. */
+    private var session: MediaSession? = null
+
+    /** Which prayer this run is for, so a pause/resume can rebuild the same notification. */
+    private var prayer: PrayerName? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             Log.i(TAG, "the person stopped the adhan from its notification")
             stopPlaying()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_PAUSE) {
+            val held = player?.pause() == true
+            Log.i(TAG, "the person held the adhan from its notification: $held")
+            if (held) publishPlaying(paused = true)
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_RESUME) {
+            val resumed = player?.resume() == true
+            Log.i(TAG, "the person resumed the adhan from its notification: $resumed")
+            if (resumed) publishPlaying(paused = false)
             return START_NOT_STICKY
         }
         val name = PrayerNames.fromKey(intent?.getStringExtra(EXTRA_NAME))
@@ -81,9 +101,14 @@ class AdhanPlaybackService : Service() {
 
         val adhanPlayer = AdhanPlayer(this)
         player = adhanPlayer
+        prayer = name
         runningPlayer = adhanPlayer
         adhanPlayer.onFinished = { stopPlaying() }
         val played = adhanPlayer.play(sound)
+        if (played.isSuccess) {
+            startSession()
+            publishPlaying(paused = false)
+        }
         if (played.isFailure) {
             // Never silence at Fajr: if the chosen sound cannot play, the phone's alarm rings instead
             // and the log says which sound failed.
@@ -103,8 +128,67 @@ class AdhanPlaybackService : Service() {
         player?.stop()
         player = null
         runningPlayer = null
+        prayer = null
+        session?.isActive = false
+        session?.release()
+        session = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /**
+     * The media session behind the notification.
+     *
+     * Without one, a MediaStyle notification has nothing to attach its controls to and the system
+     * draws it as a plain card - which is what "a silent notification" looked like to him. The
+     * callback routes the system's own pause and play to the same two actions the buttons send.
+     */
+    private fun startSession() {
+        if (session != null) return
+        val created = MediaSession(this, "RamadanPlusAdhan").apply {
+            setCallback(object : MediaSession.Callback() {
+                override fun onPlay() {
+                    if (player?.resume() == true) publishPlaying(paused = false)
+                }
+
+                override fun onPause() {
+                    if (player?.pause() == true) publishPlaying(paused = true)
+                }
+
+                override fun onStop() {
+                    stopPlaying()
+                }
+            })
+            isActive = true
+        }
+        session = created
+    }
+
+    /** Re-posts the foreground notification with the control that matches the player's state. */
+    private fun publishPlaying(paused: Boolean) {
+        val name = prayer ?: return
+        session?.setPlaybackState(
+            PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_STOP)
+                .setState(
+                    if (paused) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING,
+                    (player?.positionMillis ?: 0).toLong(),
+                    1f,
+                )
+                .build(),
+        )
+        val manager = androidx.core.app.NotificationManagerCompat.from(this)
+        if (!manager.areNotificationsEnabled()) {
+            Log.w(TAG, "notification not updated: notifications are disabled for this app")
+            return
+        }
+        // Through startForeground, not notify: the service is in the foreground while the adhan
+        // plays, and re-posting with the same id is the documented way to update the notification
+        // that keeps it there. A plain notify() can leave the service without its foreground card.
+        startForeground(
+            AdhanNotifier.SERVICE_NOTIFICATION_ID,
+            AdhanNotifier.buildPlaying(this, name, paused = paused, sessionToken = session?.sessionToken),
+        )
     }
 
     companion object {
@@ -113,6 +197,12 @@ class AdhanPlaybackService : Service() {
 
         /** The action the notification's stop button sends, so the sound and its notification leave together. */
         const val ACTION_STOP = "com.ramadanplus.action.STOP_ADHAN"
+
+        /** Holds the adhan where it is, so it can be picked up again from the notification. */
+        const val ACTION_PAUSE = "com.ramadanplus.action.PAUSE_ADHAN"
+
+        /** Carries on from where it was held. */
+        const val ACTION_RESUME = "com.ramadanplus.action.RESUME_ADHAN"
 
         /**
          * The player of the running service, or null when nothing is playing.
