@@ -1,6 +1,7 @@
 package com.ramadanplus.ui.chat
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,5 +40,11 @@ class ChatAvatarTest {
         assertEquals("؟", ChatFormat.initials(""))
         assertEquals("؟", ChatFormat.initials("   "))
         assertTrue(ChatFormat.initials("").isNotEmpty())
+    }
+
+    @Test
+    fun `a group row is labelled as a group and a direct row is not`() {
+        assertEquals("مجموعة", ChatFormat.rowKindLabel(true))
+        assertNull(ChatFormat.rowKindLabel(false))
     }
 }

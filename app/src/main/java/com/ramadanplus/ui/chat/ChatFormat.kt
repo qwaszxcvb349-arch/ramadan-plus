@@ -61,6 +61,9 @@ object ChatFormat {
 
     const val UNREAD_MANY = "٩+"
 
+    /** The small word beside a group row, so a group named after a person is not read as one. */
+    const val GROUP_LABEL = "مجموعة"
+
     // --- media -------------------------------------------------------------------------------
 
     const val IMAGE_MESSAGE = "📷 صورة"
@@ -101,6 +104,14 @@ object ChatFormat {
     }
 
     /** The row's title: the group's name, or the other person's. */
+    /**
+     * The row's kind label: the Arabic word for group when [isGroup], and null for a direct chat.
+     *
+     * A group named after one of its members («أحمد») looks exactly like a conversation with Ahmed
+     * in a list, and the row has no picture to tell them apart yet.
+     */
+    fun rowKindLabel(isGroup: Boolean): String? = if (isGroup) GROUP_LABEL else null
+
     fun title(conversation: Conversation): String {
         val named = if (conversation.isGroup) conversation.groupName else conversation.peer?.displayName
         return named?.takeIf { it.isNotBlank() } ?: UNKNOWN_TITLE

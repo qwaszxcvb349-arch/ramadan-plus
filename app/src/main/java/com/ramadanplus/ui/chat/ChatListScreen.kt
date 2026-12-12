@@ -124,13 +124,23 @@ private fun ChatRowCard(row: ChatRow, onOpenThread: (String) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ChatAvatar(title = row.title, conversationId = row.conversationId, avatarUrl = row.avatarUrl)
             Column(modifier = Modifier.weight(1f).padding(start = Space.m)) {
-                Text(
-                    text = row.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val kindLabel = ChatFormat.rowKindLabel(row.isGroup)
+                if (kindLabel != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ChatRowTitle(title = row.title, modifier = Modifier.weight(1f, fill = false))
+                        Text(
+                            text = kindLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .padding(start = Space.xs)
+                                .testTag("chat_row_kind_${row.conversationId}"),
+                        )
+                    }
+                } else {
+                    ChatRowTitle(title = row.title)
+                }
                 Text(
                     text = row.preview,
                     style = MaterialTheme.typography.bodyMedium,
@@ -154,6 +164,18 @@ private fun ChatRowCard(row: ChatRow, onOpenThread: (String) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun ChatRowTitle(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
 }
 
 @Composable
