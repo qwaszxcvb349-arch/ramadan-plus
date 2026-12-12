@@ -269,7 +269,9 @@ fun EmailAccountScreen(onBack: () -> Unit) {
             )
             Button(
                 onClick = { viewModel.recover(email, recoveryCodeInput, newPassword) },
-                enabled = !state.busy,
+                // Empty fields used to be allowed through: the button looked ready and the tap
+                // went to the server with nothing in it. The rule is the same one the form shows.
+                enabled = !state.busy && recoveryReady(email, recoveryCodeInput, newPassword),
                 modifier = Modifier.fillMaxWidth().testTag("recovery_submit"),
             ) { Text(if (state.busy) "جارٍ الاستعادة" else "استعيد الحساب") }
         }
@@ -277,13 +279,18 @@ fun EmailAccountScreen(onBack: () -> Unit) {
             onClick = { recovering = !recovering },
             modifier = Modifier.fillMaxWidth().testTag("recovery_toggle"),
         ) { Text(if (recovering) "رجوع لتسجيل الدخول" else "نسيت كلمة السر") }
-        OutlinedTextField(
-            value = displayName,
-            onValueChange = { displayName = it },
-            label = { Text("الاسم اللي يظهر للناس") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("display_name_field"),
-        )
+        // The name is part of creating an account, and nothing to do with getting a forgotten
+        // password back. It sat in the middle of the recovery form, asking for something the
+        // recovery path does not use.
+        if (!recovering) {
+            OutlinedTextField(
+                value = displayName,
+                onValueChange = { displayName = it },
+                label = { Text("الاسم اللي يظهر للناس") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("display_name_field"),
+            )
+        }
         state.problem?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
@@ -338,16 +345,21 @@ fun EmailAccountScreen(onBack: () -> Unit) {
                 )
             }
         }
-        Button(
-            onClick = { viewModel.submit(register = true, email, password, displayName) },
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().testTag("email_register"),
-        ) { Text("أنشئ حساب") }
-        TextButton(
-            onClick = { viewModel.submit(register = false, email, password, displayName) },
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().testTag("email_login"),
-        ) { Text("عندي حساب بالفعل") }
+        // Signing in and creating an account are the other state of this screen. While the person
+        // is recovering a password there is no password field on it, so these two would have sent an
+        // empty one - the buttons stay out of the way until they go back to signing in.
+        if (!recovering) {
+            Button(
+                onClick = { viewModel.submit(register = true, email, password, displayName) },
+                enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth().testTag("email_register"),
+            ) { Text("أنشئ حساب") }
+            TextButton(
+                onClick = { viewModel.submit(register = false, email, password, displayName) },
+                enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth().testTag("email_login"),
+            ) { Text("عندي حساب بالفعل") }
+        }
 
         HorizontalDivider()
         // Google, beside the email form rather than instead of it. Today the consent screen is in
@@ -375,3 +387,13 @@ fun EmailAccountScreen(onBack: () -> Unit) {
         TextButton(onClick = onBack, modifier = Modifier.testTag("email_back")) { Text("رجوع") }
     }
 }
+
+/**
+ * Whether the recovery form has enough to send.
+ *
+ * It is a plain function rather than an expression inside the button so the rule can be tested
+ * without a device: the email, the code that came at registration, and a new password, each with
+ * something in it that is not whitespace.
+ */
+fun recoveryReady(email: String, code: String, newPassword: String): Boolean =
+    email.isNotBlank() && code.isNotBlank() && newPassword.isNotBlank()
