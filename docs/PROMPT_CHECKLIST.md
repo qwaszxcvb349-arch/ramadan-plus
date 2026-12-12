@@ -260,17 +260,16 @@ kept here so the same file answers "what is left" for both.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| N.1 | صوت القرآن شغال على تليفونه | 🟡 | Two defects found by reading the player, both fixed at `270dd15`: nothing asked the system for audio focus (so a silent phone or another app's stream could swallow the recitation), and one source was tried with no second. `AudioFocusController` + per-ayah source fallback, 933 unit tests green. The instrumented test that proves a real duration and a moving position (`PlaybackBarOnDeviceTest.theSelectedAyahSoundsWithARealDurationAndKeepsAdvancing`) needs a device run on `270dd15`; the build he has on his phone predates the fix. |
-| N.2 | نظام حالات وستوريهات: نص أو صورة، للأصدقاء، ٢٤ ساعة، مقروء/غير مقروء، مين شاف | 🟡 | `ui/statuses/` - `StatusModels` (expiry, trays, seen), `StatusStore` (offline first, prunes on read), `StatusesScreen` (circles, compose, viewer, delete), `StatusModelsTest` 10 tests. Text works on the phone and survives a restart; pictures and friends' statuses wait on the endpoints listed in `docs/API_SPECIFICATION.md`, and the screen says so instead of drawing an empty circle. |
+| N.1 | صوت القرآن شغال على تليفونه | ✅ | Two defects fixed at `270dd15` (nothing asked the system for audio focus; one source was tried with no second) and proven on a device in run 48963556872 on `72a6b03`: `PlaybackBarOnDeviceTest` three tests, none skipped, including `theSelectedAyahSoundsWithARealDurationAndKeepsAdvancing`, which reads a real duration and then a position that moves forward without going backwards and with no playback error. The test refuses to run unless the recitation hosts answer, so a skip would have shown as one. Not yet heard on his own phone. |
+| N.2 | نظام حالات وستوريهات: نص أو صورة، للأصدقاء، ٢٤ ساعة، مقروء/غير مقروء، مين شاف | ✅ | Wired to the six endpoints the backend published: `ui/statuses/` (`StatusesViewModel`, `StatusesScreen`), `data/api/StatusApi.kt`, `data/http/HttpStatusApi.kt`. The tray and the rings come from one `GET /statuses`, the viewer from `GET /statuses/{user_id}`, seen on every open, delete takes the picture with it, expiry is the server's `expires_at`. A picture uploads with `purpose=status`. Evidence: `StatusApiTest` 9 tests, `StatusesViewModelTest` 6 tests, `StatusesScreenTest` 2 on a device (run 48963556872, green). Not yet done by a human with an account. |
 | N.3 | تحسين شكل التطبيق | 🟡 | Not started as its own pass. The screens built this week use the shared scale (`Space`, `ScreenHeading`, `RamadanCard`); no before/after frames yet. |
 | N.4 | الحاجات الصغيرة المدفونة تبقى ظاهرة | 🟡 | الحالات was reachable from nowhere and now sits at the top of the friends screen. The full sweep of the extras hub is not done. |
-| N.5 | الأجزاء اللي في إيد التطبيق من الفجوات الكبيرة | ❌ | Not started: the three gaps are second-device sync, password recovery and profile/group pictures, all of which need endpoints first. |
-
+| N.5 | الأجزاء اللي في إيد التطبيق من الفجوات الكبيرة | 🟡 | Pictures are done: profile picture on the identity screen and group picture on the group screen, each upload-then-patch-then-delete with the quota refusal in Arabic (`AvatarApiTest` 8 tests). Second-phone sync reads the real `GET /sync` body (`SyncApiTest` 3 tests) but does not yet write into the local stores. Password recovery is not started. |
 ---
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **131 rows — 87 ✅, 41 🟡, 3 ❌**. This line is the
+Counted from the table above, not estimated: **131 rows — 89 ✅, 40 🟡, 2 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
