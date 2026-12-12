@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import android.view.KeyEvent
-import androidx.core.app.IntentCompat
+import androidx.core.content.IntentCompat
 
 /**
  * Headset, Bluetooth and car buttons, delivered to the recitation.
