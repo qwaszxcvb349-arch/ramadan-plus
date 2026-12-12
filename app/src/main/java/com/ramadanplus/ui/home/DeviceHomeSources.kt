@@ -213,6 +213,7 @@ internal class DeviceProfile(private val context: Context) : ProfileSource {
                         displayName = user.displayName,
                         username = user.username?.takeIf { it.isNotBlank() },
                         friendCode = user.friendCode?.takeIf { it.isNotBlank() },
+                        accountType = user.accountType.takeIf { it.isNotBlank() },
                     )
                 }
                 // A failure leaves the cache alone on purpose: the last confirmed identity is better

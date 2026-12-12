@@ -119,6 +119,16 @@ class GuestAccount(
     }
 
     /**
+     * Forgets the guest flag without touching the server.
+     *
+     * Signing out of an email account leaves this phone with no session, and the flag left over from
+     * the original guest would read as "your old account is gone" on the account tab - a statement
+     * about an account that was never lost. Clearing it says what is true: this install has no
+     * account right now, and the next launch may make one. Nothing is deleted: that is [deleteAccount].
+     */
+    fun forgetGuestFlag() = flags.write("")
+
+    /**
      * The one path that calls the endpoint again, and only from the "the old account is gone" state
      * where the person has been told so and pressed the button themselves.
      */

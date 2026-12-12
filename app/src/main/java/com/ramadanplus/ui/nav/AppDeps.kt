@@ -95,6 +95,21 @@ object AppDeps {
      * A new instance every time is deliberate - it holds no state of its own, and the tokens and the
      * flag it reads are the durable ones, so two instances cannot disagree about what happened.
      */
+    /**
+     * Ends the account session on this phone.
+     *
+     * The server is told first; the tokens are cleared whether or not it answers, because a session
+     * that cannot be ended is worse than a request that failed. The leftover guest flag is cleared
+     * with them, so the account tab does not claim an old account was lost, and the next launch may
+     * make a fresh guest. Nothing on the server is deleted - that is `deleteAccount`, on its own
+     * screen, behind its own confirmation.
+     */
+    suspend fun signOut(context: Context) {
+        data(context).accounts.logout(allDevices = false)
+        session(context).clear()
+        guestAccount(context).forgetGuestFlag()
+    }
+
     fun guestAccount(context: Context): GuestAccount {
         val wired = data(context)
         return GuestAccount(

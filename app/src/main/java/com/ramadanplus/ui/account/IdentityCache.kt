@@ -15,7 +15,13 @@ class IdentityCache(context: Context) {
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    data class Identity(val displayName: String, val username: String?, val friendCode: String?)
+    data class Identity(
+        val displayName: String,
+        val username: String?,
+        val friendCode: String?,
+        /** The server's own word for the account: `guest`, `email`, or whatever it adds next. */
+        val accountType: String? = null,
+    )
 
     /** What the server last confirmed, or null when it never has on this install. */
     fun read(): Identity? {
@@ -24,14 +30,16 @@ class IdentityCache(context: Context) {
             displayName = name,
             username = prefs.getString(KEY_USERNAME, null)?.takeIf { it.isNotBlank() },
             friendCode = prefs.getString(KEY_FRIEND_CODE, null)?.takeIf { it.isNotBlank() },
+            accountType = prefs.getString(KEY_ACCOUNT_TYPE, null)?.takeIf { it.isNotBlank() },
         )
     }
 
-    fun save(displayName: String, username: String?, friendCode: String?) {
+    fun save(displayName: String, username: String?, friendCode: String?, accountType: String? = null) {
         prefs.edit()
             .putString(KEY_NAME, displayName)
             .putString(KEY_USERNAME, username)
             .putString(KEY_FRIEND_CODE, friendCode)
+            .putString(KEY_ACCOUNT_TYPE, accountType)
             .apply()
     }
 
@@ -40,5 +48,6 @@ class IdentityCache(context: Context) {
         const val KEY_NAME = "display_name"
         const val KEY_USERNAME = "username"
         const val KEY_FRIEND_CODE = "friend_code"
+        const val KEY_ACCOUNT_TYPE = "account_type"
     }
 }

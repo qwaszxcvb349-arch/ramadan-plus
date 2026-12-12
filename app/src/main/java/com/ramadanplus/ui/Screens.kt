@@ -16,6 +16,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.ramadanplus.ui.account.IdentityCache
+import com.ramadanplus.ui.nav.AppDeps
 import androidx.compose.ui.platform.testTag
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.ui.calendar.RamadanCalendarScreen
@@ -113,8 +116,16 @@ fun AccountScreen(
     onOpenRewards: () -> Unit,
     onOpenEmailAccount: () -> Unit,
     onOpenBackup: () -> Unit,
+    onSignOut: () -> Unit = {},
 ) {
     var page by remember { mutableStateOf<AboutPage?>(null) }
+    // Read on every composition rather than remembered: signing out and back in happens on this tab,
+    // and a remembered answer would keep drawing a row for an account that has already ended.
+    val context = LocalContext.current
+    val signedInAsEmail = signedInAsEmailAccount(
+        accountType = IdentityCache(context).read()?.accountType,
+        signedIn = AppDeps.session(context).signedIn(),
+    )
     val open = page
     if (open != null) {
         AboutScreen(page = open, onBack = { page = null })
@@ -135,5 +146,17 @@ fun AccountScreen(
         onOpenRewards = onOpenRewards,
         onOpenEmailAccount = onOpenEmailAccount,
         onOpenBackup = onOpenBackup,
+        signedInAsEmail = signedInAsEmail,
+        onSignOut = onSignOut,
     )
 }
+
+/**
+ * Whether the account tab offers a sign-out.
+ *
+ * Only an account with a password has something to sign out of. A guest account is the app's default
+ * and has nothing to come back to, so ending it would leave the phone with no session and no way
+ * back in - which reads as a bug, not as a feature.
+ */
+internal fun signedInAsEmailAccount(accountType: String?, signedIn: Boolean): Boolean =
+    signedIn && accountType == "email"

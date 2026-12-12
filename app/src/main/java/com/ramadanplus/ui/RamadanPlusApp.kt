@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,7 +44,9 @@ import com.ramadanplus.ui.gifts.GiftsScreen
 import com.ramadanplus.ui.groups.GroupDetailScreen
 import com.ramadanplus.ui.groups.GroupsScreen
 import com.ramadanplus.ui.home.HomeScreen
+import com.ramadanplus.ui.nav.AppDeps
 import com.ramadanplus.ui.nav.Routes
+import kotlinx.coroutines.launch
 import com.ramadanplus.ui.quran.QuranScreen
 import com.ramadanplus.ui.rewards.BadgesScreen
 import com.ramadanplus.ui.rewards.CertificatesScreen
@@ -167,6 +170,10 @@ fun RamadanPlusApp(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination
+    // Signing out is a suspend call that ends a session on the server and on this phone, so it needs
+    // a scope that outlives the tap and a context that is not the account tab's.
+    val scope = rememberCoroutineScope()
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
 
     // A deep link that names a surah opens the Quran tab on that surah.
     androidx.compose.runtime.LaunchedEffect(initialQuranSurah, initialQuranPage) {
@@ -284,6 +291,19 @@ fun RamadanPlusApp(
                     onOpenRewards = { navController.navigate(Routes.Rewards) { launchSingleTop = true } },
                     onOpenEmailAccount = { navController.navigate(Routes.EmailAccount) { launchSingleTop = true } },
                     onOpenBackup = { navController.navigate(Routes.Backup) { launchSingleTop = true } },
+                    onSignOut = {
+                        // The server is told first, inside AppDeps.signOut; the tokens are cleared
+                        // whether or not it answers, and the tab is left on the home screen rather
+                        // than on a page that belongs to an account that has just ended.
+                        scope.launch {
+                            AppDeps.signOut(appContext)
+                            navController.navigate(TopDestination.Home.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
                 )
             }
             // The assistant sits outside the five tabs: it is reached from the account tab and it

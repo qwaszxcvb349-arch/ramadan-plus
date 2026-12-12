@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -16,6 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -269,6 +274,8 @@ fun AccountScreenContent(
     onOpenRewards: () -> Unit,
     onOpenEmailAccount: () -> Unit,
     onOpenBackup: () -> Unit,
+    signedInAsEmail: Boolean = false,
+    onSignOut: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -328,6 +335,9 @@ fun AccountScreenContent(
             AccountRow(tag = "account_row_backup", label = "نسخة احتياطية", onClick = onOpenBackup)
             // The points, the badges, the certificates, the titles and the frames.
             AccountRow(tag = "account_row_rewards", label = "المكافآت والنقاط", onClick = onOpenRewards)
+            // Only for an account that has a password to forget. A guest has nothing to come back
+            // to, so a sign-out row there would end the only session the phone has and read as a bug.
+            if (signedInAsEmail) SignOutRow(onSignOut = onSignOut)
         }
         // The four social screens, in the contract's own row names. Each one is a real screen
         // talking to the deployed service; none of them is a placeholder.
@@ -393,6 +403,40 @@ private fun AccountSection(titleAr: String, content: @Composable ColumnScope.() 
             color = MaterialTheme.colorScheme.primary,
         )
         content()
+    }
+}
+
+/**
+ * Signing out, with the one question worth asking first.
+ *
+ * The dialog says what stays and what goes before anything happens: the progress on this phone stays,
+ * the session ends, and the person can sign back in from the same screen. Nothing on the server is
+ * deleted - that is a separate screen with its own confirmation.
+ */
+@Composable
+private fun SignOutRow(onSignOut: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    AccountRow(tag = "account_row_sign_out", label = "تسجيل الخروج") { asking = true }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("تسجيل الخروج؟") },
+            text = {
+                Text(
+                    "سيُغلق حسابك على هذا الهاتف. تقدمك في الختمة والأذكار والنقاط يبقى هنا، " +
+                        "ويمكنك الدخول بحسابك من جديد من نفس الشاشة.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { asking = false; onSignOut() },
+                    modifier = Modifier.testTag("account_sign_out_confirm"),
+                ) { Text("تسجيل الخروج") }
+            },
+            dismissButton = {
+                TextButton(onClick = { asking = false }) { Text("إلغاء") }
+            },
+        )
     }
 }
 
