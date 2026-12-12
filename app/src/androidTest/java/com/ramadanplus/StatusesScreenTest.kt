@@ -2,6 +2,7 @@ package com.ramadanplus
 
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,9 +38,20 @@ class StatusesScreenTest {
 
     private fun openStatuses() {
         rule.onNodeWithTag("tab_home").performClick()
+        // The home screen composes its blocks as its model answers, so the door is waited for
+        // rather than assumed: the first version of this test asked for it immediately and found
+        // nothing on a cold start.
+        rule.waitUntil(timeoutMillis = 20_000) {
+            rule.onAllNodesWithTag("home_friends_open").fetchSemanticsNodes().isNotEmpty()
+        }
         rule.onNodeWithTag("home_friends_open").performScrollTo().performClick()
+        rule.waitUntil(timeoutMillis = 20_000) {
+            rule.onAllNodesWithTag("friends_open_statuses").fetchSemanticsNodes().isNotEmpty()
+        }
         rule.onNodeWithTag("friends_open_statuses").performScrollTo().performClick()
-        rule.onNodeWithTag("screen_statuses").assertExists()
+        rule.waitUntil(timeoutMillis = 20_000) {
+            rule.onAllNodesWithTag("screen_statuses").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test

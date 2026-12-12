@@ -100,14 +100,20 @@ fun HomeScreenContent(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         when (uiState) {
-            HomeUiState.Loading -> Box(
-                modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(28.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                )
+            HomeUiState.Loading -> {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                // The friends door needs nothing from the server, so it is not held hostage by a
+                // loading home. Before this, a cold start with a slow or missing connection left
+                // the friends screen and الحالات unreachable until the home model answered.
+                FriendsBlock(onOpen = onOpenFriends)
             }
 
             is HomeUiState.Ready -> {
