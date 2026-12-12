@@ -815,7 +815,11 @@ back_to_account_tab() {
     tap_desc "حسابي" || true
     sleep 2
   fi
-  for _ in 1 2 3 4; do
+  # The check is made after every scroll and once more at the end: the first version checked, then
+  # scrolled, and gave up right after the last scroll without looking - so a row that appeared on the
+  # fourth swipe was reported missing, and only the next capture (which found it immediately) got a
+  # picture. That is why three of the four social screens were skipped and the fourth worked.
+  for _ in 1 2 3 4 5 6; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     if adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q 'text="الهدايا"'; then
       return 0
@@ -823,7 +827,8 @@ back_to_account_tab() {
     adb shell input swipe 540 1700 540 700 300 || true
     sleep 2
   done
-  return 1
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q 'text="الهدايا"'
 }
 
 social_row() {
