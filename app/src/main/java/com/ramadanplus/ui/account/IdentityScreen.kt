@@ -394,8 +394,6 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
             }
         }
 
-        // The picture, beside the name: it is what a friend sees in the list before they read
-        // anything. Read through the session, because a media URL is not public.
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth(),
@@ -404,7 +402,9 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("صورتك", style = MaterialTheme.typography.titleSmall)
+                // The picture, the name and the username in one card. They are one subject - who
+                // this account is - and three cards of one line each is what made this screen a
+                // column of empty boxes with a scroll to match.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -417,37 +417,28 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
                         tag = "identity_avatar",
                     )
                     Column(modifier = Modifier.weight(1f)) {
-                        AvatarControls(
-                            currentUrl = state.avatarUrl,
-                            busy = state.avatarBusy,
-                            message = state.avatarMessage,
-                            messageIsError = state.avatarMessageIsError,
-                            onPick = { uri -> readPicture(context, uri) { bytes, mime -> viewModel.changeAvatar(bytes, mime) } },
-                            onRemove = { viewModel.removeAvatar() },
-                            tagPrefix = "identity_avatar",
+                        Text(
+                            text = state.username?.let { "@$it" } ?: "لسه مفيش اسم مستخدم",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.testTag("identity_username_value"),
+                        )
+                        Text(
+                            text = state.displayName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-            }
-        }
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = state.username?.let { "@$it" } ?: "لسه مفيش اسم مستخدم",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.testTag("identity_username_value"),
-                )
-                Text(
-                    text = state.displayName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                AvatarControls(
+                    currentUrl = state.avatarUrl,
+                    busy = state.avatarBusy,
+                    message = state.avatarMessage,
+                    messageIsError = state.avatarMessageIsError,
+                    onPick = { uri ->
+                        readPicture(context, uri) { bytes, mime -> viewModel.changeAvatar(bytes, mime) }
+                    },
+                    onRemove = { viewModel.removeAvatar() },
+                    tagPrefix = "identity_avatar",
                 )
             }
         }
