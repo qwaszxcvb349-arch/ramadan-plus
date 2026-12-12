@@ -251,16 +251,33 @@ thing a person outside the build has to be able to open, run or repeat.
 | X.1 | التطبيق يحدّث نفسه عند عودة الإنترنت دون فتحه | ✅ | `data/sync` (watcher + coordinator), 8 tests, first target is the guest account. |
 | X.2 | كل ما يحتاج شبكة يلحق نفسه: دردشة، أصدقاء، مجموعات، هدايا، نقاط، مساعد | 🟡 | The layer exists; only the guest account is registered as a target so far. |
 
+
+## The five things he asked for on 2026-12-12
+
+His words, WhatsApp, 2026-12-12: «ضيف الحاجات الناقصة دي وخلي في نظام حالات وستوريهات… وحسن من شكل
+التطبيق… وبالنسبة للصوت بتاع القرآن ما شغلش». These five rows are his list, not the prompt's; they are
+kept here so the same file answers "what is left" for both.
+
+| # | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| N.1 | صوت القرآن شغال على تليفونه | 🟡 | Two defects found by reading the player, both fixed at `270dd15`: nothing asked the system for audio focus (so a silent phone or another app's stream could swallow the recitation), and one source was tried with no second. `AudioFocusController` + per-ayah source fallback, 933 unit tests green. The instrumented test that proves a real duration and a moving position (`PlaybackBarOnDeviceTest.theSelectedAyahSoundsWithARealDurationAndKeepsAdvancing`) needs a device run on `270dd15`; the build he has on his phone predates the fix. |
+| N.2 | نظام حالات وستوريهات: نص أو صورة، للأصدقاء، ٢٤ ساعة، مقروء/غير مقروء، مين شاف | 🟡 | `ui/statuses/` - `StatusModels` (expiry, trays, seen), `StatusStore` (offline first, prunes on read), `StatusesScreen` (circles, compose, viewer, delete), `StatusModelsTest` 10 tests. Text works on the phone and survives a restart; pictures and friends' statuses wait on the endpoints listed in `docs/API_SPECIFICATION.md`, and the screen says so instead of drawing an empty circle. |
+| N.3 | تحسين شكل التطبيق | 🟡 | Not started as its own pass. The screens built this week use the shared scale (`Space`, `ScreenHeading`, `RamadanCard`); no before/after frames yet. |
+| N.4 | الحاجات الصغيرة المدفونة تبقى ظاهرة | 🟡 | الحالات was reachable from nowhere and now sits at the top of the friends screen. The full sweep of the extras hub is not done. |
+| N.5 | الأجزاء اللي في إيد التطبيق من الفجوات الكبيرة | ❌ | Not started: the three gaps are second-device sync, password recovery and profile/group pictures, all of which need endpoints first. |
+
 ---
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **126 rows — 86 ✅, 37 🟡, 3 ❌**. This line is the
+Counted from the table above, not estimated: **131 rows — 87 ✅, 41 🟡, 3 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
 the bug - which is what happened: it said 56 / 33 / 30 while the table already said 61 / 38 / 20,
-because nine branches changed rows and nobody recounted.
+because nine branches changed rows and nobody recounted. It was wrong again on 2026-12-12, the other
+way: it said 126 while the file held 124 numbered rows and 2 X rows, so two rows had gone in a merge
+without anybody noticing. The recount that added his five new rows (N.1-N.5) found it.
 
 Two things the number does not say, and both matter:
 

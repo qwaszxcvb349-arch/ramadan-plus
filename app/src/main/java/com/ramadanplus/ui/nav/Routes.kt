@@ -22,6 +22,12 @@ object Routes {
     // Friends.
     const val Friends = "friends"
     const val FriendRequests = "friends/requests"
+
+    /**
+     * الحالات: what a person posts for their friends for a day. Reached from the friends screen, and
+     * deliberately not under `friends/` - it is its own thing, not a friend's page.
+     */
+    const val Statuses = "statuses"
     const val UserProfilePattern = "user/{userId}"
 
     fun userProfile(userId: String): String = "user/$userId"

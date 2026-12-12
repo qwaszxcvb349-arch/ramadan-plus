@@ -56,6 +56,7 @@ import com.ramadanplus.data.model.ReportReason
 fun FriendsScreen(
     onOpenChat: (conversationId: String) -> Unit,
     onOpenProfile: (userId: String) -> Unit,
+    onOpenStatuses: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val model: FriendsViewModel = viewModel(factory = FriendsViewModel.Factory(context))
@@ -84,6 +85,31 @@ fun FriendsScreen(
                 title = "الأصدقاء",
                 subtitle = "من تتابع تقدمه، ومن يتابعك. الأصدقاء وحدهم يستطيعون مراسلتك وتهديك.",
             )
+        }
+
+        // الحالات sits at the top of the friends screen because it is about the same people: a status
+        // is written for friends and shown to friends. It used to be reachable from nowhere.
+        item {
+            RamadanCard(modifier = Modifier.fillMaxWidth().testTag("friends_statuses_card")) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenStatuses)
+                        .testTag("friends_open_statuses"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.padding(end = Space.sm)) {
+                        Text("الحالات", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "حالتك تظهر لأصدقائك ٢٤ ساعة، وشوف حالاتهم هنا.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text("‹", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                }
+            }
         }
 
         if (state.loading && state.view.friends.isEmpty()) {

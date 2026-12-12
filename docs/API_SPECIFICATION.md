@@ -145,6 +145,39 @@ handshake's accept value, masks its frames and reconnects with backoff.
 
 ---
 
+## الحالات (statuses) — not implemented, and what the server has to provide
+
+The app now carries a statuses screen (`ui/statuses/`): a status is text, lives 24 hours, is meant for
+friends, and is kept on the phone so writing one works with no connection. It is deliberately **not**
+wired to any endpoint, because none exists yet: `grep` for `status` across `data/api/` and this
+document returned nothing on 2026-12-12. Rather than invent a path and let a screen look finished,
+here is the list the backend needs to build. Every row names what the client needs from it, so a
+response that omits a field is a field the screen cannot draw.
+
+| Call the client will make | Request | What the client needs back |
+| --- | --- | --- |
+| `post(text, mediaId?)` | `POST /statuses` | `id`, `createdAt`, `expiresAt`. Text or `mediaId`, at least one; text capped at 280 characters. `mediaId` is the existing `POST /media` upload, so images need no new upload path. |
+| `feed(cursor?)` | `GET /statuses` | the live statuses of me and my friends, newest first, paged: `id`, `author {id, displayName, avatarUrl?}`, `text?`, `mediaUrl?`, `createdAt`, `expiresAt`, `seenByMe`, `mine`. Expired statuses must not come back. |
+| `markSeen(statusId)` | `POST /statuses/{statusId}/seen` | idempotent; 204 is enough. This is what makes the ring around a friend's circle go quiet, and what feeds `viewerCount`. |
+| `viewers(statusId)` | `GET /statuses/{statusId}/viewers` | who saw mine, with their names and when. Only the author may call it; 403 for anyone else. |
+| `delete(statusId)` | `DELETE /statuses/{statusId}` | mine only; 204. The phone deletes locally straight away and retries the call, so the endpoint must be idempotent. |
+| `seenBy(statusId)` (optional, later) | `GET /statuses/{statusId}` | a single status, for a notification deep link. |
+
+Two rules the client already assumes, so the server should confirm or refuse them explicitly:
+
+- **Friends only.** A status is visible to accepted friends and its author, never to a stranger, and
+  never through a public link. The client sends no audience field: the audience is the friend list.
+- **24 hours.** `expiresAt` is the server's own answer, not the phone's arithmetic. The phone prunes
+  on its own clock as a fallback, so a clock that disagrees shows a status slightly long rather than
+  hiding one early.
+
+What the client already does without any of this: writes a status, keeps it across restarts, marks it
+as not yet sent, opens it as its author, deletes it, and drops it after a day. What it cannot do is
+show a friend's status, count a viewer, or make a status of mine visible to anyone else - which is
+exactly the list above.
+
+---
+
 ## What this document does not say
 
 - **No request or response schemas beyond the paths.** The bodies are built in the same files and

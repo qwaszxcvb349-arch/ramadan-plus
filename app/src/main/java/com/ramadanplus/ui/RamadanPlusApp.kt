@@ -336,7 +336,13 @@ fun RamadanPlusApp(
                     onOpenProfile = { userId ->
                         navController.navigate(Routes.userProfile(userId)) { launchSingleTop = true }
                     },
+                    onOpenStatuses = { navController.navigate(Routes.Statuses) { launchSingleTop = true } },
                 )
+            }
+            // الحالات: a day-long status, kept on the phone. No server endpoint exists for it yet, so
+            // the screen is honest about what is local and what needs the backend.
+            composable(Routes.Statuses) {
+                com.ramadanplus.ui.statuses.StatusesScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.FriendRequests) {
                 FriendRequestsScreen(
