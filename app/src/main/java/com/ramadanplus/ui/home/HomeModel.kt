@@ -119,7 +119,22 @@ sealed interface DeedCard {
  */
 data class DuaCard(val id: String, val titleAr: String, val textAr: String, val sourceAr: String)
 
+/**
+ * The first element of his home list: who you are.
+ *
+ * [initialAr] is the one letter drawn in the circle when there is no picture, taken from the display
+ * name rather than invented.
+ */
+data class ProfileCard(
+    val displayName: String,
+    val username: String?,
+    val friendCode: String?,
+) {
+    val initialAr: String get() = displayName.trim().take(1)
+}
+
 data class HomeState(
+    val profile: ProfileCard?,
     val dateLineAr: String,
     /**
      * The greeting, which is the second element of his home list.

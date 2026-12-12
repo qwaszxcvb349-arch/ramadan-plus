@@ -106,6 +106,7 @@ fun HomeScreenContent(uiState: HomeUiState, onOpenFriends: () -> Unit = {}) {
             }
 
             is HomeUiState.Ready -> {
+                uiState.home.profile?.let { ProfileBlock(card = it) }
                 Header(dateLineAr = uiState.home.dateLineAr, greetingAr = uiState.home.greetingAr)
                 PrayerBlock(card = uiState.home.prayer, nowMillis = nowMillis)
                 KhatmaBlock(card = uiState.home.khatma)
@@ -193,6 +194,58 @@ private fun DuaBlock(card: DuaCard) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * Who you are: the first of the eight elements, and the only one that is about the person rather
+ * than about the day.
+ *
+ * Drawn only when the server has confirmed an identity at least once on this install. No name is
+ * better than a placeholder name, so when nothing is known the block is simply absent.
+ */
+@Composable
+private fun ProfileBlock(card: ProfileCard) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_profile"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = card.initialAr,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Text(
+                text = card.displayName,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.testTag("home_profile_name"),
+            )
+            val second = listOfNotNull(
+                card.username?.let { "@$it" },
+                card.friendCode?.let { "كود الصديق $it" },
+            ).joinToString(" · ")
+            if (second.isNotBlank()) {
+                Text(
+                    text = second,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("home_profile_detail"),
+                )
+            }
+        }
     }
 }
 

@@ -12,6 +12,7 @@ import com.ramadanplus.prayer.PrayerCityStore
 import com.ramadanplus.prayer.PrayerDay
 import com.ramadanplus.prayer.PrayerNames
 import com.ramadanplus.prayer.PrayerSettingsStore
+import com.ramadanplus.ui.account.IdentityCache
 import com.ramadanplus.ui.duas.DuaRepository
 import com.ramadanplus.ui.deeds.DeedsSchedule
 import com.ramadanplus.ui.deeds.DeedsStore
@@ -22,6 +23,9 @@ import com.ramadanplus.ui.worship.DeviceLocation
 import com.ramadanplus.ui.worship.WorshipCityStore
 import com.ramadanplus.ui.worship.resolveCity
 import java.util.TimeZone
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * The home screen's wiring on a phone: all four blocks read the same stores the tabs read, so the
@@ -47,6 +51,7 @@ object DeviceHomeSources {
             points = DevicePoints(appContext),
             deed = DeviceDeed(appContext),
             duas = DeviceDuas(appContext),
+            profile = DeviceProfile(appContext),
         )
     }
 }
@@ -172,4 +177,48 @@ internal class DeviceDuas(context: Context) : DuaSource {
         HomeDuaChoice.pool(repository.items(), inRamadan, lastTenNights).map { dua ->
             DuaCard(id = dua.id, titleAr = dua.title, textAr = dua.text, sourceAr = dua.reference)
         }
+}
+
+/**
+ * Who the person is: the last identity the server confirmed, with a refresh behind it.
+ *
+ * The read is synchronous and comes from the cache, so the home screen never waits on the network to
+ * say your own name. The refresh runs on a background coroutine and writes what the server answers,
+ * so the next open shows the newer name; when the network or the server is down, the block keeps
+ * showing the last confirmed identity rather than disappearing or inventing one.
+ */
+internal class DeviceProfile(private val context: Context) : ProfileSource {
+
+    private val cache = IdentityCache(context)
+
+    override fun profile(): ProfileCard? {
+        refresh()
+        return cache.read()?.let { identity ->
+            ProfileCard(
+                displayName = identity.displayName,
+                username = identity.username,
+                friendCode = identity.friendCode,
+            )
+        }
+    }
+
+    private fun refresh() {
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            val accounts = com.ramadanplus.ui.nav.AppDeps.data(appContext).accounts
+            when (val answer = accounts.me()) {
+                is com.ramadanplus.data.DataResult.Success -> {
+                    val user = answer.value.user
+                    IdentityCache(appContext).save(
+                        displayName = user.displayName,
+                        username = user.username?.takeIf { it.isNotBlank() },
+                        friendCode = user.friendCode?.takeIf { it.isNotBlank() },
+                    )
+                }
+                // A failure leaves the cache alone on purpose: the last confirmed identity is better
+                // than an empty block, and it is never replaced by a guess.
+                is com.ramadanplus.data.DataResult.Failure -> Unit
+            }
+        }
+    }
 }

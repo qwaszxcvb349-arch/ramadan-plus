@@ -12,6 +12,7 @@ import java.util.TimeZone
 object HomeStateBuilder {
 
     fun build(nowMillis: Long, zone: TimeZone, sources: HomeSources): HomeState = HomeState(
+        profile = sources.profile.profile(),
         dateLineAr = HomeFormat.dateLine(nowMillis, zone),
         greetingAr = greeting(nowMillis, zone),
         prayer = prayerCard(nowMillis, zone, sources.prayer),

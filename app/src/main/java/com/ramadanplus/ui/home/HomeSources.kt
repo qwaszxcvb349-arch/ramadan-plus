@@ -62,6 +62,16 @@ fun interface DuaSource {
     fun pool(inRamadan: Boolean, lastTenNights: Boolean): List<DuaCard>
 }
 
+/**
+ * Who the person is, as the server last confirmed it.
+ *
+ * Null means "nothing is known yet", never "no name": the home screen draws no profile block at all
+ * in that case, rather than a placeholder that would read as a real account.
+ */
+fun interface ProfileSource {
+    fun profile(): ProfileCard?
+}
+
 /** Everything the home screen reads, in one place, so a test can swap any single one. */
 data class HomeSources(
     val prayer: PrayerTimesSource,
@@ -69,6 +79,7 @@ data class HomeSources(
     val points: PointsSource,
     val deed: DeedSource,
     val duas: DuaSource = DuaSource { _, _ -> emptyList() },
+    val profile: ProfileSource = ProfileSource { null },
 ) {
     companion object {
         /** Nothing connected: every block renders its "قيد التوصيل" line. */
@@ -78,6 +89,7 @@ data class HomeSources(
             points = PointsSource { null },
             deed = DeedSource { null },
             duas = DuaSource { _, _ -> emptyList() },
+            profile = ProfileSource { null },
         )
     }
 }

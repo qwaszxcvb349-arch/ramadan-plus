@@ -31,7 +31,8 @@ class HomeStateBuilderTest {
         points: PointsSource = PointsSource { null },
         deed: DeedSource = DeedSource { null },
         duas: DuaSource = DuaSource { _, _ -> emptyList() },
-    ): HomeSources = HomeSources(prayer = prayer, khatma = khatma, points = points, deed = deed, duas = duas)
+        profile: ProfileSource = ProfileSource { null },
+    ): HomeSources = HomeSources(prayer = prayer, khatma = khatma, points = points, deed = deed, duas = duas, profile = profile)
 
     @Test
     fun anEmptyWiringReportsEveryStoreAsMissingAndShowsNoNumber() {
@@ -297,5 +298,18 @@ class HomeStateBuilderTest {
         assertEquals("the card is the catalogue's duaa, not the built-in fallback", "food_1", state.dua.id)
         assertEquals("December is not Ramadan", false, askedInRamadan)
         assertEquals("and not the last ten nights", false, askedLastTen)
+    }
+
+    @Test
+    fun theProfileBlockIsTheServerConfirmedIdentityOrNothingAtAll() {
+        val nothing = HomeStateBuilder.build(now, cairo, HomeSources.none())
+        assertNull("with nothing confirmed the block must be absent, not a placeholder", nothing.profile)
+
+        val confirmed = ProfileCard(displayName = "أحمد", username = "ahmed", friendCode = "DW7UJR")
+        val state = HomeStateBuilder.build(now, cairo, sources(profile = ProfileSource { confirmed }))
+
+        assertEquals("أحمد", state.profile?.displayName)
+        assertEquals("the circle takes the first letter of the name", "أ", state.profile?.initialAr)
+        assertEquals("ahmed", state.profile?.username)
     }
 }
