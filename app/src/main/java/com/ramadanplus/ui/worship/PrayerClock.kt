@@ -41,6 +41,24 @@ object PrayerClock {
         return "المواقيت بتوقيت جهازك (${offsetText(device)}) · القاهرة (${offsetText(city)})"
     }
 
+    /**
+     * The same finding, said where it cannot be missed and with what to do about it.
+     *
+     * The small grey line under the city was the right information in the wrong place: a person
+     * whose phone is on the wrong zone sees a timetable that looks correct and is an hour or two
+     * out. What this check can honestly claim is narrow, and it is exactly what it says - the
+     * device's UTC offset differs from the city's - so it cannot cry wolf about a clock that is a
+     * few minutes wrong inside the right zone. That case has no reliable test from inside the app,
+     * and a warning that fires on nothing would be worse than none.
+     */
+    fun zoneWarning(deviceZone: TimeZone, atMillis: Long): String? {
+        val city = offsetMinutes(cityZone, atMillis)
+        val device = offsetMinutes(deviceZone, atMillis)
+        if (city == device) return null
+        return "توقيت جهازك (${offsetText(device)}) مختلف عن توقيت مصر (${offsetText(city)}). " +
+            "المواقيت اللي تحت صح بتوقيت مصر، فاضبط توقيت الجهاز عليه."
+    }
+
     private fun offsetMinutes(zone: TimeZone, atMillis: Long): Int = zone.getOffset(atMillis) / 60_000
 
     /** "UTC+٢" or "UTC-٣", in Arabic-Indic digits like the rest of the screen. */

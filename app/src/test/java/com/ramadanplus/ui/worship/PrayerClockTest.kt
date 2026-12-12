@@ -6,6 +6,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,6 +23,9 @@ class PrayerClockTest {
 
     private val cairo = PrayerClock.cityZone
     private val utc: TimeZone = TimeZone.getTimeZone("UTC")
+
+    private val noonMillis = LocalDate.of(2026, 12, 11).atTime(12, 0)
+        .atZone(ZoneId.of("Africa/Cairo")).toInstant().toEpochMilli()
 
     /** Noon on 11 December 2026 in Cairo, so the day's schedule is the published one. */
     private val noonCairo = LocalDate.of(2026, 12, 11)
@@ -59,5 +63,25 @@ class PrayerClockTest {
         assertEquals("UTC+٠", PrayerClock.offsetText(0))
         assertEquals("UTC-٥", PrayerClock.offsetText(-300))
         assertEquals("UTC+٥:٣٠", PrayerClock.offsetText(330))
+    }
+
+    /**
+     * The warning that goes at the top of the timetable, and the limit of what it can honestly say.
+     *
+     * It compares the device's UTC offset with the city's, so it fires exactly when the phone's zone
+     * is not Egypt's - which shifts every time on the screen by the difference. It cannot tell that a
+     * clock inside the right zone is a few minutes wrong, and it does not pretend to: the message
+     * says which two offsets disagree and what to set.
+     */
+    @Test
+    fun theZoneWarningFiresOnlyWhenTheOffsetsReallyDiffer() {
+        val cairo = TimeZone.getTimeZone("Africa/Cairo")
+        assertNull("same zone must say nothing", PrayerClock.zoneWarning(cairo, noonMillis))
+        val utc = TimeZone.getTimeZone("UTC")
+        val warning = PrayerClock.zoneWarning(utc, noonMillis)
+        assertNotNull("a device on UTC must be warned", warning)
+        assertTrue("the warning names the device offset: $warning", warning!!.contains("UTC+٠"))
+        assertTrue("the warning names Egypt's offset: $warning", warning.contains("UTC+٢"))
+        assertTrue("the warning says what to do: $warning", warning.contains("اضبط"))
     }
 }

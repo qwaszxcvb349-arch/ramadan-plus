@@ -313,21 +313,30 @@ fun PrayerTimesScreen() {
                 // a phone in Egypt. On a device in another zone the times are still the right
                 // instants printed on the device's clock, and this line says so instead of leaving
                 // a two-hour gap for the person to puzzle over.
-                val zoneNotice = remember(now) { PrayerClock.zoneNotice(TimeZone.getDefault(), now) }
-                if (zoneNotice != null) {
-                    Text(
-                        text = zoneNotice,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.testTag("prayer_zone_notice"),
-                    )
-                }
             }
             Text(
                 text = "تغيير",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
+        }
+
+        // Above the timetable, in the error colour: a zone that does not match the city shifts every
+        // time on the screen by the difference, and a small grey line under the city was not enough.
+        PrayerClock.zoneWarning(TimeZone.getDefault(), now)?.let { warning ->
+            Card(
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                ),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("prayer_zone_warning"),
+            ) {
+                Text(
+                    text = warning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
         }
 
         if (needsPlace) {
