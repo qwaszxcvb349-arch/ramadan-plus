@@ -45,6 +45,8 @@ data class EmailAccountState(
     val problem: String? = null,
     val done: Boolean = false,
     val failed: String? = null,
+    /** What came back from the account on this phone, in one Arabic sentence, or null. */
+    val restored: String? = null,
 )
 
 /**
@@ -60,6 +62,11 @@ data class EmailAccountState(
 class EmailAccountViewModel(
     private val data: RamadanPlusData,
     private val device: () -> DeviceInfo,
+    /**
+     * What a sign-in brings back from the account. Default does nothing, so a test that is only
+     * about the form needs no server; the screen passes the real restore.
+     */
+    private val restore: suspend () -> RestoreSummary = { RestoreSummary() },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EmailAccountState())
@@ -82,7 +89,7 @@ class EmailAccountViewModel(
                 data.accounts.loginEmail(address, password, device())
             }
             _state.value = when (answer) {
-                is DataResult.Success -> EmailAccountState(done = true)
+                is DataResult.Success -> EmailAccountState(done = true, restored = restore().sentenceAr())
                 is DataResult.Failure -> EmailAccountState(failed = refusal(answer.error))
             }
         }
@@ -97,7 +104,7 @@ class EmailAccountViewModel(
         viewModelScope.launch {
             _state.value = EmailAccountState(busy = true)
             _state.value = when (val answer = data.accounts.google(idToken, device())) {
-                is DataResult.Success -> EmailAccountState(done = true)
+                is DataResult.Success -> EmailAccountState(done = true, restored = restore().sentenceAr())
                 is DataResult.Failure -> EmailAccountState(failed = refusal(answer.error))
             }
         }
@@ -118,10 +125,14 @@ class EmailAccountViewModel(
     }
 
     companion object {
-        fun factory(data: RamadanPlusData, device: () -> DeviceInfo) = object : ViewModelProvider.Factory {
+        fun factory(
+            data: RamadanPlusData,
+            device: () -> DeviceInfo,
+            restore: suspend () -> RestoreSummary = { RestoreSummary() },
+        ) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                EmailAccountViewModel(data, device) as T
+                EmailAccountViewModel(data, device, restore) as T
         }
     }
 }
@@ -131,7 +142,16 @@ class EmailAccountViewModel(
 fun EmailAccountScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val viewModel: EmailAccountViewModel = viewModel(
-        factory = EmailAccountViewModel.factory(AppDeps.data(context), { AppDeps.deviceInfo(context) }),
+        factory = EmailAccountViewModel.factory(
+            AppDeps.data(context),
+            { AppDeps.deviceInfo(context) },
+            restore = {
+                SecondPhoneRestore(
+                    sync = { AppDeps.syncApi(context).sync() },
+                    pullQuran = { AppDeps.quranSync(context).pull() },
+                ).restore()
+            },
+        ),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -193,6 +213,16 @@ fun EmailAccountScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.testTag("email_done"),
             )
+            // What came back with the account. A second phone that says nothing reads as a phone
+            // that lost everything, so the restore is stated rather than assumed.
+            state.restored?.let { restored ->
+                Text(
+                    text = restored,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("email_restored"),
+                )
+            }
         }
         Button(
             onClick = { viewModel.submit(register = true, email, password, displayName) },

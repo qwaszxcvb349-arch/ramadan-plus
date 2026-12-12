@@ -186,6 +186,24 @@ object AppDeps {
      * gone by the time the request finishes. Nothing here blocks a screen: every failure is
      * reported to the caller that asked, and the phone keeps its own copy regardless.
      */
+    @Volatile
+    private var wiredSyncApi: com.ramadanplus.data.api.SyncApi? = null
+
+    /** `GET /sync`: the whole account, for a phone that has just signed in. */
+    fun syncApi(context: Context): com.ramadanplus.data.api.SyncApi {
+        wiredSyncApi?.let { return it }
+        return synchronized(this) {
+            wiredSyncApi ?: com.ramadanplus.data.http.HttpSyncApi(
+                ApiClient(
+                    transport = UrlConnectionTransport(),
+                    config = BackendConfig(BASE_URL),
+                    tokens = session(context).tokens,
+                    deviceId = { deviceId(context) },
+                ),
+            ).also { wiredSyncApi = it }
+        }
+    }
+
     fun quranSync(context: Context): QuranSync {
         wiredQuran?.let { return it }
         return synchronized(this) {
