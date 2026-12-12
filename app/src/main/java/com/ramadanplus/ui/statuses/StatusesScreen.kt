@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -120,10 +119,15 @@ fun StatusesScreen(onBack: () -> Unit) {
         ) { Text("اكتب حالة") }
 
         if (state.loading) {
-            Row(
+            // A line of text, not a spinner. A spinner animates forever, and a Compose test that
+            // waits for the screen to be idle never gets there - which is what hung the device job
+            // twice on this screen. The words also say more than a circle does.
+            Text(
+                text = "بنجيب الحالات…",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().testTag("statuses_loading"),
-                horizontalArrangement = Arrangement.Center,
-            ) { CircularProgressIndicator() }
+            )
         }
 
         state.failed?.let { failed ->
