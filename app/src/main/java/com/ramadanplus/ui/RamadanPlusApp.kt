@@ -36,7 +36,6 @@ import com.ramadanplus.ui.chat.ChatThreadScreen
 import com.ramadanplus.ui.chat.ChatWithUserScreen
 import com.ramadanplus.ui.extras.ExtrasRoutes
 import com.ramadanplus.ui.extras.extrasGraph
-import com.ramadanplus.ui.friends.FriendRequestsScreen
 import com.ramadanplus.ui.friends.FriendsScreen
 import com.ramadanplus.ui.friends.UserProfileScreen
 import com.ramadanplus.ui.gifts.GiftSendScreen
@@ -339,20 +338,10 @@ fun RamadanPlusApp(
                     onOpenStatuses = { navController.navigate(Routes.Statuses) { launchSingleTop = true } },
                 )
             }
-            // الحالات: a day-long status, kept on the phone. No server endpoint exists for it yet, so
-            // the screen is honest about what is local and what needs the backend.
+            // الحالات: a status for a day, read from the server's own endpoints - the tray, the
+            // rings and the expiry are all its answers, and the phone only marks what was opened.
             composable(Routes.Statuses) {
                 com.ramadanplus.ui.statuses.StatusesScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Routes.FriendRequests) {
-                FriendRequestsScreen(
-                    onOpenChat = { conversationId ->
-                        navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
-                    },
-                    onOpenProfile = { userId ->
-                        navController.navigate(Routes.userProfile(userId)) { launchSingleTop = true }
-                    },
-                )
             }
             composable(
                 route = Routes.UserProfilePattern,

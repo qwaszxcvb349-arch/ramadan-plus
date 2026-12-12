@@ -21,7 +21,6 @@ object Routes {
 
     // Friends.
     const val Friends = "friends"
-    const val FriendRequests = "friends/requests"
 
     /**
      * الحالات: what a person posts for their friends for a day. Reached from the friends screen, and
