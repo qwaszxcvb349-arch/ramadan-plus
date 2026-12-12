@@ -8,6 +8,7 @@ import com.ramadanplus.data.DataResult
 import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.api.GroupsApi
+import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupKhatma
@@ -157,6 +158,8 @@ class GroupDetailModel(
      * Null in a test that does not exercise invites, so a groups test never needs a friends fake.
      */
     private val friends: FriendsApi? = null,
+    /** Only the group picture reads this; null in a test that does not exercise pictures. */
+    private val media: MediaApi? = null,
 ) {
 
     var loading by mutableStateOf(false)
@@ -216,6 +219,85 @@ class GroupDetailModel(
 
     /** An owner or an admin: the two roles the server lets run the group's shared things. */
     val canManage: Boolean get() = group?.myRole == "owner" || group?.myRole == "admin"
+
+    /** True while a group picture is uploading, so the buttons do not fire twice. */
+    var avatarBusy by mutableStateOf(false)
+        private set
+
+    /**
+     * Sets the group's picture, in the order that cannot lose the old one: upload, patch the id in,
+     * then delete the old file. The server refuses this for anyone but an owner or an admin, and the
+     * screen only draws the control for them - the refusal is still read, because the server is the
+     * authority and a stale role must not be able to overwrite anything.
+     */
+    fun changeAvatar(bytes: ByteArray, declaredMime: String?) {
+        val uploader = media ?: return
+        com.ramadanplus.ui.media.AvatarRules.problem(bytes, declaredMime)?.let { problem ->
+            showMessage(problem, isError = true)
+            return
+        }
+        scope.launch {
+            avatarBusy = true
+            val uploaded = when (
+                val answer = uploader.upload(
+                    kind = com.ramadanplus.data.media.MediaTypes.IMAGE,
+                    mimeType = com.ramadanplus.data.media.MediaTypes.sniff(bytes) ?: "image/jpeg",
+                    fileName = com.ramadanplus.ui.media.AvatarRules.fileNameFor(bytes),
+                    bytes = bytes,
+                )
+            ) {
+                is DataResult.Success -> answer.value
+                is DataResult.Failure -> {
+                    avatarBusy = false
+                    showMessage(
+                        com.ramadanplus.data.media.MediaQuota.arabicFor(answer.error)
+                            ?: "مش قادر أرفع الصورة دلوقتي. جرّب تاني.",
+                        isError = true,
+                    )
+                    return@launch
+                }
+            }
+            val previous = com.ramadanplus.ui.media.mediaIdFromUrl(group?.avatarUrl)
+            when (val saved = api.setAvatar(groupId, uploaded.id)) {
+                is DataResult.Success -> {
+                    group = saved.value
+                    avatarBusy = false
+                    showMessage("صورة المجموعة اتغيرت.", isError = false)
+                    previous?.takeIf { it != uploaded.id }?.let { uploader.delete(it) }
+                }
+                is DataResult.Failure -> {
+                    uploader.delete(uploaded.id)
+                    avatarBusy = false
+                    showMessage(
+                        com.ramadanplus.data.media.MediaQuota.arabicFor(saved.error)
+                            ?: "مش قادر أحفظ صورة المجموعة. جرّب تاني.",
+                        isError = true,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Removes the group's picture, then the file behind it. */
+    fun removeAvatar() {
+        val uploader = media ?: return
+        val previous = com.ramadanplus.ui.media.mediaIdFromUrl(group?.avatarUrl)
+        scope.launch {
+            avatarBusy = true
+            when (val saved = api.setAvatar(groupId, null)) {
+                is DataResult.Success -> {
+                    group = saved.value
+                    avatarBusy = false
+                    showMessage("صورة المجموعة اتشالت.", isError = false)
+                    previous?.let { uploader.delete(it) }
+                }
+                is DataResult.Failure -> {
+                    avatarBusy = false
+                    showMessage("مش قادر أشيل صورة المجموعة. جرّب تاني.", isError = true)
+                }
+            }
+        }
+    }
 
     fun load() {
         scope.launch {

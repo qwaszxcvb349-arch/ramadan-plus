@@ -21,7 +21,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -59,7 +61,10 @@ fun GroupDetailScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val data = remember(context) { AppDeps.data(context) }
-    val model = remember(groupId, scope) { GroupDetailModel(data.groups, scope, groupId, data.friends) }
+    val media = remember(context) { AppDeps.media(context) }
+    val model = remember(groupId, scope) {
+        GroupDetailModel(data.groups, scope, groupId, data.friends, media)
+    }
 
     LaunchedEffect(model) { model.load() }
 
@@ -99,6 +104,39 @@ fun GroupDetailScreen(
                         " · " + GroupsFormat.roleLabel(group.myRole),
                     modifier = Modifier.padding(top = Space.screen),
                 )
+                // The group's picture, beside its name. Only an owner or an admin sees the controls;
+                // everyone else sees the picture the group has.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = Space.stack),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.stack),
+                ) {
+                    com.ramadanplus.ui.media.AvatarCircle(
+                        url = group.avatarUrl,
+                        media = media,
+                        size = 56.dp,
+                        fallbackText = group.name,
+                        tag = "group_avatar",
+                    )
+                    if (model.canManage) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            com.ramadanplus.ui.media.AvatarControls(
+                                currentUrl = group.avatarUrl,
+                                busy = model.avatarBusy,
+                                message = null,
+                                messageIsError = false,
+                                onPick = { uri ->
+                                    readGroupPicture(context, uri) { bytes, mime ->
+                                        model.changeAvatar(bytes, mime)
+                                    }
+                                },
+                                onRemove = { model.removeAvatar() },
+                                tagPrefix = "group_avatar",
+                            )
+                        }
+                    }
+                }
+
                 val description = group.description
                 if (!description.isNullOrBlank()) {
                     Text(
@@ -643,5 +681,20 @@ private fun MemberRow(member: GroupMember, model: GroupDetailModel) {
             }
         }
         HairlineRule(modifier = Modifier.padding(top = Space.xs))
+    }
+}
+
+/** Reads the one picture the system picker handed over, and nothing else. */
+private fun readGroupPicture(
+    context: android.content.Context,
+    uri: android.net.Uri,
+    onBytes: (ByteArray, String?) -> Unit,
+) {
+    try {
+        val mime = context.contentResolver.getType(uri)
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+        onBytes(bytes, mime)
+    } catch (failure: Exception) {
+        onBytes(ByteArray(0), null)
     }
 }
