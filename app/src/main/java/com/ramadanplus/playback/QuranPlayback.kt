@@ -10,6 +10,7 @@ import com.ramadanplus.core.recitation.RecitationSource
 import com.ramadanplus.core.recitation.Reciter
 import com.ramadanplus.core.recitation.WordTiming
 import com.ramadanplus.core.recitation.globalAyahNumber
+import com.ramadanplus.monitoring.ErrorLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -68,6 +69,12 @@ class QuranPlayback(
     private var focus: AudioFocusController? = null
     /** The application context, for the wake lock a streaming player needs with the screen off. */
     private var appContext: android.content.Context? = null
+    /** The next ayah's file, fetched while this one plays. Null until [attach] hands over a context. */
+    private var cache: AyahAudioCache? = null
+    /** True when a pause was asked for while an ayah was still being prepared. */
+    private var pausedDuringLoad = false
+    /** When the current ayah entered Loading, so a stuck load can be retried by tapping again. */
+    private var loadStartedAt: Long = 0
     /** The URL the current ayah is being fetched from, so a failure can try the other source. */
     private var lastUrl: String = ""
     private var triedFallback = false
@@ -85,6 +92,7 @@ class QuranPlayback(
      */
     fun attach(context: android.content.Context) {
         appContext = context.applicationContext
+        cache = AyahAudioCache(context.applicationContext)
         if (focus != null) return
         focus = AudioFocusController(
             context = context,
@@ -191,19 +199,77 @@ class QuranPlayback(
      * the player just goes idle, as it did before.
      */
     var onAyahFinished: (() -> Unit)? = null
+        private set
 
     /**
      * What a skip from the notification or a headset button should do. The screen that owns the
      * selection sets these; with nothing set, a skip does nothing rather than guessing.
      */
     var onSkipNext: (() -> Unit)? = null
+        private set
     var onSkipPrevious: (() -> Unit)? = null
+        private set
+
+    /**
+     * What comes after the ayah being played, so the next file can be fetched while this one plays.
+     *
+     * The screen owns the order (a page, a surah, shuffle), so the player asks rather than guessing.
+     * With nothing set the player simply streams the next ayah when it gets there.
+     */
+    var nextAyah: ((Ayah) -> Ayah?)? = null
+        private set
+
+    /**
+     * Something else is about to play, so whatever was playing through this app should give up first.
+     * The radio sets this; it is how the Quran stops the radio instead of playing over it.
+     */
+    var onPlaybackStarting: (() -> Unit)? = null
+
+    /** Which screen last installed the callbacks above. Only that screen can take them away. */
+    private var handlersOwner: Any? = null
+
+    /**
+     * Installs what the notification, a headset button and the end of an ayah should do.
+     *
+     * Kept as one call with an owner because these live on an app-wide singleton: a screen that is
+     * gone must not leave its closure behind, and it must not clear a newer screen's either.
+     */
+    fun setHandlers(
+        owner: Any,
+        next: (() -> Unit)? = null,
+        previous: (() -> Unit)? = null,
+        finished: (() -> Unit)? = null,
+        nextAyah: ((Ayah) -> Ayah?)? = null,
+    ) {
+        handlersOwner = owner
+        onSkipNext = next
+        onSkipPrevious = previous
+        onAyahFinished = finished
+        this.nextAyah = nextAyah
+    }
+
+    /** Takes the callbacks away, but only if [owner] is still the screen that set them. */
+    fun clearHandlers(owner: Any) {
+        if (handlersOwner !== owner) return
+        handlersOwner = null
+        onSkipNext = null
+        onSkipPrevious = null
+        onAyahFinished = null
+        nextAyah = null
+        Log.i(TAG, "playback handlers cleared by the screen that set them")
+    }
 
     fun play(reciter: Reciter, surahNumber: Int, ayah: Ayah) {
         val current = _state.value
+        // The same ayah asked for twice in a row is a duplicate tap, unless the first request has
+        // been sitting in Loading long enough to be stuck: then a second tap is the person trying
+        // again, and it has to do something.
+        val stuckLoading = current.status == PlaybackState.Status.Loading &&
+            System.currentTimeMillis() - loadStartedAt > LOAD_RETRY_MS
         if (current.ayah?.number == ayah.number &&
             current.surahNumber == surahNumber &&
-            current.status in setOf(PlaybackState.Status.Loading, PlaybackState.Status.Playing, PlaybackState.Status.Paused)
+            current.status in setOf(PlaybackState.Status.Loading, PlaybackState.Status.Playing, PlaybackState.Status.Paused) &&
+            !stuckLoading
         ) {
             Log.i(TAG, "ignored duplicate start of ${surahNumber}:${ayah.number}")
             return
@@ -216,6 +282,10 @@ class QuranPlayback(
         this.surahNumber = surahNumber
         repeatsLeft = (repeatCount - 1).coerceAtLeast(0)
         triedFallback = false
+        pausedDuringLoad = false
+        // Whatever else was playing through this app gives the sound up first: the radio and the
+        // recitation used to play over each other.
+        onPlaybackStarting?.invoke()
         timings = emptyList()
         stopPlayer()
         _state.value = PlaybackState(
@@ -223,6 +293,7 @@ class QuranPlayback(
             ayah = ayah,
             status = PlaybackState.Status.Loading,
         )
+        loadStartedAt = System.currentTimeMillis()
         // The audio location is worked out on the device, so the sound starts now. The word timings
         // are a separate lookup, and waiting for them before the player existed was a silence of up
         // to ten seconds at every ayah boundary on a slow connection: the recitation stopping and
@@ -230,6 +301,7 @@ class QuranPlayback(
         val url = source.audioUrl(reciter, surahNumber, ayah.number)
         Log.i(TAG, "start requested ${surahNumber}:${ayah.number} reciter=${reciter.id} gen=$thisGeneration url=$url")
         startPlayer(url, thisGeneration)
+        prefetchNext(reciter, ayah, thisGeneration)
         if (!reciter.hasWordTimings) return
         scope.launch {
             val words = try {
@@ -254,6 +326,11 @@ class QuranPlayback(
         stopPlayer()
         val media = MediaPlayer()
         player = media
+        // A file the previous ayah's prefetch already fetched starts with no network round trip at
+        // all; anything else streams the URL exactly as before.
+        val local = cache?.cached(url)?.absolutePath
+        val source = local ?: url
+        if (local != null) Log.i(TAG, "playing from the prefetched file for $url")
         media.setAudioAttributes(
             AudioAttributes.Builder()
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -320,12 +397,15 @@ class QuranPlayback(
         media.setOnErrorListener { _, what, extra ->
             Log.w(TAG, "MediaPlayer error what=$what extra=$extra url=$url")
             if (thisGeneration == generation) {
+                // A cached file the player cannot read is worse than no cache: drop it so the retry
+                // streams the same ayah instead.
+                if (local != null) cache?.discard(url)
                 retryOrFail(thisGeneration, "تعذر تشغيل التلاوة. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.")
             }
             true
         }
         try {
-            media.setDataSource(url)
+            media.setDataSource(source)
             lastUrl = url
             media.prepareAsync()
         } catch (failure: Exception) {
@@ -362,6 +442,12 @@ class QuranPlayback(
     /** Plays a prepared player, with the state written only from what the player accepted. */
     private fun startNow(media: MediaPlayer, thisGeneration: Int) {
         if (thisGeneration != generation || player !== media) return
+        if (pausedDuringLoad) {
+            // Somebody asked for quiet while this ayah was being prepared. Stay quiet.
+            pausedDuringLoad = false
+            Log.i(TAG, "prepared while paused; staying paused")
+            return
+        }
         try {
             media.start()
         } catch (refused: IllegalStateException) {
@@ -372,6 +458,25 @@ class QuranPlayback(
         applySpeed(media)
         _state.value = _state.value.copy(status = PlaybackState.Status.Playing)
         startTicker()
+    }
+
+    /**
+     * Fetches the ayah that comes next while this one is playing.
+     *
+     * Best effort in every direction: no cache, no screen telling us what follows, a slow network or
+     * a refused download all end in the same place, which is the player streaming the next ayah when
+     * it gets there, exactly as it did before.
+     */
+    private fun prefetchNext(reciter: Reciter, ayah: Ayah, thisGeneration: Int) {
+        val audioCache = cache ?: return
+        val next = nextAyah?.invoke(ayah) ?: return
+        val url = source.audioUrl(reciter, next.surah, next.number)
+        scope.launch {
+            withContext(Dispatchers.IO) { audioCache.fetch(url) }
+            if (thisGeneration != generation) {
+                Log.i(TAG, "prefetch of ${next.surah}:${next.number} finished for a run that moved on")
+            }
+        }
     }
 
     /**
@@ -414,12 +519,23 @@ class QuranPlayback(
                         currentWord = timings.firstOrNull { position in it.startMs..it.endMs }?.wordIndex,
                     )
                 }
-                delay(100)
+                // Four times a second, not ten: the bar's position and the word highlight do not
+                // need more, and every write recomposes the reader and the bar.
+                delay(250)
             }
         }
     }
 
     fun pause() {
+        // A pause asked for while the ayah is still being prepared has to be remembered: the
+        // prepared player would otherwise start a moment later anyway, which is what "the pause
+        // button in the notification does nothing" looks like.
+        if (_state.value.status == PlaybackState.Status.Loading) {
+            pausedDuringLoad = true
+            _state.value = _state.value.copy(status = PlaybackState.Status.Paused)
+            Log.i(TAG, "pause during load")
+            return
+        }
         val media = player ?: return
         if (_state.value.status != PlaybackState.Status.Playing) return
         media.pause()
@@ -493,6 +609,11 @@ class QuranPlayback(
     }
 
     private fun fail(message: String) {
+        ErrorLog.playback(
+            message,
+            "surah=$surahNumber ayah=${_state.value.ayah?.number} reciter=${reciter?.id} " +
+                "status=${_state.value.status} url=$lastUrl",
+        )
         stopPlayer(abandonFocus = true)
         timings = emptyList()
         _state.value = _state.value.copy(
@@ -542,6 +663,8 @@ class QuranPlayback(
         const val TAG = "RamadanPlayback"
         /** How long the system gets to hand the sound back before an ayah is called failed. */
         const val FOCUS_RETRY_MS = 700L
+        /** How long an ayah may sit in Loading before a second tap is treated as a retry. */
+        const val LOAD_RETRY_MS = 4_000L
         /** The one sentence a phone gets when another app is holding the sound. */
         const val FOCUS_REFUSED =
             "التطبيق مش قادر يشغّل الصوت دلوقتي لأن تطبيق تاني بيستخدمه. اقفل الصوت هناك وجرّب تاني."

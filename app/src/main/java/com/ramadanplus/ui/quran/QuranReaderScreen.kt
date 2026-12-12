@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.snapshotFlow
@@ -208,25 +209,37 @@ fun QuranReaderScreen(
         }
     }
 
+    // The player is one object for the whole app, so a screen that leaves has to take its own
+    // callbacks away; otherwise a reader that is gone keeps deciding what the notification's next
+    // button and the end of an ayah do.
+    val handlersOwner = remember { Any() }
+    DisposableEffect(handlersOwner) {
+        onDispose { playback.clearHandlers(handlersOwner) }
+    }
     LaunchedEffect(flowAyahs, reciter, surahNumber, audio) {
         if (!audio) return@LaunchedEffect
         // The notification and a headset button reach the player directly, so the selection they
         // skip through is the one this screen is showing.
-        playback.onSkipNext = { playNext() }
-        playback.onSkipPrevious = { playPrevious() }
-        playback.onAyahFinished = {
-            val current = playback.state.value.ayah
-            val next = if (shuffle && flowAyahs.size > 1) {
-                flowAyahs.filter { it.number != current?.number }.random()
-            } else {
-                current?.let { AyahNavigation.next(flowAyahs, it) }
-            }
-            if (next != null) {
-                playback.play(reciter, surahNumber, next)
-            } else {
-                playback.stop()
-            }
-        }
+        playback.setHandlers(
+            owner = handlersOwner,
+            next = { playNext() },
+            previous = { playPrevious() },
+            finished = {
+                val current = playback.state.value.ayah
+                val next = if (shuffle && flowAyahs.size > 1) {
+                    flowAyahs.filter { it.number != current?.number }.random()
+                } else {
+                    current?.let { AyahNavigation.next(flowAyahs, it) }
+                }
+                if (next != null) {
+                    playback.play(reciter, surahNumber, next)
+                } else {
+                    playback.stop()
+                }
+            },
+            // Shuffle picks at random, so there is nothing honest to prefetch.
+            nextAyah = { current -> if (shuffle) null else AyahNavigation.next(flowAyahs, current) },
+        )
     }
 
     // Opening a specific ayah (deep link) starts it once the screen is up, and only once.

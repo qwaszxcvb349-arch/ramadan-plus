@@ -40,6 +40,7 @@
     </queries>
 
     <application
+        android:name=".RamadanPlusApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -60,6 +61,16 @@
             android:name=".playback.QuranPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Headset, Bluetooth and car media buttons, which arrive as a broadcast rather than
+             through the session. -->
+        <receiver
+            android:name=".playback.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
 
         <!-- إذاعة القرآن: a live stream has to keep playing with the screen off. -->
         <service

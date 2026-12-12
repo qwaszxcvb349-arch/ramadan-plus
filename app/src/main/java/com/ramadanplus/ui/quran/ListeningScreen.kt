@@ -16,6 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -59,9 +61,35 @@ fun ListeningScreen(
     val index = ayahs.indexOfFirst { it.number == current?.number }
 
     fun playNeighbour(step: Int) {
-        val ayah = ayahs.getOrNull(index + step) ?: return
+        // Read the ayah from the player rather than from this composition: the index captured here
+        // goes stale as soon as the run moves on within the same surah, and a stale index made the
+        // arrow play the verse it had already played.
+        val playing = playback.state.value.ayah
         val reciter = playback.currentReciter ?: return
+        val from = if (playing == null) -1 else ayahs.indexOfFirst { it.number == playing.number }
+        val ayah = ayahs.getOrNull(from + step) ?: return
         playback.play(reciter, ayah.surah, ayah)
+    }
+
+    // Moving through the run from here has to be the same run the player is on. Without these the
+    // player keeps whatever callbacks the last screen set, so "next" here could continue in another
+    // surah; and they are taken away again when this screen goes.
+    val handlersOwner = remember { Any() }
+    DisposableEffect(handlersOwner) {
+        onDispose { playback.clearHandlers(handlersOwner) }
+    }
+    LaunchedEffect(ayahs, current?.surah) {
+        if (ayahs.isEmpty()) return@LaunchedEffect
+        playback.setHandlers(
+            owner = handlersOwner,
+            next = { playNeighbour(1) },
+            previous = { playNeighbour(-1) },
+            finished = { playNeighbour(1) },
+            nextAyah = { ayah ->
+                val at = ayahs.indexOfFirst { it.number == ayah.number }
+                ayahs.getOrNull(at + 1)
+            },
+        )
     }
 
     // The verse takes the middle of the screen and the controls sit under it: a listening screen with
@@ -152,7 +180,15 @@ fun ListeningScreen(
             ) { Text("السابقة") }
 
             TextButton(
-                onClick = { if (state.isPlaying) playback.pause() else playback.resume() },
+                onClick = {
+                    when {
+                        state.isPlaying -> playback.pause()
+                        state.isPaused -> playback.resume()
+                        // Nothing playing: restart the verse on the screen rather than a button that
+                        // does nothing when the state is idle or failed.
+                        else -> playNeighbour(0)
+                    }
+                },
                 modifier = Modifier.testTag("listening_play_pause"),
             ) { Text(if (state.isPlaying) "إيقاف مؤقت" else "تشغيل") }
 

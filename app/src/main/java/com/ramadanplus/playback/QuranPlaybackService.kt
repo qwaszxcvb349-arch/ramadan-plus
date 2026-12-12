@@ -5,9 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.drawable.Icon
+import android.media.AudioManager
 import android.media.session.MediaSession
 import android.media.session.PlaybackState as PlatformPlaybackState
 import android.os.IBinder
@@ -70,9 +73,27 @@ class QuranPlaybackService : Service() {
                     playback.onSkipPrevious?.invoke()
                 }
             })
+            // Tapping the lock-screen or car item has to open the app. Without this the session has
+            // no activity to launch and the tap goes nowhere.
+            setSessionActivity(
+                PendingIntent.getActivity(
+                    this@QuranPlaybackService,
+                    0,
+                    Intent(this@QuranPlaybackService, MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
             isActive = true
         }
         startForeground(NOTIFICATION_ID, buildNotification(playback.state.value))
+        // Headphones pulled out (or a Bluetooth headset that walks away) means the recitation would
+        // otherwise carry on out of the phone's own speaker, in a room the person did not choose.
+        ContextCompat.registerReceiver(
+            this,
+            becomingNoisy,
+            IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         // The notification follows the player. One collector, cancelled with the service.
         watcher = scope.launch {
             var lastSignature = ""
@@ -100,10 +121,18 @@ class QuranPlaybackService : Service() {
             ACTION_TOGGLE -> {
                 val state = playback.state.value
                 when {
-                    state.isPlaying -> playback.pause()
+                    // Loading counts as playing from the person's side: they pressed play and the
+                    // button now says pause. Without this branch the pause did nothing at all, and
+                    // the ayah started a moment later anyway.
+                    state.isPlaying || state.status == PlaybackState.Status.Loading -> playback.pause()
                     state.isPaused -> playback.resume()
                 }
             }
+
+            // A headset or car button is a request with a direction, so it is not a toggle: play
+            // resumes, pause pauses, whatever the state happens to be.
+            ACTION_PLAY -> playback.resume()
+            ACTION_PAUSE -> playback.pause()
 
             ACTION_STOP -> playback.stop()
             ACTION_NEXT -> playback.onSkipNext?.invoke()
@@ -114,6 +143,7 @@ class QuranPlaybackService : Service() {
 
     override fun onDestroy() {
         running = false
+        runCatching { unregisterReceiver(becomingNoisy) }
         watcher?.cancel()
         session.isActive = false
         session.release()
@@ -121,6 +151,16 @@ class QuranPlaybackService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** Pauses the recitation when the sound is about to leave through the phone's speaker. */
+    private val becomingNoisy = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                Log.i(TAG, "audio became noisy; pausing")
+                playback.pause()
+            }
+        }
+    }
 
     private fun updateSession(state: PlaybackState) {
         val platform = when (state.status) {
@@ -235,6 +275,8 @@ class QuranPlaybackService : Service() {
         @Volatile
         private var running = false
         const val ACTION_TOGGLE = "com.ramadanplus.playback.TOGGLE"
+        const val ACTION_PLAY = "com.ramadanplus.playback.PLAY"
+        const val ACTION_PAUSE = "com.ramadanplus.playback.PAUSE"
         const val ACTION_STOP = "com.ramadanplus.playback.STOP"
         const val ACTION_NEXT = "com.ramadanplus.playback.NEXT"
         const val ACTION_PREVIOUS = "com.ramadanplus.playback.PREVIOUS"

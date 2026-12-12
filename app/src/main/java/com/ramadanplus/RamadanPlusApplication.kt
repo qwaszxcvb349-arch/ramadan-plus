@@ -1,0 +1,18 @@
+package com.ramadanplus
+
+import android.app.Application
+import com.ramadanplus.monitoring.ErrorLog
+
+/**
+ * Exists for one reason: the crash handler has to be in place before anything else runs.
+ *
+ * A crash on the first screen is the one worth having, and it is exactly the one a handler installed
+ * from an activity would miss. Nothing else belongs here; playback, the backend and the session are
+ * all built where they are used.
+ */
+class RamadanPlusApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        ErrorLog.install(this)
+    }
+}
