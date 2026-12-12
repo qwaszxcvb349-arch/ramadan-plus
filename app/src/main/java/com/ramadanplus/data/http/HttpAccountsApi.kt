@@ -9,6 +9,7 @@ import com.ramadanplus.data.json.jsonBool
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.json.objectOrNull
+import com.ramadanplus.data.json.string
 import com.ramadanplus.data.model.AuthSession
 import com.ramadanplus.data.model.DeviceInfo
 import com.ramadanplus.data.model.MeProfile
