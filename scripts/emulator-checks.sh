@@ -646,6 +646,15 @@ adb exec-out screencap -p > screenshot-location-after.png
   echo "--- the position the device holds after the Qena coordinate ---"
   adb shell dumpsys location 2>&1 | grep -iE "last location|gps provider" | head -8
 } >> evidence-fixed-clock.txt 2>&1 || true
+# The home card and the timetable with the position in place, in one session at one pinned clock.
+# This pair is the proof that one resolved place feeds both: before the anchor, the card drew Cairo
+# while the alarm computed from Qena, eleven minutes apart on the same phone.
+tap_text "الرئيسية" || true
+sleep 4
+adb exec-out screencap -p > screenshot-fixed-clock-home-qena.png
+tap_text "العبادات" || true
+sleep 3
+adb exec-out screencap -p > screenshot-fixed-clock-prayer-qena.png
 tap_text "التحديات" || true
 sleep 3
 adb exec-out screencap -p > screenshot-deeds.png
