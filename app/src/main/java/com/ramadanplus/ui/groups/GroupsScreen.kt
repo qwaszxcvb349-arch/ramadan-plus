@@ -65,8 +65,8 @@ fun GroupsScreen(onOpenGroup: (groupId: String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember(context) { AppDeps.data(context).groups }
-    val model = remember(api, scope) { GroupsListModel(api, scope) }
     val media = remember(context) { AppDeps.media(context) }
+    val model = remember(api, scope, media) { GroupsListModel(api, scope, media) }
     var mode by remember { mutableStateOf(GroupsMode.Browsing) }
 
     LaunchedEffect(model) { model.refresh() }

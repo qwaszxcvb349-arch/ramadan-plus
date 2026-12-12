@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 class GroupsListModel(
     private val api: GroupsApi,
     private val scope: CoroutineScope,
+    /** Only needed to put a picture on a group the moment it is created; null in the JVM tests. */
+    private val media: MediaApi? = null,
 ) {
 
     var loading by mutableStateOf(false)
@@ -97,7 +99,15 @@ class GroupsListModel(
                     created = result.value
                     clearNotice()
                     if (avatarBytes != null) {
-                        val saved = uploadAndSetAvatar(result.value.id, avatarBytes, avatarMime, previousUrl = null)
+                        val uploader = media
+                        val saved = if (uploader == null) {
+                            false
+                        } else {
+                            when (uploadGroupAvatar(uploader, api, result.value.id, avatarBytes, avatarMime, null)) {
+                                is DataResult.Success -> true
+                                is DataResult.Failure -> false
+                            }
+                        }
                         showMessage(
                             if (saved) {
                                 "المجموعة اتأنشت وصورتها اتحفظت."
@@ -288,33 +298,12 @@ class GroupDetailModel(
             showMessage(problem, isError = true)
             return false
         }
-        val uploaded = when (
-            val answer = uploader.upload(
-                kind = com.ramadanplus.data.media.MediaTypes.IMAGE,
-                mimeType = com.ramadanplus.data.media.MediaTypes.sniff(bytes) ?: "image/jpeg",
-                fileName = com.ramadanplus.ui.media.AvatarRules.fileNameFor(bytes),
-                bytes = bytes,
-            )
-        ) {
-            is DataResult.Success -> answer.value
-            is DataResult.Failure -> {
-                showMessage(
-                    com.ramadanplus.data.media.MediaQuota.arabicFor(answer.error)
-                        ?: "مش قادر أرفع الصورة دلوقتي. جرّب تاني.",
-                    isError = true,
-                )
-                return false
-            }
-        }
-        val previous = com.ramadanplus.ui.media.mediaIdFromUrl(previousUrl)
-        return when (val saved = api.setAvatar(forGroupId, uploaded.id)) {
+        return when (val saved = uploadGroupAvatar(uploader, api, forGroupId, bytes, declaredMime, previousUrl)) {
             is DataResult.Success -> {
                 if (forGroupId == groupId) group = saved.value
-                previous?.takeIf { it != uploaded.id }?.let { uploader.delete(it) }
                 true
             }
             is DataResult.Failure -> {
-                uploader.delete(uploaded.id)
                 showMessage(
                     com.ramadanplus.data.media.MediaQuota.arabicFor(saved.error)
                         ?: "مش قادر أحفظ صورة المجموعة. جرّب تاني.",
@@ -728,6 +717,46 @@ class GroupDetailModel(
             is DataError.Forbidden -> "المالك أو المشرف هو اللي يبدأ تحدّي"
             is DataError.Validation -> "راجع اسم التحدي وهدفه"
             else -> GroupsFormat.errorText(error)
+        }
+    }
+}
+
+/**
+ * Uploads a picture and sets it on a group, deleting the file it replaces.
+ *
+ * One function for the two places a group picture comes from - the create form and the group's own
+ * screen - so the order (upload, patch, then delete) and the cleanup on failure cannot drift apart.
+ * A failed upload leaves the old picture alone; a failed patch deletes the file it just uploaded so
+ * nothing is orphaned.
+ */
+internal suspend fun uploadGroupAvatar(
+    media: MediaApi,
+    api: GroupsApi,
+    groupId: String,
+    bytes: ByteArray,
+    declaredMime: String?,
+    previousUrl: String?,
+): DataResult<Group> {
+    val uploaded = when (
+        val answer = media.upload(
+            kind = com.ramadanplus.data.media.MediaTypes.IMAGE,
+            mimeType = com.ramadanplus.data.media.MediaTypes.sniff(bytes) ?: "image/jpeg",
+            fileName = com.ramadanplus.ui.media.AvatarRules.fileNameFor(bytes),
+            bytes = bytes,
+        )
+    ) {
+        is DataResult.Success -> answer.value
+        is DataResult.Failure -> return DataResult.Failure(answer.error)
+    }
+    val previous = com.ramadanplus.ui.media.mediaIdFromUrl(previousUrl)
+    return when (val saved = api.setAvatar(groupId, uploaded.id)) {
+        is DataResult.Success -> {
+            previous?.takeIf { it != uploaded.id }?.let { media.delete(it) }
+            DataResult.Success(saved.value)
+        }
+        is DataResult.Failure -> {
+            media.delete(uploaded.id)
+            DataResult.Failure(saved.error)
         }
     }
 }
