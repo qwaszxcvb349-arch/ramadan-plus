@@ -80,11 +80,15 @@ fun HomeScreen(onOpenFriends: () -> Unit = {}, onOpenAccount: () -> Unit = {}) {
         }
     }
 
-    HomeScreenContent(uiState = uiState, onOpenFriends = onOpenFriends)
+    HomeScreenContent(uiState = uiState, onOpenFriends = onOpenFriends, onOpenAccount = onOpenAccount)
 }
 
 @Composable
-fun HomeScreenContent(uiState: HomeUiState, onOpenFriends: () -> Unit = {}) {
+fun HomeScreenContent(
+    uiState: HomeUiState,
+    onOpenFriends: () -> Unit = {},
+    onOpenAccount: () -> Unit = {},
+) {
     val nowMillis = rememberTickingNow()
 
     Column(
