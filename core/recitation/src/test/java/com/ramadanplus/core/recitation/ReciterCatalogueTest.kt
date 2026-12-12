@@ -112,6 +112,32 @@ class ReciterCatalogueTest {
         assertTrue("timings must degrade to empty, not throw", audio.wordTimings.isEmpty())
     }
 
+    /**
+     * The timings for a verse cannot change, so they are fetched once and kept. Every ayah boundary
+     * used to make the request again - and the app waited for that answer before it started the
+     * sound, which is the silence between verses that sounds like playback cutting out.
+     */
+    @Test fun wordTimingsAreFetchedOncePerAyah() = runBlocking {
+        var calls = 0
+        val body = """{"verse":{"audio":{"url":"Alafasy/mp3/002255.mp3","segments":[[0,1,40,980]]}}}"""
+        val source = NetworkRecitationSource(httpGet = { calls += 1; body })
+        val reciter = ReciterCatalogue.byId("alafasy")!!
+        val first = source.wordTimings(reciter, 2, 255)
+        val second = source.wordTimings(reciter, 2, 255)
+        assertEquals(listOf(WordTiming(0, 40, 980)), first)
+        assertEquals(first, second)
+        assertEquals("the second lookup must not touch the network", 1, calls)
+    }
+
+    /** A reciter with no timings must not ask the network at all: the sound is all it has. */
+    @Test fun aReciterWithoutTimingsAsksForNothing() = runBlocking {
+        var calls = 0
+        val source = NetworkRecitationSource(httpGet = { calls += 1; "{}" })
+        val reciter = ReciterCatalogue.byId("dosari")!!
+        assertEquals(emptyList<WordTiming>(), source.wordTimings(reciter, 2, 255))
+        assertEquals(0, calls)
+    }
+
     @Test fun sourceParsesSegmentsAndPairsThemWithTheirOwnRecording() = runBlocking {
         val body = """{"verse":{"audio":{"url":"Alafasy/mp3/002255.mp3","segments":[[0,1,40,980],[1,2,990,1040]]}}}"""
         val source = NetworkRecitationSource(httpGet = { body })

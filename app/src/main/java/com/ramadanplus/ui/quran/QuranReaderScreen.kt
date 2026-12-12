@@ -26,6 +26,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,6 +130,11 @@ fun QuranReaderScreen(
     val flow = remember(flowAyahs, state.ayah?.number, state.currentWord) {
         buildAyahFlow(flowAyahs, state.ayah?.number, state.currentWord)
     }
+    // The flow is rebuilt every time the recited word moves. Keying the tap detector on it tore the
+    // detector down and built it again several times a second, so a tap that landed while it was
+    // being replaced was dropped - a tap on an ayah sometimes did nothing. The detector is keyed on
+    // the surah instead and reads the newest flow through this.
+    val latestFlow by rememberUpdatedState(flow)
 
     // Where he stopped has to be his real place, not the top of the surah. With audio the recitation
     // says where he is; in reading mode the first ayah on screen does.
@@ -372,12 +378,12 @@ fun QuranReaderScreen(
                 .weight(1f)
                 .verticalScroll(scrollState)
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)
-                .pointerInput(flow, flowAyahs, audio) {
+                .pointerInput(flowAyahs, audio) {
                     // In reading mode a tap on the text is not a request to listen.
                     if (audio) {
                         detectTapGestures { position ->
                             val offset = layout?.getOffsetForPosition(position) ?: return@detectTapGestures
-                            flow.ayahAt(offset)?.let { playAyah(it) }
+                            latestFlow.ayahAt(offset)?.let { playAyah(it) }
                         }
                     }
                 }

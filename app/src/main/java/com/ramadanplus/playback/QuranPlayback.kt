@@ -2,9 +2,9 @@ package com.ramadanplus.playback
 
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.os.PowerManager
 import android.util.Log
 import com.ramadanplus.core.quran.Ayah
-import com.ramadanplus.core.recitation.AyahAudio
 import com.ramadanplus.core.recitation.NetworkRecitationSource
 import com.ramadanplus.core.recitation.RecitationSource
 import com.ramadanplus.core.recitation.Reciter
@@ -63,10 +63,11 @@ class QuranPlayback(
     private var timings: List<WordTiming> = emptyList()
     private var reciter: Reciter? = null
     private var surahNumber: Int = 0
-    private var currentUrl: String = ""
     private var repeatsLeft: Int = 0
     /** Set once from the app; without a context there is no audio focus to negotiate. */
     private var focus: AudioFocusController? = null
+    /** The application context, for the wake lock a streaming player needs with the screen off. */
+    private var appContext: android.content.Context? = null
     /** The URL the current ayah is being fetched from, so a failure can try the other source. */
     private var lastUrl: String = ""
     private var triedFallback = false
@@ -83,19 +84,31 @@ class QuranPlayback(
      * place a context exists.
      */
     fun attach(context: android.content.Context) {
+        appContext = context.applicationContext
         if (focus != null) return
         focus = AudioFocusController(
             context = context,
             onLost = {
                 // Something else needs the sound: a call, a voice note, another player. Pause and
-                // remember why, so the gain can resume rather than guessing.
-                if (_state.value.isPlaying) pause()
+                // remember why, so the gain can resume rather than guessing. Only a pause this
+                // controller caused is remembered: a person who paused by hand must not find the
+                // recitation playing again after somebody else's voice note ends.
+                if (_state.value.isPlaying) {
+                    pausedByFocusLoss = true
+                    pause()
+                }
             },
             onGained = {
-                if (_state.value.isPaused) resume()
+                if (pausedByFocusLoss) {
+                    pausedByFocusLoss = false
+                    resume()
+                }
             },
         )
     }
+
+    /** True when the sound was taken away and this player paused itself for it. */
+    private var pausedByFocusLoss = false
 
     /**
      * The reciter the current ayah was requested with, or null before anything has been played.
@@ -210,23 +223,28 @@ class QuranPlayback(
             ayah = ayah,
             status = PlaybackState.Status.Loading,
         )
-        Log.i(TAG, "start requested ${surahNumber}:${ayah.number} reciter=${reciter.id} gen=$thisGeneration")
+        // The audio location is worked out on the device, so the sound starts now. The word timings
+        // are a separate lookup, and waiting for them before the player existed was a silence of up
+        // to ten seconds at every ayah boundary on a slow connection: the recitation stopping and
+        // starting again between verses is what "it keeps cutting" sounds like from a phone.
+        val url = source.audioUrl(reciter, surahNumber, ayah.number)
+        Log.i(TAG, "start requested ${surahNumber}:${ayah.number} reciter=${reciter.id} gen=$thisGeneration url=$url")
+        startPlayer(url, thisGeneration)
+        if (!reciter.hasWordTimings) return
         scope.launch {
-            val audio: AyahAudio = try {
-                withContext(Dispatchers.IO) { source.load(reciter, surahNumber, ayah.number) }
+            val words = try {
+                withContext(Dispatchers.IO) { source.wordTimings(reciter, surahNumber, ayah.number) }
             } catch (failure: Exception) {
-                Log.w(TAG, "load failed for ${surahNumber}:${ayah.number}: ${failure.message}")
-                if (thisGeneration == generation) fail("تعذر تشغيل التلاوة. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.")
-                return@launch
+                Log.w(TAG, "timings failed for ${surahNumber}:${ayah.number}: ${failure.message}")
+                emptyList()
             }
             if (thisGeneration != generation) {
-                Log.i(TAG, "dropped stale load for ${surahNumber}:${ayah.number}")
+                Log.i(TAG, "dropped stale timings for ${surahNumber}:${ayah.number}")
                 return@launch
             }
-            timings = audio.wordTimings
-            currentUrl = audio.url
-            startPlayer(audio.url, thisGeneration)
-            if (audio.wordTimings.isEmpty() && reciter.hasWordTimings) {
+            timings = words
+            if (words.isEmpty()) {
+                Log.i(TAG, "no word timings for ${surahNumber}:${ayah.number}; ayah-level highlight")
                 _state.value = _state.value.copy(notice = "تعذر جلب توقيت الكلمات، التظليل الآن على مستوى الآية.")
             }
         }
@@ -242,21 +260,22 @@ class QuranPlayback(
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .build(),
         )
+        // With the screen off the CPU sleeps, a streamed file stops arriving and the player gives up
+        // mid-ayah. The wake lock is held by the player itself while it is playing and released when
+        // it pauses or is released, which is exactly the window the audio needs.
+        appContext?.let { context ->
+            try {
+                media.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
+            } catch (refused: Exception) {
+                Log.w(TAG, "wake mode refused: ${refused.message}")
+            }
+        }
         media.setOnPreparedListener { prepared ->
             if (thisGeneration != generation) return@setOnPreparedListener
             val duration = prepared.duration
             Log.i(TAG, "prepared url=$url duration=$duration")
             _state.value = _state.value.copy(durationMs = duration.coerceAtLeast(0))
-            if (focus?.request() == false) {
-                // The system said no. That is a real, nameable failure on a phone with another player
-                // holding the sound, and it used to look like "the audio does not work".
-                fail("التطبيق مش قادر يشغّل الصوت دلوقتي لأن تطبيق تاني بيستخدمه. اقفل الصوت هناك وجرّب تاني.")
-                return@setOnPreparedListener
-            }
-            prepared.start()
-            applySpeed(prepared)
-            _state.value = _state.value.copy(status = PlaybackState.Status.Playing)
-            startTicker()
+            beginWithFocus(prepared, thisGeneration)
         }
         media.setOnCompletionListener {
             if (thisGeneration != generation) return@setOnCompletionListener
@@ -286,6 +305,13 @@ class QuranPlayback(
                 if (advance != null) {
                     Log.i(TAG, "finished the last repeat, asking for the next ayah")
                     advance()
+                    // A screen that has left the composition leaves its callback behind. If nothing
+                    // took over, the run is over: a finished player behind a bar that still says
+                    // "playing" is the state that looks like playback stopped by itself.
+                    if (_state.value.status == PlaybackState.Status.Playing && player === media) {
+                        Log.i(TAG, "nobody advanced the run; going idle")
+                        finish()
+                    }
                 } else {
                     finish()
                 }
@@ -306,6 +332,46 @@ class QuranPlayback(
             Log.w(TAG, "setDataSource failed: ${failure.message}")
             retryOrFail(thisGeneration, "تعذر تشغيل التلاوة. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.")
         }
+    }
+
+    /**
+     * Starts the prepared player, asking the system for the sound first.
+     *
+     * A refusal is not the same as a failure: on a real phone the usual reason is a notification
+     * tone or a voice note that lets go within a second. So it is asked once more after a short wait
+     * rather than turning the rest of the surah into an error message.
+     */
+    private fun beginWithFocus(media: MediaPlayer, thisGeneration: Int) {
+        if (focus == null || focus?.request() == true) {
+            startNow(media, thisGeneration)
+            return
+        }
+        Log.i(TAG, "audio focus refused; asking once more in ${FOCUS_RETRY_MS}ms")
+        scope.launch {
+            delay(FOCUS_RETRY_MS)
+            if (thisGeneration != generation || player !== media) return@launch
+            if (focus?.request() == true) {
+                startNow(media, thisGeneration)
+            } else {
+                Log.w(TAG, "audio focus refused twice; stopping this ayah")
+                fail(FOCUS_REFUSED)
+            }
+        }
+    }
+
+    /** Plays a prepared player, with the state written only from what the player accepted. */
+    private fun startNow(media: MediaPlayer, thisGeneration: Int) {
+        if (thisGeneration != generation || player !== media) return
+        try {
+            media.start()
+        } catch (refused: IllegalStateException) {
+            Log.w(TAG, "start refused: ${refused.message}")
+            fail("تعذر تشغيل التلاوة. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.")
+            return
+        }
+        applySpeed(media)
+        _state.value = _state.value.copy(status = PlaybackState.Status.Playing)
+        startTicker()
     }
 
     /**
@@ -368,8 +434,24 @@ class QuranPlayback(
     fun resume() {
         val media = player ?: return
         if (_state.value.status != PlaybackState.Status.Paused) return
-        media.start()
-        _state.value = _state.value.copy(status = PlaybackState.Status.Playing)
+        // Resuming without the focus is the "the bar moves and nothing comes out" failure: ask for
+        // it again, and say so rather than pretending to play.
+        if (focus != null && focus?.request() == false) {
+            Log.w(TAG, "resume refused: no audio focus")
+            _state.value = _state.value.copy(notice = FOCUS_REFUSED)
+            return
+        }
+        try {
+            media.start()
+        } catch (refused: IllegalStateException) {
+            Log.w(TAG, "resume refused by the player: ${refused.message}")
+            return
+        }
+        val notice = _state.value.notice
+        _state.value = _state.value.copy(
+            status = PlaybackState.Status.Playing,
+            notice = if (notice == FOCUS_REFUSED) null else notice,
+        )
         startTicker()
         Log.i(TAG, "resumed at ${_state.value.positionMs}")
     }
@@ -394,23 +476,24 @@ class QuranPlayback(
         generation += 1
         gapJob?.cancel()
         gapJob = null
+        pausedByFocusLoss = false
         sleepJob?.cancel()
         sleepJob = null
         _sleepRemainingMs.value = null
-        stopPlayer()
+        stopPlayer(abandonFocus = true)
         timings = emptyList()
         _state.value = PlaybackState()
         Log.i(TAG, "stopped")
     }
 
     private fun finish() {
-        stopPlayer()
+        stopPlayer(abandonFocus = true)
         timings = emptyList()
         _state.value = PlaybackState(surahNumber = surahNumber)
     }
 
     private fun fail(message: String) {
-        stopPlayer()
+        stopPlayer(abandonFocus = true)
         timings = emptyList()
         _state.value = _state.value.copy(
             status = PlaybackState.Status.Failed,
@@ -433,8 +516,13 @@ class QuranPlayback(
         }
     }
 
-    private fun stopPlayer() {
-        focus?.abandon()
+    /**
+     * Releases the player. The focus is kept unless the run is really over: giving it back at every
+     * ayah boundary let another app take the sound mid-surah, and the request that came after it
+     * could be refused, which ended the surah on an error message.
+     */
+    private fun stopPlayer(abandonFocus: Boolean = false) {
+        if (abandonFocus) focus?.abandon()
         ticker?.cancel()
         ticker = null
         val media = player
@@ -452,6 +540,11 @@ class QuranPlayback(
 
     private companion object {
         const val TAG = "RamadanPlayback"
+        /** How long the system gets to hand the sound back before an ayah is called failed. */
+        const val FOCUS_RETRY_MS = 700L
+        /** The one sentence a phone gets when another app is holding the sound. */
+        const val FOCUS_REFUSED =
+            "التطبيق مش قادر يشغّل الصوت دلوقتي لأن تطبيق تاني بيستخدمه. اقفل الصوت هناك وجرّب تاني."
     }
 }
 

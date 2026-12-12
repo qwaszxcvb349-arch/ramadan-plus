@@ -41,6 +41,7 @@ class QuranPlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         ensureChannel(this)
         session = MediaSession(this, "RamadanPlus").apply {
             setCallback(object : MediaSession.Callback() {
@@ -112,6 +113,7 @@ class QuranPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         watcher?.cancel()
         session.isActive = false
         session.release()
@@ -229,6 +231,9 @@ class QuranPlaybackService : Service() {
             )
         }
         private const val NOTIFICATION_ID = 101
+        /** True between [onCreate] and [onDestroy], so [start] does not queue a second start. */
+        @Volatile
+        private var running = false
         const val ACTION_TOGGLE = "com.ramadanplus.playback.TOGGLE"
         const val ACTION_STOP = "com.ramadanplus.playback.STOP"
         const val ACTION_NEXT = "com.ramadanplus.playback.NEXT"
@@ -236,10 +241,19 @@ class QuranPlaybackService : Service() {
 
         /** Brings the service up while something is playing, so the audio outlives the screen. */
         fun start(context: Context) {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, QuranPlaybackService::class.java),
-            )
+            // Every screen calls this on every status change, and the player passes through Loading
+            // at each ayah, so it is called many times for one run. Starting an already running
+            // foreground service is pointless, and on Android 12+ a start from the background is
+            // refused outright - which used to be an uncaught crash rather than a lost notification.
+            if (running) return
+            try {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, QuranPlaybackService::class.java),
+                )
+            } catch (refused: IllegalStateException) {
+                Log.w(TAG, "foreground start refused: ${refused.message}")
+            }
         }
 
         /** Takes it down when playback is over. Harmless when it is not running. */
