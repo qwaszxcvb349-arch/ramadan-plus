@@ -32,7 +32,10 @@ import com.ramadanplus.core.design.Space
  * id; this screen never opens a route itself and never imports another feature's package.
  */
 @Composable
-fun ChatListScreen(onOpenThread: (conversationId: String) -> Unit) {
+fun ChatListScreen(
+    onOpenThread: (conversationId: String) -> Unit,
+    onOpenFriends: () -> Unit = {},
+) {
     val context = LocalContext.current
     val viewModel: ChatListViewModel = viewModel(factory = ChatListViewModel.Factory(context))
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -40,6 +43,7 @@ fun ChatListScreen(onOpenThread: (conversationId: String) -> Unit) {
         state = state,
         onOpenThread = onOpenThread,
         onRetry = viewModel::refresh,
+        onOpenFriends = onOpenFriends,
     )
 }
 
@@ -49,6 +53,7 @@ fun ChatListContent(
     state: ChatListUiState,
     onOpenThread: (conversationId: String) -> Unit,
     onRetry: () -> Unit,
+    onOpenFriends: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -64,10 +69,16 @@ fun ChatListContent(
         when (state) {
             ChatListUiState.Loading -> ChatLoadingBlock("chat_list_loading")
 
+            // An empty list is a dead end unless it offers the one action that fills it. The body
+            // already says conversations start from a friend or a group; this is the door to the
+            // friend half of that sentence.
             ChatListUiState.Empty -> ChatMessageBlock(
                 title = ChatFormat.EMPTY_LIST_TITLE,
                 body = ChatFormat.EMPTY_LIST_BODY,
                 tag = "chat_list_empty",
+                actionLabel = "افتح الأصدقاء",
+                onAction = onOpenFriends,
+                actionTag = "chat_list_open_friends",
             )
 
             is ChatListUiState.Failed -> ChatMessageBlock(

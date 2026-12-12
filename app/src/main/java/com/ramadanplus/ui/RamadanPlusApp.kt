@@ -386,6 +386,7 @@ fun RamadanPlusApp(
                     onOpenThread = { conversationId ->
                         navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
                     },
+                    onOpenFriends = { navController.navigate(Routes.Friends) { launchSingleTop = true } },
                 )
             }
             composable(
