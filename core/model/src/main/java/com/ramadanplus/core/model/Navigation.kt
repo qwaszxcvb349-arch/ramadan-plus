@@ -13,6 +13,16 @@ enum class TopDestination(
     Worship("worship", "العبادات"),
     Challenges("challenges", "التحديات"),
     Account("account", "حسابي"),
+
+    /**
+     * The two destinations he added to the bar himself.
+     *
+     * Both screens already existed and were reachable from the account tab; he asked for them on the
+     * bar, and the bar carries all seven rather than grouping any of them. The routes are the ones
+     * the navigation graph already registers, so a slot opens the same screen the account tab opens.
+     */
+    Friends("friends", "الأصدقاء"),
+    Assistant("assistant", "البوت"),
     ;
 
     companion object {

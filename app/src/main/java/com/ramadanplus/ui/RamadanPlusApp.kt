@@ -14,6 +14,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -63,12 +65,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 
 /** One slot of the bottom bar: what it draws and what it does. */
 private data class BottomBarSlot(
@@ -88,10 +94,25 @@ private data class BottomBarSlot(
  */
 @Composable
 private fun RamadanBottomBar(destinations: List<BottomBarSlot>) {
+    // Seven destinations do not fit across a phone at his font scale, and he asked for all seven
+    // rather than a group or shortened labels: so the row scrolls by hand, every slot keeps a
+    // comfortable fixed width with its label intact, and the selected one is brought into view when
+    // a screen is opened from anywhere else.
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val slotWidth = 76.dp
+    val selectedIndex = destinations.indexOfFirst { it.selected }
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex < 0) return@LaunchedEffect
+        val slotPx = with(density) { slotWidth.toPx() }
+        val target = (selectedIndex * slotPx - slotPx).toInt().coerceAtLeast(0)
+        scroll.animateScrollTo(target)
+    }
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(scroll)
                 .navigationBarsPadding()
                 .padding(horizontal = 2.dp, vertical = 6.dp)
                 .testTag("bottom_bar"),
@@ -105,7 +126,7 @@ private fun RamadanBottomBar(destinations: List<BottomBarSlot>) {
                 }
                 Column(
                     modifier = Modifier
-                        .weight(1f)
+                        .width(slotWidth)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = slot.onClick)
                         .padding(vertical = 4.dp)
@@ -148,6 +169,8 @@ private fun iconFor(destination: TopDestination): ImageVector = when (destinatio
     TopDestination.Worship -> Icons.Filled.Star
     TopDestination.Challenges -> Icons.Filled.CheckCircle
     TopDestination.Account -> Icons.Filled.Person
+    TopDestination.Friends -> Icons.Filled.Face
+    TopDestination.Assistant -> Icons.Filled.Favorite
 }
 
 /**
