@@ -66,6 +66,7 @@ private sealed interface QuranPanel {
     data object Search : QuranPanel
     data object Marks : QuranPanel
     data object Khatma : QuranPanel
+    data object Listening : QuranPanel
     data class Share(val surah: Int, val ayah: Int) : QuranPanel
 }
 
@@ -158,6 +159,12 @@ fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage
                 onBack = { panel = null },
             )
 
+            QuranPanel.Listening -> ListeningScreen(
+                repository = repository,
+                onOpenReader = { panel = null },
+                onBack = { panel = null },
+            )
+
             QuranPanel.Khatma -> GroupKhatmaScreen(
                 quran = data.quran,
                 groups = data.groups,
@@ -211,6 +218,7 @@ fun QuranScreen(initialSurah: Int? = null, initialAyah: Int? = null, initialPage
         onOpenSearch = { panel = QuranPanel.Search },
         onOpenMarks = { panel = QuranPanel.Marks },
         onOpenKhatma = { panel = QuranPanel.Khatma },
+        onOpenListening = { panel = QuranPanel.Listening },
         onBackToModes = { mode = null },
     )
     if (askingPage) {
@@ -282,6 +290,7 @@ private fun QuranSurahIndex(
     onOpenSearch: () -> Unit,
     onOpenMarks: () -> Unit,
     onOpenKhatma: () -> Unit,
+    onOpenListening: () -> Unit,
     onBackToModes: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -333,6 +342,9 @@ private fun QuranSurahIndex(
             }
             TextButton(onClick = onOpenKhatma, modifier = Modifier.testTag("open_group_khatma")) {
                 Text("ختمة جماعية")
+            }
+            TextButton(onClick = onOpenListening, modifier = Modifier.testTag("open_listening")) {
+                Text("الاستماع")
             }
         }
 

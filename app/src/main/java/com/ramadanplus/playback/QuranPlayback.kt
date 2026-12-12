@@ -70,6 +70,15 @@ class QuranPlayback(
     var repeatCount: Int = 1
 
     /**
+     * The reciter the current ayah was requested with, or null before anything has been played.
+     *
+     * A screen that wants to continue the run - the listening view's next and previous - needs to
+     * ask for the neighbouring ayah with the same voice, and the player is the only thing that knows
+     * which one that is.
+     */
+    val currentReciter: Reciter? get() = reciter
+
+    /**
      * Repeat after me, for the kids mode: when an ayah and its repeats are done, stay quiet for as
      * long as that ayah took and then play the same ayah again, so a child can say it back.
      *
