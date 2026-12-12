@@ -58,6 +58,7 @@ import com.ramadanplus.core.prayer.PrayerSchedule
 import com.ramadanplus.core.prayer.PrayerSettings
 import com.ramadanplus.prayer.AdhanPlanner
 import com.ramadanplus.prayer.AdhanScheduler
+import com.ramadanplus.prayer.alarmPlaceSettled
 import com.ramadanplus.prayer.MealReminders
 import com.ramadanplus.prayer.QadrReminders
 import com.ramadanplus.prayer.Reminders
@@ -117,7 +118,11 @@ fun PrayerTimesScreen() {
     // showing Cairo's times is the complaint this answers. Until the person allows the position or
     // picks a city, there is no place to compute for, so the timetable is not drawn at all.
     var chosen by remember { mutableStateOf(cityStore.hasChosen()) }
-    val needsPlace = !chosen && fix == null
+    // The same rule the alarm uses: a position, an answer, or a saved city that is not the default.
+    // Using it here is what keeps the screen and the alarm from disagreeing, and it is what makes
+    // picking a city from the list reveal the timetable - the first version only counted the flag,
+    // so the screen stayed blocked after a pick and the device test said so.
+    val needsPlace = fix == null && !alarmPlaceSettled(city, chosen)
 
     // The adhan scheduler reads the city from the prayer module's store, so whatever this screen
     // resolves is written back there: the alarm and the list can never name different cities.
@@ -634,6 +639,7 @@ fun PrayerTimesScreen() {
                 mode = CityMode.MANUAL
                 cityStore.setMode(CityMode.MANUAL)
                 cityStore.markChosen()
+                chosen = true
                 store.save(picked)
                 pickingCity = false
                 AdhanScheduler.scheduleNext(context)
