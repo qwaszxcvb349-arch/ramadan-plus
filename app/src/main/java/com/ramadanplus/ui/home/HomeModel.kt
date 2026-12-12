@@ -133,6 +133,22 @@ data class ProfileCard(
     val initialAr: String get() = displayName.trim().take(1)
 }
 
+/**
+ * How far the person is through today's remembrance.
+ *
+ * A real count out of a real total, read from the same store the adhkar screen writes: a tile that
+ * showed a made-up number would be worse than no tile, and he tests these within seconds.
+ */
+data class AdhkarCard(
+    val titleAr: String,
+    val done: Int,
+    val total: Int,
+) {
+    /** «٢ من ٧», with a word rather than a slash: a slash reverses in an Arabic line. */
+    val progressTextAr: String
+        get() = "${HomeFormat.arabicDigits(done)} من ${HomeFormat.arabicDigits(total)}"
+}
+
 data class HomeState(
     val profile: ProfileCard?,
     val dateLineAr: String,
@@ -148,6 +164,7 @@ data class HomeState(
     val points: PointsCard,
     val deed: DeedCard,
     val dua: DuaCard,
+    val adhkar: AdhkarCard? = null,
 ) {
     /** Which stores this state could not read. Empty means every block has real data behind it. */
     fun missingStores(): List<HomeStore> = buildList {

@@ -68,6 +68,16 @@ fun interface DuaSource {
  * Null means "nothing is known yet", never "no name": the home screen draws no profile block at all
  * in that case, rather than a placeholder that would read as a real account.
  */
+/**
+ * Today's remembrance, from the counters the adhkar screen already writes.
+ *
+ * Null means the store could not be read, never zero: the home tile is left out rather than showing
+ * «٠ من ٧» to someone who has said four.
+ */
+fun interface AdhkarSource {
+    fun today(): AdhkarCard?
+}
+
 fun interface ProfileSource {
     fun profile(): ProfileCard?
 }
@@ -80,6 +90,7 @@ data class HomeSources(
     val deed: DeedSource,
     val duas: DuaSource = DuaSource { _, _ -> emptyList() },
     val profile: ProfileSource = ProfileSource { null },
+    val adhkar: AdhkarSource = AdhkarSource { null },
 ) {
     companion object {
         /** Nothing connected: every block renders its "قيد التوصيل" line. */
@@ -90,6 +101,7 @@ data class HomeSources(
             deed = DeedSource { null },
             duas = DuaSource { _, _ -> emptyList() },
             profile = ProfileSource { null },
+            adhkar = AdhkarSource { null },
         )
     }
 }

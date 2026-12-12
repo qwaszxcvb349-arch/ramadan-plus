@@ -32,7 +32,16 @@ class HomeStateBuilderTest {
         deed: DeedSource = DeedSource { null },
         duas: DuaSource = DuaSource { _, _ -> emptyList() },
         profile: ProfileSource = ProfileSource { null },
-    ): HomeSources = HomeSources(prayer = prayer, khatma = khatma, points = points, deed = deed, duas = duas, profile = profile)
+        adhkar: AdhkarSource = AdhkarSource { null },
+    ): HomeSources = HomeSources(
+        prayer = prayer,
+        khatma = khatma,
+        points = points,
+        deed = deed,
+        duas = duas,
+        profile = profile,
+        adhkar = adhkar,
+    )
 
     @Test
     fun anEmptyWiringReportsEveryStoreAsMissingAndShowsNoNumber() {
@@ -311,5 +320,34 @@ class HomeStateBuilderTest {
         assertEquals("أحمد", state.profile?.displayName)
         assertEquals("the circle takes the first letter of the name", "أ", state.profile?.initialAr)
         assertEquals("ahmed", state.profile?.username)
+    }
+
+    @Test
+    fun `the remembrance tile carries the real count out of the real total, with a word not a slash`() {
+        val state = HomeStateBuilder.build(
+            now,
+            cairo,
+            sources(adhkar = AdhkarSource { AdhkarCard(titleAr = "أذكار الصباح", done = 2, total = 7) }),
+        )
+
+        val card = state.adhkar
+        assertEquals("أذكار الصباح", card?.titleAr)
+        assertEquals(2, card?.done)
+        assertEquals(7, card?.total)
+        // A slash reverses inside an Arabic line; a word cannot.
+        assertEquals("٢ من ٧", card?.progressTextAr)
+    }
+
+    @Test
+    fun `a count past the total is clamped, and a missing store draws no tile at all`() {
+        val clamped = HomeStateBuilder.build(
+            now,
+            cairo,
+            sources(adhkar = AdhkarSource { AdhkarCard(titleAr = "أذكار المساء", done = 9, total = 7) }),
+        )
+        assertEquals(7, clamped.adhkar?.done)
+
+        val missing = HomeStateBuilder.build(now, cairo, sources())
+        assertNull("no store means no tile, not a zero", missing.adhkar)
     }
 }

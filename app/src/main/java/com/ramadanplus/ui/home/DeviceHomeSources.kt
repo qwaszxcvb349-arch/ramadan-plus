@@ -48,6 +48,7 @@ object DeviceHomeSources {
             deed = DeviceDeed(appContext),
             duas = DeviceDuas(appContext),
             profile = DeviceProfile(appContext),
+            adhkar = DeviceAdhkar(appContext),
         )
     }
 }
@@ -218,5 +219,33 @@ internal class DeviceProfile(private val context: Context) : ProfileSource {
                 is com.ramadanplus.data.DataResult.Failure -> Unit
             }
         }
+    }
+}
+
+/**
+ * Today's remembrance as the adhkar screen counts it.
+ *
+ * The same store, the same day key and the same "done" rule the adhkar screen uses, so the tile and
+ * the screen can never disagree. Which session it reports depends on the hour: the morning set
+ * before the afternoon, the evening set after it, and the post-prayer set never - that one belongs
+ * to a prayer rather than to a time of day.
+ */
+internal class DeviceAdhkar(private val context: Context) : AdhkarSource {
+
+    private val store = com.ramadanplus.ui.adhkar.AdhkarStore(context)
+    private val repository by lazy { com.ramadanplus.ui.adhkar.AdhkarRepository(context) }
+
+    override fun today(): AdhkarCard {
+        val time = com.ramadanplus.ui.adhkar.AdhkarTime.forHour(
+            java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
+        )
+        val items = repository.items()
+        val progress = com.ramadanplus.ui.adhkar.AdhkarProgress.forDay(store.todayKey(), store.load())
+        val session = com.ramadanplus.ui.adhkar.AdhkarCatalog.itemsFor(items, time)
+        return AdhkarCard(
+            titleAr = time.titleAr,
+            done = progress.doneCount(time, session),
+            total = session.size,
+        )
     }
 }

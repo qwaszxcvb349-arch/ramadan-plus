@@ -20,6 +20,11 @@ object HomeStateBuilder {
         points = pointsCard(sources.points),
         deed = deedCard(nowMillis, sources.deed),
         dua = duaOfTheDay(nowMillis, zone, sources.duas),
+        adhkar = sources.adhkar.today()?.let { card ->
+            // A store that reports more done than it has is a store with a bug; the bar must not
+            // read past its end because of it.
+            card.copy(done = card.done.coerceIn(0, card.total.coerceAtLeast(0)))
+        },
     )
 
     /**
