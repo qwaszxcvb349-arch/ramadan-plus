@@ -57,7 +57,14 @@ the repo's cache list; the explicit save step is what fixed that, and the cache 
 
 ## Before installing a preview
 
-Uninstall the old one first, once. Use the app's own backup (account tab → «نسخة احتياطية») to
-export the local state to a file before that uninstall and import it after, so the reading progress,
-the adhkar counters, the deeds and the bookmarks come back. From the next build on, updates install
-over the last one and keep their data.
+An install older than the current build cannot export its data: the backup screen («نسخة احتياطية»
+in the account tab) arrived with 0.5, and no build before it has one. So the choice is a real one,
+and it is the reader's:
+
+- If the numbers on the old install matter - the khatma progress, the adhkar counters, the points,
+  the bookmarks - keep that install and do not install the new build. The two cannot be combined.
+- If they do not, uninstall the old one and install the new build, and start again.
+
+From 0.5 onward this stops being a choice: every build is signed with the same key, so updates
+install over the last one and keep their data, and the backup screen is there to move that data
+anywhere it is needed.
