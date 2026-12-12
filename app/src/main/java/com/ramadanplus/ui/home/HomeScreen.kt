@@ -121,11 +121,17 @@ fun HomeScreenContent(
                     ?: ProfilePrompt(onOpen = onOpenAccount)
                 Header(dateLineAr = uiState.home.dateLineAr, greetingAr = uiState.home.greetingAr)
                 PrayerBlock(card = uiState.home.prayer, nowMillis = nowMillis)
-                KhatmaBlock(card = uiState.home.khatma)
+                // The prompt lists the home page in a fixed order - profile, the greeting, the next
+                // prayer and its countdown, the level and the points, the friends, the khatma, then a
+                // dua - and this was drawing the khatma before the points and the friends after the
+                // deed of the day. The order below is the prompt's; the deed of the day is the one
+                // block the prompt does not name, so it sits after the dua rather than inside the
+                // sequence it does name.
                 PointsBlock(card = uiState.home.points)
-                DeedBlock(card = uiState.home.deed)
                 FriendsBlock(onOpen = onOpenFriends)
+                KhatmaBlock(card = uiState.home.khatma)
                 DuaBlock(card = uiState.home.dua)
+                DeedBlock(card = uiState.home.deed)
             }
         }
     }
