@@ -601,6 +601,11 @@ echo "the app's data was cleared before this capture: nothing on these screens i
 # manifest does not request it. No coordinate is fed yet: the first prayer picture has to be the
 # fresh install that has the permission and no position, which is what a person meets in minute one.
 adb shell pm grant com.ramadanplus android.permission.ACCESS_COARSE_LOCATION >> evidence-fixed-clock.txt 2>&1 || true
+# pm clear also resets the notification permission, so the app asks for it on the first launch of
+# this session - and that dialog sat over the screen and swallowed the tab taps, which is how the
+# home frame for the Qena position came back as the timetable with a dialog on it. Granted outright,
+# the way the system dialog would have.
+adb shell pm grant com.ramadanplus android.permission.POST_NOTIFICATIONS >> evidence-fixed-clock.txt 2>&1 || true
 echo "coarse location granted, no position fed yet: the first prayer picture is a fresh start" >> evidence-fixed-clock.txt 2>&1 || true
 adb shell settings put global auto_time 0 || true
 adb shell settings put global auto_time_zone 0 || true
