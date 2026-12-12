@@ -81,7 +81,10 @@ object AvatarRules {
 fun mediaIdFromUrl(url: String?): String? {
     val trimmed = url?.trim()?.trimEnd('/') ?: return null
     val last = trimmed.substringAfterLast('/').substringBefore('?')
-    return last.takeIf { it.isNotBlank() && it.length < 128 }
+    // A URL that ends at the collection - `.../media` with no id - has no id to give back. The first
+    // version returned the word "media" here, which would have deleted the wrong thing.
+    if (last.isBlank() || last == "media" || last.length >= 128) return null
+    return last
 }
 
 /** A picture read through the session, decoded once and remembered for this screen. */
