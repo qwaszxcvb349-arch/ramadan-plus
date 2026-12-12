@@ -175,7 +175,10 @@ adb uninstall com.ramadanplus >> evidence-install-over.txt 2>&1 || true
 INSTALL_RC=1
 if [ -n "${PUBLISHED_APK_URL:-}" ] && curl -fsSL -o published-preview.apk "$PUBLISHED_APK_URL" >> evidence-install-over.txt 2>&1; then
   adb install published-preview.apk >> evidence-install-over.txt 2>&1 || true
-  adb shell run-as com.ramadanplus sh -c 'echo install-over-proof > files/install_over_marker.txt' >> evidence-install-over.txt 2>&1 || true
+  # mkdir first: a package that has never run has no files/ directory, and the first version of
+  # this wrote the marker into nothing ("can't create files/install_over_marker.txt"), which would
+  # have read as a failed install-over on a build whose key was fine.
+  adb shell run-as com.ramadanplus sh -c 'mkdir -p files && echo install-over-proof > files/install_over_marker.txt' >> evidence-install-over.txt 2>&1 || true
   adb install -r app/build/outputs/apk/debug/app-debug.apk > install-over-result.txt 2>&1
   INSTALL_RC=$?
   cat install-over-result.txt >> evidence-install-over.txt
