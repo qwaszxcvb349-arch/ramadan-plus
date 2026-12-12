@@ -790,13 +790,24 @@ sleep 2
 # Back to the top of the tab first: the row is under «هويتك ومكافآتك», and the previous step left
 # the screen scrolled to its end, where tap_text cannot see it. The first attempt at this capture
 # photographed the bottom of the account tab instead of the form.
-for _ in 1 2 3 4; do adb shell input swipe 540 600 540 1700 200 || true; done
-sleep 2
-tap_text "حساب بالبريد الإلكتروني" || true
-sleep 3
-adb exec-out screencap -p > screenshot-account-email.png
-adb shell input keyevent 4 || true
-sleep 2
+# Deterministic, and checked before the picture is kept: the frame this produced on 2026-12-12 was a
+# picture of the identity screen, because four blind swipes put the row for «اسم المستخدم وكود
+# الصديق» under the tap instead of «حساب بالبريد الإلكتروني». A picture of the wrong screen is worse
+# than no picture, so the screen's own words have to be on it before it is saved.
+back_to_account_tab || echo "--- account-email: the account tab never came back ---"
+if tap_text_scrolled "حساب بالبريد الإلكتروني"; then
+  sleep 3
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_email.xml || true
+  if tr '<' '\n' < /tmp/ui_email.xml | grep -qF 'text="حساب بالبريد"'; then
+    adb exec-out screencap -p > screenshot-account-email.png
+    tr '<' '\n' < /tmp/ui_email.xml | grep -o 'text="[^"]\+"' | head -14 > evidence-account-email.txt || true
+  else
+    echo "--- account-email: the email form is not on screen, no picture taken ---"
+  fi
+  adb shell input keyevent 4 || true
+  sleep 2
+fi
 
 # One row: make sure the account tab is the screen we are on, tap the row only when it is really
 # visible, photograph it, read its text back, and go back only if the tap landed. A row that could not
@@ -833,11 +844,21 @@ social_row() {
     return 1
   fi
   sleep 4
-  adb exec-out screencap -p > "screenshot-$NAME.png"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -14 > "evidence-$NAME.txt" || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_social.xml || true
+  tr '<' '\n' < /tmp/ui_social.xml | grep -o 'text="[^"]\+"' | head -14 > "evidence-$NAME.txt" || true
   echo "--- $NAME, the text on the screen ---"
   cat "evidence-$NAME.txt" || true
+  # The row that was tapped must have opened the screen it names. Without this check the chat-list
+  # capture could vanish from the artifact set with nothing saying why - which is exactly what
+  # happened on 2026-12-12, and a missing frame with no explanation is worse than a failed one.
+  if [ "$NAME" = "chat-list-empty" ] && ! grep -qF 'المحادثات' "evidence-$NAME.txt"; then
+    echo "--- $NAME: the chat list is not on screen, no picture taken ---"
+    adb shell input keyevent KEYCODE_BACK || true
+    sleep 2
+    return 1
+  fi
+  adb exec-out screencap -p > "screenshot-$NAME.png"
   adb shell input keyevent KEYCODE_BACK || true
   sleep 2
   return 0
