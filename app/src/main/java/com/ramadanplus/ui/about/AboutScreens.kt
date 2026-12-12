@@ -268,6 +268,7 @@ fun AccountScreenContent(
     onOpenWird: () -> Unit,
     onOpenRewards: () -> Unit,
     onOpenEmailAccount: () -> Unit,
+    onOpenBackup: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -323,6 +324,8 @@ fun AccountScreenContent(
             // The prompt asks for an account by email beside the guest account. The guest account is
             // the default and this is the door to the other one.
             AccountRow(tag = "account_row_email", label = "حساب بالبريد الإلكتروني", onClick = onOpenEmailAccount)
+            // The one thing that makes a wipe survivable: the app's own state, out to a file and back.
+            AccountRow(tag = "account_row_backup", label = "نسخة احتياطية", onClick = onOpenBackup)
             // The points, the badges, the certificates, the titles and the frames.
             AccountRow(tag = "account_row_rewards", label = "المكافآت والنقاط", onClick = onOpenRewards)
         }

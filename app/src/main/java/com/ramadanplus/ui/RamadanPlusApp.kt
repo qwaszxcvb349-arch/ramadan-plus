@@ -276,6 +276,7 @@ fun RamadanPlusApp(
                     onOpenWird = { navController.navigate(Routes.Wird) { launchSingleTop = true } },
                     onOpenRewards = { navController.navigate(Routes.Rewards) { launchSingleTop = true } },
                     onOpenEmailAccount = { navController.navigate(Routes.EmailAccount) { launchSingleTop = true } },
+                    onOpenBackup = { navController.navigate(Routes.Backup) { launchSingleTop = true } },
                 )
             }
             // The assistant sits outside the five tabs: it is reached from the account tab and it
@@ -438,6 +439,9 @@ fun RamadanPlusApp(
             }
             composable(Routes.EmailAccount) {
                 com.ramadanplus.ui.account.EmailAccountScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.Backup) {
+                com.ramadanplus.ui.backup.BackupScreen(onBack = { navController.popBackStack() })
             }
 
             // Phase 13 extras B: greeting cards, the family hub and the wird plan. Its voice

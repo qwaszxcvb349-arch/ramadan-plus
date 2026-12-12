@@ -16,6 +16,9 @@ object Routes {
     // The account by email: the screen the prompt asks for beside the guest account.
     const val EmailAccount = "account/email"
 
+    // The local backup: one file out, one file back in, no server.
+    const val Backup = "account/backup"
+
     // Friends.
     const val Friends = "friends"
     const val FriendRequests = "friends/requests"

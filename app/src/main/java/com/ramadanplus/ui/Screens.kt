@@ -112,6 +112,7 @@ fun AccountScreen(
     onOpenWird: () -> Unit,
     onOpenRewards: () -> Unit,
     onOpenEmailAccount: () -> Unit,
+    onOpenBackup: () -> Unit,
 ) {
     var page by remember { mutableStateOf<AboutPage?>(null) }
     val open = page
@@ -133,5 +134,6 @@ fun AccountScreen(
         onOpenWird = onOpenWird,
         onOpenRewards = onOpenRewards,
         onOpenEmailAccount = onOpenEmailAccount,
+        onOpenBackup = onOpenBackup,
     )
 }
