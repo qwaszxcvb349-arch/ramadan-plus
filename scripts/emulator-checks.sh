@@ -822,13 +822,33 @@ back_to_account_tab() {
   adb shell am force-stop com.ramadanplus || true
   sleep 1
   adb shell am start -W -n com.ramadanplus/.MainActivity > /dev/null 2>&1 || true
-  sleep 4
+  # Wait for the app instead of sleeping at it. A fixed four seconds was enough on an idle emulator
+  # and not enough on a loaded one: the tap on «حسابي» then landed on the splash screen, every
+  # following swipe moved nothing, and the capture gave up with "the account tab never came back".
+  # On run 48997337700 that happened to five of the seven captures and to none of the two in the
+  # middle, which is exactly what a fixed sleep looks like when it is too short.
+  # The bottom bar draws its items as text, so that is what is waited for.
+  for _ in $(seq 1 20); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    if adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -qF 'text="حسابي"'; then
+      break
+    fi
+    sleep 1
+  done
   tap_desc "حسابي" || true
-  sleep 3
+  sleep 2
   for _ in 1 2 3 4 5 6; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-    if adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q 'text="الهدايا"'; then
+    adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_account.xml || true
+    if tr '<' '\n' < /tmp/ui_account.xml | grep -q 'text="الهدايا"'; then
       return 0
+    fi
+    # A home-screen card, and only on the home screen: if it is here, the tab tap did not take and
+    # scrolling would move a screen that is not the account tab. Tap the tab again instead.
+    if tr '<' '\n' < /tmp/ui_account.xml | grep -qE 'text="(رمضان مبارك|أهلاً بك)"'; then
+      tap_desc "حسابي" || true
+      sleep 2
+      continue
     fi
     adb shell input swipe 540 1700 540 700 300 || true
     sleep 2
