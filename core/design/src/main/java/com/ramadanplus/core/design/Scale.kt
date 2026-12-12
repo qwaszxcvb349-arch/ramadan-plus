@@ -22,8 +22,11 @@ object SpaceScale {
     const val xxl = 24
     const val xxxl = 32
 
+    /** The smallest comfortable control, and the gap the redesign uses between a hero and a list. */
+    const val touch = 48
+
     /** The scale in order, smallest first. */
-    val steps: List<Int> = listOf(hairline, xxs, xs, s, sm, m, l, xl, xxl, xxxl)
+    val steps: List<Int> = listOf(hairline, xxs, xs, s, sm, m, l, xl, xxl, xxxl, touch)
 }
 
 /**

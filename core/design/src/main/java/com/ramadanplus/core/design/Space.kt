@@ -20,6 +20,9 @@ object Space {
     val xxl: Dp = SpaceScale.xxl.dp
     val xxxl: Dp = SpaceScale.xxxl.dp
 
+    /** One touch target, and the gap the redesign leaves under the one raised object. */
+    val touch: Dp = SpaceScale.touch.dp
+
     /** The screen edge: every screen pads its content by this, left and right. */
     val screen: Dp = SpaceScale.l.dp
 

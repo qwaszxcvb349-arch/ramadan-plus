@@ -57,8 +57,24 @@ class TypeScaleTest {
     }
 
     @Test
+    fun `the two hero slots are the approved 56 and 40 at weight 700`() {
+        assertEquals(56f, TypeScale.heroNumeral.sizeSp, 0f)
+        assertEquals(60f, TypeScale.heroNumeral.lineHeightSp, 0f)
+        assertEquals(700, TypeScale.heroNumeral.weight)
+        assertEquals(40f, TypeScale.heroName.sizeSp, 0f)
+        assertEquals(48f, TypeScale.heroName.lineHeightSp, 0f)
+        assertEquals(700, TypeScale.heroName.weight)
+    }
+
+    @Test
+    fun `the spacing scale carries the 48 touch step`() {
+        assertEquals(48, SpaceScale.touch)
+        assertTrue(SpaceScale.touch in SpaceScale.steps)
+    }
+
+    @Test
     fun `every step is a weight the Arabic system font really has`() {
-        val allowed = setOf(400, 500, 600)
+        val allowed = setOf(400, 500, 600, 700)
         TypeScale.all.forEach { step ->
             assertTrue("${step.slot} has weight ${step.weight}", step.weight in allowed)
         }
@@ -68,6 +84,6 @@ class TypeScaleTest {
     fun `no slot is written twice`() {
         val slots = TypeScale.all.map { it.slot }
         assertEquals(slots.size, slots.toSet().size)
-        assertEquals(11, slots.size)
+        assertEquals(13, slots.size)
     }
 }

@@ -38,6 +38,17 @@ object TypeScale {
     val labelMedium = TypeStep("labelMedium", sizeSp = 12f, lineHeightSp = 16f, weight = 500)
     val labelSmall = TypeStep("labelSmall", sizeSp = 11f, lineHeightSp = 16f, weight = 500)
 
+    /**
+     * The two slots the approved redesign adds, and the only ones at weight 700.
+     *
+     * The next prayer's number is the loudest thing on the home screen and the prayer's name sits
+     * above it, so both need a weight the rest of the scale does not use. They are written here
+     * rather than set inline on the screen for the same reason as every other step: a size that
+     * lives in one screen drifts, and a number that changes with it changes the whole screen.
+     */
+    val heroNumeral = TypeStep("heroNumeral", sizeSp = 56f, lineHeightSp = 60f, weight = 700)
+    val heroName = TypeStep("heroName", sizeSp = 40f, lineHeightSp = 48f, weight = 700)
+
     /** Every step, in the order Material lists them. */
     val all: List<TypeStep> = listOf(
         displaySmall,
@@ -51,5 +62,7 @@ object TypeScale {
         labelLarge,
         labelMedium,
         labelSmall,
+        heroNumeral,
+        heroName,
     )
 }
