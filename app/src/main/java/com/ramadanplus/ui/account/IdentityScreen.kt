@@ -90,9 +90,11 @@ data class IdentityState(
     val username: String? = null,
     val friendCode: String? = null,
     val displayName: String = "",
+    val bio: String = "",
     val busy: Boolean = false,
     val problem: String? = null,
     val saved: Boolean = false,
+    val profileSaved: Boolean = false,
     val failed: String? = null,
 )
 
@@ -112,6 +114,7 @@ class IdentityViewModel(private val data: RamadanPlusData) : ViewModel() {
                         username = user.username?.takeIf { it.isNotBlank() },
                         friendCode = user.friendCode?.takeIf { it.isNotBlank() },
                         displayName = user.displayName,
+                        bio = user.bio.orEmpty(),
                     )
                 }
                 is DataResult.Failure -> _state.value = _state.value.copy(
@@ -142,7 +145,9 @@ class IdentityViewModel(private val data: RamadanPlusData) : ViewModel() {
             return
         }
         viewModelScope.launch {
-            _state.value = _state.value.copy(busy = true, problem = null, saved = false, failed = null)
+            _state.value = _state.value.copy(
+                busy = true, problem = null, saved = false, profileSaved = false, failed = null,
+            )
             when (val free = data.accounts.usernameAvailable(name)) {
                 is DataResult.Success -> if (!free.value) {
                     _state.value = _state.value.copy(
@@ -169,6 +174,41 @@ class IdentityViewModel(private val data: RamadanPlusData) : ViewModel() {
                 is DataResult.Failure -> _state.value = _state.value.copy(
                     busy = false,
                     problem = refusal(saved.error),
+                )
+            }
+        }
+    }
+
+    /**
+     * Saves the name people see and the one line under it.
+     *
+     * The username is what makes a person findable; this is what they are called once they are
+     * found, and the prompt asks for both. The server is the authority on what it accepted, so the
+     * screen shows what came back rather than what was typed.
+     */
+    fun saveProfile(displayName: String, bio: String) {
+        val name = displayName.trim()
+        if (name.isEmpty()) {
+            _state.value = _state.value.copy(problem = "الاسم ما ينفعش يكون فاضي.", saved = false)
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(
+                busy = true, problem = null, saved = false, profileSaved = false, failed = null,
+            )
+            when (val answer = data.accounts.updateProfile(
+                displayName = name,
+                bio = bio.trim().takeIf { it.isNotBlank() },
+            )) {
+                is DataResult.Success -> _state.value = _state.value.copy(
+                    busy = false,
+                    displayName = answer.value.displayName,
+                    bio = answer.value.bio.orEmpty(),
+                    profileSaved = true,
+                )
+                is DataResult.Failure -> _state.value = _state.value.copy(
+                    busy = false,
+                    failed = "مش قادر أحفظ الاسم دلوقتي. جرّب تاني.",
                 )
             }
         }
@@ -300,6 +340,48 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        // The name people see and the line under it, beside the username: the prompt asks for all
+        // three on this screen, and only the username is about being found. These two are about being
+        // recognised once somebody has found you.
+        var name by remember(state.displayName) { mutableStateOf(state.displayName) }
+        var bio by remember(state.bio) { mutableStateOf(state.bio) }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("اسمك ونبذتك", style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(60) },
+                    label = { Text("الاسم اللي يظهر للناس") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("identity_display_name_field"),
+                )
+                OutlinedTextField(
+                    value = bio,
+                    onValueChange = { bio = it.take(140) },
+                    label = { Text("نبذة قصيرة") },
+                    modifier = Modifier.fillMaxWidth().testTag("identity_bio_field"),
+                )
+                Button(
+                    onClick = { viewModel.saveProfile(name, bio) },
+                    enabled = !state.busy,
+                    modifier = Modifier.fillMaxWidth().testTag("identity_save_profile"),
+                ) { Text(if (state.busy) "جارٍ الحفظ" else "احفظ") }
+                if (state.profileSaved) {
+                    Text(
+                        text = "تم الحفظ.",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("identity_profile_saved"),
+                    )
+                }
             }
         }
 
