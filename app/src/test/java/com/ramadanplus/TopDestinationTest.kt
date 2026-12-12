@@ -8,9 +8,17 @@ import org.junit.Test
 
 class TopDestinationTest {
 
+    /**
+     * Seven, because he asked for all seven on the bar himself: الرئيسية، القرآن، العبادات، التحديات،
+     * حسابي, and the two that were only reachable from the account tab before, الأصدقاء and البوت.
+     */
     @Test
-    fun `five top level destinations exist`() {
-        assertEquals(5, TopDestination.entries.size)
+    fun `seven top level destinations exist`() {
+        assertEquals(7, TopDestination.entries.size)
+        assertEquals(
+            listOf("home", "quran", "worship", "challenges", "account", "friends", "assistant"),
+            TopDestination.entries.map { it.route },
+        )
     }
 
     @Test
