@@ -61,7 +61,13 @@ internal class InMemoryAccountsApi(private val backend: InMemoryBackend) : Accou
         }
         val user = backend.addAccount(displayName = displayName.trim(), email = email, password = password)
         backend.devicesByUser[user.id] = mutableListOf(deviceRow(device))
-        signIn(user)
+        // Registration is the one moment the code is ever handed over, exactly like the real service.
+        val code = nextRecoveryCode()
+        recoveryCodes[user.id] = code
+        when (val signedIn = signIn(user)) {
+            is DataResult.Success -> DataResult.Success(signedIn.value.copy(recoveryCode = code))
+            is DataResult.Failure -> signedIn
+        }
     }
 
     override suspend fun loginEmail(
@@ -78,6 +84,51 @@ internal class InMemoryAccountsApi(private val backend: InMemoryBackend) : Accou
         val user = backend.users[userId] ?: return@synchronized notFound("account")
         backend.devicesByUser.getOrPut(userId) { mutableListOf() } += deviceRow(device)
         signIn(user)
+    }
+
+    /** One code per account, in memory only - the fake has no hashes and no time to expire them. */
+    private val recoveryCodes = mutableMapOf<String, String>()
+    private var codeCounter = 0
+
+    override suspend fun recoverWithCode(
+        email: String,
+        code: String,
+        newPassword: String,
+    ): DataResult<AuthSession> = synchronized(backend.lock) {
+        val userId = backend.emails[email.trim().lowercase(Locale.US)]
+            ?: return@synchronized DataResult.Failure(DataError.Unauthorized("wrong email or code"))
+        val stored = recoveryCodes[userId]
+        if (stored == null || stored != code.filterNot { it.isWhitespace() }) {
+            return@synchronized DataResult.Failure(DataError.Unauthorized("wrong email or code"))
+        }
+        if (newPassword.length < 8) return@synchronized validation("the password is too short")
+        backend.passwords[userId] = backend.hash(newPassword, userId)
+        // A recovery ends every session and hands back a fresh code, exactly as the real service does.
+        val next = nextRecoveryCode()
+        recoveryCodes[userId] = next
+        val user = backend.users[userId] ?: return@synchronized notFound("account")
+        when (val signedIn = signIn(user)) {
+            is DataResult.Success -> DataResult.Success(signedIn.value.copy(recoveryCode = next))
+            is DataResult.Failure -> signedIn
+        }
+    }
+
+    override suspend fun rotateRecoveryCode(): DataResult<String> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        if (backend.emails.values.none { it == me }) {
+            return@synchronized DataResult.Failure(
+                DataError.Conflict("this account has no password to recover"),
+            )
+        }
+        val next = nextRecoveryCode()
+        recoveryCodes[me] = next
+        DataResult.Success(next)
+    }
+
+    private fun nextRecoveryCode(): String {
+        codeCounter += 1
+        val raw = ("R" + codeCounter.toString().padStart(11, '0')).uppercase(Locale.US)
+        return raw.chunked(4).joinToString("-")
     }
 
     override suspend fun linkGoogle(idToken: String): DataResult<User> = synchronized(backend.lock) {

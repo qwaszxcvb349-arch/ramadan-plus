@@ -175,12 +175,24 @@ data class Device(
 }
 
 /** A signed-in session: who it is, and the tokens that prove it. */
-data class AuthSession(val user: User, val tokens: Tokens, val created: Boolean = false) {
+data class AuthSession(
+    val user: User,
+    val tokens: Tokens,
+    val created: Boolean = false,
+    /**
+     * The recovery code, when the server hands one over. It is shown once and never again - the
+     * server stores only a hash - so it is carried here rather than fetched later, and it is the
+     * only time this app will ever hold it.
+     */
+    val recoveryCode: String? = null,
+) {
     companion object {
         fun read(json: JsonValue): AuthSession = AuthSession(
             user = User.read(json.nested("user") ?: json),
             tokens = Tokens.read(json.nested("tokens") ?: json),
             created = json.boolean("created"),
+            recoveryCode = json.string("recovery_code")
+                ?: json.objectOrNull("recovery")?.string("code"),
         )
     }
 }

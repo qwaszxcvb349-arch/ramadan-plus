@@ -93,6 +93,39 @@ class HttpAccountsApi(
         )
     }
 
+    override suspend fun recoverWithCode(
+        email: String,
+        code: String,
+        newPassword: String,
+    ): DataResult<AuthSession> {
+        if (email.isBlank() || code.isBlank()) {
+            return DataResult.Failure(DataError.Validation("the email and the recovery code are required"))
+        }
+        if (newPassword.length < MIN_PASSWORD_LENGTH) {
+            return DataResult.Failure(
+                DataError.Validation("the password must be at least $MIN_PASSWORD_LENGTH characters"),
+            )
+        }
+        return session(
+            "/auth/email/recover",
+            jsonObject(
+                "email" to jsonString(email.trim()),
+                // The code is shown in groups of four; the spaces are for a person to read, not for
+                // the server, so they come off here rather than being typed again.
+                "code" to jsonString(code.filterNot { it.isWhitespace() }),
+                "new_password" to jsonString(newPassword),
+            ),
+        )
+    }
+
+    override suspend fun rotateRecoveryCode(): DataResult<String> = client.post(
+        "/auth/email/recovery-code",
+        jsonObject(),
+    ) { json ->
+        json.string("recovery_code") ?: json.objectOrNull("recovery")?.string("code")
+            ?: throw com.ramadanplus.data.json.JsonException("no recovery code in the answer")
+    }
+
     override suspend fun linkGoogle(idToken: String): DataResult<User> {
         if (idToken.isBlank()) return DataResult.Failure(DataError.Validation("a Google ID token is required"))
         return client.post("/auth/link/google", jsonObject("id_token" to jsonString(idToken))) { json ->

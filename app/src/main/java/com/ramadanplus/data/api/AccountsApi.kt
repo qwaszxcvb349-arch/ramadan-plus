@@ -56,6 +56,21 @@ interface AccountsApi {
     /** `POST /auth/logout`. The client drops its tokens whether or not the server answers. */
     suspend fun logout(allDevices: Boolean = false): DataResult<Unit>
 
+    /**
+     * `POST /auth/email/recover` with the email, the recovery code and a new password.
+     *
+     * The server ends every session and answers a fresh code, so a recovered account is a clean
+     * one: whoever had the old password is out, on every device.
+     */
+    suspend fun recoverWithCode(email: String, code: String, newPassword: String): DataResult<AuthSession>
+
+    /**
+     * `POST /auth/email/recovery-code`: a new code for the signed-in account.
+     *
+     * Answers 409 for an account that signs in with Google, which has no password to recover.
+     */
+    suspend fun rotateRecoveryCode(): DataResult<String>
+
     /** `GET /me`: the user plus friend, Fajr and khatma counters. */
     suspend fun me(): DataResult<MeProfile>
 
