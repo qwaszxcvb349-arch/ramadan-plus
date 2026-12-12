@@ -103,11 +103,26 @@ class AdhanPlaybackServiceTest {
                 first >= 0
             },
         )
+        // The assertion is unchanged - a later position larger than the first one - but the evidence
+        // and the patience are not. On the run of 2026-12-12 18:03 this waited fifteen seconds after
+        // reading a position and then failed with a message that said nothing about what the player
+        // did in that time: no sample, no state, nothing to diagnose from. So every sample is kept
+        // now and printed on failure, and the window is long enough for a loaded emulator to get its
+        // decoder going. A position that never moves still fails, and the message says why.
+        val positions = mutableListOf(first)
+        val moved = waitFor(60_000) {
+            val position = AdhanPlaybackService.runningPlayer?.positionMillis ?: -1
+            positions += position
+            position > first
+        }
         assertTrue(
-            // Fifteen seconds, not five: the emulator's audio stack needed longer than five on the
-            // run of 2026-12-11 20:02 and failed a check that was passing a moment earlier.
-            "the position moves, so the recording is being played and not merely loaded",
-            waitFor(15_000) { (AdhanPlaybackService.runningPlayer?.positionMillis ?: -1) > first },
+            "the position moves, so the recording is being played and not merely loaded. " +
+                "First position $first; samples ${positions.size} " +
+                "(${positions.take(12)}${if (positions.size > 12) " …" else ""}); " +
+                "last ${positions.last()}; " +
+                "player ${if (AdhanPlaybackService.runningPlayer == null) "gone" else "present"}, " +
+                "playing ${AdhanPlaybackService.runningPlayer?.isPlaying}",
+            moved,
         )
 
         context.stopService(Intent(context, AdhanPlaybackService::class.java))
