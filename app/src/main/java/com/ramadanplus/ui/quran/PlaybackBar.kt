@@ -51,6 +51,21 @@ internal fun formatPosition(millis: Int): String {
 }
 
 /**
+ * The position and the total as one Arabic sentence: «٠:٠٦ من ٠:٠٨».
+ *
+ * They used to be two numbers at opposite ends of the row, and in an Arabic layout the reader could
+ * take the total for the position: the design review read the bar as 0:08 / 0:06 for a position of
+ * six seconds of eight. A sentence cannot be read backwards, and Arabic-Indic digits match the rest
+ * of the app.
+ */
+internal fun formatTimesAr(positionMs: Int, durationMs: Int): String {
+    fun ar(millis: Int): String = formatPosition(millis).map { character ->
+        if (character in '0'..'9') "٠١٢٣٤٥٦٧٨٩"[character - '0'] else character
+    }.joinToString("")
+    return "${ar(positionMs)} من ${ar(durationMs)}"
+}
+
+/**
  * One number, isolated left-to-right.
  *
  * The isolate is load bearing: inside an Arabic paragraph the bidi algorithm is free to reorder
@@ -141,22 +156,18 @@ fun PlaybackBar(
                 ),
                 modifier = Modifier.fillMaxWidth().height(28.dp).testTag("playback_slider"),
             )
+            // One sentence, not two numbers at opposite ends: with the two, the total could be read
+            // as the position, which is exactly what the design review reported.
             Row(
-                modifier = Modifier.fillMaxWidth().testTag("playback_times"),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = isolate(formatPosition(positionMs)),
+                    text = formatTimesAr(positionMs, durationMs),
                     style = MaterialTheme.typography.labelLarge,
                     color = BarIcon,
-                    modifier = Modifier.testTag("playback_position"),
-                )
-                Text(
-                    text = isolate(formatPosition(durationMs)),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = BarIcon,
-                    modifier = Modifier.testTag("playback_total"),
+                    modifier = Modifier.testTag("playback_times"),
                 )
             }
             Row(

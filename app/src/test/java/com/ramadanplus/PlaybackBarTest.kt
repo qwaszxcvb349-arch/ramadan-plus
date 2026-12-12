@@ -4,6 +4,7 @@ import com.ramadanplus.core.quran.Ayah
 import com.ramadanplus.ui.quran.arabicIndic
 import com.ramadanplus.ui.quran.buildAyahFlow
 import com.ramadanplus.ui.quran.formatPosition
+import com.ramadanplus.ui.quran.formatTimesAr
 import com.ramadanplus.ui.quran.isolate
 import com.ramadanplus.ui.quran.nextSpeed
 import com.ramadanplus.ui.quran.speedLabel
@@ -23,6 +24,15 @@ class PlaybackBarTest {
         assertEquals("1:05", formatPosition(65_000))
         assertEquals("12:34", formatPosition(754_000))
         assertEquals("negative positions read as the start", "0:00", formatPosition(-500))
+    }
+
+    @Test
+    fun `the position and the total read as one Arabic sentence`() {
+        // The bar used to put the two numbers at opposite ends of a row, and the design review read
+        // the total as the position. One sentence cannot be read backwards.
+        assertEquals("٠:٠٦ من ٠:٠٨", formatTimesAr(6_000, 8_000))
+        assertEquals("١٢:٣٤ من ١٢:٣٤", formatTimesAr(754_000, 754_000))
+        assertEquals("negative positions read as the start", "٠:٠٠ من ٠:٠٧", formatTimesAr(-500, 7_400))
     }
 
     @Test

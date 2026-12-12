@@ -64,24 +64,23 @@ class PlaybackBarOnDeviceTest {
         rule.onNodeWithTag("playback_ayah_label").fetchSemanticsNode()
             .config[SemanticsProperties.Text].joinToString(" ") { it.text }
 
-    // Position and total are two nodes on one row now, each isolated so bidi cannot reorder its
-    // digits; the isolate marks are not digits, so they come off before parsing.
-    private fun barTimes(): String {
-        fun read(tag: String): String =
-            rule.onNodeWithTag(tag).fetchSemanticsNode()
-                .config[SemanticsProperties.Text].joinToString(" ") { it.text }
-                .replace("\u2066", "").replace("\u2069", "")
-        return read("playback_position") + " / " + read("playback_total")
-    }
+    // Position and total are one node now, written as one sentence: «٠:٠٦ من ٠:٠٨». Two numbers at
+    // the two ends of a row could be read backwards, which is what the design review reported.
+    private fun barTimes(): String =
+        rule.onNodeWithTag("playback_times").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].joinToString(" ") { it.text }
+            .replace("\u2066", "").replace("\u2069", "")
 
-    /** The bar's "position / total" text as milliseconds. */
+    /** The bar's «position من total» text as milliseconds. */
     private fun times(): Pair<Int, Int> {
         fun ms(text: String): Int {
-            val parts = text.trim().split(":")
+            val parts = text.trim().map { character ->
+                if (character in '٠'..'٩') ('0' + (character - '٠')) else character
+            }.joinToString("").split(":")
             if (parts.size != 2) return 0
             return (parts[0].toIntOrNull() ?: 0) * 60_000 + (parts[1].toIntOrNull() ?: 0) * 1_000
         }
-        val halves = barTimes().split("/")
+        val halves = barTimes().split("من")
         if (halves.size != 2) return 0 to 0
         return ms(halves[0]) to ms(halves[1])
     }
