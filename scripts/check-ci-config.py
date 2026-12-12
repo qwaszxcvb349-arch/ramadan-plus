@@ -259,11 +259,19 @@ def evaluate(doc):
     def makes_key(job):
         return step_running(job, "scripts/preview-key.sh") is not None
 
+    def saves_key(job):
+        return any(
+            str(s.get("uses", "")).startswith("actions/cache/save")
+            and "ramadan-preview" in str((s.get("with") or {}).get("path", ""))
+            for s in steps(job)
+        )
+
     build_key, device_key = key_cache(build), key_cache(device)
     check(
-        "the build job caches the key it signs the APK with, and creates it first",
-        build_key is not None and makes_key(build),
-        "no cache step for ~/.ramadan-preview, or nothing runs scripts/preview-key.sh",
+        "the build job caches the key it signs the APK with, creates it, and saves it",
+        build_key is not None and makes_key(build) and saves_key(build),
+        "no cache step for ~/.ramadan-preview, nothing runs scripts/preview-key.sh, "
+        "or nothing saves the key in its own step",
     )
     check(
         "the device job uses the same signing key as the build job",
@@ -379,6 +387,15 @@ def mutate_device_on_every_push(doc):
     return doc
 
 
+def mutate_drop_key_save(doc):
+    """A key that is created but never stored: the next build rotates it and cannot install over."""
+    doc["jobs"]["build"]["steps"] = [
+        s for s in doc["jobs"]["build"]["steps"]
+        if not str(s.get("uses", "")).startswith("actions/cache/save")
+    ]
+    return doc
+
+
 def mutate_signing_key_drift(doc):
     """The device job on a different key than the build job: the install-over proof means nothing."""
     for s in doc["jobs"]["device"]["steps"]:
@@ -413,6 +430,7 @@ MUTATIONS = [
     ("device job runs on every push", mutate_device_on_every_push),
     ("the two SDK setup steps drift", mutate_sdk_drift),
     ("the device job signs with a different key than the build job", mutate_signing_key_drift),
+    ("the preview key is created but never saved", mutate_drop_key_save),
 ]
 
 

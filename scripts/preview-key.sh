@@ -34,4 +34,4 @@ fi
 
 echo "--- the key the APK will be signed with ---"
 keytool -list -v -keystore "$KS" -alias "$ALIAS" -storepass "$PASS" \
-  | grep -E '^(Alias name|Certificate fingerprint \(SHA256\))' || true
+  | grep -E '^(Alias name|SHA256:)' || true

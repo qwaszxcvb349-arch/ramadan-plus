@@ -88,13 +88,28 @@ jobs:
       # real. The key is a preview key, not custody: it lives only in this cache, and
       # scripts/check-signing.py fails the build the moment the certificate changes.
       - name: Restore the preview signing key
-        uses: actions/cache@v4
+        id: preview-key
+        uses: actions/cache/restore@v4
         with:
           path: ~/.ramadan-preview
           key: ramadan-preview-keystore-v1
 
       - name: Create the preview signing key if the cache is empty
         run: bash scripts/preview-key.sh
+
+      # Saved in its own step, before the build, rather than by actions/cache's post step: the
+      # combined action created the key on run 48908585742 and left nothing in the repo's cache
+      # list, so the next build would have rotated the key again. continue-on-error keeps a benign
+      # race (two jobs creating the same key at once) from failing a build; a save that really did
+      # not happen shows up on the next build as a certificate mismatch, and check-signing.py stops
+      # that one before it publishes an APK nobody can install over.
+      - name: Keep the preview signing key for the next build
+        if: steps.preview-key.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ramadan-preview
+          key: ramadan-preview-keystore-v1
 
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
@@ -194,13 +209,28 @@ jobs:
       # published preview and then installs its own build over it, which only proves anything when
       # both are signed with the same key. scripts/check-ci-config.py fails if these two drift.
       - name: Restore the preview signing key
-        uses: actions/cache@v4
+        id: preview-key
+        uses: actions/cache/restore@v4
         with:
           path: ~/.ramadan-preview
           key: ramadan-preview-keystore-v1
 
       - name: Create the preview signing key if the cache is empty
         run: bash scripts/preview-key.sh
+
+      # Saved in its own step, before the build, rather than by actions/cache's post step: the
+      # combined action created the key on run 48908585742 and left nothing in the repo's cache
+      # list, so the next build would have rotated the key again. continue-on-error keeps a benign
+      # race (two jobs creating the same key at once) from failing a build; a save that really did
+      # not happen shows up on the next build as a certificate mismatch, and check-signing.py stops
+      # that one before it publishes an APK nobody can install over.
+      - name: Keep the preview signing key for the next build
+        if: steps.preview-key.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ramadan-preview
+          key: ramadan-preview-keystore-v1
 
       - name: Enable KVM for the emulator
         run: |
