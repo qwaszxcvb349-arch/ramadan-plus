@@ -34,14 +34,14 @@ row I have not earned, and should be treated as ❓.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| 1.1 | PROJECT_ARCHITECTURE.md | 🟡 | `docs/ARCHITECTURE.md` exists under another name. |
+| 1.1 | PROJECT_ARCHITECTURE.md | ✅ | `docs/PROJECT_ARCHITECTURE.md` — modules from `settings.gradle.kts`, the data layer, five destinations, build and proof. |
 | 1.2 | DATABASE_SCHEMA.md | ❌ | The schema lives in the backend repo, not here. |
 | 1.3 | API_SPECIFICATION.md | ✅ | `docs/API_SPECIFICATION.md`, written on 2026-12-12 by reading every file in `data/http/`: each row is a client function and the request it makes, grouped by area, with the base URL, the three calls that create a session, the error contract and the paging shape. It says in its own last section what it does not cover - request and response schemas, rate limits and the database - because those belong to the backend and a document written from the client's reader would describe what the client tolerates, not what the server promises. |
-| 1.4 | FEATURES_TRACKER.md | 🟡 | This file is the tracker; the name differs. |
+| 1.4 | FEATURES_TRACKER.md | ✅ | `docs/FEATURES_TRACKER.md` points at this file rather than copying its statuses. |
 | 1.5 | TEST_PLAN.md | ✅ | `docs/TESTING.md`, with counts read from result files. |
-| 1.6 | SECURITY_PLAN.md | 🟡 | `docs/SECURITY.md` exists; it is a plan for the client, not the server. |
+| 1.6 | SECURITY_PLAN.md | ✅ | `docs/SECURITY_PLAN.md` — what the app sends and holds, permissions, what the server owns, open items (token storage is not encrypted at rest). |
 | 1.7 | Modules مستقلة | ✅ | `core/design`, `core/model`, `core/points`, `core/prayer`, `core/quran`, `core/recitation`. |
-| 1.8 | مخطط اتصال التطبيق بالسيرفر | 🟡 | Prose in `docs/ARCHITECTURE.md`; no diagram. |
+| 1.8 | مخطط اتصال التطبيق بالسيرفر | ✅ | `docs/APP_SERVER_CONNECTION.md` — a diagram plus a per-path table that says «مُتحقق» only where a test or device run proves it. |
 
 ## Phase 2 — Interface design
 
