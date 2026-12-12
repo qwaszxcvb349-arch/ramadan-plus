@@ -765,7 +765,10 @@ adb exec-out screencap -p > screenshot-identity.png
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -oE 'text="[^"]+"|content-desc="[^"]+"' | head -18
 } > evidence-identity.txt 2>&1 || true
 cat evidence-identity.txt || true
-tap_text "رجوع" || true
+# Back to the tab through the bottom bar, not through «رجوع»: the first version of this left the app
+# on a screen the next capture could not navigate from, and the friends picture was skipped with
+# "the account tab never came back".
+tap_desc "حسابي" || true
 sleep 2
 
 # The email account screen, which the prompt asks for beside the guest account. Photographed empty,
