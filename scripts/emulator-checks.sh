@@ -259,18 +259,23 @@ adb exec-out screencap -p > screenshot-quran-juz.png
 tap_text "العبادات" || true
 sleep 3
 adb exec-out screencap -p > screenshot-prayer-times.png
-# Scrolled to its end, so "cut off at the bar" can be told apart from "there is more below".
-adb shell input swipe 540 1700 540 600 300 || true
-sleep 1
-adb shell input swipe 540 1700 540 600 300 || true
-sleep 2
-adb exec-out screencap -p > screenshot-prayer-times-bottom.png
+# The city choice first, while the control is still on screen. It used to be tapped after the two
+# swipes below, and by then «تغيير» had scrolled out of reach: the tap missed, so did «قنا», and
+# both captures named for the city list and for Qena showed the notifications section instead. The
+# settled-Qena frame is the proof that the timetable follows the place, so it is taken before
+# anything scrolls.
 tap_text "تغيير" || true
 sleep 2
 adb exec-out screencap -p > screenshot-prayer-cities.png
 tap_text "قنا" || true
 sleep 3
 adb exec-out screencap -p > screenshot-prayer-qena.png
+# Scrolled to its end, so "cut off at the bar" can be told apart from "there is more below".
+adb shell input swipe 540 1700 540 600 300 || true
+sleep 1
+adb shell input swipe 540 1700 540 600 300 || true
+sleep 2
+adb exec-out screencap -p > screenshot-prayer-times-bottom.png
 
 # The state a person lands in on Android 14 and up before they switch "Alarms & reminders" on: the
 # permission is refused, the alarm is inexact, and the screen has to say so in words rather than

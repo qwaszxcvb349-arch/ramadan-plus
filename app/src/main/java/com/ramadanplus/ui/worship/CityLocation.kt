@@ -3,6 +3,11 @@ package com.ramadanplus.ui.worship
 import android.content.Context
 import com.ramadanplus.prayer.PrayerCity
 import com.ramadanplus.prayer.PrayerCities
+import com.ramadanplus.prayer.PrayerCityStore
+import com.ramadanplus.prayer.PrayerPlace
+import com.ramadanplus.prayer.PrayerPlaces
+import com.ramadanplus.prayer.Position
+import com.ramadanplus.prayer.alarmPlaceSettled
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -122,4 +127,70 @@ class WorshipCityStore(private val context: Context) {
         const val MODE_AUTO = "auto"
         const val MODE_MANUAL = "manual"
     }
+}
+
+/**
+ * The city and the place that one prayer time is computed from, resolved together.
+ *
+ * The card, the timetable and the adhan alarm used to resolve this for themselves, from two
+ * different stores: the alarm read the saved city and the saved coordinates, the screens resolved
+ * the city from the last position. A phone could then hold Qena's coordinates in one store and
+ * Cairo in the other, and the home card said Fajr 05:09 while the alarm was set for 04:58 - eleven
+ * minutes, on the first screen a person opens. So the resolution happens once, here, and every
+ * caller takes the same answer.
+ */
+data class PrayerAnchor(
+    val city: PrayerCity,
+    val place: PrayerPlace,
+    /**
+     * Whether anybody has said where the person is. False means only the catalogue default stands,
+     * and a default is not an answer: the timetable asks for a place rather than drawing Cairo.
+     */
+    val settled: Boolean,
+)
+
+/**
+ * The anchor from the two answers that decide it: where the phone is, and what the person chose.
+ *
+ * A position in automatic mode wins over the saved city, because that is the person's actual
+ * location; a manual pick wins over the position, because a pick is an answer and a fix is only a
+ * hint. The same rule as [resolveCity] and [PrayerPlaces.resolve], applied once so the three
+ * screens cannot drift apart.
+ */
+fun resolveAnchor(
+    mode: CityMode,
+    fix: Fix?,
+    savedCity: PrayerCity,
+    chosen: Boolean,
+): PrayerAnchor {
+    // A provider that answers 0,0 has no fix, and treating the Gulf of Guinea as a position would
+    // put a timetable on a place nobody stands in. The same test [PrayerPlaces.resolve] applies.
+    val usable = fix?.takeIf {
+        it.latitude in -90.0..90.0 &&
+            it.longitude in -180.0..180.0 &&
+            !(it.latitude == 0.0 && it.longitude == 0.0)
+    }
+    val city = resolveCity(mode, usable, savedCity)
+    val place = PrayerPlaces.resolve(
+        auto = mode == CityMode.AUTO,
+        position = usable?.let { Position(it.latitude, it.longitude) },
+        city = city,
+    )
+    // The rule the alarm has always used: a position, or a saved city that is not the default.
+    val settled = usable != null || alarmPlaceSettled(city, chosen)
+    return PrayerAnchor(city, place, settled)
+}
+
+/**
+ * The anchor for this phone right now.
+ *
+ * Both stores are read the same way here and nowhere else, so the home card, the timetable and the
+ * alarm are looking at one answer instead of three readings of two stores.
+ */
+fun anchorFor(context: Context): PrayerAnchor {
+    val cityStore = WorshipCityStore(context)
+    val saved = PrayerCityStore(context)
+    val fix = cityStore.lastFix()
+        ?: if (DeviceLocation.hasPermission(context)) DeviceLocation.lastFix(context) else null
+    return resolveAnchor(cityStore.mode(), fix, saved.city(), saved.explicitChoice())
 }

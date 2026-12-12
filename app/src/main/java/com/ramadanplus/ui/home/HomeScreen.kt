@@ -387,14 +387,18 @@ private fun PrayerBlock(card: PrayerCard, nowMillis: Long) {
                 }
             }
 
+            // The same words the worship screen uses, because it is the same missing answer: a
+            // card that drew Cairo's time here while that screen asked for a place was the eleven
+            // minutes he complained about, on the screen he opens first.
             PrayerCard.NeedsLocation -> {
                 Text(
-                    text = "لم يُحدَّد موقعك بعد",
+                    text = "المواقيت محتاجة مكانك",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "المواقيت تُحسب على الجهاز من إحداثياتك، بلا إنترنت. حدّد مدينتك لتظهر هنا.",
+                    text = "المواقيت بتتغير من مدينة لمدينة، ومفيش مدينة محددة لسه. افتح العبادات واسمح " +
+                        "بالوصول لموقعك أو اختار مدينتك.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

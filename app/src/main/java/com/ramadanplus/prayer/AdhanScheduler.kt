@@ -41,8 +41,10 @@ object AdhanScheduler {
         // No alarm until the person has said where they are. A timetable drawn for the wrong city
         // is a wrong screen; an alarm armed on it is a wrong adhan at Fajr, which is the thing this
         // app exists to get right.
-        val cityStore = PrayerCityStore(context)
-        if (!alarmPlaceSettled(cityStore.city(), cityStore.explicitChoice())) {
+        // One anchor, the same one the timetable and the home card compute from: a saved city and a
+        // saved place read separately let the alarm ring at 04:58 while the card said 05:09.
+        val anchor = com.ramadanplus.ui.worship.anchorFor(context)
+        if (!anchor.settled) {
             cancel(context)
             Log.i(TAG, "no place chosen yet; nothing scheduled")
             return
@@ -63,11 +65,12 @@ object AdhanScheduler {
         nowMillis: Long = System.currentTimeMillis(),
         settings: AdhanSettings = AdhanSettingsStore(context).load(),
     ): AdhanPlanner.Alarm? {
-        val cityStore = PrayerCityStore(context)
-        val city = cityStore.city()
-        // The alarm must ring at the minute the screen showed, so it computes from the same
-        // coordinates the screen computed with - the phone's own position when the screen had one.
-        val place = cityStore.place()
+        // The alarm must ring at the minute the screen showed, so it takes the same anchor the
+        // screen takes: one city and one place, resolved once, instead of the two store reads that
+        // could disagree.
+        val anchor = com.ramadanplus.ui.worship.anchorFor(context)
+        val city = anchor.city
+        val place = anchor.place
         // The same choices the screen is using, or the alarm would ring at an Asr the timetable
         // does not show.
         val prayer = PrayerSettingsStore(context).load()

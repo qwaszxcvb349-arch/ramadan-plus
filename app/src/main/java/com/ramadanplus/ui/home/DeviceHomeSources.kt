@@ -8,7 +8,6 @@ import com.ramadanplus.core.points.RamadanDeedPlan
 import com.ramadanplus.core.prayer.PrayerName
 import com.ramadanplus.core.quran.BundledQuranRepository
 import com.ramadanplus.core.quran.MushafAssets
-import com.ramadanplus.prayer.PrayerCityStore
 import com.ramadanplus.prayer.PrayerDay
 import com.ramadanplus.prayer.PrayerNames
 import com.ramadanplus.prayer.PrayerSettingsStore
@@ -18,10 +17,7 @@ import com.ramadanplus.ui.deeds.DeedsSchedule
 import com.ramadanplus.ui.deeds.DeedsStore
 import com.ramadanplus.ui.deeds.WorshipController
 import com.ramadanplus.ui.quran.ReadingProgressStore
-import com.ramadanplus.ui.worship.CityMode
-import com.ramadanplus.ui.worship.DeviceLocation
-import com.ramadanplus.ui.worship.WorshipCityStore
-import com.ramadanplus.ui.worship.resolveCity
+import com.ramadanplus.ui.worship.anchorFor
 import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,16 +54,17 @@ object DeviceHomeSources {
 
 internal class DevicePrayerTimes(private val context: Context) : PrayerTimesSource {
 
-    private val savedCity = PrayerCityStore(context)
-    private val cityStore = WorshipCityStore(context)
     private val prayerSettings = PrayerSettingsStore(context)
 
     override fun lookup(nowMillis: Long): PrayerLookup {
-        val fix = cityStore.lastFix()
-            ?: if (DeviceLocation.hasPermission(context)) DeviceLocation.lastFix(context) else null
-        val city = resolveCity(cityStore.mode(), fix, savedCity.city())
+        // One anchor, resolved exactly as the timetable and the alarm resolve it. The card used to
+        // resolve its own city and read a place written by another screen, so with nothing settled
+        // it drew Cairo's Fajr while the alarm was set from the phone's real position.
+        val anchor = anchorFor(context)
+        if (!anchor.settled) return PrayerLookup.NoLocation
+        val city = anchor.city
 
-        val today = PrayerDay.scheduleFor(city, nowMillis, settings = prayerSettings.load(), place = PrayerCityStore(context).place())
+        val today = PrayerDay.scheduleFor(city, nowMillis, settings = prayerSettings.load(), place = anchor.place)
         val next = today.all().firstOrNull {
             it.name != PrayerName.SUNRISE && it.epochMillis > nowMillis
         }
@@ -80,7 +77,7 @@ internal class DevicePrayerTimes(private val context: Context) : PrayerTimesSour
             )
         }
 
-        val tomorrow = PrayerDay.scheduleFor(city, nowMillis, dayOffset = 1, settings = prayerSettings.load(), place = PrayerCityStore(context).place())
+        val tomorrow = PrayerDay.scheduleFor(city, nowMillis, dayOffset = 1, settings = prayerSettings.load(), place = anchor.place)
         return PrayerLookup.DayComplete(
             UpcomingPrayer(
                 labelAr = PrayerNames.arabic(PrayerName.FAJR),

@@ -58,7 +58,6 @@ import com.ramadanplus.core.prayer.PrayerSchedule
 import com.ramadanplus.core.prayer.PrayerSettings
 import com.ramadanplus.prayer.AdhanPlanner
 import com.ramadanplus.prayer.AdhanScheduler
-import com.ramadanplus.prayer.alarmPlaceSettled
 import com.ramadanplus.prayer.MealReminders
 import com.ramadanplus.prayer.QadrReminders
 import com.ramadanplus.prayer.Reminders
@@ -112,17 +111,18 @@ fun PrayerTimesScreen() {
     // Coming back from the settings screen re-reads the master switch, so the label is never stale.
     LaunchedEffect(showingAdhanSettings) { adhanOn = store.adhanEnabled() }
 
-    val city = resolveCity(mode, fix, savedCity)
-
     // Cairo is what the catalogue holds before anybody has said where they are, and a phone in Qena
     // showing Cairo's times is the complaint this answers. Until the person allows the position or
     // picks a city, there is no place to compute for, so the timetable is not drawn at all.
     var chosen by remember { mutableStateOf(cityStore.hasChosen()) }
-    // The same rule the alarm uses: a position, an answer, or a saved city that is not the default.
-    // Using it here is what keeps the screen and the alarm from disagreeing, and it is what makes
-    // picking a city from the list reveal the timetable - the first version only counted the flag,
-    // so the screen stayed blocked after a pick and the device test said so.
-    val needsPlace = fix == null && !alarmPlaceSettled(city, chosen)
+    // One anchor for the city and the place, resolved by the same function the home card and the
+    // adhan alarm call, so this screen cannot compute for a different place than they do.
+    val anchor = resolveAnchor(mode, fix, savedCity, chosen)
+    val city = anchor.city
+    // The same rule the alarm uses, from the anchor rather than re-derived here. Using it is what
+    // makes picking a city from the list reveal the timetable - the first version only counted the
+    // flag, so the screen stayed blocked after a pick and the device test said so.
+    val needsPlace = !anchor.settled
 
     // The adhan scheduler reads the city from the prayer module's store, so whatever this screen
     // resolves is written back there: the alarm and the list can never name different cities.
@@ -135,11 +135,7 @@ fun PrayerTimesScreen() {
         // The coordinates themselves, not just the nearest capital: the timetable on this screen and
         // the alarm that rings later both compute from these, so a person in Dendera gets Dendera's
         // Fajr rather than Qena's.
-        val place = com.ramadanplus.prayer.PrayerPlaces.resolve(
-            auto = mode == CityMode.AUTO,
-            position = fix?.let { com.ramadanplus.prayer.Position(it.latitude, it.longitude) },
-            city = city,
-        )
+        val place = anchor.place
         val stored = PrayerCityStore(context)
         if (stored.place() != place) {
             stored.savePlace(place)
@@ -251,13 +247,7 @@ fun PrayerTimesScreen() {
 
     val day = HijriCalendar.epochDayOf(now)
     // The same coordinates the alarm will use, resolved once per fix and city.
-    val place = remember(mode, fix, city.id) {
-        com.ramadanplus.prayer.PrayerPlaces.resolve(
-            auto = mode == CityMode.AUTO,
-            position = fix?.let { com.ramadanplus.prayer.Position(it.latitude, it.longitude) },
-            city = city,
-        )
-    }
+    val place = anchor.place
     val today = remember(city.id, place, day, calculation) { scheduleFor(city, place, now, prayerSettings = calculation) }
     val tomorrow = remember(city.id, day, calculation) {
         scheduleFor(city, place, now, dayOffset = 1, prayerSettings = calculation)
