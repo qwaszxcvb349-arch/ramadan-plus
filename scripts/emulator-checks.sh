@@ -861,13 +861,57 @@ social_row() {
   sleep 2
   return 0
 }
+# A screen one tap inside the rewards hub. Same rule as the rows above: open the hub, tap the
+# section, keep the frame only when the screen says what it is.
+rewards_row() {
+  LABEL="$1"; NAME="$2"; EXPECT="$3"
+  back_to_account_tab || { echo "--- $NAME: the account tab never came back, no picture taken ---"; return 1; }
+  if ! tap_text_scrolled "المكافآت والنقاط"; then
+    echo "--- $NAME: the rewards row was not reachable, no picture taken ---"
+    return 1
+  fi
+  sleep 3
+  if ! tap_text_scrolled "$LABEL"; then
+    echo "--- $NAME: \"$LABEL\" was not reachable in the hub, no picture taken ---"
+    adb shell input keyevent 4 || true
+    return 1
+  fi
+  sleep 3
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_reward.xml || true
+  tr '<' '\n' < /tmp/ui_reward.xml | grep -o 'text="[^"]\+"' | head -14 > "evidence-$NAME.txt" || true
+  echo "--- $NAME, the text on the screen ---"
+  cat "evidence-$NAME.txt" || true
+  if ! grep -qF "$EXPECT" "evidence-$NAME.txt"; then
+    echo "--- $NAME: \"$EXPECT\" is not on screen, no picture taken ---"
+    adb shell input keyevent 4 || true
+    sleep 2
+    return 1
+  fi
+  adb exec-out screencap -p > "screenshot-$NAME.png"
+  adb shell input keyevent 4 || true
+  sleep 2
+  adb shell input keyevent 4 || true
+  sleep 2
+  return 0
+}
+
 social_row "الأصدقاء" "friends-empty"
 social_row "المجموعات" "groups-empty"
 social_row "المحادثات" "chat-list-empty" "المحادثات"
 # المكافآت had no picture at all: every check read it from source only. It is the one screen that
 # reports the points balance, so it is worth seeing drawn.
 social_row "المكافآت والنقاط" "rewards-hub" "المكافآت"
+rewards_row "الأوسمة" "rewards-badges" "الأوسمة"
+rewards_row "الشهادات" "rewards-certificates" "الشهادات"
+rewards_row "الألقاب" "rewards-titles" "الألقاب"
+rewards_row "الإطارات الشخصية" "rewards-frames" "الإطار"
+rewards_row "سجل النقاط" "points-history" "النقاط"
 social_row "الهدايا" "gifts-empty"
+social_row "الورد القرآني" "wird"
+social_row "نسخة احتياطية" "backup"
+social_row "بطاقات المعايدة" "greeting-cards"
+social_row "تحدي العيلة" "family-hub"
 
 # The email capture moved here from above the helper definitions. It used to call
 # back_to_account_tab from a line before the function was defined, so bash answered

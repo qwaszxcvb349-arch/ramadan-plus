@@ -157,7 +157,10 @@ jobs:
   device:
     name: "emulator + instrumented tests [device queue: serialised, one emulator]"
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # 60, not 45: the job now photographs nineteen more screens than it used to, and a slow run
+    # was already taking 35 of the old 45. The timeout is a safety net for a hung emulator, not a
+    # budget, so the fix is to leave room rather than to trim the evidence.
+    timeout-minutes: 60
     needs: build
 
     # Deliberate runs only: main, or someone pressing "Run workflow". Branch pushes and pull
