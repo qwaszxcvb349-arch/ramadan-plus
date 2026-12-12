@@ -2,6 +2,7 @@ package com.ramadanplus.data.net
 
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.monitoring.ErrorLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -87,6 +88,12 @@ class UrlConnectionTransport(
                     connection.outputStream.use { it.write(payload) }
                 }
                 val status = connection.responseCode
+                // A 5xx or a 429 is the backend telling us it is in trouble; a 4xx is the client
+                // being told it asked wrong, which is a bug we would see in tests, not noise to
+                // report from every phone.
+                if (status >= 500 || status == 429) {
+                    ErrorLog.network(request.method, request.url, status)
+                }
                 val stream = if (status >= 400) connection.errorStream else connection.inputStream
                 val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
                 val headers = connection.headerFields
@@ -96,6 +103,7 @@ class UrlConnectionTransport(
             } catch (io: IOException) {
                 // The query string can hold a cursor, never a token; the path alone is enough to
                 // say which call failed without putting anything sensitive in a log line.
+                ErrorLog.network(request.method, request.url, null, io.message ?: io.javaClass.simpleName)
                 DataResult.Failure(
                     DataError.Transport(
                         reason = "${request.method} ${request.url.substringBefore('?')} did not complete",

@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.util.Log
+import com.ramadanplus.playback.AudioFocusController
+import com.ramadanplus.playback.QuranPlaybackHolder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +38,22 @@ object RadioPlayback {
 
     private var player: MediaPlayer? = null
 
+    /** The radio asks for the sound the way every other player does, and gives it back when it stops. */
+    private var focus: AudioFocusController? = null
+
+    /** Creates the focus controller once, on the first station the person plays. */
+    private fun focusFor(context: Context): AudioFocusController {
+        focus?.let { return it }
+        val created = AudioFocusController(
+            context = context,
+            onLost = { stop() },
+            // A live stream cannot be resumed where it stopped, so coming back is the person's call.
+            onGained = { },
+        )
+        focus = created
+        return created
+    }
+
     /** Plays [station], replacing whatever was playing. */
     fun play(context: Context, station: RadioStation) {
         if (!QuranRadioStations.isStreamUrl(station.url)) {
@@ -46,6 +64,13 @@ object RadioPlayback {
             _state.value = RadioState(station.id, Status.Failed, "عنوان الإذاعة غير صالح.")
             return
         }
+
+        // The recitation and the radio are both this app's sound. Starting one gives the other up
+        // instead of playing two streams over each other, in both directions: the Quran calls this
+        // player's [stop] through the hook below, and the radio pauses the Quran here.
+        val quran = QuranPlaybackHolder.playback
+        if (quran.state.value.isPlaying) quran.pause()
+        quran.onPlaybackStarting = { stop() }
 
         val app = context.applicationContext
         release()
@@ -66,6 +91,17 @@ object RadioPlayback {
                 // A late callback from a player that has already been replaced must not start
                 // playing over the station the person actually chose.
                 if (player !== prepared) return@setOnPreparedListener
+                if (focusFor(app).request() == false) {
+                    // Another app is holding the sound. Saying so is better than a station that
+                    // looks like it is playing and is silent.
+                    release()
+                    _state.value = RadioState(
+                        station.id,
+                        Status.Failed,
+                        "التطبيق مش قادر يشغّل الصوت دلوقتي لأن تطبيق تاني بيستخدمه. اقفل الصوت هناك وجرّب تاني.",
+                    )
+                    return@setOnPreparedListener
+                }
                 prepared.start()
                 Log.i(TAG, "playing " + station.id)
                 _state.value = RadioState(station.id, Status.Playing, null)
@@ -106,6 +142,7 @@ object RadioPlayback {
     }
 
     private fun release() {
+        focus?.abandon()
         val existing = player ?: return
         player = null
         runCatching { existing.reset() }

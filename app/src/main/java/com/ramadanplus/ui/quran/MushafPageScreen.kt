@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,9 +118,19 @@ fun MushafPageScreen(
     }
 
     // Opening a page starts its first ayah, so the page arrives with the recitation already going
-    // and the yellow marking moving down it - which is what the mode is for.
+    // and the yellow marking moving down it - which is what the mode is for. It does not restart a
+    // recitation that is already running on this very page: opening page 5 while page 5 was playing
+    // used to throw the run away and start again from its first ayah.
     LaunchedEffect(page, audio) {
         if (!audio) return@LaunchedEffect
+        val playing = playback.state.value
+        val onThisPage = playing.ayah?.let { ayah ->
+            pageAyahs.any { it.surah == ayah.surah && it.number == ayah.number }
+        } ?: false
+        val running = playing.status == com.ramadanplus.playback.PlaybackState.Status.Loading ||
+            playing.status == com.ramadanplus.playback.PlaybackState.Status.Playing ||
+            playing.status == com.ramadanplus.playback.PlaybackState.Status.Paused
+        if (onThisPage && running) return@LaunchedEffect
         pageAyahs.firstOrNull()?.let { playback.play(reciter, it.surah, it) }
     }
 
@@ -137,29 +148,42 @@ fun MushafPageScreen(
 
     // A page keeps going by itself: when an ayah and its repeats end, the next ayah of the page
     // starts, and after the last one the next page opens and starts its first ayah. Without this the
-    // singleton player would still hold the reading screen's callback and play on from there.
+    // singleton player would still hold the reading screen's callback and play on from there - and
+    // a page that has been left behind must not keep advancing a `page` nobody is looking at, so
+    // the callbacks go with the screen.
+    val handlersOwner = remember { Any() }
+    DisposableEffect(handlersOwner) {
+        onDispose { playback.clearHandlers(handlersOwner) }
+    }
     LaunchedEffect(pageAyahs, reciter, page, audio) {
         if (!audio) return@LaunchedEffect
-        playback.onSkipNext = {
-            val current = playback.state.value.ayah
-            val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current?.number }
-            pageAyahs.getOrNull(index + 1)?.let { playback.play(reciter, it.surah, it) }
-        }
-        playback.onSkipPrevious = {
-            val current = playback.state.value.ayah
-            val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current?.number }
-            pageAyahs.getOrNull(index - 1)?.let { playback.play(reciter, it.surah, it) }
-        }
-        playback.onAyahFinished = {
-            val current = playback.state.value.ayah
-            val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current.number }
-            val next = pageAyahs.getOrNull(index + 1)
-            when {
-                index >= 0 && next != null -> playback.play(reciter, next.surah, next)
-                page < pages.pageCount -> page += 1
-                else -> playback.stop()
-            }
-        }
+        playback.setHandlers(
+            owner = handlersOwner,
+            next = {
+                val current = playback.state.value.ayah
+                val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current?.number }
+                pageAyahs.getOrNull(index + 1)?.let { playback.play(reciter, it.surah, it) }
+            },
+            previous = {
+                val current = playback.state.value.ayah
+                val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current?.number }
+                pageAyahs.getOrNull(index - 1)?.let { playback.play(reciter, it.surah, it) }
+            },
+            finished = {
+                val current = playback.state.value.ayah
+                val index = pageAyahs.indexOfFirst { it.surah == current?.surah && it.number == current.number }
+                val next = pageAyahs.getOrNull(index + 1)
+                when {
+                    index >= 0 && next != null -> playback.play(reciter, next.surah, next)
+                    page < pages.pageCount -> page += 1
+                    else -> playback.stop()
+                }
+            },
+            nextAyah = { current ->
+                val index = pageAyahs.indexOfFirst { it.surah == current.surah && it.number == current.number }
+                pageAyahs.getOrNull(index + 1)
+            },
+        )
     }
 
     val surahNames = pageAyahs.map { it.surah }.distinct().joinToString(" · ") { surah ->

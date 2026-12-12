@@ -27,7 +27,20 @@ data class AyahAudio(
  * implementation changes and the screen falls back to ayah-level highlighting.
  */
 interface RecitationSource {
-    suspend fun load(reciter: Reciter, surah: Int, ayah: Int): AyahAudio
+    /**
+     * Where the ayah's audio is. Resolved on the device, so it never waits on the network.
+     *
+     * This is separate from [wordTimings] on purpose: the sound must be able to start while a
+     * timing lookup is still in flight, and it must never depend on one finishing.
+     */
+    fun audioUrl(reciter: Reciter, surah: Int, ayah: Int): String
+
+    /** Word timings for the ayah, or empty when the reciter has none or the lookup failed. */
+    suspend fun wordTimings(reciter: Reciter, surah: Int, ayah: Int): List<WordTiming>
+
+    /** Both, for a caller that wants them together. */
+    suspend fun load(reciter: Reciter, surah: Int, ayah: Int): AyahAudio =
+        AyahAudio(audioUrl(reciter, surah, ayah), wordTimings(reciter, surah, ayah))
 }
 
 /**
@@ -42,15 +55,34 @@ class NetworkRecitationSource(
     private val httpGet: (String) -> String = ::httpGetDefault,
 ) : RecitationSource {
 
-    override suspend fun load(reciter: Reciter, surah: Int, ayah: Int): AyahAudio {
-        val url = reciter.ayahAudioUrl(surah, ayah)
-        val recitationId = reciter.quranComRecitationId ?: return AyahAudio(url)
+    /**
+     * Timings already fetched, most recently used last.
+     *
+     * A run through a surah asks for one ayah after another, and every repeat, every re-listen and
+     * every skip back asks again for a verse whose segments cannot have changed. Without this the
+     * app called quran.com once per ayah, forever, for data that is fixed.
+     */
+    private val timingCache = object : LinkedHashMap<String, List<WordTiming>>(64, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, List<WordTiming>>?,
+        ): Boolean = size > MAX_CACHED_AYAHS
+    }
+
+    override fun audioUrl(reciter: Reciter, surah: Int, ayah: Int): String =
+        reciter.ayahAudioUrl(surah, ayah)
+
+    override suspend fun wordTimings(reciter: Reciter, surah: Int, ayah: Int): List<WordTiming> {
+        val recitationId = reciter.quranComRecitationId ?: return emptyList()
+        val key = "$recitationId:$surah:$ayah"
+        synchronized(timingCache) { timingCache[key] }?.let { return it }
         val timings = try {
             parseTimings(httpGet("https://api.quran.com/api/v4/verses/by_key/$surah:$ayah?audio=$recitationId"))
         } catch (error: Exception) {
-            emptyList()
+            // Not cached: a failure is a moment in time, and the next request may well work.
+            return emptyList()
         }
-        return AyahAudio(url, timings)
+        synchronized(timingCache) { timingCache[key] = timings }
+        return timings
     }
 
     private fun parseTimings(body: String): List<WordTiming> {
@@ -74,11 +106,14 @@ class NetworkRecitationSource(
 private fun httpGetDefault(url: String): String {
     val connection = URL(url).openConnection() as HttpURLConnection
     return try {
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 10_000
+        connection.connectTimeout = 4_000
+        connection.readTimeout = 4_000
         connection.setRequestProperty("Accept", "application/json")
         connection.inputStream.bufferedReader().use { it.readText() }
     } finally {
         connection.disconnect()
     }
 }
+
+/** Enough ayahs of timings for a long surah plus its repeats, without growing without end. */
+private const val MAX_CACHED_AYAHS = 300
