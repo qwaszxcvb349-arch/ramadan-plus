@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.ScreenHeading
 import com.ramadanplus.core.design.SectionHeading
+import com.ramadanplus.core.design.Sizes
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.ui.nav.AppDeps
@@ -55,6 +57,7 @@ fun GroupsScreen(onOpenGroup: (groupId: String) -> Unit) {
     val scope = rememberCoroutineScope()
     val api = remember(context) { AppDeps.data(context).groups }
     val model = remember(api, scope) { GroupsListModel(api, scope) }
+    val media = remember(context) { AppDeps.media(context) }
     var mode by remember { mutableStateOf(GroupsMode.Browsing) }
 
     LaunchedEffect(model) { model.refresh() }
@@ -153,7 +156,7 @@ fun GroupsScreen(onOpenGroup: (groupId: String) -> Unit) {
             }
             else -> {
                 model.groups.forEach { group ->
-                    GroupRow(group = group, onClick = { onOpenGroup(group.id) })
+                    GroupRow(group = group, media = media, onClick = { onOpenGroup(group.id) })
                 }
             }
         }
@@ -342,7 +345,11 @@ internal fun JoinCodeCard(
 }
 
 @Composable
-private fun GroupRow(group: Group, onClick: () -> Unit) {
+private fun GroupRow(
+    group: Group,
+    media: com.ramadanplus.data.api.MediaApi,
+    onClick: () -> Unit,
+) {
     RamadanCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -350,16 +357,27 @@ private fun GroupRow(group: Group, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .testTag("group_row_${group.id}"),
     ) {
-        Text(
-            text = group.name,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = GroupsFormat.membersLine(group.memberCount) + " · " + GroupsFormat.roleLabel(group.myRole),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.xxs),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.ramadanplus.ui.media.AvatarCircle(
+                url = group.avatarUrl,
+                media = media,
+                size = Sizes.medallion,
+                fallbackText = group.name,
+                tag = "group_row_avatar_${group.id}",
+            )
+            Column(modifier = Modifier.padding(start = Space.m)) {
+                Text(
+                    text = group.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = GroupsFormat.membersLine(group.memberCount) + " · " + GroupsFormat.roleLabel(group.myRole),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Space.xxs),
+                )
+            }
+        }
     }
 }
