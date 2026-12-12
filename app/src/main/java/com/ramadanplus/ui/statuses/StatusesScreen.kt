@@ -111,12 +111,19 @@ fun StatusesScreen(onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        // The spinner does not take the screen hostage: writing a status is the one thing that must
+        // work while the feed is still loading, and on a phone with no connection it is the only
+        // thing that works at all.
+        TextButton(
+            onClick = { composing = true },
+            modifier = Modifier.testTag("statuses_write"),
+        ) { Text("اكتب حالة") }
+
         if (state.loading) {
             Row(
                 modifier = Modifier.fillMaxWidth().testTag("statuses_loading"),
                 horizontalArrangement = Arrangement.Center,
             ) { CircularProgressIndicator() }
-            return@Column
         }
 
         state.failed?.let { failed ->
@@ -181,11 +188,6 @@ fun StatusesScreen(onBack: () -> Unit) {
                 )
             }
         }
-
-        TextButton(
-            onClick = { composing = true },
-            modifier = Modifier.testTag("statuses_write"),
-        ) { Text("اكتب حالة") }
     }
 
     if (composing) {
