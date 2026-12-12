@@ -38,6 +38,15 @@ object AdhanScheduler {
             Log.i(TAG, "adhan is off; no alarm set")
             return
         }
+        // No alarm until the person has said where they are. A timetable drawn for the wrong city
+        // is a wrong screen; an alarm armed on it is a wrong adhan at Fajr, which is the thing this
+        // app exists to get right.
+        val cityStore = PrayerCityStore(context)
+        if (!alarmPlaceSettled(cityStore.city(), cityStore.explicitChoice())) {
+            cancel(context)
+            Log.i(TAG, "no place chosen yet; nothing scheduled")
+            return
+        }
         val alarm = nextAlarm(context, nowMillis)
         if (alarm == null) {
             Log.w(TAG, "no next prayer could be computed; nothing scheduled")

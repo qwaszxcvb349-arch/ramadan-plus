@@ -198,6 +198,7 @@ fun PrayerTimesScreen() {
             cityStore.markChosen()
             chosen = true
             locationRefused = false
+            AdhanScheduler.scheduleNext(context)
         } else {
             locationRefused = true
         }
@@ -352,6 +353,10 @@ fun PrayerTimesScreen() {
                                         cityStore.saveFix(found)
                                         cityStore.markChosen()
                                         chosen = true
+                                        // Answering the question is what allows an alarm to be
+                                        // armed, so it is armed here rather than at the next
+                                        // app start.
+                                        AdhanScheduler.scheduleNext(context)
                                     } else {
                                         locationRefused = true
                                     }

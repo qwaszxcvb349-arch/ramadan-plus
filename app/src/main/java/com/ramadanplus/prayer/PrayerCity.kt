@@ -74,6 +74,13 @@ class PrayerCityStore(context: android.content.Context) {
         prefs.edit().putString(KEY_CITY, city.id).apply()
     }
 
+    /** True once the person has answered where they are: allowed the position, or picked a city. */
+    fun explicitChoice(): Boolean = prefs.getBoolean(KEY_CHOSEN, false)
+
+    fun markChosen() {
+        prefs.edit().putBoolean(KEY_CHOSEN, true).apply()
+    }
+
     /**
      * The exact place the timetable was last computed for, when it came from the phone's position.
      *
@@ -115,6 +122,7 @@ class PrayerCityStore(context: android.content.Context) {
         const val KEY_PLACE_LON = "place_lon"
         const val KEY_PLACE_LABEL = "place_label"
         const val KEY_ADHAN = "adhan_enabled"
+        const val KEY_CHOSEN = "place_chosen"
     }
 }
 
@@ -131,3 +139,17 @@ object PrayerNames {
 
     fun fromKey(key: String?): PrayerName? = PrayerName.entries.firstOrNull { it.name == key }
 }
+
+/**
+ * Whether the place is settled enough to arm an alarm on.
+ *
+ * The default city is Cairo, and an alarm computed for Cairo rings at the wrong minute for anyone
+ * standing somewhere else - up to eleven minutes wrong between Cairo and Qena. So the alarm waits
+ * for an answer: a position the person allowed, or a city they picked.
+ *
+ * A city that is not the default counts as an answer even without the flag, because that is what an
+ * install from before the flag existed looks like, and stopping the adhan for those people to make a
+ * new rule tidy would be a worse defect than the one being fixed.
+ */
+fun alarmPlaceSettled(city: PrayerCity, explicitChoice: Boolean): Boolean =
+    explicitChoice || city.id != PrayerCities.default.id

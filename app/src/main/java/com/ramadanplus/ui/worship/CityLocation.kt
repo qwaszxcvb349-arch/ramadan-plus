@@ -65,7 +65,7 @@ fun resolveCity(mode: CityMode, fix: Fix?, savedCity: PrayerCity): PrayerCity =
  * The city itself stays in the prayer module's own store because the adhan scheduler reads it from
  * there: one place decides which city rings the alarm and which city is on the screen.
  */
-class WorshipCityStore(context: Context) {
+class WorshipCityStore(private val context: Context) {
 
     private val prefs = context.applicationContext
         .getSharedPreferences("worship_city", Context.MODE_PRIVATE)
@@ -85,10 +85,11 @@ class WorshipCityStore(context: Context) {
      * shows Cairo's times with a note under them. A default is not a choice, and the timetable
      * should not be drawn as if it were.
      */
-    fun hasChosen(): Boolean = prefs.getBoolean(KEY_CHOSEN, false)
+    fun hasChosen(): Boolean =
+        com.ramadanplus.prayer.PrayerCityStore(context).explicitChoice()
 
     fun markChosen() {
-        prefs.edit().putBoolean(KEY_CHOSEN, true).apply()
+        com.ramadanplus.prayer.PrayerCityStore(context).markChosen()
     }
 
     /** The last position the device gave us, or null when it never has. */
@@ -115,7 +116,6 @@ class WorshipCityStore(context: Context) {
 
     private companion object {
         const val KEY_MODE = "city_mode"
-        const val KEY_CHOSEN = "city_chosen"
         const val KEY_LAT = "fix_lat"
         const val KEY_LON = "fix_lon"
         const val KEY_AT = "fix_at"
