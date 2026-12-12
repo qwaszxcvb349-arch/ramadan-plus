@@ -198,9 +198,11 @@ INSTALLED_CODE=$(adb shell dumpsys package com.ramadanplus 2>/dev/null \
 } >> evidence-install-over.txt
 echo "--- install over the published preview, then the marker written before it ---"
 cat evidence-install-over.txt || true
+INSTALL_OVER_PROVEN=0
 if [ "$INSTALL_RC" -eq 0 ] \
    && grep -q install-over-proof evidence-install-over-marker.txt 2>/dev/null \
    && { [ -z "${NEW_CODE:-}" ] || [ "${INSTALLED_CODE:-}" = "$NEW_CODE" ]; }; then
+  INSTALL_OVER_PROVEN=1
   echo "cross-build install-over: PROVEN - this build replaced the published preview, and the marker written inside the app before the update survived it"
 else
   echo "cross-build install-over: NOT PROVEN - see evidence-install-over.txt; INSTALL_FAILED_UPDATE_INCOMPATIBLE there means the two builds carry different signing keys and an update needs an uninstall"
@@ -859,3 +861,12 @@ cat evidence-adhan-picker.txt || true
 adb shell run-as com.ramadanplus cat /data/data/com.ramadanplus/shared_prefs/adhan_settings.xml 2>/dev/null \
   > evidence-adhan-store.xml || true
 cat evidence-adhan-store.xml || true
+
+# The last word, and a gate: a build that cannot be installed over the published one must not pass
+# as green. It runs here rather than at the check itself so every screenshot above is still taken
+# and uploaded - the run that says NOT PROVEN is the run whose pictures show what happened.
+if [ "${INSTALL_OVER_PROVEN:-0}" != "1" ]; then
+  echo "FAIL: this build could not be installed over the published preview; see evidence-install-over.txt"
+  exit 1
+fi
+echo "install-over: this build updates the published preview and keeps the app's data"

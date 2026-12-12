@@ -26,7 +26,24 @@ Read from the APK built by run 48909166444 on 2026-12-12 with
   anything is built on top of the key. `scripts/check-ci-config.py` fails if the two jobs ever drift
   onto different keys, or if the save step disappears.
 - The device job proves the result on every run: it installs the newest published preview, writes a
-  marker inside the app's data, installs its own build over it, and reads the marker back.
+  marker inside the app's data, installs its own build over it, and reads the marker back. Since
+  run 48920281804 (commit dd702ea) that is a gate, not a note: the job fails when the marker does not
+  survive, after the screenshots are taken.
+
+**The proof, once, in its own words** - run 48920281804, device job green, 26 instrumented tests:
+
+    published preview: …/releases/download/preview-0.5/ramadan-plus-0.5-preview-debug.apk
+    this build's versionCode: 5
+    install exit: 0
+    installed versionCode after the attempt: 5
+    marker after the update: install-over-proof
+    cross-build install-over: PROVEN - this build replaced the published preview, and the marker
+    written inside the app before the update survived it
+
+A published APK went on a clean device, a file was written inside the app's own data directory, a
+separately built APK was installed over it, Android accepted the update, and the file was still
+there. The same check against 0.4 failed with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, which is why
+0.4 could never be updated over.
 
 ## What went wrong before 2026-12-12
 
