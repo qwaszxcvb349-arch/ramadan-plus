@@ -107,6 +107,25 @@ object ChatFormat {
     }
 
     /**
+     * One or two initials from a display name, for the chat list's circular avatar.
+     *
+     * The first letter of the first two words, or the first letter of a single word, or "؟" so the
+     * circle is never blank. This is a stand-in for a picture, not a picture: the conversation
+     * payload already carries the peer's `avatar_url`, and drawing it needs an image loader the app
+     * does not have yet. Initials are what can be drawn today without inventing a dependency, and
+     * they beat an empty space where a person's face should be.
+     */
+    fun initials(displayName: String): String {
+        val letters = displayName
+            .split(Regex("\\s+"))
+            .asSequence()
+            .filter { it.isNotEmpty() }
+            .take(2)
+            .joinToString("") { it.first().toString() }
+        return letters.ifEmpty { "؟" }
+    }
+
+    /**
      * The one line under the title, which must never be a body the server refused to give us.
      *
      * A picture, a voice note and a sticker have no text of their own, so the list names them

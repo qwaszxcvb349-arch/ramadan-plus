@@ -1,20 +1,25 @@
 package com.ramadanplus.ui.chat
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.ScreenHeading
+import com.ramadanplus.core.design.Sizes
 import com.ramadanplus.core.design.Space
 
 /**
@@ -113,7 +119,8 @@ private fun ChatRowCard(row: ChatRow, onOpenThread: (String) -> Unit) {
             .testTag("chat_row_${row.conversationId}"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
+            ChatAvatar(title = row.title, conversationId = row.conversationId)
+            Column(modifier = Modifier.weight(1f).padding(start = Space.m)) {
                 Text(
                     text = row.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -143,5 +150,25 @@ private fun ChatRowCard(row: ChatRow, onOpenThread: (String) -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ChatAvatar(title: String, conversationId: String) {
+    Box(
+        modifier = Modifier
+            // A size, not a gap: Sizes.medallion is the 32 the scale already uses for a small disc.
+            .size(Sizes.medallion)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .testTag("chat_avatar_$conversationId"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = ChatFormat.initials(title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            maxLines = 1,
+        )
     }
 }
