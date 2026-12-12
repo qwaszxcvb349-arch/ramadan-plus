@@ -159,9 +159,13 @@ if [ -n "${AAPT:-}" ]; then
   NEW_CODE=$("$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk 2>/dev/null \
     | sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p" | head -1)
 fi
+# Not /releases/latest: that endpoint only answers when a release is not marked as a prerelease,
+# and every preview here is one, so it returns 404 and the check would have reported "could not be
+# downloaded" - a false negative that looks exactly like a signing problem. The list is newest
+# first, so the first release carrying an APK is the newest preview.
 PUBLISHED_APK_URL=$(curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN:-}" \
-  "https://api.github.com/repos/${GITHUB_REPOSITORY:-qwaszxcvb349-arch/ramadan-plus}/releases/latest" 2>/dev/null \
-  | jq -r '[.assets[] | select(.name | endswith(".apk"))][0].browser_download_url // empty' 2>/dev/null || true)
+  "https://api.github.com/repos/${GITHUB_REPOSITORY:-qwaszxcvb349-arch/ramadan-plus}/releases?per_page=20" 2>/dev/null \
+  | jq -r '[.[] | select(.draft == false) | .assets[] | select(.name | endswith(".apk"))][0].browser_download_url // empty' 2>/dev/null || true)
 {
   echo "--- install-over: the published preview, then the build this job made ---"
   echo "published preview: ${PUBLISHED_APK_URL:-none}"
