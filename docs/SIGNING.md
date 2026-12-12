@@ -1,34 +1,63 @@
 # SIGNING — which key signs the APKs, and how to tell
 
-Every preview this project publishes is an APK signed with the build's debug key. Android refuses to
-install a package over one signed with a different key, so the key has to be the same one every time
-or an update means an uninstall, and an uninstall takes the khatma progress, the adhkar counters and
-the deeds with it.
+Every preview this project publishes is an APK signed with one preview key. Android refuses to
+install a package over one signed with a different key, so that key has to be the same one every
+build, or every update costs an uninstall — and an uninstall takes the khatma progress, the adhkar
+counters and the deeds with it.
 
-**What changed on 2026-12-12.** Until then nothing kept the debug keystore: Android generated it in
-the runner's home directory on first use and the runner was thrown away with the job, so **every
-build was signed with a different key** and every update needed an uninstall. The keystore is now
-cached under a constant key (`android-debug-keystore-v1` in `.github/workflows/ci.yml`).
+## The pinned certificate
 
-**The pinned certificate.** `scripts/check-signing.py` prints the APK's signing certificate on every
-build and fails when it is not this one:
+`scripts/check-signing.py` prints the APK's signing certificate on every build and fails when it is
+not this one:
 
-**certificate SHA-256**: `dc3fb4dd4f77ca8b199263a9e8874cb68652fa8d6ca4b4368926ef32cc0c9f44`
+**certificate SHA-256**: `677c9814b990cb51641c3bb28c6bb5ee2a6dbddbbd566a6e2d0600943b518dfd`
 
-Read from the APK built by run 48907871002 on 2026-12-12 with
+Read from the APK built by run 48909166444 on 2026-12-12 with
 `apksigner verify --print-certs app-debug.apk`.
 
-**What that pin does and does not do.**
+## How the key is kept
 
-- It makes a cache eviction visible. If the keystore cache is ever lost, the next build is signed with
-  a new key, the fingerprint changes, and the build fails with the reason instead of publishing an
-  APK that cannot install over the last one.
+- `app/build.gradle.kts` signs the debug build with `~/.ramadan-preview/ramadan-preview.jks`. The
+  key is named there rather than left to Android Gradle's default debug key, and a missing key stops
+  the build instead of quietly producing an APK that cannot install over the last one.
+- `scripts/preview-key.sh` creates the key when it is absent and prints its fingerprint.
+- Both CI jobs restore and save that one directory under the constant cache key
+  `ramadan-preview-keystore-v1`, with restore and save as separate steps so the save runs before
+  anything is built on top of the key. `scripts/check-ci-config.py` fails if the two jobs ever drift
+  onto different keys, or if the save step disappears.
+- The device job proves the result on every run: it installs the newest published preview, writes a
+  marker inside the app's data, installs its own build over it, and reads the marker back.
+
+## What went wrong before 2026-12-12
+
+Nothing kept the key. Android generated a default debug key in the runner's home directory and the
+runner was thrown away with the job, so **every build before this was signed with a different key**
+and no update could install over the one before it.
+
+The first attempt at a fix cached `~/.android/debug.keystore`, a path the runner never creates:
+actions/cache reported "Path Validation Error ... no cache is being saved" in its post step and the
+key went on rotating. The pinned certificate check is what caught it — run 48908130290 failed with
+`093b8cb2…` where the pin said `dc3fb4dd…`. The second attempt named the key properly but still let
+the combined `actions/cache` action do the saving, and the run that created the key left nothing in
+the repo's cache list; the explicit save step is what fixed that, and the cache now holds the key.
+
+## What the pin does and does not do
+
+- It makes a key rotation visible. If the cache is ever evicted, the next build is signed with a new
+  key, the fingerprint changes, and the build fails with the reason instead of publishing an APK
+  nobody can install over.
 - It is not custody. A GitHub Actions cache can be evicted, and a key that lives only there is a key
-  that can disappear. A key worth keeping for years belongs in a place that is backed up on purpose -
-  which is a decision for the owner of the app, not something to invent here.
-- It does not retroactively fix anything. The previews published before 2026-12-12 were each signed
-  with a different key, so the first install of a cached-key build still needs one uninstall.
+  that can disappear. A key worth keeping for years belongs somewhere backed up on purpose, and the
+  private key must not go into this repository, which is public: a published key would let anyone
+  sign a package that installs over his. When the cache does go, the cost is one uninstall, paid
+  once, and `scripts/preview-key.sh` plus a new pin is the recovery.
+- It does not retroactively fix anything. Every preview published before this — including 0.4 —
+  was signed with a key that no longer exists, so **0.4 can never be updated over**. The first
+  install of a build from here needs one uninstall of whatever is on the phone.
 
-**Before you install a preview:** if it is the first build after 2026-12-12, uninstall the old one
-first. From then on, updates install over the last build and keep their data - which is what
-`docs/SIGNING.md` and the `install-over` step in `scripts/emulator-checks.sh` exist to prove.
+## Before installing a preview
+
+Uninstall the old one first, once. Use the app's own backup (account tab → «نسخة احتياطية») to
+export the local state to a file before that uninstall and import it after, so the reading progress,
+the adhkar counters, the deeds and the bookmarks come back. From the next build on, updates install
+over the last one and keep their data.

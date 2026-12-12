@@ -1,6 +1,7 @@
 package com.ramadanplus.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +51,7 @@ import kotlinx.coroutines.delay
  * the shell needs one line in the navigation shell, which this stream does not own.
  */
 @Composable
-fun HomeScreen(onOpenFriends: () -> Unit = {}) {
+fun HomeScreen(onOpenFriends: () -> Unit = {}, onOpenAccount: () -> Unit = {}) {
     val context = LocalContext.current
     val factory = remember(context) { HomeViewModel.Factory(DeviceHomeSources.create(context)) }
     val viewModel: HomeViewModel = viewModel(factory = factory)
@@ -107,6 +108,7 @@ fun HomeScreenContent(uiState: HomeUiState, onOpenFriends: () -> Unit = {}) {
 
             is HomeUiState.Ready -> {
                 uiState.home.profile?.let { ProfileBlock(card = it) }
+                    ?: ProfilePrompt(onOpen = onOpenAccount)
                 Header(dateLineAr = uiState.home.dateLineAr, greetingAr = uiState.home.greetingAr)
                 PrayerBlock(card = uiState.home.prayer, nowMillis = nowMillis)
                 KhatmaBlock(card = uiState.home.khatma)
@@ -204,6 +206,56 @@ private fun DuaBlock(card: DuaCard) {
  * Drawn only when the server has confirmed an identity at least once on this install. No name is
  * better than a placeholder name, so when nothing is known the block is simply absent.
  */
+/**
+ * The profile element when the app does not know who you are yet.
+ *
+ * The prompt's home list starts with the profile, and somebody who has not made an account still has
+ * one - it is just empty. Drawing nothing there leaves the element missing exactly when it is most
+ * useful, and inventing a name would be worse; so the block says what it is and opens the account
+ * tab, which is where a name, a username and a friend code come from. Once the server confirms an
+ * identity, [ProfileBlock] draws the real one in its place, and when the network is down the last
+ * confirmed identity stays on screen instead.
+ */
+@Composable
+private fun ProfilePrompt(onOpen: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpen)
+            .testTag("home_profile_prompt")
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "؟",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Text(
+                text = "ملفك",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = "أنشئ حسابك ليظهر اسمك هنا ويُحفظ تقدمك",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @Composable
 private fun ProfileBlock(card: ProfileCard) {
     Row(
