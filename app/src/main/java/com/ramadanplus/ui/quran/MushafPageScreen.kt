@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -320,19 +321,19 @@ fun MushafPageScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             // Pages run right to left like the book: the next page is the one on the left.
-            TextButton(
+            OutlinedButton(
                 onClick = { if (page < pages.pageCount) page += 1 },
                 modifier = Modifier.testTag("mushaf_next_page"),
             ) {
                 Text("الصفحة التالية")
             }
-            TextButton(
+            OutlinedButton(
                 onClick = { marked = progress.toggleBookmark(page) },
                 modifier = Modifier.testTag("mushaf_bookmark"),
             ) {
                 Text(if (marked) "محفوظة" else "علامة")
             }
-            TextButton(
+            OutlinedButton(
                 onClick = { if (page > 1) page -= 1 },
                 modifier = Modifier.testTag("mushaf_previous_page"),
             ) {
