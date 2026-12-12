@@ -166,6 +166,11 @@ def evaluate(doc):
         else f"it is narrowed to one module: {unit.get('run')!r}",
     )
     check(
+        "build job compiles the instrumented sources without a device",
+        "assembleDebugAndroidTest" in run_text(build),
+        "androidTest is never compiled outside a device run",
+    )
+    check(
         "no test task is excluded",
         not any(bad in run_text(build) + run_text(device) for bad in EXCLUSIONS),
         "an -x / --exclude-task flag is present",
@@ -396,6 +401,15 @@ def mutate_drop_key_save(doc):
     return doc
 
 
+def mutate_drop_androidtest_compile(doc):
+    """androidTest compiled only on a device: a broken test costs a twenty-minute run to find."""
+    doc["jobs"]["build"]["steps"] = [
+        s for s in doc["jobs"]["build"]["steps"]
+        if "assembleDebugAndroidTest" not in str(s.get("run", ""))
+    ]
+    return doc
+
+
 def mutate_signing_key_drift(doc):
     """The device job on a different key than the build job: the install-over proof means nothing."""
     for s in doc["jobs"]["device"]["steps"]:
@@ -431,6 +445,7 @@ MUTATIONS = [
     ("the two SDK setup steps drift", mutate_sdk_drift),
     ("the device job signs with a different key than the build job", mutate_signing_key_drift),
     ("the preview key is created but never saved", mutate_drop_key_save),
+    ("androidTest is only compiled on a device", mutate_drop_androidtest_compile),
 ]
 
 

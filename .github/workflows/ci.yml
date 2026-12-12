@@ -114,6 +114,12 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
+      # The instrumented sources, compiled but not run: assembleDebugAndroidTest needs no device,
+      # and without it a broken androidTest compiles nowhere until a device run has already spent
+      # twenty minutes on it - which is exactly what happened on run 48911864712.
+      - name: Compile the instrumented tests
+        run: ./gradlew :app:assembleDebugAndroidTest --stacktrace
+
       # No module filter on purpose: testDebugUnitTest runs the unit tests of every module
       # (:app and each :core module), which is what this job is for.
       - name: Unit tests (every module)

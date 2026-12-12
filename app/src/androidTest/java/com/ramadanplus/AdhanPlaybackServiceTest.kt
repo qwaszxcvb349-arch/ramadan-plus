@@ -95,7 +95,7 @@ class AdhanPlaybackServiceTest {
         // read on the run of 2026-12-12 03:09 - after isPlaying had already gone true. A player that
         // is playing and a player that has a position are two different facts, and the second one
         // arrives later on a loaded emulator, so this waits for it instead of sampling once.
-        var first = -1L
+        var first = -1
         assertTrue(
             "the recording has a position",
             waitFor(10_000) {
