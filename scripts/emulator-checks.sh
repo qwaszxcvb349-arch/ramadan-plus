@@ -718,6 +718,18 @@ fi
 cat evidence-adhkar.txt || true
 adb exec-out screencap -p > screenshot-adhkar-counter.png
 
+# The remembrance after the prayer: its own chip, its own counter, and the numbers the progress bar
+# has to add up to - 3 istighfar, the salam, 33 tasbih, 33 tahmid, 34 takbir and the tahlil, 105 taps.
+tap_text "أذكار بعد الصلاة" || true
+sleep 3
+adb exec-out screencap -p > screenshot-adhkar-after-prayer.png
+{
+  echo "--- the post-prayer set's own words, read back off the device ---"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -14
+} > evidence-adhkar-after-prayer.txt 2>&1 || true
+cat evidence-adhkar-after-prayer.txt || true
+
 # --- The four social screens, on an install with nothing in it ---
 #
 # This is what Ahmed sees the first time he opens the account tab on his own phone: no friends, no
