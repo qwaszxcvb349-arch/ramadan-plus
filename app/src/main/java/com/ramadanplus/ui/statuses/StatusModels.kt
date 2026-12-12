@@ -1,7 +1,16 @@
 package com.ramadanplus.ui.statuses
 
-import org.json.JSONArray
-import org.json.JSONObject
+import com.ramadanplus.data.json.Json
+import com.ramadanplus.data.json.JsonValue
+import com.ramadanplus.data.json.boolean
+import com.ramadanplus.data.json.jsonArray
+import com.ramadanplus.data.json.jsonBool
+import com.ramadanplus.data.json.jsonLong
+import com.ramadanplus.data.json.jsonObject
+import com.ramadanplus.data.json.jsonString
+import com.ramadanplus.data.json.long
+import com.ramadanplus.data.json.string
+import com.ramadanplus.data.json.toJsonString
 
 /**
  * One status: a line of text, and later a picture, that friends can see for a day.
@@ -80,44 +89,39 @@ fun statusTrays(posts: List<StatusPost>): List<StatusTray> =
  */
 object StatusCodec {
 
-    fun encode(posts: List<StatusPost>): String {
-        val array = JSONArray()
-        posts.forEach { post ->
-            array.put(
-                JSONObject().apply {
-                    put("id", post.id)
-                    put("authorId", post.authorId)
-                    put("authorName", post.authorName)
-                    put("text", post.text)
-                    put("imageUri", post.imageUri ?: JSONObject.NULL)
-                    put("createdAtMs", post.createdAtMs)
-                    put("seenAtMs", post.seenAtMs ?: JSONObject.NULL)
-                    put("mine", post.mine)
-                    put("uploaded", post.uploaded)
-                },
+    fun encode(posts: List<StatusPost>): String = jsonArray(
+        posts.map { post ->
+            jsonObject(
+                "id" to jsonString(post.id),
+                "authorId" to jsonString(post.authorId),
+                "authorName" to jsonString(post.authorName),
+                "text" to jsonString(post.text),
+                "imageUri" to post.imageUri?.let { jsonString(it) },
+                "createdAtMs" to jsonLong(post.createdAtMs),
+                "seenAtMs" to post.seenAtMs?.let { jsonLong(it) },
+                "mine" to jsonBool(post.mine),
+                "uploaded" to jsonBool(post.uploaded),
             )
-        }
-        return array.toString()
-    }
+        },
+    ).toJsonString()
 
     fun decode(raw: String?): List<StatusPost> {
         if (raw.isNullOrBlank()) return emptyList()
-        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
-        return (0 until array.length()).mapNotNull { index ->
-            val item = array.optJSONObject(index) ?: return@mapNotNull null
-            val id = item.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val authorId = item.optString("authorId").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val createdAt = item.optLong("createdAtMs", 0L).takeIf { it > 0L } ?: return@mapNotNull null
+        val array = Json.parseOrNull(raw) as? JsonValue.Arr ?: return emptyList()
+        return array.items.mapNotNull { item ->
+            val id = item.string("id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val authorId = item.string("authorId")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val createdAt = item.long("createdAtMs").takeIf { it > 0L } ?: return@mapNotNull null
             StatusPost(
                 id = id,
                 authorId = authorId,
-                authorName = item.optString("authorName"),
-                text = item.optString("text"),
-                imageUri = item.optString("imageUri").takeIf { it.isNotBlank() && it != "null" },
+                authorName = item.string("authorName") ?: "",
+                text = item.string("text") ?: "",
+                imageUri = item.string("imageUri")?.takeIf { it.isNotBlank() },
                 createdAtMs = createdAt,
-                seenAtMs = item.optLong("seenAtMs", 0L).takeIf { it > 0L },
-                mine = item.optBoolean("mine", false),
-                uploaded = item.optBoolean("uploaded", false),
+                seenAtMs = item.long("seenAtMs").takeIf { it > 0L },
+                mine = item.boolean("mine"),
+                uploaded = item.boolean("uploaded"),
             )
         }
     }

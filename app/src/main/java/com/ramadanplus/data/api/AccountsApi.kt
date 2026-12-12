@@ -62,6 +62,14 @@ interface AccountsApi {
     /** `PATCH /me`. Null fields are left untouched. */
     suspend fun updateProfile(displayName: String? = null, bio: String? = null): DataResult<User>
 
+    /**
+     * `PATCH /me` with `avatar_media_id`, or null to remove the picture.
+     *
+     * Separate from [updateProfile] because the two nulls mean opposite things: there a null field
+     * is "leave this alone", here a null is "remove the picture", and one method cannot say both.
+     */
+    suspend fun setAvatar(mediaId: String?): DataResult<User>
+
     /** `PUT /me/username`. Rules are the server's: 3-20 chars, `[a-z0-9_]`, not reserved. */
     suspend fun setUsername(username: String): DataResult<User>
 

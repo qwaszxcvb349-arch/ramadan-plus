@@ -109,6 +109,17 @@ internal class InMemoryAccountsApi(private val backend: InMemoryBackend) : Accou
         DataResult.Success(MeProfile(user = user, counters = Counters(friendCount, 0, 0)))
     }
 
+    override suspend fun setAvatar(mediaId: String?): DataResult<User> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val user = backend.users.getValue(me)
+            // The fake cannot store bytes, so it stores what a real picture would leave behind: the
+            // URL the server would build. A test can still tell "set" from "removed".
+            val url = mediaId?.trim()?.takeIf { it.isNotEmpty() }?.let { "https://media.invalid/$it" }
+            backend.users[me] = user.copy(avatarUrl = url)
+            DataResult.Success(backend.userWithCounters(me))
+        }
+
     override suspend fun updateProfile(displayName: String?, bio: String?): DataResult<User> =
         synchronized(backend.lock) {
             val me = backend.meOrNull() ?: return@synchronized unauthorized()

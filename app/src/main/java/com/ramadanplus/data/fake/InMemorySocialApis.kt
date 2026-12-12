@@ -292,6 +292,25 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
             DataResult.Success(view(renamed, me))
         }
 
+    override suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            val member = stored.members.firstOrNull { it.userId == me }
+                ?: return@synchronized notFound("group")
+            if (member.role != "owner" && member.role != "admin") {
+                return@synchronized forbidden("only an owner or an admin can change the group picture")
+            }
+            val url = mediaId?.trim()?.takeIf { it.isNotEmpty() }?.let { "https://media.invalid/$it" }
+            val updated = InMemoryBackend.StoredGroup(
+                group = stored.group.copy(avatarUrl = url),
+                members = stored.members,
+                joinCode = stored.joinCode,
+            )
+            backend.groupsById[groupId] = updated
+            DataResult.Success(view(updated, me))
+        }
+
     override suspend fun invite(groupId: String, userIds: List<String>): DataResult<InviteOutcome> =
         synchronized(backend.lock) {
             val me = backend.meOrNull() ?: return@synchronized unauthorized()

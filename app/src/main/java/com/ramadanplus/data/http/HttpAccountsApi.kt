@@ -137,6 +137,19 @@ class HttpAccountsApi(
         ) { json -> User.read(json) }
     }
 
+    override suspend fun setAvatar(mediaId: String?): DataResult<User> {
+        val id = mediaId?.trim()
+        if (mediaId != null && id.isNullOrEmpty()) {
+            return DataResult.Failure(DataError.Validation("a media id is required"))
+        }
+        // Built as an object rather than through jsonObject(), which drops null fields: here a null
+        // is the instruction "remove the picture", and an omitted field would mean "leave it".
+        val body = JsonValue.Obj(
+            mapOf("avatar_media_id" to (id?.let { JsonValue.Str(it) } ?: JsonValue.Null)),
+        )
+        return client.patch("/me", body) { json -> User.read(json) }
+    }
+
     override suspend fun setUsername(username: String): DataResult<User> {
         if (username.isBlank()) return DataResult.Failure(DataError.Validation("a username is required"))
         return client.put("/me/username", jsonObject("username" to jsonString(username))) { json ->

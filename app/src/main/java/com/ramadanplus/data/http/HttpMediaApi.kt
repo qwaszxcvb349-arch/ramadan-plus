@@ -39,6 +39,13 @@ class HttpMediaApi(private val client: ApiClient) : MediaApi {
     }
 
     override suspend fun download(url: String): DataResult<ByteArray> = client.getBytes(url)
+
+    override suspend fun delete(mediaId: String): DataResult<Unit> {
+        if (mediaId.isBlank()) {
+            return DataResult.Failure(DataError.Validation("a media id is required"))
+        }
+        return client.delete("/media/${mediaId.trim()}")
+    }
 }
 
 /**

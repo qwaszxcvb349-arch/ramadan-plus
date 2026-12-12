@@ -3,6 +3,7 @@ package com.ramadanplus.data.http
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.GroupsApi
+import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.jsonArray
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
@@ -63,6 +64,18 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         return client.patch("/groups/$groupId", jsonObject("name" to jsonString(name.trim()))) { json ->
             Group.read(json)
         }
+    }
+
+    override suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        val id = mediaId?.trim()
+        if (mediaId != null && id.isNullOrEmpty()) {
+            return DataResult.Failure(DataError.Validation("a media id is required"))
+        }
+        val body = JsonValue.Obj(
+            mapOf("avatar_media_id" to (id?.let { JsonValue.Str(it) } ?: JsonValue.Null)),
+        )
+        return client.patch("/groups/$groupId", body) { json -> Group.read(json) }
     }
 
     override suspend fun invite(groupId: String, userIds: List<String>): DataResult<InviteOutcome> {

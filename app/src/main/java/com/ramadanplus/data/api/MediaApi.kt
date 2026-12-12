@@ -47,4 +47,12 @@ interface MediaApi {
 
     /** `GET /media/{id}` through the session, returning the bytes exactly as stored. */
     suspend fun download(url: String): DataResult<ByteArray>
+
+    /**
+     * `DELETE /media/{id}`: 204 when the file is gone, 409 while something still points at it.
+     *
+     * A profile or group picture is replaced by uploading the new file, patching its id in, and only
+     * then deleting the old one - so a failed upload never leaves the account with no picture.
+     */
+    suspend fun delete(mediaId: String): DataResult<Unit>
 }

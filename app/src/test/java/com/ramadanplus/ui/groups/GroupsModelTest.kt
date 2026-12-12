@@ -74,6 +74,9 @@ class GroupsModelTest {
         override suspend fun rename(groupId: String, name: String): DataResult<Group> =
             answer("rename") { delegate!!.rename(groupId, name) }
 
+        override suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group> =
+            answer("setAvatar") { delegate!!.setAvatar(groupId, mediaId) }
+
         override suspend fun invite(groupId: String, userIds: List<String>): DataResult<InviteOutcome> =
             answer("invite") { delegate!!.invite(groupId, userIds) }
 

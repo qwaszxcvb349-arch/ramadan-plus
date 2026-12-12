@@ -38,7 +38,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.RamadanPlusData
+import com.ramadanplus.data.api.MediaApi
+import com.ramadanplus.data.media.MediaQuota
+import com.ramadanplus.data.media.MediaTypes
 import com.ramadanplus.data.model.User
+import com.ramadanplus.data.net.ServerMessages
+import com.ramadanplus.ui.media.AvatarCircle
+import com.ramadanplus.ui.media.AvatarControls
+import com.ramadanplus.ui.media.AvatarRules
+import com.ramadanplus.ui.media.mediaIdFromUrl
 import com.ramadanplus.ui.nav.AppDeps
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,9 +104,17 @@ data class IdentityState(
     val saved: Boolean = false,
     val profileSaved: Boolean = false,
     val failed: String? = null,
+    /** The picture the server last confirmed, read through the session rather than publicly. */
+    val avatarUrl: String? = null,
+    val avatarBusy: Boolean = false,
+    val avatarMessage: String? = null,
+    val avatarMessageIsError: Boolean = false,
 )
 
-class IdentityViewModel(private val data: RamadanPlusData) : ViewModel() {
+class IdentityViewModel(
+    private val data: RamadanPlusData,
+    private val media: MediaApi,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(IdentityState())
     val state: StateFlow<IdentityState> = _state.asStateFlow()
@@ -115,6 +131,7 @@ class IdentityViewModel(private val data: RamadanPlusData) : ViewModel() {
                         friendCode = user.friendCode?.takeIf { it.isNotBlank() },
                         displayName = user.displayName,
                         bio = user.bio.orEmpty(),
+                        avatarUrl = user.avatarUrl,
                     )
                 }
                 is DataResult.Failure -> _state.value = _state.value.copy(
@@ -214,6 +231,89 @@ class IdentityViewModel(private val data: RamadanPlusData) : ViewModel() {
         }
     }
 
+    /**
+     * Uploads a picture and makes it the account's.
+     *
+     * Three steps in the only order that cannot lose the old picture: upload the new file, patch its
+     * id in, and only then delete the old file. If any step fails, the account still has a picture.
+     */
+    fun changeAvatar(bytes: ByteArray, declaredMime: String?) {
+        AvatarRules.problem(bytes, declaredMime)?.let { problem ->
+            _state.value = _state.value.copy(avatarMessage = problem, avatarMessageIsError = true)
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(avatarBusy = true, avatarMessage = null, avatarMessageIsError = false)
+            val uploaded = when (val answer = media.upload(
+                kind = MediaTypes.IMAGE,
+                mimeType = MediaTypes.sniff(bytes) ?: "image/jpeg",
+                fileName = AvatarRules.fileNameFor(bytes),
+                bytes = bytes,
+            )) {
+                is DataResult.Success -> answer.value
+                is DataResult.Failure -> {
+                    _state.value = _state.value.copy(
+                        avatarBusy = false,
+                        avatarMessage = MediaQuota.arabicFor(answer.error)
+                            ?: ServerMessages.arabicFor(answer.error)
+                            ?: "مش قادر أرفع الصورة دلوقتي. جرّب تاني.",
+                        avatarMessageIsError = true,
+                    )
+                    return@launch
+                }
+            }
+            val previous = mediaIdFromUrl(_state.value.avatarUrl)
+            when (val saved = data.accounts.setAvatar(uploaded.id)) {
+                is DataResult.Success -> {
+                    _state.value = _state.value.copy(
+                        avatarBusy = false,
+                        avatarUrl = saved.value.avatarUrl ?: uploaded.url,
+                        avatarMessage = "تم. صورتك اتغيرت.",
+                        avatarMessageIsError = false,
+                    )
+                    // The old file is only now unreferenced; a failure here leaves a file behind,
+                    // never a broken picture, so it is reported as nothing at all.
+                    previous?.takeIf { it != uploaded.id }?.let { media.delete(it) }
+                }
+                is DataResult.Failure -> {
+                    // The upload landed but was not attached: delete it so a refused picture does
+                    // not quietly eat the account's quota.
+                    media.delete(uploaded.id)
+                    _state.value = _state.value.copy(
+                        avatarBusy = false,
+                        avatarMessage = MediaQuota.arabicFor(saved.error)
+                            ?: "مش قادر أحفظ الصورة دلوقتي. جرّب تاني.",
+                        avatarMessageIsError = true,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Removes the picture, and only then the file behind it. */
+    fun removeAvatar() {
+        val previous = mediaIdFromUrl(_state.value.avatarUrl)
+        viewModelScope.launch {
+            _state.value = _state.value.copy(avatarBusy = true, avatarMessage = null, avatarMessageIsError = false)
+            when (val saved = data.accounts.setAvatar(null)) {
+                is DataResult.Success -> {
+                    _state.value = _state.value.copy(
+                        avatarBusy = false,
+                        avatarUrl = null,
+                        avatarMessage = "الصورة اتشالت.",
+                        avatarMessageIsError = false,
+                    )
+                    previous?.let { media.delete(it) }
+                }
+                is DataResult.Failure -> _state.value = _state.value.copy(
+                    avatarBusy = false,
+                    avatarMessage = "مش قادر أشيل الصورة دلوقتي. جرّب تاني.",
+                    avatarMessageIsError = true,
+                )
+            }
+        }
+    }
+
     /** What the server said, in words, rather than a generic "something went wrong". */
     private fun refusal(error: DataError): String = when (error) {
         is DataError.Validation -> "السيرفر رفض الاسم: ${error.reason}"
@@ -223,10 +323,10 @@ class IdentityViewModel(private val data: RamadanPlusData) : ViewModel() {
     }
 
     companion object {
-        fun factory(data: RamadanPlusData) = object : ViewModelProvider.Factory {
+        fun factory(data: RamadanPlusData, media: MediaApi) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                IdentityViewModel(data) as T
+                IdentityViewModel(data, media) as T
         }
     }
 }
@@ -239,8 +339,9 @@ class IdentityViewModel(private val data: RamadanPlusData) : ViewModel() {
 fun IdentityScreen(onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val media = remember(context) { AppDeps.media(context) }
     val viewModel: IdentityViewModel = viewModel(
-        factory = IdentityViewModel.factory(AppDeps.data(context)),
+        factory = IdentityViewModel.factory(AppDeps.data(context), media),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     var typed by remember { mutableStateOf("") }
@@ -290,6 +391,43 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
             }
             TextButton(onClick = { viewModel.load() }, modifier = Modifier.testTag("identity_retry")) {
                 Text("جرّب تاني")
+            }
+        }
+
+        // The picture, beside the name: it is what a friend sees in the list before they read
+        // anything. Read through the session, because a media URL is not public.
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("صورتك", style = MaterialTheme.typography.titleSmall)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AvatarCircle(
+                        url = state.avatarUrl,
+                        media = media,
+                        size = 64.dp,
+                        fallbackText = state.displayName,
+                        tag = "identity_avatar",
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        AvatarControls(
+                            currentUrl = state.avatarUrl,
+                            busy = state.avatarBusy,
+                            message = state.avatarMessage,
+                            messageIsError = state.avatarMessageIsError,
+                            onPick = { uri -> readPicture(context, uri) { bytes, mime -> viewModel.changeAvatar(bytes, mime) } },
+                            onRemove = { viewModel.removeAvatar() },
+                            tagPrefix = "identity_avatar",
+                        )
+                    }
+                }
             }
         }
 
@@ -438,5 +576,29 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Reads the one picture the system picker handed over, and nothing else.
+ *
+ * The photo picker gives a URI, not bytes, and the read can fail - the file can be gone, or a
+ * provider can refuse - so a failure is a sentence on the screen rather than a crash.
+ */
+private fun readPicture(
+    context: android.content.Context,
+    uri: android.net.Uri,
+    onBytes: (ByteArray, String?) -> Unit,
+) {
+    try {
+        val mime = context.contentResolver.getType(uri)
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        if (bytes == null) {
+            onBytes(ByteArray(0), mime)
+        } else {
+            onBytes(bytes, mime)
+        }
+    } catch (failure: Exception) {
+        onBytes(ByteArray(0), null)
     }
 }

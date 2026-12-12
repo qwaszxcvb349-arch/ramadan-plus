@@ -39,6 +39,9 @@ interface GroupsApi {
     /** `PATCH /groups/{id}` with a new name. Admin or owner only. */
     suspend fun rename(groupId: String, name: String): DataResult<Group>
 
+    /** `PATCH /groups/{id}` with `avatar_media_id`, or null to remove the group's picture. */
+    suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group>
+
     /**
      * `POST /groups/{id}/invites` with `{user_ids}`. Answers the ids of the invites it created.
      *
