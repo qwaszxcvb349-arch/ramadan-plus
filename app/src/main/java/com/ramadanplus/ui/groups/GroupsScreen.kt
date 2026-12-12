@@ -3,14 +3,19 @@ package com.ramadanplus.ui.groups
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -26,9 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.ScreenHeading
@@ -100,7 +109,9 @@ fun GroupsScreen(onOpenGroup: (groupId: String) -> Unit) {
         if (mode == GroupsMode.Creating) {
             CreateGroupForm(
                 busy = model.busy,
-                onCreate = { name, description -> model.create(name, description) },
+                onCreate = { name, description, avatarBytes, avatarMime ->
+                    model.create(name, description, avatarBytes, avatarMime)
+                },
                 onCancel = {
                     mode = GroupsMode.Browsing
                     model.clearNotice()
@@ -179,11 +190,19 @@ private fun GroupsNotice(text: String?, isError: Boolean, modifier: Modifier = M
 @Composable
 private fun CreateGroupForm(
     busy: Boolean,
-    onCreate: (name: String, description: String) -> Unit,
+    onCreate: (name: String, description: String, avatarBytes: ByteArray?, avatarMime: String?) -> Unit,
     onCancel: () -> Unit,
 ) {
+    val context = LocalContext.current
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    // The picture is chosen here, before the group exists, because the prompt asks for a group made
+    // with a name, a picture and a code in one step. It is uploaded once the server has given the
+    // group an id, and the row that was left out of this form is the one a person with three groups
+    // notices first: three identical rows with no picture on any of them.
+    var avatarBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var avatarMime by remember { mutableStateOf<String?>(null) }
+    var avatarProblem by remember { mutableStateOf<String?>(null) }
 
     RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
         SectionHeading("مجموعة جديدة")
@@ -202,11 +221,41 @@ private fun CreateGroupForm(
             modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("groups_description_field"),
         )
         Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Space.stack),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.stack),
+        ) {
+            NewGroupAvatar(bytes = avatarBytes, name = name)
+            com.ramadanplus.ui.media.AvatarControls(
+                currentUrl = null,
+                busy = busy,
+                message = avatarProblem
+                    ?: avatarBytes?.let { "الصورة هتتحفظ مع المجموعة." },
+                messageIsError = avatarProblem != null,
+                onPick = { uri ->
+                    readGroupPicture(context, uri) { bytes, mime ->
+                        val problem = com.ramadanplus.ui.media.AvatarRules.problem(bytes, mime)
+                        avatarProblem = problem
+                        if (problem == null) {
+                            avatarBytes = bytes
+                            avatarMime = mime
+                        }
+                    }
+                },
+                onRemove = {
+                    avatarBytes = null
+                    avatarMime = null
+                    avatarProblem = null
+                },
+                tagPrefix = "group_new_avatar",
+            )
+        }
+        Row(
             modifier = Modifier.padding(top = Space.stack),
             horizontalArrangement = Arrangement.spacedBy(Space.chip),
         ) {
             Button(
-                onClick = { onCreate(name, description) },
+                onClick = { onCreate(name, description, avatarBytes, avatarMime) },
                 enabled = !busy && name.isNotBlank(),
                 modifier = Modifier.testTag("groups_create_submit"),
             ) { Text("إنشاء") }
@@ -378,6 +427,43 @@ private fun GroupRow(
                     modifier = Modifier.padding(top = Space.xxs),
                 )
             }
+        }
+    }
+}
+
+/**
+ * What the chosen picture looks like, before the group exists.
+ *
+ * The picture is decoded from the bytes that will be uploaded, not from the URI: what is shown is
+ * what will be sent, so a file that cannot be decoded here would not have uploaded either.
+ */
+@Composable
+private fun NewGroupAvatar(bytes: ByteArray?, name: String) {
+    val bitmap = remember(bytes) {
+        bytes?.let { data ->
+            android.graphics.BitmapFactory.decodeByteArray(data, 0, data.size)?.asImageBitmap()
+        }
+    }
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), CircleShape)
+            .testTag("group_new_avatar_preview"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(CircleShape),
+            )
+        } else {
+            Text(
+                text = name.trim().take(1).ifBlank { "؟" },
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

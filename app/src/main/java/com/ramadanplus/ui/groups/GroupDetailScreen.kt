@@ -685,7 +685,7 @@ private fun MemberRow(member: GroupMember, model: GroupDetailModel) {
 }
 
 /** Reads the one picture the system picker handed over, and nothing else. */
-private fun readGroupPicture(
+internal fun readGroupPicture(
     context: android.content.Context,
     uri: android.net.Uri,
     onBytes: (ByteArray, String?) -> Unit,

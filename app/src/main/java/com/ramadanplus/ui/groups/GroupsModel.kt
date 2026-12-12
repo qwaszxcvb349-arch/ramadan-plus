@@ -68,7 +68,21 @@ class GroupsListModel(
         }
     }
 
-    fun create(name: String, description: String?) {
+    /**
+     * Creates a group, with its picture if one was chosen before the button was pressed.
+     *
+     * The prompt asks for a group made with a name, a picture and a join code in one step. The
+     * picture used to be settable only from the group's own screen afterwards, so a person who made
+     * three groups had three identical rows until they went into each one. The upload runs after the
+     * group exists because the server keys the picture to a group id; a picture that fails leaves the
+     * group created and says so, which is the honest order - the group is real either way.
+     */
+    fun create(
+        name: String,
+        description: String?,
+        avatarBytes: ByteArray? = null,
+        avatarMime: String? = null,
+    ) {
         val trimmedName = name.trim()
         if (trimmedName.isEmpty()) {
             showMessage("اكتب اسم المجموعة", isError = true)
@@ -82,6 +96,17 @@ class GroupsListModel(
                 is DataResult.Success -> {
                     created = result.value
                     clearNotice()
+                    if (avatarBytes != null) {
+                        val saved = uploadAndSetAvatar(result.value.id, avatarBytes, avatarMime, previousUrl = null)
+                        showMessage(
+                            if (saved) {
+                                "المجموعة اتأنشت وصورتها اتحفظت."
+                            } else {
+                                "المجموعة اتأنشت، بس الصورة مش اتحفظت. تقدر تحطها من جوه المجموعة."
+                            },
+                            isError = !saved,
+                        )
+                    }
                     refresh()
                 }
                 is DataResult.Failure -> showError(result.error)
@@ -231,49 +256,71 @@ class GroupDetailModel(
      * authority and a stale role must not be able to overwrite anything.
      */
     fun changeAvatar(bytes: ByteArray, declaredMime: String?) {
-        val uploader = media ?: return
+        if (media == null) return
         com.ramadanplus.ui.media.AvatarRules.problem(bytes, declaredMime)?.let { problem ->
             showMessage(problem, isError = true)
             return
         }
         scope.launch {
             avatarBusy = true
-            val uploaded = when (
-                val answer = uploader.upload(
-                    kind = com.ramadanplus.data.media.MediaTypes.IMAGE,
-                    mimeType = com.ramadanplus.data.media.MediaTypes.sniff(bytes) ?: "image/jpeg",
-                    fileName = com.ramadanplus.ui.media.AvatarRules.fileNameFor(bytes),
-                    bytes = bytes,
+            val saved = uploadAndSetAvatar(groupId, bytes, declaredMime, previousUrl = group?.avatarUrl)
+            avatarBusy = false
+            if (saved) showMessage("صورة المجموعة اتغيرت.", isError = false)
+        }
+    }
+
+    /**
+     * Uploads the bytes, sets them on the group, then deletes the file they replace.
+     *
+     * The order matters: uploading first and patching the id in means a failed upload leaves the old
+     * picture in place, and the delete only runs once the server has accepted the new one. Used both
+     * when a picture is chosen while creating a group and when it is changed later, so the two paths
+     * cannot behave differently.
+     */
+    private suspend fun uploadAndSetAvatar(
+        forGroupId: String,
+        bytes: ByteArray,
+        declaredMime: String?,
+        previousUrl: String?,
+    ): Boolean {
+        val uploader = media ?: return false
+        com.ramadanplus.ui.media.AvatarRules.problem(bytes, declaredMime)?.let { problem ->
+            showMessage(problem, isError = true)
+            return false
+        }
+        val uploaded = when (
+            val answer = uploader.upload(
+                kind = com.ramadanplus.data.media.MediaTypes.IMAGE,
+                mimeType = com.ramadanplus.data.media.MediaTypes.sniff(bytes) ?: "image/jpeg",
+                fileName = com.ramadanplus.ui.media.AvatarRules.fileNameFor(bytes),
+                bytes = bytes,
+            )
+        ) {
+            is DataResult.Success -> answer.value
+            is DataResult.Failure -> {
+                showMessage(
+                    com.ramadanplus.data.media.MediaQuota.arabicFor(answer.error)
+                        ?: "مش قادر أرفع الصورة دلوقتي. جرّب تاني.",
+                    isError = true,
                 )
-            ) {
-                is DataResult.Success -> answer.value
-                is DataResult.Failure -> {
-                    avatarBusy = false
-                    showMessage(
-                        com.ramadanplus.data.media.MediaQuota.arabicFor(answer.error)
-                            ?: "مش قادر أرفع الصورة دلوقتي. جرّب تاني.",
-                        isError = true,
-                    )
-                    return@launch
-                }
+                return false
             }
-            val previous = com.ramadanplus.ui.media.mediaIdFromUrl(group?.avatarUrl)
-            when (val saved = api.setAvatar(groupId, uploaded.id)) {
-                is DataResult.Success -> {
-                    group = saved.value
-                    avatarBusy = false
-                    showMessage("صورة المجموعة اتغيرت.", isError = false)
-                    previous?.takeIf { it != uploaded.id }?.let { uploader.delete(it) }
-                }
-                is DataResult.Failure -> {
-                    uploader.delete(uploaded.id)
-                    avatarBusy = false
-                    showMessage(
-                        com.ramadanplus.data.media.MediaQuota.arabicFor(saved.error)
-                            ?: "مش قادر أحفظ صورة المجموعة. جرّب تاني.",
-                        isError = true,
-                    )
-                }
+        }
+        val previous = com.ramadanplus.ui.media.mediaIdFromUrl(previousUrl)
+        return when (val saved = api.setAvatar(forGroupId, uploaded.id)) {
+            is DataResult.Success -> {
+                if (forGroupId == groupId) group = saved.value
+                previous?.takeIf { it != uploaded.id }?.let { uploader.delete(it) }
+                true
+            }
+            is DataResult.Failure -> {
+                uploader.delete(uploaded.id)
+                showMessage(
+                    com.ramadanplus.data.media.MediaQuota.arabicFor(saved.error)
+                        ?: "مش قادر أحفظ صورة المجموعة. جرّب تاني.",
+                    isError = true,
+                )
+                false
             }
         }
     }
