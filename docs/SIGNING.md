@@ -12,6 +12,12 @@ not this one:
 
 **certificate SHA-256**: `677c9814b990cb51641c3bb28c6bb5ee2a6dbddbbd566a6e2d0600943b518dfd`
 
+**certificate SHA-1**: `AF:34:75:4C:E8:E4:6B:47:AF:2F:68:12:BB:86:9A:20:9D:08:71:69`
+(`af34754ce8e46b47af2f6812bb869a209d087169`) — the same certificate, in the form Google Cloud asks
+for when an Android OAuth client is registered for `com.ramadanplus`. Both are printed by
+`scripts/check-signing.py` on every build; if Play App Signing is ever used, Google's own key gets its
+own SHA-1 and sign-in breaks on Play-installed copies until it is added.
+
 Read from the APK built by run 48909166444 on 2026-12-12 with
 `apksigner verify --print-certs app-debug.apk`.
 
