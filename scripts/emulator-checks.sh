@@ -803,16 +803,27 @@ sleep 2
 # be reached records why and takes no picture, because a picture of the wrong screen is worse than no
 # picture: it looks like evidence.
 back_to_account_tab() {
+  # The row these captures look for is near the bottom of the tab, and a Compose column only composes
+  # what is on screen: whether "الهدايا" is in the hierarchy depends on where the tab was left
+  # scrolled. The first version checked once and gave up, so after another step scrolled the tab to
+  # the top every social picture was skipped with "the account tab never came back". So: go back to
+  # the tab, then scroll until the row exists, and only then say yes.
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  if adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q 'text="الهدايا"'; then
-    return 0
+  if ! adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q 'text="الهدايا"'; then
+    adb shell input keyevent KEYCODE_BACK || true
+    sleep 1
+    tap_desc "حسابي" || true
+    sleep 2
   fi
-  adb shell input keyevent KEYCODE_BACK || true
-  sleep 1
-  tap_text "حسابي" || true
-  sleep 2
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q 'text="الهدايا"'
+  for _ in 1 2 3 4; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    if adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -q 'text="الهدايا"'; then
+      return 0
+    fi
+    adb shell input swipe 540 1700 540 700 300 || true
+    sleep 2
+  done
+  return 1
 }
 
 social_row() {

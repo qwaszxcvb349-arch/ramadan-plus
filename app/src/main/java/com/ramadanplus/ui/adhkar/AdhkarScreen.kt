@@ -79,6 +79,13 @@ fun AdhkarScreen(
         return
     }
 
+    // A list state of its own, and a reset when the set changes. Without it the scroll position
+    // carried over from the morning set, so opening the post-prayer set landed in the middle of it -
+    // the first device frame of that set started at «اللهم أنت السلام» and never showed the istighfar
+    // that comes first.
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(time) { listState.scrollToItem(0) }
+
     val session = AdhkarCatalog.itemsFor(items, time)
     val done = progress.doneCount(time, items)
     val complete = progress.isSessionComplete(time, items)
@@ -144,6 +151,7 @@ fun AdhkarScreen(
             // weight, not fillMaxSize: fillMaxSize inside this Column asked for the whole screen
             // height, so the list ran past the bottom bar and its content was clipped mid-line at
             // its own top edge instead of scrolling cleanly under the progress block.
+            state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
