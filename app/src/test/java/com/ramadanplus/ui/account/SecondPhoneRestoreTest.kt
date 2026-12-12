@@ -10,7 +10,7 @@ import com.ramadanplus.data.model.Counters
 import com.ramadanplus.data.model.QuranProgress
 import com.ramadanplus.data.model.User
 import com.ramadanplus.ui.quran.QuranSyncReport
-import com.ramadanplus.ui.quran.LastPosition
+import com.ramadanplus.ui.quran.ReadingProgressStore.LastPosition
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
