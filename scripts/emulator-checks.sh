@@ -663,6 +663,11 @@ cat evidence-account-tab.txt || true
 # because that is what it looks like before anyone types: the three fields, the two buttons, and no
 # invented success. The refusal case needs a server that answers, and on 2026-12-12 it cannot create
 # an account, so the refusal is covered by the screen's own unit tests rather than by a picture.
+# Back to the top of the tab first: the row is under «هويتك ومكافآتك», and the previous step left
+# the screen scrolled to its end, where tap_text cannot see it. The first attempt at this capture
+# photographed the bottom of the account tab instead of the form.
+for _ in 1 2 3 4; do adb shell input swipe 540 600 540 1700 200 || true; done
+sleep 2
 tap_text "حساب بالبريد الإلكتروني" || true
 sleep 3
 adb exec-out screencap -p > screenshot-account-email.png
