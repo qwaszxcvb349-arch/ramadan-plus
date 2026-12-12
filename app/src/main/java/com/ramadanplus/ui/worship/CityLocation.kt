@@ -77,6 +77,20 @@ class WorshipCityStore(context: Context) {
         prefs.edit().putString(KEY_MODE, if (mode == CityMode.MANUAL) MODE_MANUAL else MODE_AUTO).apply()
     }
 
+    /**
+     * Whether the person has ever told this app where they are, by allowing the position or by
+     * picking a city.
+     *
+     * Without this, a fresh install has a city - Cairo - that nobody chose, and a phone in Qena
+     * shows Cairo's times with a note under them. A default is not a choice, and the timetable
+     * should not be drawn as if it were.
+     */
+    fun hasChosen(): Boolean = prefs.getBoolean(KEY_CHOSEN, false)
+
+    fun markChosen() {
+        prefs.edit().putBoolean(KEY_CHOSEN, true).apply()
+    }
+
     /** The last position the device gave us, or null when it never has. */
     fun lastFix(): Fix? {
         if (!prefs.contains(KEY_LAT) || !prefs.contains(KEY_LON)) return null
@@ -101,6 +115,7 @@ class WorshipCityStore(context: Context) {
 
     private companion object {
         const val KEY_MODE = "city_mode"
+        const val KEY_CHOSEN = "city_chosen"
         const val KEY_LAT = "fix_lat"
         const val KEY_LON = "fix_lon"
         const val KEY_AT = "fix_at"

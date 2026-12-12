@@ -24,9 +24,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -111,6 +113,12 @@ fun PrayerTimesScreen() {
 
     val city = resolveCity(mode, fix, savedCity)
 
+    // Cairo is what the catalogue holds before anybody has said where they are, and a phone in Qena
+    // showing Cairo's times is the complaint this answers. Until the person allows the position or
+    // picks a city, there is no place to compute for, so the timetable is not drawn at all.
+    var chosen by remember { mutableStateOf(cityStore.hasChosen()) }
+    val needsPlace = !chosen && fix == null
+
     // The adhan scheduler reads the city from the prayer module's store, so whatever this screen
     // resolves is written back there: the alarm and the list can never name different cities.
     LaunchedEffect(city.id, fix) {
@@ -185,6 +193,10 @@ fun PrayerTimesScreen() {
             cityStore.saveFix(found)
             mode = CityMode.AUTO
             cityStore.setMode(CityMode.AUTO)
+            // Allowing the position is the person answering the question the gate asks, so the
+            // timetable is allowed to be drawn from here on.
+            cityStore.markChosen()
+            chosen = true
             locationRefused = false
         } else {
             locationRefused = true
@@ -312,7 +324,52 @@ fun PrayerTimesScreen() {
             )
         }
 
-        Card(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        if (needsPlace) {
+            Card(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("prayer_needs_place")) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "المواقيت محتاجة مكانك",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "المواقيت بتتغير من مدينة لمدينة، ومفيش مدينة محددة لسه. اسمح بالوصول لموقعك " +
+                            "وهنحسبها من مكانك إنت، أو اختار مدينتك بنفسك.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    Row(
+                        modifier = Modifier.padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                if (DeviceLocation.hasPermission(context)) {
+                                    val found = DeviceLocation.lastFix(context)
+                                    if (found != null) {
+                                        fix = found
+                                        cityStore.saveFix(found)
+                                        cityStore.markChosen()
+                                        chosen = true
+                                    } else {
+                                        locationRefused = true
+                                    }
+                                } else {
+                                    locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                }
+                            },
+                            modifier = Modifier.testTag("prayer_gate_use_location"),
+                        ) { Text("استخدم موقعي") }
+                        OutlinedButton(
+                            onClick = { pickingCity = true },
+                            modifier = Modifier.testTag("prayer_gate_pick_city"),
+                        ) { Text("اختار مدينتك") }
+                    }
+                }
+            }
+        }
+        if (!needsPlace) Card(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = if (next != null) "الصلاة القادمة: ${PrayerNames.arabic(next.name)}" else "انتهت صلوات اليوم",
@@ -375,13 +432,13 @@ fun PrayerTimesScreen() {
         }
 
 
-        Text(
+        if (!needsPlace) Text(
             text = "مواقيت اليوم",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
         )
-        today.all().forEach { prayer ->
+        if (!needsPlace) today.all().forEach { prayer ->
             val isNext = next != null && next.name == prayer.name
             val isCurrent = currentName == prayer.name
             Row(
@@ -490,7 +547,7 @@ fun PrayerTimesScreen() {
             )
         }
 
-        if (mode == CityMode.AUTO && fix == null) {
+        if (!needsPlace && mode == CityMode.AUTO && fix == null) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("prayer_location_hint")) {
                 Text(
                     text = if (locationRefused) {
@@ -571,6 +628,7 @@ fun PrayerTimesScreen() {
                 savedCity = picked
                 mode = CityMode.MANUAL
                 cityStore.setMode(CityMode.MANUAL)
+                cityStore.markChosen()
                 store.save(picked)
                 pickingCity = false
                 AdhanScheduler.scheduleNext(context)
