@@ -156,7 +156,7 @@ row I have not earned, and should be treated as ❓.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| 11.1 | إنشاء مجموعة باسم وصورة وكود انضمام | 🟡 | Create, name and join code exist; no group image. |
+| 11.1 | إنشاء مجموعة باسم وصورة وكود انضمام | 🟡 | Create with a name and a join code exists. The group picture exists too, but it is set from the group's own screen after creating it (`GroupDetailScreen` uploads and replaces it), not in the create flow the prompt describes. |
 | 11.2 | دعوة الأصدقاء وإدارة الأعضاء وصلاحيات المشرف | 🟡 | Members and roles exist; invitation flow is thin. |
 | 11.3 | مغادرة وحذف وفق الصلاحيات | ✅ | `ui/groups`. |
 | 11.4 | تحديات جماعية وأهداف مشتركة ولوحة إنجازات | ✅ | `GroupDetailScreen` draws «لوحة المجموعة» from `GET /groups/{id}/leaderboard` and «التحديات» with each challenge's target, participants and a join button, over `GET /groups/{id}/challenges` and `POST /challenges/{id}/join`. `GroupAdminModelTest` covers an admin starting one, a member joining, per-member progress, and a plain member being told why they cannot. |
