@@ -59,7 +59,9 @@ fun StatusesScreen(onBack: () -> Unit) {
     val media = remember(context) { AppDeps.media(context) }
     val accounts = remember(context) { AppDeps.data(context).accounts }
     val model: StatusesViewModel = viewModel(
-        factory = StatusesViewModel.factory(statuses, media, accounts),
+        factory = StatusesViewModel.factory(statuses, media) {
+            (accounts.me() as? com.ramadanplus.data.DataResult.Success)?.value?.user?.id
+        },
     )
     val state by model.state.collectAsStateWithLifecycle()
     var composing by remember { mutableStateOf(false) }

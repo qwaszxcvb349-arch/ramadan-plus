@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
-import com.ramadanplus.data.api.AccountsApi
 import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.api.ServerStatus
 import com.ramadanplus.data.api.StatusApi
@@ -49,7 +48,12 @@ data class StatusesUiState(
 class StatusesViewModel(
     private val statuses: StatusApi,
     private val media: MediaApi,
-    private val accounts: AccountsApi,
+    /**
+     * Who I am, asked once. The feed marks nothing as mine - the server does not say which tray is
+     * the caller's - so the screen needs this to draw "حالتك" apart from everybody else's circle.
+     * It is a function rather than the accounts API so the view model stays testable without one.
+     */
+    private val myUserIdProvider: suspend () -> String?,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(StatusesUiState())
@@ -58,9 +62,7 @@ class StatusesViewModel(
     fun load() {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, failed = null)
-            val me = (_state.value.myUserId ?: run {
-                (accounts.me() as? DataResult.Success)?.value?.user?.id
-            })
+            val me = _state.value.myUserId ?: runCatching { myUserIdProvider() }.getOrNull()
             when (val answer = statuses.feed()) {
                 is DataResult.Success -> _state.value = _state.value.copy(
                     loading = false,
@@ -249,11 +251,14 @@ class StatusesViewModel(
     companion object {
         const val PURPOSE_STATUS = "status"
 
-        fun factory(statuses: StatusApi, media: MediaApi, accounts: AccountsApi) =
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    StatusesViewModel(statuses, media, accounts) as T
-            }
+        fun factory(
+            statuses: StatusApi,
+            media: MediaApi,
+            myUserIdProvider: suspend () -> String?,
+        ) = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                StatusesViewModel(statuses, media, myUserIdProvider) as T
+        }
     }
 }
