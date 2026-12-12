@@ -1,6 +1,7 @@
 package com.ramadanplus.ui.quran
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,10 +64,13 @@ fun ListeningScreen(
         playback.play(reciter, ayah.surah, ayah)
     }
 
+    // The verse takes the middle of the screen and the controls sit under it: a listening screen with
+    // everything stacked at the top leaves the bottom half empty, which is what the first device
+    // frame showed. A long ayah still scrolls inside its own area rather than pushing the controls
+    // off the screen.
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
             .testTag("screen_listening"),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -106,20 +110,27 @@ fun ListeningScreen(
             modifier = Modifier.testTag("listening_header"),
         )
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth(),
+        Box(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = current.text,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 28.dp)
-                    .testTag("listening_ayah"),
-            )
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = current.text,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 28.dp)
+                            .testTag("listening_ayah"),
+                    )
+                }
+            }
         }
 
         if (state.durationMs > 0) {
