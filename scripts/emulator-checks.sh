@@ -750,6 +750,24 @@ adb exec-out screencap -p > screenshot-account-tab-bottom.png
 } > evidence-account-tab.txt 2>&1 || true
 cat evidence-account-tab.txt || true
 
+# The identity editor: the username, the friend code, and the name and bio that save through
+# PATCH /me. Reached from the row the account tab draws for it, scrolled back to the top first.
+adb shell input swipe 540 600 540 1700 300 || true
+sleep 1
+adb shell input swipe 540 600 540 1700 300 || true
+sleep 2
+tap_text_scrolled "اسم المستخدم وكود الصديق" || true
+sleep 3
+adb exec-out screencap -p > screenshot-identity.png
+{
+  echo "--- the identity screen's own words, read back off the device ---"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -oE 'text="[^"]+"|content-desc="[^"]+"' | head -18
+} > evidence-identity.txt 2>&1 || true
+cat evidence-identity.txt || true
+tap_text "رجوع" || true
+sleep 2
+
 # The email account screen, which the prompt asks for beside the guest account. Photographed empty,
 # because that is what it looks like before anyone types: the three fields, the two buttons, and no
 # invented success. The refusal case needs a server that answers, and on 2026-12-12 it cannot create
