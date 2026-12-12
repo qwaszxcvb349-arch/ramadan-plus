@@ -113,6 +113,11 @@ sleep 3
 # from here on shows the hour the way the app's own screens do.
 adb shell settings put system time_12_24 24 || true
 
+# The emulator grants nothing by default, and several tests post a notification: without the
+# runtime grant the post is dropped silently and the test reads it as a refusal. The suite grants it
+# itself in each test's setup as well; this is the same grant, made once for the whole run.
+adb shell pm grant com.ramadanplus android.permission.POST_NOTIFICATIONS || true
+
 # Record the device's own audio and player state while the tests run: a silent emulator and a
 # broken player look identical in a screenshot and completely different in the log.
 adb logcat -c || true

@@ -59,6 +59,20 @@ class NotificationChannelsTest {
         }
     }
 
+    /**
+     * The same wait the adhan service test uses: a notification that has just been posted is not
+     * always in `activeNotifications` on the next line, and reading it once turned that into "the
+     * system refused the notification" on the run of 2026-12-12 03:10.
+     */
+    private fun waitFor(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return true
+            Thread.sleep(100)
+        }
+        return condition()
+    }
+
     @Test
     fun buildingTheAdhanNotificationIsEnoughToCreateTheChannelItNames() {
         appChannelIds.forEach { manager.deleteNotificationChannel(it) }
@@ -78,7 +92,9 @@ class NotificationChannelsTest {
         NotificationManagerCompat.from(context).notify(id, notification)
         assertTrue(
             "the notification is accepted by the system",
-            NotificationManagerCompat.from(context).activeNotifications.any { it.id == id },
+            waitFor(5_000) {
+                NotificationManagerCompat.from(context).activeNotifications.any { it.id == id }
+            },
         )
         NotificationManagerCompat.from(context).cancel(id)
     }

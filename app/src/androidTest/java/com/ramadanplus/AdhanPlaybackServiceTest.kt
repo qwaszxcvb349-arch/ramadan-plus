@@ -91,8 +91,18 @@ class AdhanPlaybackServiceTest {
             waitFor(20_000) { AdhanPlaybackService.runningPlayer?.isPlaying == true },
         )
 
-        val first = AdhanPlaybackService.runningPlayer?.positionMillis ?: -1
-        assertTrue("the recording has a position", first >= 0)
+        // -1 is the player's "not prepared yet", not a position, and it is what this assertion
+        // read on the run of 2026-12-12 03:09 - after isPlaying had already gone true. A player that
+        // is playing and a player that has a position are two different facts, and the second one
+        // arrives later on a loaded emulator, so this waits for it instead of sampling once.
+        var first = -1L
+        assertTrue(
+            "the recording has a position",
+            waitFor(10_000) {
+                first = AdhanPlaybackService.runningPlayer?.positionMillis ?: -1
+                first >= 0
+            },
+        )
         assertTrue(
             // Fifteen seconds, not five: the emulator's audio stack needed longer than five on the
             // run of 2026-12-11 20:02 and failed a check that was passing a moment earlier.
