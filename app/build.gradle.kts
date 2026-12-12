@@ -84,6 +84,11 @@ dependencies {
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
 
+    // Pictures that come from the server, decoded and cached. One library, Apache 2.0: it draws the
+    // peer's avatar in a chat row, and the initials badge underneath stays the fallback when there
+    // is no picture or it cannot be fetched.
+    implementation(libs.coil.compose)
+
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)

@@ -1,5 +1,6 @@
 [versions]
 agp = "8.7.3"
+coil = "2.7.0"
 kotlin = "2.0.21"
 composeBom = "2024.12.01"
 coreKtx = "1.15.0"
@@ -39,6 +40,7 @@ compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 androidx-credentials-play-services-auth = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
+coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 
 adhan = { module = "com.batoulapps.adhan:adhan", version.ref = "adhan" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

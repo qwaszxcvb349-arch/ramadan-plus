@@ -32,6 +32,8 @@ data class ChatRow(
     val unreadLabel: String?,
     val isGroup: Boolean,
     val lastMessageDeleted: Boolean,
+    /** The peer's picture, when the server sent one. Null for a group, and for a peer with none. */
+    val avatarUrl: String? = null,
 )
 
 /** Where a bubble is in its life. Only [Sent] means the server holds it. */

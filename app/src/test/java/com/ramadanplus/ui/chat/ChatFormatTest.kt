@@ -27,6 +27,7 @@ class ChatFormatTest {
         type: String = "direct",
         groupName: String? = null,
         peerName: String? = "سارة",
+        peerAvatar: String? = null,
         unread: Int = 0,
         last: Message? = null,
     ) = Conversation(
@@ -39,7 +40,7 @@ class ChatFormatTest {
                 id = "usr_2",
                 displayName = it,
                 username = null,
-                avatarUrl = null,
+                avatarUrl = peerAvatar,
                 bio = null,
                 level = 1,
                 badgesCount = 0,
@@ -121,6 +122,23 @@ class ChatFormatTest {
         assertEquals("أسرة أحمد", ChatFormat.title(conversation(type = "group", groupName = "أسرة أحمد")))
         // A group whose name never arrived must not be titled with a person's name.
         assertEquals(ChatFormat.UNKNOWN_TITLE, ChatFormat.title(conversation(type = "group", groupName = null)))
+    }
+
+    @Test
+    fun `a row carries the peer's picture when there is one, and nothing when there is not`() {
+        val withPicture = ChatFormat.row(
+            conversation(peerAvatar = "https://cdn.example/a/42.jpg"),
+            cairo,
+        )
+        assertEquals("https://cdn.example/a/42.jpg", withPicture.avatarUrl)
+
+        // A group has no single person to draw, so a group row never claims a peer picture.
+        val group = ChatFormat.row(conversation(type = "group", groupName = "أسرة أحمد"), cairo)
+        assertEquals(null, group.avatarUrl)
+
+        // No picture is null, not an empty string: the row draws its initials instead of asking
+        // the image loader to fetch nothing.
+        assertEquals(null, ChatFormat.row(conversation(), cairo).avatarUrl)
     }
 
     @Test

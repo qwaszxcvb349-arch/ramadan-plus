@@ -245,6 +245,9 @@ object ChatFormat {
         unreadLabel = unreadLabel(conversation.unreadCount),
         isGroup = conversation.isGroup,
         lastMessageDeleted = conversation.lastMessage?.deletedAt != null,
+        // Only a direct conversation has one person to draw. A group's picture lives on the group,
+        // not on the conversation payload, so a group row keeps its initials until that is wired.
+        avatarUrl = conversation.peer?.avatarUrl,
     )
 
     /**

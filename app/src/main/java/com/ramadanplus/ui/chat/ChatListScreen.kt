@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,9 +21,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import coil.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramadanplus.core.design.RamadanCard
@@ -119,7 +122,7 @@ private fun ChatRowCard(row: ChatRow, onOpenThread: (String) -> Unit) {
             .testTag("chat_row_${row.conversationId}"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ChatAvatar(title = row.title, conversationId = row.conversationId)
+            ChatAvatar(title = row.title, conversationId = row.conversationId, avatarUrl = row.avatarUrl)
             Column(modifier = Modifier.weight(1f).padding(start = Space.m)) {
                 Text(
                     text = row.title,
@@ -154,7 +157,7 @@ private fun ChatRowCard(row: ChatRow, onOpenThread: (String) -> Unit) {
 }
 
 @Composable
-private fun ChatAvatar(title: String, conversationId: String) {
+private fun ChatAvatar(title: String, conversationId: String, avatarUrl: String?) {
     Box(
         modifier = Modifier
             // A size, not a gap: Sizes.medallion is the 32 the scale already uses for a small disc.
@@ -164,11 +167,26 @@ private fun ChatAvatar(title: String, conversationId: String) {
             .testTag("chat_avatar_$conversationId"),
         contentAlignment = Alignment.Center,
     ) {
+        // The initials are drawn first and the picture is laid over them. That way there is never an
+        // empty circle: no picture, a picture still loading, and a picture that failed all show the
+        // initials, and only a picture that arrives covers them.
         Text(
             text = ChatFormat.initials(title),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             maxLines = 1,
         )
+        if (avatarUrl != null) {
+            AsyncImage(
+                model = avatarUrl,
+                // The name is already in the row's own text, so the picture adds nothing a screen
+                // reader needs to hear twice.
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .testTag("chat_avatar_image_$conversationId"),
+            )
+        }
     }
 }
