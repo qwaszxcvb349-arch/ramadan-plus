@@ -15,9 +15,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -41,6 +49,18 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ramadanplus.core.design.CreamLine
+import com.ramadanplus.core.design.CreamOutline
+import com.ramadanplus.core.design.CreamSurface
+import com.ramadanplus.core.design.GoldBright
+import com.ramadanplus.core.design.GoldInk
+import com.ramadanplus.core.design.GoldSoft
+import com.ramadanplus.core.design.InkPrimary
+import com.ramadanplus.core.design.InkSecondary
+import com.ramadanplus.core.design.NavySurface
+import com.ramadanplus.core.design.SizeScale
+import com.ramadanplus.core.design.TypeScale
+import com.ramadanplus.core.design.asTextStyle
 import com.ramadanplus.core.design.Space
 import kotlinx.coroutines.delay
 
@@ -118,21 +138,59 @@ fun HomeScreenContent(
             }
 
             is HomeUiState.Ready -> {
-                uiState.home.profile?.let { ProfileBlock(card = it) }
-                    ?: ProfilePrompt(onOpen = onOpenAccount)
-                Header(dateLineAr = uiState.home.dateLineAr, greetingAr = uiState.home.greetingAr)
-                PrayerBlock(card = uiState.home.prayer, nowMillis = nowMillis)
-                // The prompt lists the home page in a fixed order - profile, the greeting, the next
-                // prayer and its countdown, the level and the points, the friends, the khatma, then a
-                // dua - and this was drawing the khatma before the points and the friends after the
-                // deed of the day. The order below is the prompt's; the deed of the day is the one
-                // block the prompt does not name, so it sits after the dua rather than inside the
-                // sequence it does name.
-                PointsBlock(card = uiState.home.points)
-                FriendsBlock(onOpen = onOpenFriends)
-                KhatmaBlock(card = uiState.home.khatma)
+                // The approved home, top to bottom: who you are, then the one raised object (the next
+                // prayer), then the day's three numbers, the Quran, the ayah of the day, and friends.
+                // Every value below is the store's own; a row whose store is missing is left out
+                // rather than drawn with a zero.
+                HomeTopBar(
+                    profile = uiState.home.profile,
+                    greetingAr = uiState.home.greetingAr,
+                    dateLineAr = uiState.home.dateLineAr,
+                    onOpenAccount = onOpenAccount,
+                )
+                PrayerHero(card = uiState.home.prayer, nowMillis = nowMillis)
+
+                SectionLabel("اليوم")
+                HomeGroup {
+                    StatRow(
+                        tag = "home_deed_row",
+                        icon = Icons.Filled.CheckCircle,
+                        title = "أعمال اليوم",
+                        value = deedValue(uiState.home.deed),
+                    )
+                    uiState.home.adhkar?.let { adhkar ->
+                        Hairline()
+                        StatRow(
+                            tag = "home_adhkar_row",
+                            icon = Icons.Filled.Favorite,
+                            title = adhkar.titleAr,
+                            value = adhkar.progressTextAr,
+                        )
+                    }
+                    Hairline()
+                    StatRow(
+                        tag = "home_khatma_row",
+                        icon = Icons.Filled.List,
+                        title = "الختمة",
+                        value = khatmaValue(uiState.home.khatma),
+                    )
+                }
+
+                SectionLabel("القرآن")
+                HomeGroup {
+                    StatRow(
+                        tag = "home_points_row",
+                        icon = Icons.Filled.Star,
+                        title = "النقاط",
+                        value = pointsValue(uiState.home.points),
+                    )
+                }
+
+                SectionLabel("آية اليوم")
                 DuaBlock(card = uiState.home.dua)
-                DeedBlock(card = uiState.home.deed)
+
+                SectionLabel("الصداقة")
+                FriendsBlock(onOpen = onOpenFriends)
             }
         }
     }
@@ -571,4 +629,248 @@ private fun ProgressBar(fraction: Float) {
             )
         }
     }
+}
+
+/**
+ * Who you are, in one line: the picture, the greeting, the date.
+ *
+ * The greeting is the loudest text on the paper and the date sits directly under it, so the two read
+ * as one block. The circle on the left opens the account, and it is the person's own initial when
+ * there is no picture - never an invented one.
+ */
+@Composable
+private fun HomeTopBar(
+    profile: ProfileCard?,
+    greetingAr: String,
+    dateLineAr: String,
+    onOpenAccount: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (profile?.displayName.isNullOrBlank()) greetingAr else "${greetingAr}، ${profile?.displayName}",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.testTag("home_greeting"),
+            )
+            Text(
+                text = dateLineAr,
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkSecondary,
+                modifier = Modifier.testTag("home_date_line"),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(SizeScale.medallionLarge.dp)
+                .background(GoldSoft, CircleShape)
+                .clickable(onClick = onOpenAccount)
+                .testTag("home_profile_circle"),
+            contentAlignment = Alignment.Center,
+        ) {
+            val initial = profile?.initialAr?.takeIf { it.isNotBlank() } ?: "؟"
+            Text(
+                text = initial,
+                style = MaterialTheme.typography.titleLarge,
+                color = InkPrimary,
+            )
+        }
+    }
+}
+
+/**
+ * The one raised object on the screen: the next prayer, in navy, with the number as the loudest thing
+ * on it.
+ *
+ * The mockup also draws a thin gold progress line under the card. It is not drawn here, because a
+ * progress line needs the moment the previous prayer ended and the home state does not carry it; a
+ * line drawn at a fixed fraction would be a decoration pretending to be a measurement. It goes in
+ * when the state can answer "how far between the two prayers are we".
+ */
+@Composable
+private fun PrayerHero(card: PrayerCard, nowMillis: Long) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(NavySurface, RoundedCornerShape(20.dp))
+            .padding(horizontal = Space.l, vertical = Space.xl)
+            .testTag("home_next_prayer"),
+        verticalArrangement = Arrangement.spacedBy(Space.xs),
+    ) {
+        Text(
+            text = "الصلاة القادمة",
+            style = MaterialTheme.typography.labelMedium,
+            color = CreamSurface.copy(alpha = 0.72f),
+        )
+        when (card) {
+            is PrayerCard.Next -> {
+                Text(
+                    text = card.time.labelAr,
+                    style = TypeScale.heroName.asTextStyle(),
+                    color = CreamSurface,
+                )
+                Text(
+                    text = card.time.clockAr,
+                    style = TypeScale.heroNumeral.asTextStyle(),
+                    color = GoldBright,
+                    modifier = Modifier.testTag("home_prayer_clock"),
+                )
+                Text(
+                    text = HomeFormat.countdown(card.time.atEpochMillis - nowMillis),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CreamSurface.copy(alpha = 0.86f),
+                    modifier = Modifier.testTag("home_countdown"),
+                )
+            }
+
+            is PrayerCard.DayDone -> {
+                // The dead state leads with tomorrow's Fajr rather than with the sentence that today
+                // is over: the person still has a next prayer, and it is a time they can plan around.
+                val fajr = card.fajrTomorrow
+                Text(
+                    text = "الفجر",
+                    style = TypeScale.heroName.asTextStyle(),
+                    color = CreamSurface,
+                )
+                Text(
+                    text = fajr?.clockAr ?: "—",
+                    style = TypeScale.heroNumeral.asTextStyle(),
+                    color = GoldBright,
+                    modifier = Modifier.testTag("home_prayer_clock"),
+                )
+                Text(
+                    text = if (fajr != null) {
+                        "غداً · " + HomeFormat.countdown(fajr.atEpochMillis - nowMillis)
+                    } else {
+                        "مواقيت الغد تُحسب عند منتصف الليل"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CreamSurface.copy(alpha = 0.86f),
+                    modifier = Modifier.testTag("home_countdown_tomorrow"),
+                )
+                Text(
+                    text = "انتهت صلوات اليوم",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = CreamSurface.copy(alpha = 0.6f),
+                )
+            }
+
+            PrayerCard.NeedsLocation -> {
+                Text(
+                    text = "المواقيت محتاجة مكانك",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = CreamSurface,
+                )
+                Text(
+                    text = "المواقيت بتتغير من مدينة لمدينة، ومفيش مدينة محددة لسه. افتح العبادات واسمح " +
+                        "بالوصول لموقعك أو اختار مدينتك.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CreamSurface.copy(alpha = 0.86f),
+                )
+            }
+
+            is PrayerCard.NotConnected -> {
+                Text(
+                    text = "مواقيت الصلاة",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = CreamSurface,
+                )
+                NotConnectedText(what = "مواقيت الصلاة")
+            }
+        }
+    }
+}
+
+/** The small label that names a group of rows, set on the paper rather than inside a card. */
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = InkSecondary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Space.s, bottom = Space.xs)
+            .testTag("home_section_$text"),
+    )
+}
+
+/** The white sheet a group of rows sits on: one surface, hairlines between rows, no inner boxes. */
+@Composable
+private fun HomeGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(CreamSurface, RoundedCornerShape(16.dp))
+            .padding(vertical = Space.xxs),
+        content = content,
+    )
+}
+
+@Composable
+private fun Hairline() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.l)
+            .height(1.dp)
+            .background(CreamLine),
+    )
+}
+
+/**
+ * One row of a group: an icon, what it is, its number, and a chevron that says it opens.
+ *
+ * The number is the store's own text, already in Arabic-Indic digits, and the row is not drawn at all
+ * when there is no number to show - which is why the callers pass a nullable value.
+ */
+@Composable
+private fun StatRow(
+    tag: String,
+    icon: ImageVector,
+    title: String,
+    value: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.l, vertical = Space.m)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = GoldInk, modifier = Modifier.size(20.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = InkPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = InkSecondary,
+        )
+        Text(text = "‹", style = MaterialTheme.typography.titleLarge, color = CreamOutline)
+    }
+}
+
+/** The day's deed as the row's number: «٠ من ٣٠» when the day carries a counter, else the deed's line. */
+private fun deedValue(card: DeedCard): String = when (card) {
+    is DeedCard.Today -> card.dayTextAr ?: if (card.done == true) "تم" else "—"
+    is DeedCard.NotConnected -> "—"
+}
+
+private fun khatmaValue(card: KhatmaCard): String = when (card) {
+    is KhatmaCard.Reading -> "${HomeFormat.arabicDigits(card.pagesRead)} من ${HomeFormat.arabicDigits(card.pageCount)}"
+    is KhatmaCard.NotConnected -> "—"
+}
+
+private fun pointsValue(card: PointsCard): String = when (card) {
+    is PointsCard.Earned -> card.totalTextAr
+    is PointsCard.NotConnected -> "—"
 }

@@ -13,7 +13,13 @@ import androidx.compose.ui.unit.sp
  * under which licence, shipped how), not something to hardcode here. The Quran's own faces stay in
  * the Quran module, next to their licence files.
  */
-private fun TypeStep.asTextStyle(): TextStyle = TextStyle(
+/**
+ * One step of the scale as the TextStyle Compose draws with.
+ *
+ * Public because two approved slots are not Material slots: the next prayer's number and its name
+ * are set from TypeScale directly, and a screen that re-typed their size would drift from the scale.
+ */
+fun TypeStep.asTextStyle(): TextStyle = TextStyle(
     fontFamily = FontFamily.Default,
     fontWeight = FontWeight(weight),
     fontSize = sizeSp.sp,
