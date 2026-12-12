@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
@@ -21,8 +23,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -47,6 +51,11 @@ data class EmailAccountState(
     val failed: String? = null,
     /** What came back from the account on this phone, in one Arabic sentence, or null. */
     val restored: String? = null,
+    /**
+     * The recovery code, at the one moment it exists: straight after registration. The server keeps
+     * only a hash, so if it is not shown now it is gone for good.
+     */
+    val recoveryCode: String? = null,
 )
 
 /**
@@ -89,7 +98,11 @@ class EmailAccountViewModel(
                 data.accounts.loginEmail(address, password, device())
             }
             _state.value = when (answer) {
-                is DataResult.Success -> EmailAccountState(done = true, restored = restore().sentenceAr())
+                is DataResult.Success -> EmailAccountState(
+                    done = true,
+                    restored = restore().sentenceAr(),
+                    recoveryCode = answer.value.recoveryCode,
+                )
                 is DataResult.Failure -> EmailAccountState(failed = refusal(answer.error))
             }
         }
@@ -105,6 +118,41 @@ class EmailAccountViewModel(
             _state.value = EmailAccountState(busy = true)
             _state.value = when (val answer = data.accounts.google(idToken, device())) {
                 is DataResult.Success -> EmailAccountState(done = true, restored = restore().sentenceAr())
+                is DataResult.Failure -> EmailAccountState(failed = refusal(answer.error))
+            }
+        }
+    }
+
+    /**
+     * «نسيت كلمة السر»: the recovery code, a new password, and the server does the rest.
+     *
+     * A recovery ends every session on the account and hands back a fresh code, so the new code is
+     * shown here too - the old one is dead the moment this succeeds.
+     */
+    fun recover(email: String, code: String, newPassword: String) {
+        val problem = EmailAccountRules.emailProblem(email)
+            ?: EmailAccountRules.passwordProblem(newPassword)
+        if (problem != null) {
+            _state.value = EmailAccountState(problem = problem)
+            return
+        }
+        if (code.filterNot { it.isWhitespace() }.length < 8) {
+            _state.value = EmailAccountState(problem = "اكتب كود الاستعادة كامل")
+            return
+        }
+        viewModelScope.launch {
+            _state.value = EmailAccountState(busy = true)
+            val answer = data.accounts.recoverWithCode(
+                email = EmailAccountRules.normalise(email),
+                code = code,
+                newPassword = newPassword,
+            )
+            _state.value = when (answer) {
+                is DataResult.Success -> EmailAccountState(
+                    done = true,
+                    restored = restore().sentenceAr(),
+                    recoveryCode = answer.value.recoveryCode,
+                )
                 is DataResult.Failure -> EmailAccountState(failed = refusal(answer.error))
             }
         }
@@ -158,6 +206,10 @@ fun EmailAccountScreen(onBack: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
+    // The two states of this screen: signing in, or recovering a forgotten password.
+    var recovering by remember { mutableStateOf(false) }
+    var recoveryCodeInput by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -185,14 +237,46 @@ fun EmailAccountScreen(onBack: () -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("email_field"),
         )
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text("كلمة السر") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth().testTag("password_field"),
-        )
+        if (!recovering) {
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("كلمة السر") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth().testTag("password_field"),
+            )
+        } else {
+            Text(
+                text = "نسيت كلمة السر؟ اكتب كود الاستعادة اللي وصلك وقت التسجيل، وكلمة سر جديدة.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = recoveryCodeInput,
+                onValueChange = { recoveryCodeInput = it.take(20) },
+                label = { Text("كود الاستعادة") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("recovery_code_field"),
+            )
+            OutlinedTextField(
+                value = newPassword,
+                onValueChange = { newPassword = it },
+                label = { Text("كلمة سر جديدة") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth().testTag("recovery_new_password_field"),
+            )
+            Button(
+                onClick = { viewModel.recover(email, recoveryCodeInput, newPassword) },
+                enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth().testTag("recovery_submit"),
+            ) { Text(if (state.busy) "جارٍ الاستعادة" else "استعيد الحساب") }
+        }
+        TextButton(
+            onClick = { recovering = !recovering },
+            modifier = Modifier.fillMaxWidth().testTag("recovery_toggle"),
+        ) { Text(if (recovering) "رجوع لتسجيل الدخول" else "نسيت كلمة السر") }
         OutlinedTextField(
             value = displayName,
             onValueChange = { displayName = it },
@@ -215,6 +299,36 @@ fun EmailAccountScreen(onBack: () -> Unit) {
             )
             // What came back with the account. A second phone that says nothing reads as a phone
             // that lost everything, so the restore is stated rather than assumed.
+            state.recoveryCode?.let { code ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("كود الاستعادة", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = code,
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.testTag("recovery_code_value"),
+                        )
+                        Text(
+                            text = "احفظ الكود ده دلوقتي. مش هيتعرض تاني، وبيه بس تقدر ترجّع حسابك لو " +
+                                "نسيت كلمة السر.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("recovery_code_warning"),
+                        )
+                        val clipboard = LocalClipboardManager.current
+                        TextButton(
+                            onClick = { clipboard.setText(AnnotatedString(code)) },
+                            modifier = Modifier.testTag("recovery_code_copy"),
+                        ) { Text("انسخ الكود") }
+                    }
+                }
+            }
             state.restored?.let { restored ->
                 Text(
                     text = restored,
