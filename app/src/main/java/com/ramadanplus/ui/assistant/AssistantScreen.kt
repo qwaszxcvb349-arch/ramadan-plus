@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ramadanplus.core.design.Space
 import com.ramadanplus.data.api.AssistantApi
 import com.ramadanplus.data.model.AssistantAnswer
 import com.ramadanplus.ui.duas.Dua
@@ -120,7 +121,7 @@ private fun AssistantContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = Space.screen, vertical = Space.m)
             .testTag("screen_assistant"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

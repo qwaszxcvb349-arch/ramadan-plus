@@ -41,6 +41,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ramadanplus.core.design.Space
 import kotlinx.coroutines.delay
 
 /**
@@ -96,7 +97,7 @@ fun HomeScreenContent(
             .fillMaxSize()
             .testTag("screen_home")
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = Space.xl, vertical = Space.l),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         when (uiState) {
@@ -514,7 +515,10 @@ private fun HomeBlock(tag: String, title: String, content: @Composable ColumnSco
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            // 18 is not on the space scale. It stays a literal rather than becoming 16 or 20 by guess:
+            // either one moves the text inside every home card by 2dp, and that is a change to look at
+            // on a device before it is made, not a token swap.
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = Space.l),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
