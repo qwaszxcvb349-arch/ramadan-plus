@@ -100,6 +100,14 @@ jobs:
         if: always()
         run: python3 scripts/summarize-tests.py
 
+      # The signing key has to be the same one every build, and the only way to see that it is, is to
+      # print the certificate it produced. The debug key is generated once and cached, so its
+      # fingerprint should never change; if a cache eviction ever replaces it, this line changes and
+      # an update silently stops installing over the last build. The value is pinned in
+      # docs/SIGNING.md, and this step fails the build when it does not match.
+      - name: Check the signing certificate
+        run: python3 scripts/check-signing.py app/build/outputs/apk/debug/*.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
