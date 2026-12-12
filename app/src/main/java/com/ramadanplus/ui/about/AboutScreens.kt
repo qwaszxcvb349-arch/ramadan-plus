@@ -2,6 +2,7 @@ package com.ramadanplus.ui.about
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -292,7 +293,8 @@ fun AccountScreenContent(
         )
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Text(
-                text = "من هنا تفتح المساعد والأصدقاء والمجموعات والمحادثات والهدايا، وتعرف حالة حسابك.",
+                text = "من هنا تفتح المساعد والأصدقاء والمجموعات والمحادثات والهدايا والحاجات الصغيرة " +
+                    "(إذاعة القرآن، ملاحظاتك، منظم رمضان، مفاجأة اليوم، البحث الصوتي)، وتعرف حالة حسابك.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp),
@@ -447,14 +449,25 @@ private fun AccountRow(tag: String, label: String, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        TextButton(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().testTag(tag),
+        // A chevron and a tighter row. The 0.6 screenshot showed nine full-width cards each holding
+        // one line of text and nothing else: a column that reads as labels rather than as doors, and
+        // long enough that the extras never appeared above the fold. The chevron is the smallest
+        // honest signal that a row opens something, and the tighter padding puts two more rows on
+        // the first screen.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .testTag(tag),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            Text(text = label, style = MaterialTheme.typography.titleMedium)
             Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.fillMaxWidth(),
+                text = "‹",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }
