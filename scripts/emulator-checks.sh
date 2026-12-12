@@ -783,31 +783,6 @@ cat evidence-identity.txt || true
 tap_desc "حسابي" || true
 sleep 2
 
-# The email account screen, which the prompt asks for beside the guest account. Photographed empty,
-# because that is what it looks like before anyone types: the three fields, the two buttons, and no
-# invented success. The refusal case needs a server that answers, and on 2026-12-12 it cannot create
-# an account, so the refusal is covered by the screen's own unit tests rather than by a picture.
-# Back to the top of the tab first: the row is under «هويتك ومكافآتك», and the previous step left
-# the screen scrolled to its end, where tap_text cannot see it. The first attempt at this capture
-# photographed the bottom of the account tab instead of the form.
-# Deterministic, and checked before the picture is kept: the frame this produced on 2026-12-12 was a
-# picture of the identity screen, because four blind swipes put the row for «اسم المستخدم وكود
-# الصديق» under the tap instead of «حساب بالبريد الإلكتروني». A picture of the wrong screen is worse
-# than no picture, so the screen's own words have to be on it before it is saved.
-back_to_account_tab || echo "--- account-email: the account tab never came back ---"
-if tap_text_scrolled "حساب بالبريد الإلكتروني"; then
-  sleep 3
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_email.xml || true
-  if tr '<' '\n' < /tmp/ui_email.xml | grep -qF 'text="حساب بالبريد"'; then
-    adb exec-out screencap -p > screenshot-account-email.png
-    tr '<' '\n' < /tmp/ui_email.xml | grep -o 'text="[^"]\+"' | head -14 > evidence-account-email.txt || true
-  else
-    echo "--- account-email: the email form is not on screen, no picture taken ---"
-  fi
-  adb shell input keyevent 4 || true
-  sleep 2
-fi
 
 # One row: make sure the account tab is the screen we are on, tap the row only when it is really
 # visible, photograph it, read its text back, and go back only if the tap landed. A row that could not
@@ -893,6 +868,36 @@ social_row "المحادثات" "chat-list-empty" "المحادثات"
 # reports the points balance, so it is worth seeing drawn.
 social_row "المكافآت والنقاط" "rewards-hub" "المكافآت"
 social_row "الهدايا" "gifts-empty"
+
+# The email capture moved here from above the helper definitions. It used to call
+# back_to_account_tab from a line before the function was defined, so bash answered
+# "command not found", the tab was never opened, and the frame never existed - five runs
+# blamed the navigation for it. Order matters in a shell script; this is the order.
+# The email account screen, which the prompt asks for beside the guest account. Photographed empty,
+# because that is what it looks like before anyone types: the three fields, the two buttons, and no
+# invented success. The refusal case needs a server that answers, and on 2026-12-12 it cannot create
+# an account, so the refusal is covered by the screen's own unit tests rather than by a picture.
+# Back to the top of the tab first: the row is under «هويتك ومكافآتك», and the previous step left
+# the screen scrolled to its end, where tap_text cannot see it. The first attempt at this capture
+# photographed the bottom of the account tab instead of the form.
+# Deterministic, and checked before the picture is kept: the frame this produced on 2026-12-12 was a
+# picture of the identity screen, because four blind swipes put the row for «اسم المستخدم وكود
+# الصديق» under the tap instead of «حساب بالبريد الإلكتروني». A picture of the wrong screen is worse
+# than no picture, so the screen's own words have to be on it before it is saved.
+back_to_account_tab || echo "--- account-email: the account tab never came back ---"
+if tap_text_scrolled "حساب بالبريد الإلكتروني"; then
+  sleep 3
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_email.xml || true
+  if tr '<' '\n' < /tmp/ui_email.xml | grep -qF 'text="حساب بالبريد"'; then
+    adb exec-out screencap -p > screenshot-account-email.png
+    tr '<' '\n' < /tmp/ui_email.xml | grep -o 'text="[^"]\+"' | head -14 > evidence-account-email.txt || true
+  else
+    echo "--- account-email: the email form is not on screen, no picture taken ---"
+  fi
+  adb shell input keyevent 4 || true
+  sleep 2
+fi
 
 # The assistant with no session: it is the one screen that must say "sign in" rather than draw a
 # blank panel or a retry that cannot help.
