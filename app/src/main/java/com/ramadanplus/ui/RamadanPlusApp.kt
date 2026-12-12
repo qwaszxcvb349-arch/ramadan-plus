@@ -174,6 +174,11 @@ fun RamadanPlusApp(
     // a scope that outlives the tap and a context that is not the account tab's.
     val scope = rememberCoroutineScope()
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // One call, once: the player needs a context to ask the system for audio focus, and this is the
+    // first place in the app where one exists. Nothing else about playback starts here.
+    androidx.compose.runtime.LaunchedEffect(appContext) {
+        com.ramadanplus.playback.QuranPlaybackHolder.playback.attach(appContext)
+    }
 
     // A deep link that names a surah opens the Quran tab on that surah.
     androidx.compose.runtime.LaunchedEffect(initialQuranSurah, initialQuranPage) {
