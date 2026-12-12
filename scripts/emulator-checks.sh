@@ -178,7 +178,10 @@ if [ -n "${PUBLISHED_APK_URL:-}" ] && curl -fsSL -o published-preview.apk "$PUBL
   # mkdir first: a package that has never run has no files/ directory, and the first version of
   # this wrote the marker into nothing ("can't create files/install_over_marker.txt"), which would
   # have read as a failed install-over on a build whose key was fine.
-  adb shell run-as com.ramadanplus sh -c 'mkdir -p files && echo install-over-proof > files/install_over_marker.txt' >> evidence-install-over.txt 2>&1 || true
+  # One quoted string for the whole remote command. Passed as separate arguments, adb joins them
+  # and the device shell re-parses the result, so `sh -c mkdir -p files && echo ...` ran
+  # `sh -c mkdir` with no argument ("mkdir: Needs 1 argument") and wrote no marker at all.
+  adb shell "run-as com.ramadanplus sh -c 'mkdir -p files; echo install-over-proof > files/install_over_marker.txt'" >> evidence-install-over.txt 2>&1 || true
   adb install -r app/build/outputs/apk/debug/app-debug.apk > install-over-result.txt 2>&1
   INSTALL_RC=$?
   cat install-over-result.txt >> evidence-install-over.txt
