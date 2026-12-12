@@ -136,19 +136,64 @@ if [ "$TEST_EXIT" -ne 0 ]; then
   exit "$TEST_EXIT"
 fi
 
-# connectedDebugAndroidTest uninstalls the app when it finishes, which is why the first run's
-# screenshots were of the launcher: reinstall before launching.
+# The install-over proof, across builds rather than within one.
+#
+# Android keeps an app's data when the package that replaces it is signed with the same key, and
+# refuses the install outright when it is not - which is the failure that costs an uninstall, and an
+# uninstall takes the khatma progress, the adhkar counters and the deeds with it. So: the newest
+# published preview is installed on a clean device, a marker is written inside the app's own data
+# directory, the APK this job built is installed over it, and the marker is read back. run-as works
+# because every preview so far is a debug build, so the check needs no root.
+#
+# The marker alone is not proof: when the signatures differ the install fails and the OLD package
+# stays in place, marker and all, which reads exactly like a pass. So the version code the device
+# reports after the attempt has to be this build's, not the published one's.
+AAPT="$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt 2>/dev/null | head -1)"
+NEW_CODE=""
+if [ -n "${AAPT:-}" ]; then
+  NEW_CODE=$("$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk 2>/dev/null \
+    | sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p" | head -1)
+fi
+PUBLISHED_APK_URL=$(curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN:-}" \
+  "https://api.github.com/repos/${GITHUB_REPOSITORY:-qwaszxcvb349-arch/ramadan-plus}/releases/latest" 2>/dev/null \
+  | jq -r '[.assets[] | select(.name | endswith(".apk"))][0].browser_download_url // empty' 2>/dev/null || true)
+{
+  echo "--- install-over: the published preview, then the build this job made ---"
+  echo "published preview: ${PUBLISHED_APK_URL:-none}"
+  echo "this build's versionCode: ${NEW_CODE:-unknown}"
+} > evidence-install-over.txt
+adb uninstall com.ramadanplus >> evidence-install-over.txt 2>&1 || true
+INSTALL_RC=1
+if [ -n "${PUBLISHED_APK_URL:-}" ] && curl -fsSL -o published-preview.apk "$PUBLISHED_APK_URL" >> evidence-install-over.txt 2>&1; then
+  adb install published-preview.apk >> evidence-install-over.txt 2>&1 || true
+  adb shell run-as com.ramadanplus sh -c 'echo install-over-proof > files/install_over_marker.txt' >> evidence-install-over.txt 2>&1 || true
+  adb install -r app/build/outputs/apk/debug/app-debug.apk > install-over-result.txt 2>&1
+  INSTALL_RC=$?
+  cat install-over-result.txt >> evidence-install-over.txt
+  adb shell run-as com.ramadanplus cat files/install_over_marker.txt > evidence-install-over-marker.txt 2>&1 || true
+else
+  echo "the newest published preview could not be downloaded" >> evidence-install-over.txt
+fi
+INSTALLED_CODE=$(adb shell dumpsys package com.ramadanplus 2>/dev/null \
+  | sed -nE 's/.*versionCode=([0-9]+).*/\1/p' | head -1)
+{
+  echo "install exit: $INSTALL_RC"
+  echo "installed versionCode after the attempt: ${INSTALLED_CODE:-unknown}"
+  echo "marker after the update: $(cat evidence-install-over-marker.txt 2>/dev/null)"
+} >> evidence-install-over.txt
+echo "--- install over the published preview, then the marker written before it ---"
+cat evidence-install-over.txt || true
+if [ "$INSTALL_RC" -eq 0 ] \
+   && grep -q install-over-proof evidence-install-over-marker.txt 2>/dev/null \
+   && { [ -z "${NEW_CODE:-}" ] || [ "${INSTALLED_CODE:-}" = "$NEW_CODE" ]; }; then
+  echo "cross-build install-over: PROVEN - this build replaced the published preview, and the marker written inside the app before the update survived it"
+else
+  echo "cross-build install-over: NOT PROVEN - see evidence-install-over.txt; INSTALL_FAILED_UPDATE_INCOMPATIBLE there means the two builds carry different signing keys and an update needs an uninstall"
+fi
+# Put the build under test back on the device. The attempt above can leave the published preview
+# installed, and a screenshot of the wrong build reads exactly like a bug in this one.
+adb uninstall com.ramadanplus > /dev/null 2>&1 || true
 ./gradlew :app:installDebug --stacktrace
-# The install-over proof: a file written inside the app's own data directory, then the same build
-# installed over it with -r, then the file read back. Android keeps an app's data when the package
-# that replaces it is signed with the same key, and throws it away when it is not - which is the
-# whole reason the signing key is cached. A debug build allows run-as, so the check needs no root.
-adb shell run-as com.ramadanplus sh -c 'echo install-over-proof > files/install_over_marker.txt' || true
-adb install -r app/build/outputs/apk/debug/app-debug.apk > install-over.txt 2>&1 || true
-adb shell run-as com.ramadanplus cat files/install_over_marker.txt > install-over-marker.txt 2>&1 || true
-echo "--- install over the previous build, then the marker written before it ---"
-cat install-over.txt || true
-echo "marker after the update: $(cat install-over-marker.txt 2>/dev/null)"
 
 # The emulator grants nothing by default. The notification controls are part of what this run has to
 # prove, so the permission is granted the way a person grants it on first launch.

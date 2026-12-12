@@ -248,6 +248,30 @@ def evaluate(doc):
         "no timeout-minutes on the device job",
     )
 
+    # --- the preview signing key -------------------------------------------
+    def key_cache(job):
+        for s in steps(job):
+            if str(s.get("uses", "")).startswith("actions/cache") \
+                    and "ramadan-preview" in str((s.get("with") or {}).get("path", "")):
+                return s
+        return None
+
+    def makes_key(job):
+        return step_running(job, "scripts/preview-key.sh") is not None
+
+    build_key, device_key = key_cache(build), key_cache(device)
+    check(
+        "the build job caches the key it signs the APK with, and creates it first",
+        build_key is not None and makes_key(build),
+        "no cache step for ~/.ramadan-preview, or nothing runs scripts/preview-key.sh",
+    )
+    check(
+        "the device job uses the same signing key as the build job",
+        device_key is not None and build_key is not None and makes_key(device)
+        and (device_key.get("with") or {}).get("key") == (build_key.get("with") or {}).get("key"),
+        "the two jobs would install packages signed with different keys",
+    )
+
     # --- the two jobs must not drift apart ----------------------------------
     check(
         "both jobs set up the same Android SDK",
@@ -355,6 +379,14 @@ def mutate_device_on_every_push(doc):
     return doc
 
 
+def mutate_signing_key_drift(doc):
+    """The device job on a different key than the build job: the install-over proof means nothing."""
+    for s in doc["jobs"]["device"]["steps"]:
+        if "ramadan-preview" in str((s.get("with") or {}).get("path", "")):
+            s["with"]["key"] = "ramadan-preview-keystore-v2"
+    return doc
+
+
 def mutate_sdk_drift(doc):
     for s in doc["jobs"]["device"]["steps"]:
         if str(s.get("name", "")).startswith("Ensure Android SDK packages"):
@@ -380,6 +412,7 @@ MUTATIONS = [
     ("device job no longer waits for the build", mutate_drop_needs),
     ("device job runs on every push", mutate_device_on_every_push),
     ("the two SDK setup steps drift", mutate_sdk_drift),
+    ("the device job signs with a different key than the build job", mutate_signing_key_drift),
 ]
 
 

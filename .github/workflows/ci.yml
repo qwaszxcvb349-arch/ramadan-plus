@@ -75,18 +75,26 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # The debug keystore is generated on first use, in the runner's home directory, which is
-      # thrown away with the runner. Without this cache every CI build is signed with a brand new
-      # key, and Android refuses to install a new preview over an older one ("app not installed"),
-      # so the only way to take an update is to uninstall and lose the reading progress, the adhkar
-      # counters and the deeds. The cache key is a constant on purpose: a new key per key is exactly
-      # the bug. Nothing secret is in it - a debug key is a debug key - but it must be the SAME one
-      # every time.
-      - name: Keep one debug signing key across builds
+      # One preview key, every build. Android refuses to install a package over one signed with a
+      # different key ("app not installed"), and an uninstall takes the khatma progress, the adhkar
+      # counters and the deeds with it - so the key has to be the same one every time. The cache key
+      # is a constant on purpose: a new key per build is exactly the bug.
+      #
+      # The first version of this cached ~/.android/debug.keystore, a path the runner never created:
+      # actions/cache printed "Path Validation Error ... no cache is being saved" in its post step,
+      # so every build was signed with a brand new key anyway. Run 48908130290 caught it - its APK
+      # carried 093b8cb2..., not the pinned certificate. This names the file the app is actually
+      # signed with (app/build.gradle.kts) and creates it before the cache is saved, so the save is
+      # real. The key is a preview key, not custody: it lives only in this cache, and
+      # scripts/check-signing.py fails the build the moment the certificate changes.
+      - name: Restore the preview signing key
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: android-debug-keystore-v1
+          path: ~/.ramadan-preview
+          key: ramadan-preview-keystore-v1
+
+      - name: Create the preview signing key if the cache is empty
+        run: bash scripts/preview-key.sh
 
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
@@ -182,6 +190,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The same key as the build job, from the same cache: the device job installs the newest
+      # published preview and then installs its own build over it, which only proves anything when
+      # both are signed with the same key. scripts/check-ci-config.py fails if these two drift.
+      - name: Restore the preview signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.ramadan-preview
+          key: ramadan-preview-keystore-v1
+
+      - name: Create the preview signing key if the cache is empty
+        run: bash scripts/preview-key.sh
+
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -191,6 +211,8 @@ jobs:
 
       - name: Instrumented tests and screenshots
         uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           api-level: 34
           target: google_apis

@@ -4,6 +4,22 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// One preview key, every build.
+//
+// Android refuses to install a package over one signed with a different key, and an uninstall takes
+// the khatma progress, the adhkar counters and the deeds with it - so the key the app is signed with
+// has to be the same one from build to build. It is named here instead of being left to Android
+// Gradle's default debug key, because that default is created wherever the runner's home happens to
+// be and was never the file CI cached: every build came out with a fresh key and could not install
+// over the one before it. scripts/preview-key.sh creates this file when it is missing, CI caches the
+// directory it lives in, and scripts/check-signing.py fails the build when the APK's certificate is
+// not the pinned one. A missing key stops the build instead of silently producing an APK that
+// cannot install over the last one.
+val previewKeyStore = file(
+    System.getenv("PREVIEW_KEYSTORE_PATH")
+        ?: "${System.getProperty("user.home")}/.ramadan-preview/ramadan-preview.jks",
+)
+
 android {
     namespace = "com.ramadanplus"
     compileSdk = 35
@@ -12,14 +28,24 @@ android {
         applicationId = "com.ramadanplus"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0-preview"
+        versionCode = 5
+        versionName = "0.5.0-preview"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("ar")
     }
 
+    signingConfigs {
+        create("preview") {
+            storeFile = previewKeyStore
+            storePassword = System.getenv("PREVIEW_KEYSTORE_PASS") ?: "ramadanpreview"
+            keyAlias = System.getenv("PREVIEW_KEY_ALIAS") ?: "ramadan-preview"
+            keyPassword = System.getenv("PREVIEW_KEYSTORE_PASS") ?: "ramadanpreview"
+        }
+    }
+
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("preview")
             applicationIdSuffix = ""
             versionNameSuffix = "-debug"
         }
