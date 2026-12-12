@@ -89,7 +89,8 @@ class StatusesViewModel(
                         watchingStatuses = list,
                         index = 0,
                     )
-                    list.firstOrNull()?.let { markSeen(it.id) }
+                    val first = list.firstOrNull()
+                    if (first != null) markSeen(first.id)
                 }
                 is DataResult.Failure -> _state.value = _state.value.copy(
                     busy = false,
@@ -104,7 +105,8 @@ class StatusesViewModel(
         val state = _state.value
         if (state.index < state.watchingStatuses.lastIndex) {
             _state.value = state.copy(index = state.index + 1)
-            state.watchingStatuses.getOrNull(state.index + 1)?.let { markSeen(it.id) }
+            val next = state.watchingStatuses.getOrNull(state.index + 1)
+            if (next != null) viewModelScope.launch { markSeen(next.id) }
         } else {
             close()
         }
