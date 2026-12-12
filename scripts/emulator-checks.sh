@@ -404,6 +404,24 @@ adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei ope
 sleep 20
 adb exec-out screencap -p > screenshot-quran-advance.png
 
+# الآيات أثناء الاستماع: the verse on its own, while the recitation is running. The player belongs to
+# the app rather than to a screen, so backing out of the reader and opening the listening view keeps
+# the same playback - which is the thing this picture has to show, not a screen with a verse drawn on
+# it by the capture script.
+tap_text "رجوع" || true
+sleep 2
+tap_text "الاستماع" || true
+sleep 3
+adb exec-out screencap -p > screenshot-listening.png
+{
+  echo "--- the listening screen's own words, read back off the device ---"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -14
+} > evidence-listening.txt 2>&1 || true
+cat evidence-listening.txt || true
+tap_text "رجوع" || true
+sleep 2
+
 # Pause, for the paused-state capture. The transport is drawn, so a coordinate tap is a guess:
 # ask the device's own hierarchy for the pause control's bounds and tap its centre, and fall back to
 # a proportional tap if the dump has nothing usable.
