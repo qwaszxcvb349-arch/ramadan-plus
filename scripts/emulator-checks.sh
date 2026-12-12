@@ -139,6 +139,17 @@ fi
 # connectedDebugAndroidTest uninstalls the app when it finishes, which is why the first run's
 # screenshots were of the launcher: reinstall before launching.
 ./gradlew :app:installDebug --stacktrace
+# The install-over proof: a file written inside the app's own data directory, then the same build
+# installed over it with -r, then the file read back. Android keeps an app's data when the package
+# that replaces it is signed with the same key, and throws it away when it is not - which is the
+# whole reason the signing key is cached. A debug build allows run-as, so the check needs no root.
+adb shell run-as com.ramadanplus sh -c 'echo install-over-proof > files/install_over_marker.txt' || true
+adb install -r app/build/outputs/apk/debug/app-debug.apk > install-over.txt 2>&1 || true
+adb shell run-as com.ramadanplus cat files/install_over_marker.txt > install-over-marker.txt 2>&1 || true
+echo "--- install over the previous build, then the marker written before it ---"
+cat install-over.txt || true
+echo "marker after the update: $(cat install-over-marker.txt 2>/dev/null)"
+
 # The emulator grants nothing by default. The notification controls are part of what this run has to
 # prove, so the permission is granted the way a person grants it on first launch.
 adb shell pm grant com.ramadanplus android.permission.POST_NOTIFICATIONS || true
