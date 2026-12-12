@@ -87,6 +87,25 @@ class PrayerScheduleTest {
     }
 
     /**
+     * The next day, against a second independent calculation of the same sun: 14 Dec 2026 at Qena,
+     * Fajr 04:59, Sunrise 06:28, Dhuhr 11:43, Asr 14:40, Maghrib 16:59, Isha 18:19.
+     *
+     * The point of two dates and two sources is that a single agreement can be a coincidence. On
+     * 13 Dec the app agrees with this calculation on five of six and puts Sunrise one minute later,
+     * which is a seconds-level difference in how the moment is rounded, not a different method.
+     */
+    @Test fun qenaMatchesASecondIndependentCalculation() {
+        val s = PrayerCalculator.forDate(26.16, 32.72, 2026, 12, 14, CalculationConvention.EGYPTIAN)
+        assertNear("2026-12-14T02:59:00Z", s.fajr, "Qena Fajr", 2.0)
+        assertNear("2026-12-14T04:28:00Z", s.sunrise, "Qena Sunrise", 2.0)
+        assertNear("2026-12-14T09:43:00Z", s.dhuhr, "Qena Dhuhr", 2.0)
+        assertNear("2026-12-14T12:40:00Z", s.asr, "Qena Asr", 2.0)
+        assertNear("2026-12-14T14:59:00Z", s.maghrib, "Qena Maghrib", 2.0)
+        assertNear("2026-12-14T16:19:00Z", s.isha, "Qena Isha", 2.0)
+        println("Qena 2026-12-14: fajr=${s.fajr} sunrise=${s.sunrise} dhuhr=${s.dhuhr} asr=${s.asr} maghrib=${s.maghrib} isha=${s.isha}")
+    }
+
+    /**
      * Egypt's latitude never needs a high-latitude bound, so the two bound rules must leave Fajr and
      * Isha where the twilight angle puts them. Measured on 2026-12-11 they differ by one millisecond,
      * which is the library's minute rounding and not a bound; a bound that fired would move the time
