@@ -20,7 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import com.ramadanplus.core.design.Space
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -176,8 +176,8 @@ fun GuestAccountCardContent(
         modifier = modifier.fillMaxWidth().testTag("account_guest_card"),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(Space.card),
+            verticalArrangement = Arrangement.spacedBy(Space.sm),
             horizontalAlignment = Alignment.Start,
         ) {
             Text(

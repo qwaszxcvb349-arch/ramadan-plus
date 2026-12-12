@@ -27,7 +27,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.dp
+import com.ramadanplus.core.design.Space
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -215,9 +215,9 @@ fun EmailAccountScreen(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.xxl)
             .testTag("screen_email_account"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.m),
     ) {
         Text(
             text = "حساب بالبريد",
@@ -309,11 +309,11 @@ fun EmailAccountScreen(onBack: () -> Unit) {
             state.recoveryCode?.let { code ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = Space.sm),
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(Space.card),
+                        verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
                         Text("كود الاستعادة", style = MaterialTheme.typography.titleSmall)
                         Text(

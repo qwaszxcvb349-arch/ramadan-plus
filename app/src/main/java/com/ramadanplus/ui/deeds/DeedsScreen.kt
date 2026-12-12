@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.ramadanplus.ui.worship.arabicDigits
 import androidx.compose.ui.unit.dp
+import com.ramadanplus.core.design.Space
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramadanplus.core.points.AwardKind
@@ -66,11 +67,11 @@ fun DeedsScreenContent(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .padding(Space.xl)
             .testTag("screen_deeds"),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.section),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
                 // The tab that opens this screen says التحديات, and a person who taps one word and
                 // lands on another has to work out whether they are in the right place. The card
@@ -112,7 +113,7 @@ private fun FrozenBanner() {
             text = "هذا يوم سابق. لا يمكن تعديل ما سُجل فيه بعد أن بدأ يوم جديد.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onErrorContainer,
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(Space.card),
         )
     }
 }
@@ -126,7 +127,7 @@ private fun PointsCard(state: WorshipState) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(Space.card),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
@@ -136,7 +137,7 @@ private fun PointsCard(state: WorshipState) {
             )
             Row(
                 verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 Text(
                     text = arabicDigits(state.totalPoints),
@@ -183,8 +184,8 @@ private fun DeedCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(Space.card),
+            verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             Text(
                 text = "عمل اليوم",
@@ -227,7 +228,7 @@ private fun DeedCard(
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 TextButton(
                     onClick = { showDetails = !showDetails },
@@ -267,8 +268,8 @@ private fun FajrCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(Space.card),
+            verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             Text(
                 text = "رجال الفجر",
@@ -343,7 +344,7 @@ private fun BadgeLine(badge: FajrBadge, fajr: FajrState) {
     val earned = fajr.earnedBadges.contains(badge)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         Surface(
             shape = RoundedCornerShape(50),

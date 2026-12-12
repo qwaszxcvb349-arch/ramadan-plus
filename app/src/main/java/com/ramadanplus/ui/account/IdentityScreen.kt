@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.ramadanplus.core.design.Space
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -352,9 +353,9 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(Space.xxl)
             .testTag("screen_identity"),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.l),
     ) {
         if (onBack != null) {
             TextButton(onClick = onBack, modifier = Modifier.testTag("identity_back")) {
@@ -386,7 +387,7 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
                 Text(
                     text = failed,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp).testTag("identity_failed"),
+                    modifier = Modifier.padding(Space.card).testTag("identity_failed"),
                 )
             }
             TextButton(onClick = { viewModel.load() }, modifier = Modifier.testTag("identity_retry")) {
@@ -399,15 +400,15 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(Space.card),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 // The picture, the name and the username in one card. They are one subject - who
                 // this account is - and three cards of one line each is what made this screen a
                 // column of empty boxes with a scroll to match.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.m),
                 ) {
                     AvatarCircle(
                         url = state.avatarUrl,
@@ -448,8 +449,8 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(Space.card),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 Text("كود الصديق", style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -482,8 +483,8 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(Space.card),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 Text("اسمك ونبذتك", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(
@@ -519,8 +520,8 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(Space.card),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 Text(
                     text = if (state.username == null) "اختار اسم المستخدم" else "غيّر اسم المستخدم",
@@ -557,7 +558,7 @@ fun IdentityScreen(onBack: (() -> Unit)? = null) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (state.busy) {
-                        CircularProgressIndicator(modifier = Modifier.padding(end = 12.dp))
+                        CircularProgressIndicator(modifier = Modifier.padding(end = Space.m))
                     }
                     Button(
                         onClick = { viewModel.save(typed) },

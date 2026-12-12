@@ -174,7 +174,7 @@ private fun ChoiceDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onPick(name) }
-                            .padding(vertical = 12.dp)
+                            .padding(vertical = Space.stack)
                             .testTag("calculation_option_$name"),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
