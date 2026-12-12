@@ -67,6 +67,26 @@ class PrayerScheduleTest {
     }
 
     /**
+     * A second date, at the exact point the app's own city list holds for Qena, because the times
+     * change every day and one date proves one date.
+     *
+     * Published civil times for 2026-12-13 from the AlAdhan timetable API at 26.1667 / 32.7167 with
+     * the Egyptian General Authority of Survey method (19.5 / 17.5) and the Shafi Asr, which is what
+     * this app computes with by default: Fajr 04:58, Sunrise 06:27, Dhuhr 11:43, Asr 14:40,
+     * Maghrib 16:59, Isha 18:19, Africa/Cairo (UTC+2 in December).
+     */
+    @Test fun qenaMatchesThePublishedTimetableOnAnotherDay() {
+        val s = PrayerCalculator.forDate(26.1667, 32.7167, 2026, 12, 13, CalculationConvention.EGYPTIAN)
+        assertNear("2026-12-13T02:58:00Z", s.fajr, "Qena Fajr", 2.0)
+        assertNear("2026-12-13T04:27:00Z", s.sunrise, "Qena Sunrise", 2.0)
+        assertNear("2026-12-13T09:43:00Z", s.dhuhr, "Qena Dhuhr", 2.0)
+        assertNear("2026-12-13T12:40:00Z", s.asr, "Qena Asr", 2.0)
+        assertNear("2026-12-13T14:59:00Z", s.maghrib, "Qena Maghrib", 2.0)
+        assertNear("2026-12-13T16:19:00Z", s.isha, "Qena Isha", 2.0)
+        println("Qena 2026-12-13: fajr=${s.fajr} sunrise=${s.sunrise} dhuhr=${s.dhuhr} asr=${s.asr} maghrib=${s.maghrib} isha=${s.isha}")
+    }
+
+    /**
      * Egypt's latitude never needs a high-latitude bound, so the two bound rules must leave Fajr and
      * Isha where the twilight angle puts them. Measured on 2026-12-11 they differ by one millisecond,
      * which is the library's minute rounding and not a bound; a bound that fired would move the time
