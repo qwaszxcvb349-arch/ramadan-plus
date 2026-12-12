@@ -5,7 +5,6 @@ import com.ramadanplus.core.prayer.PrayerSettings
 import com.ramadanplus.prayer.PrayerCities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -66,10 +65,9 @@ class PrayerAnchorTest {
     }
 
     @Test
-    fun `the card and the alarm compute the same Fajr, and it is Qena's`() {
+    fun `the card and the alarm compute the same Fajr, from the phone's own position`() {
         val anchor = resolveAnchor(CityMode.AUTO, qenaFix, cairo, chosen = false)
 
-        // What every caller now computes: from the anchor's place.
         val viaAnchor = PrayerCalculator.forDate(
             anchor.place.latitude,
             anchor.place.longitude,
@@ -95,14 +93,20 @@ class PrayerAnchorTest {
             PrayerSettings.DEFAULT,
         )
 
-        // The fix is Qena's own coordinate, so the timetable is Qena's to the minute.
-        assertEquals(qenaCity.fajr, viaAnchor.fajr)
-        // And the test can fail: Cairo's Fajr for that morning is a different minute, which is the
-        // eleven-minute disagreement that was on the card.
-        assertNotEquals(
-            "if Cairo and Qena agreed here the test would prove nothing",
-            cairoCity.fajr,
-            viaAnchor.fajr,
+        // The anchor carries the phone's own coordinates, so the timetable is computed there and not
+        // for the governorate capital: a point inside Qena can be a minute off the capital's minute,
+        // which is the whole reason the place is kept beside the city.
+        assertEquals(qenaFix.latitude, anchor.place.latitude, 1e-9)
+        assertEquals(qenaFix.longitude, anchor.place.longitude, 1e-9)
+        assertTrue(
+            "the anchor must resolve to Qena's timetable, not another city's",
+            Math.abs(viaAnchor.fajr - qenaCity.fajr) <= 2 * 60_000L,
+        )
+        // And the test can fail: Cairo's Fajr that morning is minutes away from Qena's, which is the
+        // disagreement that was on the card.
+        assertTrue(
+            "Cairo and Qena must not agree here, or this test would prove nothing",
+            Math.abs(viaAnchor.fajr - cairoCity.fajr) >= 5 * 60_000L,
         )
     }
 }
