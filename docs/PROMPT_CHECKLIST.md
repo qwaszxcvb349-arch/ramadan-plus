@@ -64,7 +64,7 @@ row I have not earned, and should be treated as ❓.
 | 3.1 | تسجيل الدخول بـ Google | ❌ | Not implemented; the guest account is the only path. |
 | 3.2 | البريد الإلكتروني | 🟡 | `ui/account/EmailAccountScreen.kt` now draws the form the client could already speak to: address, password and display name, with the checks that save a round trip (`EmailAccountRules`, 4 tests) and both halves - create an account, or sign back into one - over `POST /auth/email/register` and `POST /auth/email/login`. Yellow, not green, because the flow has never completed end to end: the server is over its write budget on 2026-12-11 and refuses to create an account, and the screen shows that refusal rather than a fake success. |
 | 3.3 | استخدام الأساسيات دون تسجيل | ✅ | Offline-first; guest account is created once per install and nothing blocks on it. |
-| 3.4 | تسجيل الخروج | 🟡 | `accounts.logout` exists on the client; no visible row for it yet. |
+| 3.4 | تسجيل الخروج | 🟡 | The account tab now offers «تسجيل الخروج» for an account the server calls `email`, behind a confirmation that says what stays (the progress on this phone) and what ends (the session). `AppDeps.signOut` tells the server first and clears the tokens whether or not it answers; `SignOutRuleTest` pins the rule that a guest, and an account of an unknown kind, get no row at all. Not proven on a device: the row needs an email account to appear, and no run has created one, so there is no frame of it. |
 | 3.5 | استعادة الحساب | ❌ | No flow. |
 | 3.6 | مزامنة الحساب بين الأجهزة | 🟡 | Server-side; the client does not reconcile two devices yet. |
 | 3.7 | صورة شخصية، اسم، Username فريد، نبذة | 🟡 | Model and endpoints exist (`/me`, `/me/username`); the account tab does not draw the editor yet. |
