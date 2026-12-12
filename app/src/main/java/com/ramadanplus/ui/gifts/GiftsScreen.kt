@@ -38,7 +38,7 @@ import com.ramadanplus.ui.nav.AppDeps
  * The one way out of this screen is [onSendTo], which the shell turns into the send route.
  */
 @Composable
-fun GiftsScreen(onSendTo: (userId: String) -> Unit) {
+fun GiftsScreen(onSendTo: (userId: String) -> Unit, onOpenFriends: () -> Unit) {
     val context = LocalContext.current
     val viewModel: GiftsViewModel = viewModel(factory = GiftsViewModel.Factory(AppDeps.data(context)))
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -47,6 +47,7 @@ fun GiftsScreen(onSendTo: (userId: String) -> Unit) {
         onSelectTab = viewModel::selectTab,
         onThank = viewModel::thank,
         onSendTo = onSendTo,
+        onOpenFriends = onOpenFriends,
         onRetry = viewModel::refresh,
     )
 }
@@ -58,6 +59,7 @@ fun GiftsContent(
     onSelectTab: (GiftsTab) -> Unit,
     onThank: (giftId: String) -> Unit,
     onSendTo: (userId: String) -> Unit,
+    onOpenFriends: () -> Unit,
     onRetry: () -> Unit,
 ) {
     Column(
@@ -85,22 +87,27 @@ fun GiftsContent(
         }
         Spacer(Modifier.height(Space.stack))
 
-        Text(
-            text = state.countAr,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("gifts_count"),
-        )
-        Spacer(Modifier.height(Space.xs))
-
         // Read once into locals: `errorAr` and `emptyAr` are computed properties, and a computed
         // property cannot be smart-cast at the call site.
         val errorAr = state.errorAr
         val emptyAr = state.emptyAr
+
+        // The count line only says something when there is something to count. With no rows it read
+        // «لا هدايا» directly above a card reading «لم تصلك هدايا بعد.» - the same sentence twice,
+        // and the first one was the smaller of the two.
+        if (state.rows.isNotEmpty()) {
+            Text(
+                text = state.countAr,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("gifts_count"),
+            )
+            Spacer(Modifier.height(Space.xs))
+        }
         when {
             state.loading -> GiftLoadingLine()
             errorAr != null -> GiftErrorCard(errorAr, onRetry)
-            state.rows.isEmpty() -> GiftEmptyCard(emptyAr.orEmpty())
+            state.rows.isEmpty() -> GiftEmptyCard(emptyAr.orEmpty(), onOpenFriends)
             else -> LazyColumn(
                 modifier = Modifier.weight(1f).testTag("gifts_list"),
                 verticalArrangement = Arrangement.spacedBy(Space.stack),

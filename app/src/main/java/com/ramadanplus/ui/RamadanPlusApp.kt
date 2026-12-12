@@ -448,6 +448,7 @@ fun RamadanPlusApp(
                     onSendTo = { userId ->
                         navController.navigate(Routes.giftSend(userId)) { launchSingleTop = true }
                     },
+                    onOpenFriends = { navController.navigate(Routes.Friends) { launchSingleTop = true } },
                 )
             }
             composable(

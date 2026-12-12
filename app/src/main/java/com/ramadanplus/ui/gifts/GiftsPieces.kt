@@ -51,7 +51,7 @@ internal fun GiftErrorCard(messageAr: String, onRetry: (() -> Unit)?) {
 }
 
 @Composable
-internal fun GiftEmptyCard(messageAr: String) {
+internal fun GiftEmptyCard(messageAr: String, onOpenFriends: (() -> Unit)? = null) {
     RamadanCard(modifier = Modifier.fillMaxWidth().testTag("gifts_empty")) {
         Text(
             text = messageAr,
@@ -59,5 +59,14 @@ internal fun GiftEmptyCard(messageAr: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = Space.xs),
         )
+        // An empty list with no way out is a dead end: the only way to receive a gift is for a
+        // friend to send one, and the friends list is where a person finds someone to ask. The chat
+        // list already says this; the gifts screen was the one that just said "nothing here".
+        if (onOpenFriends != null) {
+            TextButton(
+                onClick = onOpenFriends,
+                modifier = Modifier.testTag("gifts_empty_open_friends"),
+            ) { Text("افتح الأصدقاء") }
+        }
     }
 }
