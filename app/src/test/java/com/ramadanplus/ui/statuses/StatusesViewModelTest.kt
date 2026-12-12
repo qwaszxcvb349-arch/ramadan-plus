@@ -168,7 +168,9 @@ class StatusesViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("الحمد لله"), api.postedTexts)
-        assertEquals(2, api.feedCalls)
+        // One re-read after the post: the tray is the server's, so it is fetched again rather than
+        // patched on the phone.
+        assertEquals(1, api.feedCalls)
         assertTrue(model.state.value.message!!.contains("اتنشرت"))
     }
 
