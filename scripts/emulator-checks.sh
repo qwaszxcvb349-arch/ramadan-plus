@@ -836,8 +836,11 @@ back_to_account_tab() {
   return 1
 }
 
+# EXPECT is optional: when given, the frame is only kept if that text is on the screen. The row a
+# tap opens is not always the screen the row is named after, and a picture of the wrong screen is
+# worse than no picture - so the screen has to say what it is before the frame is saved.
 social_row() {
-  LABEL="$1"; NAME="$2"
+  LABEL="$1"; NAME="$2"; EXPECT="${3:-}"
   back_to_account_tab || { echo "--- $NAME: the account tab never came back, no picture taken ---"; return 1; }
   if ! tap_text_scrolled "$LABEL"; then
     echo "--- $NAME: could not reach \"$LABEL\" on screen, no picture taken ---"
@@ -852,8 +855,8 @@ social_row() {
   # The row that was tapped must have opened the screen it names. Without this check the chat-list
   # capture could vanish from the artifact set with nothing saying why - which is exactly what
   # happened on 2026-12-12, and a missing frame with no explanation is worse than a failed one.
-  if [ "$NAME" = "chat-list-empty" ] && ! grep -qF 'المحادثات' "evidence-$NAME.txt"; then
-    echo "--- $NAME: the chat list is not on screen, no picture taken ---"
+  if [ -n "$EXPECT" ] && ! grep -qF "$EXPECT" "evidence-$NAME.txt"; then
+    echo "--- $NAME: \"$EXPECT\" is not on screen, no picture taken ---"
     adb shell input keyevent KEYCODE_BACK || true
     sleep 2
     return 1
@@ -865,7 +868,10 @@ social_row() {
 }
 social_row "الأصدقاء" "friends-empty"
 social_row "المجموعات" "groups-empty"
-social_row "المحادثات" "chat-list-empty"
+social_row "المحادثات" "chat-list-empty" "المحادثات"
+# المكافآت had no picture at all: every check read it from source only. It is the one screen that
+# reports the points balance, so it is worth seeing drawn.
+social_row "المكافآت والنقاط" "rewards-hub" "المكافآت"
 social_row "الهدايا" "gifts-empty"
 
 # The assistant with no session: it is the one screen that must say "sign in" rather than draw a
