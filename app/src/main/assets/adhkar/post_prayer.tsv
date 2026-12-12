@@ -1,0 +1,10 @@
+# RAMADAN+ post-prayer adhkar. Tab-separated, one item per line, '#' starts a comment.
+# Source: Sahih Muslim 591, 596a and 597a - the same references the hadith screen carries.
+# Column order is declared in AdhkarCatalog.COLUMNS and checked by AdhkarCatalogTest.
+# times is 'after_prayer': these belong to the prayer just finished, not to an hour of the day.
+1	after_salam_istighfar	after_prayer	3	الاستغفار بعد السلام	صحيح مسلم ٥٩١	كان ﷺ إذا انصرف من صلاته استغفر ثلاثًا	٣	0	أَسْتَغْفِرُ اللَّهَ		
+2	after_salam_peace	after_prayer	1	اللهم أنت السلام	صحيح مسلم ٥٩١	يُقال بعد الاستغفار مباشرة	مرة	0	اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ		
+3	after_tasbih	after_prayer	33	سبحان الله	صحيح مسلم ٥٩٦أ	ثلاث وثلاثون بعد كل صلاة مكتوبة	٣٣	0	سُبْحَانَ اللَّهِ		
+4	after_tahmid	after_prayer	33	الحمد لله	صحيح مسلم ٥٩٦أ	ثلاث وثلاثون بعد كل صلاة مكتوبة	٣٣	0	الْحَمْدُ لِلَّهِ		
+5	after_takbir	after_prayer	34	الله أكبر	صحيح مسلم ٥٩٦أ	أربع وثلاثون بعد كل صلاة مكتوبة	٣٤	0	اللَّهُ أَكْبَرُ		
+6	after_tahlil	after_prayer	1	تمام المائة	صحيح مسلم ٥٩٧أ	تُقال تمام المائة بعد التسبيح والتحميد والتكبير	مرة	0	لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ		

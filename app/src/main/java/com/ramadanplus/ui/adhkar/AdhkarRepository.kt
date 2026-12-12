@@ -14,11 +14,15 @@ class AdhkarRepository(context: Context) {
     private val appContext = context.applicationContext
 
     private val items: List<Dhikr> by lazy {
-        val raw = appContext.assets.open(AdhkarCatalog.DATA_ASSET)
-            .bufferedReader(Charsets.UTF_8)
-            .use { it.readText() }
-        AdhkarCatalog.parse(raw)
+        // Two tables, one list: the book's section 27 and the post-prayer set. Each is parsed by the
+        // same strict parser, so a malformed line in either fails loudly instead of shrinking a
+        // session without a word.
+        AdhkarCatalog.parse(read(AdhkarCatalog.DATA_ASSET)) +
+            AdhkarCatalog.parse(read(AdhkarCatalog.POST_PRAYER_ASSET))
     }
+
+    private fun read(asset: String): String =
+        appContext.assets.open(asset).bufferedReader(Charsets.UTF_8).use { it.readText() }
 
     fun items(): List<Dhikr> = items
 }

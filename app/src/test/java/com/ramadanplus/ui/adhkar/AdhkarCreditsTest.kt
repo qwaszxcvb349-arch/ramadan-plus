@@ -22,6 +22,8 @@ class AdhkarCreditsTest {
             "shamela.ws",
             "٣١٣٠٧",
             "ديسمبر ٢٠٢٦",
+            "صحيح مسلم ٥٩١",
+            "sunnah.com",
         ).forEach { expected ->
             assertTrue("the credit no longer mentions $expected", text.contains(expected))
         }

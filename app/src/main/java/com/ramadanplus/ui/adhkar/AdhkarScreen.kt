@@ -103,8 +103,10 @@ fun AdhkarScreen(
             verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             ScreenHeading(
-                title = "أذكار الصباح والمساء",
-                subtitle = "من حصن المسلم، بتخريج المؤلف",
+                // Three sets now, not two: the chips below name them, so the heading says what the
+                // screen is rather than repeating the first two.
+                title = "الأذكار",
+                subtitle = "أذكار الصباح والمساء من حصن المسلم، وأذكار بعد الصلاة من صحيح مسلم",
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Space.chip)) {
                 AdhkarTime.entries.forEach { option ->

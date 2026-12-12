@@ -14,6 +14,9 @@ object AdhkarCredits {
     const val AUTHOR = "د. سعيد بن علي بن وهف القحطاني"
     const val SECTION = "القسم ٢٧: أذكار الصباح والمساء"
     const val DIGITAL_SOURCE = "المكتبة الشاملة (shamela.ws)، الكتاب ٣١٣٠٧، الصفحات ٥٣-٦٧"
+    const val POST_PRAYER_SOURCE =
+        "أذكار بعد الصلاة: صحيح مسلم ٥٩١ و٥٩٦أ و٥٩٧أ، بترقيم sunnah.com، " +
+            "والألفاظ كما وردت في الحديث."
     const val RETRIEVED = "أُخذ النص في ١٠ ديسمبر ٢٠٢٦"
     const val REFERENCES_NOTE = "تخريج كل ذكر هو تخريج المؤلف نفسه، ويظهر تحت الذكر."
     const val RIGHTS_NOTE =
@@ -26,6 +29,7 @@ object AdhkarCredits {
         AUTHOR,
         SECTION,
         DIGITAL_SOURCE,
+        POST_PRAYER_SOURCE,
         RETRIEVED,
         REFERENCES_NOTE,
         RIGHTS_NOTE,

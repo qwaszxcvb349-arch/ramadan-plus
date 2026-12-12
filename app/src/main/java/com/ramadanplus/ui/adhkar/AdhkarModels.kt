@@ -10,6 +10,12 @@ package com.ramadanplus.ui.adhkar
 enum class AdhkarTime(val key: String, val titleAr: String) {
     MORNING("morning", "أذكار الصباح"),
     EVENING("evening", "أذكار المساء"),
+
+    /**
+     * The remembrance said after every obligatory prayer. It is not a time of day - it belongs to
+     * the prayer that has just finished - so [forHour] never returns it and the reader picks it.
+     */
+    POST_PRAYER("after_prayer", "أذكار بعد الصلاة"),
     ;
 
     companion object {

@@ -29,6 +29,15 @@ object AdhkarCatalog {
 
     /** The asset paths, so a caller cannot invent one. */
     const val DATA_ASSET = "adhkar/adhkar.tsv"
+
+    /**
+     * The post-prayer set, in its own file rather than appended to the book's section 27.
+     *
+     * `adhkar.tsv` is a transcription of one printed section, and `AdhkarCatalogTest` pins it at 24
+     * items with orders 1..24 so a missing line cannot pass as a short session. These are different
+     * words from different hadiths, said at a different moment, so they are their own table.
+     */
+    const val POST_PRAYER_ASSET = "adhkar/post_prayer.tsv"
     const val TAKHRIJ_ASSET = "adhkar/takhrij_source_pages.txt"
 
     fun parse(raw: String): List<Dhikr> {
@@ -81,6 +90,7 @@ object AdhkarCatalog {
         "both" -> setOf(AdhkarTime.MORNING, AdhkarTime.EVENING)
         "morning" -> setOf(AdhkarTime.MORNING)
         "evening" -> setOf(AdhkarTime.EVENING)
+        "after_prayer" -> setOf(AdhkarTime.POST_PRAYER)
         else -> throw IllegalArgumentException("$where: unknown times value '$value'")
     }
 }
