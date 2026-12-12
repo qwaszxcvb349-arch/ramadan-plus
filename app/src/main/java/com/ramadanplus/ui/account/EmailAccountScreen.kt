@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -84,6 +86,26 @@ class EmailAccountViewModel(
                 is DataResult.Failure -> EmailAccountState(failed = refusal(answer.error))
             }
         }
+    }
+
+    /**
+     * The half of Google sign-in the screen cannot do itself: the token is already in hand, and this
+     * is the one call that turns it into a session. The server verifies the token's audience against
+     * the same web client ID, so a token minted for another app is refused there, not here.
+     */
+    fun onGoogleToken(idToken: String) {
+        viewModelScope.launch {
+            _state.value = EmailAccountState(busy = true)
+            _state.value = when (val answer = data.accounts.google(idToken, device())) {
+                is DataResult.Success -> EmailAccountState(done = true)
+                is DataResult.Failure -> EmailAccountState(failed = refusal(answer.error))
+            }
+        }
+    }
+
+    /** The other half: the prompt did not produce a token, and the screen says why. */
+    fun onGoogleFailure(failure: GoogleFailure) {
+        _state.value = _state.value.copy(busy = false, failed = googleFailureText(failure))
     }
 
     /** The server's own words when it has them, and a plain sentence when it does not. */
@@ -182,6 +204,30 @@ fun EmailAccountScreen(onBack: () -> Unit) {
             enabled = !state.busy,
             modifier = Modifier.fillMaxWidth().testTag("email_login"),
         ) { Text("عندي حساب بالفعل") }
+
+        HorizontalDivider()
+        // Google, beside the email form rather than instead of it. Today the consent screen is in
+        // Testing with one test user, so this works for him and is refused for everybody else; the
+        // screen says that before the tap, and says it again in words if the refusal comes back.
+        val scope = rememberCoroutineScope()
+        Button(
+            onClick = {
+                scope.launch {
+                    requestGoogleIdToken(context)
+                        .onSuccess { viewModel.onGoogleToken(it) }
+                        .onFailure { viewModel.onGoogleFailure(classifyGoogleFailure(it)) }
+                }
+            },
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth().testTag("google_sign_in"),
+        ) { Text("الدخول بحساب جوجل") }
+        Text(
+            text = "الدخول بجوجل لسه في مرحلة الاختبار عند جوجل: ينفع للحساب المسجّل في الاختبار، " +
+                "ولأي حساب تاني استخدم البريد الإلكتروني فوق — وهو شغال للجميع.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("google_testing_note"),
+        )
         TextButton(onClick = onBack, modifier = Modifier.testTag("email_back")) { Text("رجوع") }
     }
 }
