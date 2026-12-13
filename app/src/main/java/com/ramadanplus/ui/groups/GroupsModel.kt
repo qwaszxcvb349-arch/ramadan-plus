@@ -378,6 +378,16 @@ class GroupDetailModel(
         else -> GroupsFormat.errorText(error)
     }
 
+    /** May this caller add people, by the same rule the server enforces. */
+    val canAddMembers: Boolean
+        get() = group?.let { g ->
+            when (g.myRole) {
+                "owner" -> true
+                "admin" -> g.myPermissions?.canAddMembers ?: true
+                else -> g.membersCanAddMembers
+            }
+        } == true
+
     /**
      * May this caller rotate the invite code, the same way the server decides it.
      *

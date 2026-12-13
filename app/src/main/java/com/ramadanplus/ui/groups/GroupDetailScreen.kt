@@ -300,7 +300,7 @@ fun GroupDetailScreen(
 
                 JoinRequestsSection(model)
 
-                InviteSection(model)
+                if (model.canAddMembers) InviteSection(model)
 
                 if (group.myRole == "owner") {
                     OwnerDangerZone(model)
