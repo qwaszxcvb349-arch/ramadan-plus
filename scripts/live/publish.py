@@ -93,6 +93,7 @@ LABELS = {
     "screenshot-rewards-badges.png": "الشارات",
     "screenshot-rewards-certificates.png": "الشهادات",
     "screenshot-rewards-frames.png": "إطارات الملف",
+    "screenshot-rewards-titles.png": "عناوين المكافآت",
     "screenshot-greeting-cards.png": "بطاقات التهنئة",
     "screenshot-family-hub.png": "العائلة",
     "screenshot-friends-empty.png": "الأصدقاء — فارغ",
