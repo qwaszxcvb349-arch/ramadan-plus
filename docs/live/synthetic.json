@@ -1,0 +1,20 @@
+{
+  "note": "Captures whose content is invented, checked by eye. A capture on a chat/group/call/status/contact screen is published unblurred only if it is named here, or if the capture step declares it in capture-manifest.json in the artifact. Everything else on those screens is dropped.",
+  "files": {
+    "screenshot-chats-signed-in.png": {
+      "synthetic": true,
+      "checked": "2026-12-13",
+      "why": "قائمة المحادثات على حساب الاختبار: جهة اتصال باسم «صديق تجريبي» ورسالة عامة، مفيش بريد ولا رقم ولا اسم حقيقي"
+    },
+    "screenshot-chat-thread-signed-in.png": {
+      "synthetic": true,
+      "checked": "2026-12-13",
+      "why": "محادثة على حساب الاختبار برسائل تجريبية"
+    },
+    "screenshot-chat-list-empty.png": {
+      "synthetic": true,
+      "checked": "2026-12-13",
+      "why": "قائمة فاضية، مفيش أي بيانات"
+    }
+  }
+}

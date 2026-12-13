@@ -249,6 +249,57 @@ def redact_image(src: str, dest: str, spec: dict) -> int:
                 pass
 
 
+def ocr_words(tool: str, src: str, langs: str) -> list:
+    """Words on the picture with their boxes, via tesseract's TSV output."""
+    tesseract = shutil.which("tesseract")
+    if not tesseract:
+        return []
+    try:
+        out = subprocess.check_output([tesseract, src, "stdout", "-l", langs, "tsv"],
+                                      text=True, stderr=subprocess.DEVNULL, timeout=120)
+    except Exception:
+        return []
+    words = []
+    for line in out.splitlines()[1:]:
+        parts = line.split("\t")
+        if len(parts) < 12:
+            continue
+        try:
+            left, top, width, height = (int(parts[6]), int(parts[7]), int(parts[8]), int(parts[9]))
+            conf = float(parts[10])
+        except ValueError:
+            continue
+        text = parts[11].strip()
+        if text:
+            words.append((text, left, top, width, height, conf))
+    return words
+
+
+def load_declarations(paths: list) -> dict:
+    """Merge synthetic-content declarations: {"files": {...}, "all": bool}."""
+    merged = {"files": {}}
+    for path in paths:
+        if not path or not os.path.exists(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (json.JSONDecodeError, OSError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        if isinstance(data.get("files"), dict):
+            merged["files"].update(data["files"])
+        if data.get("all") is True:
+            merged["all"] = True
+        for key, value in data.items():
+            if key in ("files", "all", "note"):
+                continue
+            if isinstance(value, (bool, dict)):
+                merged["files"].setdefault(key, value)
+    return merged
+
+
 def cmd_frame(args: argparse.Namespace) -> int:
     os.makedirs(FRAMES_DIR, exist_ok=True)
     pol = policy_mod.load(".")
@@ -256,6 +307,8 @@ def cmd_frame(args: argparse.Namespace) -> int:
     added = 0
     dropped = 0
     boxes_drawn = 0
+    dropped_names = []
+    declarations = load_declarations(args.synthetic or [])
     for src in args.images:
         if not os.path.exists(src):
             print(f"skip (missing): {src}", file=sys.stderr)
@@ -273,12 +326,41 @@ def cmd_frame(args: argparse.Namespace) -> int:
         stamp = ts.replace("-", "").replace(":", "")
         name = f"{stamp}-{tag}-{os.path.basename(src)}"
         dest = os.path.join(FRAMES_DIR, name)
-        spec = policy_mod.redact_boxes(name, pol)
-        drawn = redact_image(src, dest, spec)
-        if drawn < 0:
+        if policy_mod.needs_synthetic(name, pol) and not policy_mod.synthetic_declared(name, declarations):
             dropped += 1
-            print(f"dropped (redaction could not be applied): {name}", file=sys.stderr)
+            dropped_names.append(name)
+            print(f"dropped (needs a synthetic-content declaration): {name}", file=sys.stderr)
             continue
+
+        spec = policy_mod.redact_boxes(name, pol)
+        boxes = list((spec or {}).get("boxes") or [])
+        mode = (spec or {}).get("mode") or "blur"
+
+        # Look for genuinely identifying text: emails, phone numbers, URLs, long
+        # tokens, and configured real names. Only those words get blurred.
+        if args.scan:
+            langs = args.ocr_langs
+            words = ocr_words(None, src, langs)
+            if not words and policy_mod.needs_synthetic(name, pol):
+                dropped += 1
+                dropped_names.append(name)
+                print(f"dropped (no OCR available to check for identifiers): {name}", file=sys.stderr)
+                continue
+            hits = policy_mod.identifier_hits(words, pol)
+            if hits:
+                boxes.extend(hits)
+                print(f"{name}: {len(hits)} identifier(s) found, blurred", file=sys.stderr)
+
+        if not boxes:
+            shutil.copyfile(src, dest)
+            drawn = 0
+        else:
+            drawn = redact_image(src, dest, {"boxes": boxes, "mode": mode})
+            if drawn < 0:
+                dropped += 1
+                dropped_names.append(name)
+                print(f"dropped (redaction could not be applied): {name}", file=sys.stderr)
+                continue
         boxes_drawn += drawn
         entry = {
             "file": f"frames/{name}",
@@ -313,7 +395,9 @@ def cmd_frame(args: argparse.Namespace) -> int:
     write_manifest(keep)
     note = f"لقطات: اتنشر {added} واتشال {dropped}"
     if boxes_drawn:
-        note += f" · رُسم {boxes_drawn} صندوق تشويش"
+        note += f" · رُسم {boxes_drawn} صندوق على كلام معرّف"
+    if dropped_names:
+        note += " · اتشال: " + "، ".join(dropped_names[:4]) + ("…" if len(dropped_names) > 4 else "")
     policy_mod.record_filter(".", added, dropped, note)
     print(f"published {added} frame(s), dropped {dropped}; manifest holds {len(keep)}")
     if not any(f.get("commit") for f in keep):
@@ -454,7 +538,12 @@ def main() -> int:
     f.add_argument("--run-url", dest="run_url", default="")
     f.add_argument("--branch", default="")
     f.add_argument("--ts", default="", help="capture time (ISO 8601); defaults to the file's mtime")
-    f.set_defaults(func=cmd_frame)
+    f.add_argument("--synthetic", action="append", default=[],
+                   help="JSON file declaring which captures show invented content (repeatable)")
+    f.add_argument("--no-scan", dest="scan", action="store_false",
+                   help="skip the identifier scan (only for already-vetted captures)")
+    f.add_argument("--ocr-langs", dest="ocr_langs", default="eng")
+    f.set_defaults(func=cmd_frame, scan=True)
 
     cd = sub.add_parser("code", help="append one code line (file changed / command ran)")
     cd.add_argument("--file", default="")

@@ -31,6 +31,8 @@ MAX_FILTER_EVENTS = 20
 
 DEFAULT_POLICY = {
     "branches": [],
+    "synthetic_required": [],
+    "identifiers": {},
     "paths": [],
     "deny_paths": [],
     "frames": [],
@@ -211,3 +213,47 @@ def record_filter(root: str, kept: int, dropped: int, note: str) -> None:
     with open(path, "w", encoding="utf-8") as fh:
         json.dump({"updated": events[-1]["ts"], "events": events}, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
+
+
+# ---- synthetic content and identifiers --------------------------------------
+
+def needs_synthetic(name: str, policy: dict) -> bool:
+    """True when this capture may only be published if it is declared synthetic."""
+    return any(matches(n, policy.get("synthetic_required") or []) for n in _capture_names(name))
+
+
+def synthetic_declared(name: str, declarations: dict) -> bool:
+    """A declaration says: this capture shows invented people and content.
+
+    Accepts {"files": {"capture.png": {...}}, "all": true} or a plain
+    {"capture.png": true}.
+    """
+    if not declarations:
+        return False
+    base = os.path.basename(name)
+    stripped = PREFIX.sub("", base)
+    files = declarations.get("files") if isinstance(declarations.get("files"), dict) else declarations
+    for key, value in (files or {}).items():
+        if key in ("all", "*"):
+            continue
+        if any(matches(n, [key]) for n in (base, stripped)):
+            return bool(value) if not isinstance(value, dict) else bool(value.get("synthetic", True))
+    if declarations.get("all") is True:
+        return True
+    return False
+
+
+def identifier_hits(words: list, policy: dict) -> list:
+    """words: [(text, x, y, w, h, conf)] from OCR. Returns boxes around identifiers."""
+    spec = policy.get("identifiers") or {}
+    patterns = [re.compile(p) for p in (spec.get("patterns") or [])]
+    names = [n.lower() for n in (spec.get("names") or [])]
+    pad = int(spec.get("pad") or 8)
+    boxes = []
+    for text, x, y, w, h, conf in words:
+        if not text or conf < 35:
+            continue
+        low = text.lower()
+        if any(rx.search(text) for rx in patterns) or any(n and n in low for n in names):
+            boxes.append([max(0, x - pad), max(0, y - pad), x + w + pad, y + h + pad])
+    return boxes

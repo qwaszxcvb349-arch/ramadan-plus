@@ -1,5 +1,5 @@
 {
-  "note": "What the live page may publish. Anything not listed here is dropped. Chat, group, call, status and contact screens are published only redacted: the boxes in \"redact\" are blurred before the picture is written.",
+  "note": "What the live page may publish. Anything not listed is dropped. Chat, group, call, status and contact screens publish unblurred only when the capture is declared synthetic (docs/live/synthetic.json or capture-manifest.json in the artifact); otherwise they are dropped. Emails, phone numbers, URLs and long tokens found in a capture are blurred, and only those.",
   "branches": [
     "main",
     "nav/screens",
@@ -78,167 +78,39 @@
     "screenshot-family-*.png",
     "screenshot-friends*.png"
   ],
-  "redact": {
-    "screenshot-chats*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.215,
-          0.98,
-          0.915
-        ]
-      ]
-    },
-    "screenshot-chat-list*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.215,
-          0.98,
-          0.915
-        ]
-      ]
-    },
-    "screenshot-chat-thread*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.14,
-          0.01,
-          0.86,
-          0.072
-        ],
-        [
-          0.02,
-          0.08,
-          0.98,
-          0.785
-        ]
-      ]
-    },
-    "screenshot-chat*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.08,
-          0.98,
-          0.785
-        ]
-      ]
-    },
-    "screenshot-group*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.06,
-          0.98,
-          0.9
-        ]
-      ]
-    },
-    "screenshot-status*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.02,
-          0.98,
-          0.93
-        ]
-      ]
-    },
-    "screenshot-call*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.06,
-          0.98,
-          0.9
-        ]
-      ]
-    },
-    "screenshot-appearance*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.3,
-          0.98,
-          0.95
-        ]
-      ]
-    },
-    "screenshot-attachment*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.3,
-          0.98,
-          0.95
-        ]
-      ]
-    },
-    "screenshot-invit*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.05,
-          0.15,
-          0.95,
-          0.85
-        ]
-      ]
-    },
-    "screenshot-qr*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.05,
-          0.15,
-          0.95,
-          0.85
-        ]
-      ]
-    },
-    "screenshot-contact*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.06,
-          0.98,
-          0.9
-        ]
-      ]
-    },
-    "screenshot-family-*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.06,
-          0.98,
-          0.9
-        ]
-      ]
-    },
-    "screenshot-friends*": {
-      "mode": "blur",
-      "boxes": [
-        [
-          0.02,
-          0.06,
-          0.98,
-          0.9
-        ]
-      ]
-    }
-  },
-  "max_dropped_lines": 3
+  "redact": {},
+  "max_dropped_lines": 3,
+  "synthetic_required": [
+    "screenshot-chat*",
+    "screenshot-group*",
+    "screenshot-status*",
+    "screenshot-call*",
+    "screenshot-appearance*",
+    "screenshot-attachment*",
+    "screenshot-invit*",
+    "screenshot-contact*",
+    "screenshot-qr*",
+    "screenshot-family-*",
+    "screenshot-friends*",
+    "screenshot-identity*",
+    "screenshot-account*"
+  ],
+  "identifiers": {
+    "mode": "blur",
+    "pad": 8,
+    "patterns": [
+      "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+      "\\+?\\d[\\d\\s().-]{6,}\\d",
+      "https?://\\S+",
+      "\\b[A-Za-z0-9_-]{24,}\\b"
+    ],
+    "names": [
+      "أحمد",
+      "محمد",
+      "rahma",
+      "zahra",
+      "hmoo",
+      "qwaszxcvb"
+    ]
+  }
 }
