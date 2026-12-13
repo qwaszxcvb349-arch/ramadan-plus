@@ -412,6 +412,23 @@ adb exec-out screencap -p > screenshot-quran-reader.png
 # scroll is the one a person makes with a thumb, repeated, so there are enough frames to read.
 measure_frames "mushaf-scroll" || true
 
+# The reader's cutoff, on a surah long enough to scroll. Al-Fatiha fits one screen (the first probe
+# said scrollMax=0), so a probe there can only say "nothing to scroll" - it settles nothing. This
+# opens Al-Baqarah and starts the recitation, because that is the case the follow-effect fix is for.
+adb shell am force-stop com.ramadanplus
+adb logcat -c || true
+adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei openAyah 1
+sleep 10
+tap_desc "تشغيل" || true
+sleep 30
+adb exec-out screencap -p > screenshot-quran-follow-baqarah.png
+{
+  echo "--- QuranProbe: Al-Baqarah, recitation playing ---"
+  adb logcat -d -s QuranProbe:* | tail -60
+} > evidence-quran-follow.txt 2>&1 || true
+cat evidence-quran-follow.txt || true
+adb shell am force-stop com.ramadanplus
+
 # The audio-only controls: shuffle says which surah it shuffles, and the sleep timer shows the time
 # left once a preset is picked. Both are tapped by their Arabic labels.
 tap_text "خلط" || true
