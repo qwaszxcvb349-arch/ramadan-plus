@@ -56,6 +56,7 @@ import com.ramadanplus.ui.nav.AppDeps
 @Composable
 fun GroupDetailScreen(
     groupId: String,
+    onBack: () -> Unit = {},
     onOpenChat: (conversationId: String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -77,6 +78,13 @@ fun GroupDetailScreen(
             .padding(horizontal = Space.screen)
             .testTag("screen_group_detail"),
     ) {
+        // A screen with no way out but the system back button is a dead end on a device whose
+        // gesture bar is hidden. The label names the place it returns to, like the archived list's.
+        TextButton(
+            onClick = onBack,
+            modifier = Modifier.padding(top = Space.xs).testTag("group_detail_back"),
+        ) { Text("رجوع للمجموعات") }
+
         when {
             model.left -> LeftTheGroup()
 

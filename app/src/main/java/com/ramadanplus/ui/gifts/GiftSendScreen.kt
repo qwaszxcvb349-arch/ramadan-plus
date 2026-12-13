@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +43,9 @@ import com.ramadanplus.ui.nav.AppDeps
  * [onSent] is called once the server has accepted the gift, and never before.
  */
 @Composable
-fun GiftSendScreen(userId: String, onSent: () -> Unit) {
+fun GiftSendScreen(userId: String, onSent: () -> Unit,
+    onBack: () -> Unit = {},
+) {
     val context = LocalContext.current
     val viewModel: GiftSendViewModel = viewModel(factory = GiftSendViewModel.Factory(AppDeps.data(context)))
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,6 +79,13 @@ fun GiftSendContent(
             .testTag("screen_gift_send"),
     ) {
         Spacer(Modifier.height(Space.section))
+        // A screen reached from a list must not depend on the system back button: a device
+        // with the gesture bar hidden leaves it with no way out.
+        TextButton(
+            onClick = onBack,
+            modifier = Modifier.testTag("gift_send_back"),
+        ) { Text("رجوع") }
+
         ScreenHeading(
             title = "أهدِ هدية",
             subtitle = "هدية رمزية، بلا مقابل.",

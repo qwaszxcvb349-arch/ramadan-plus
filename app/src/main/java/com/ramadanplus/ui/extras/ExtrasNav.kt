@@ -22,12 +22,12 @@ import com.ramadanplus.ui.extras.voice.VoiceSearchScreen
  * `ui/nav/Routes.kt`, `Screens.kt` or the NavHost's own routes has to change, which is what
  * `docs/NAVIGATION_CONTRACT.md` asks of a stream that is not the build stream.
  */
-fun NavGraphBuilder.extrasGraph(onNavigate: (String) -> Unit) {
-    composable(ExtrasRoutes.Hub) { ExtrasHubScreen(onOpen = onNavigate) }
-    composable(ExtrasRoutes.Radio) { QuranRadioScreen() }
-    composable(ExtrasRoutes.Notes) { QuranNotesScreen() }
+fun NavGraphBuilder.extrasGraph(onNavigate: (String) -> Unit, onBack: () -> Unit = {}) {
+    composable(ExtrasRoutes.Hub) { ExtrasHubScreen(onOpen = onNavigate, onBack = onBack) }
+    composable(ExtrasRoutes.Radio) { QuranRadioScreen(onBack = onBack) }
+    composable(ExtrasRoutes.Notes) { QuranNotesScreen(onBack = onBack) }
     composable(ExtrasRoutes.Organiser) { RamadanOrganiserScreen() }
-    composable(ExtrasRoutes.Surprise) { DailySurpriseScreen() }
+    composable(ExtrasRoutes.Surprise) { DailySurpriseScreen(onBack = onBack) }
     composable(ExtrasRoutes.Statuses) { FriendStatusesScreen() }
-    composable(ExtrasRoutes.Voice) { VoiceSearchScreen() }
+    composable(ExtrasRoutes.Voice) { VoiceSearchScreen(onBack = onBack) }
 }

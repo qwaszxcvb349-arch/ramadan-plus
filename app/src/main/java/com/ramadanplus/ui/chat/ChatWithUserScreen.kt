@@ -35,6 +35,8 @@ import com.ramadanplus.core.design.Space
 fun ChatWithUserScreen(
     userId: String,
     onOpenThread: (conversationId: String) -> Unit,
+,
+    onBack: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val viewModel: ChatWithUserViewModel = viewModel(
@@ -62,6 +64,13 @@ fun ChatWithUserContent(
         modifier = modifier.fillMaxSize().padding(horizontal = Space.screen).testTag("screen_chat_with_user"),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.section),
     ) {
+        // A screen reached from a list must not depend on the system back button: a device
+        // with the gesture bar hidden leaves it with no way out.
+        TextButton(
+            onClick = onBack,
+            modifier = Modifier.testTag("chat_with_user_back"),
+        ) { Text("رجوع") }
+
         ScreenHeading(
             title = ChatFormat.LIST_TITLE,
             subtitle = ChatFormat.LIST_SUBTITLE,

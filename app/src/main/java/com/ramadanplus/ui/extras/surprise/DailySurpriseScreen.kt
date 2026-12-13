@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +33,9 @@ import com.ramadanplus.core.quran.BundledQuranRepository
  * never from a copy here, and the reference is drawn with it so a person can check it.
  */
 @Composable
-fun DailySurpriseScreen() {
+fun DailySurpriseScreen(
+    onBack: () -> Unit = {},
+) {
     val context = LocalContext.current
     val store = remember(context) { DailySurpriseStore(context) }
     val quran = remember(context) { BundledQuranRepository(context) }
@@ -51,6 +54,13 @@ fun DailySurpriseScreen() {
         modifier = Modifier.fillMaxSize().padding(Space.screen).testTag("surprise_screen"),
         verticalArrangement = Arrangement.spacedBy(Space.stack),
     ) {
+        // A screen reached from a list must not depend on the system back button: a device
+        // with the gesture bar hidden leaves it with no way out.
+        TextButton(
+            onClick = onBack,
+            modifier = Modifier.testTag("surprise_back"),
+        ) { Text("رجوع") }
+
         ScreenHeading(
             title = "مفاجأة اليوم",
             subtitle = "آية واحدة كل يوم، من نص المصحف الذي في التطبيق",

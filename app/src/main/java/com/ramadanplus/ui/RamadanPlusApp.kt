@@ -358,6 +358,7 @@ fun RamadanPlusApp(
                     onGift = { id ->
                         navController.navigate(Routes.giftSend(id)) { launchSingleTop = true }
                     },
+                    onBack = { navController.popBackStack() },
                 )
             }
 
@@ -376,6 +377,7 @@ fun RamadanPlusApp(
                 val groupId = entry.arguments?.getString(Routes.Args.GroupId).orEmpty()
                 GroupDetailScreen(
                     groupId = groupId,
+                    onBack = { navController.popBackStack() },
                     onOpenChat = { conversationId ->
                         navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
                     },
@@ -404,6 +406,7 @@ fun RamadanPlusApp(
             ) { entry ->
                 val userId = entry.arguments?.getString(Routes.Args.UserId).orEmpty()
                 ChatWithUserScreen(
+                    onBack = { navController.popBackStack() },
                     userId = userId,
                     onOpenThread = { conversationId ->
                         // The resolution screen is done once the thread is open: leaving it on the
@@ -447,6 +450,7 @@ fun RamadanPlusApp(
             // Gifts. Sending is its own screen so the catalogue and the note are not a dialog.
             composable(Routes.Gifts) {
                 GiftsScreen(
+                    onBack = { navController.popBackStack() },
                     onSendTo = { userId ->
                         navController.navigate(Routes.giftSend(userId)) { launchSingleTop = true }
                     },
@@ -459,6 +463,7 @@ fun RamadanPlusApp(
             ) { entry ->
                 val userId = entry.arguments?.getString(Routes.Args.UserId).orEmpty()
                 GiftSendScreen(
+                    onBack = { navController.popBackStack() },
                     userId = userId,
                     onSent = { navController.popBackStack() },
                 )
@@ -490,9 +495,12 @@ fun RamadanPlusApp(
 
             // The six Phase 13 extras. One call registers all seven routes, and each screen's own
             // back goes through the stack like every other non-tab screen here.
-            extrasGraph(onNavigate = { route ->
-                navController.navigate(route) { launchSingleTop = true }
-            })
+            extrasGraph(
+                onNavigate = { route ->
+                    navController.navigate(route) { launchSingleTop = true }
+                },
+                onBack = { navController.popBackStack() },
+            )
         }
     }
 }

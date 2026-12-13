@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -34,7 +35,9 @@ data class ExtrasEntry(
  * new rows on the account tab would have pushed the existing ones off the screen.
  */
 @Composable
-fun ExtrasHubScreen(onOpen: (String) -> Unit) {
+fun ExtrasHubScreen(onOpen: (String) -> Unit,
+    onBack: () -> Unit = {},
+) {
     val entries = listOf(
         ExtrasEntry(
             route = ExtrasRoutes.Radio,
@@ -74,6 +77,13 @@ fun ExtrasHubScreen(onOpen: (String) -> Unit) {
                 .fillMaxWidth()
                 .padding(start = Space.screen, end = Space.screen, top = Space.stack),
         ) {
+            // A screen reached from a list must not depend on the system back button: a device
+            // with the gesture bar hidden leaves it with no way out.
+            TextButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("extras_hub_back"),
+            ) { Text("رجوع") }
+
             ScreenHeading(
                 title = "المزيد",
                 subtitle = "ستة من مميزات رمضان الإضافية",

@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,7 +36,9 @@ import com.ramadanplus.core.design.Space
  * kept alive by its foreground service.
  */
 @Composable
-fun QuranRadioScreen() {
+fun QuranRadioScreen(
+    onBack: () -> Unit = {},
+) {
     val context = LocalContext.current
     val store = remember(context) { RadioStationStore(context) }
     val state by RadioPlayback.state.collectAsStateWithLifecycle()
@@ -49,6 +52,13 @@ fun QuranRadioScreen() {
                 .padding(start = Space.screen, end = Space.screen, top = Space.stack),
             verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
+            // A screen reached from a list must not depend on the system back button: a device
+            // with the gesture bar hidden leaves it with no way out.
+            TextButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("radio_back"),
+            ) { Text("رجوع") }
+
             ScreenHeading(
                 title = "إذاعة القرآن",
                 subtitle = "تلاوات متصلة من مصحف كامل، تُبث على مدار اليوم",
