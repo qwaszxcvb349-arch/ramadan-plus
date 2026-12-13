@@ -1,193 +1,917 @@
-# API_SPECIFICATION
+# RAMADAN+ Backend API Specification
 
-What the app calls on the server, written from the client's own HTTP layer rather than from memory.
-Every row below is a function in `app/src/main/java/com/ramadanplus/data/http/` and the request that
-function makes; the file names the function's own file, so a row can be checked against the code
-that sends it.
+Version: v1 (2026-12-10)
+Owner: backend service repo `ramadan-plus-backend` (separate from the Android app repo).
+Status: contract frozen for the app side. Anything not in this document does not exist yet.
 
-**Base URL:** `https://ramadan-plus-backend.hmoo-al-king.workers.dev/v1` (`data/net/BackendConfig.kt`).
-Every path below is relative to it.
-
-**Auth:** a bearer token from the session store, added by `ApiClient`. The three paths that create a
-session are marked *no session*: they are the ones a phone calls before it has one. Account-creating
-and session-creating calls also carry a device header built by `AppDeps.deviceInfo`.
-
-**Errors:** the server's error body is read by `data/net/ServerMessages.kt`, which prefers the
-server's own Arabic sentence when the body has one and falls back to a plain sentence otherwise.
-The client never invents a success: a non-2xx answer becomes a `DataResult.Failure` with the kind
-(`Validation`, `Unauthorized`, `Conflict`, `Transport`, …) that the screens then render.
-
-**Paging:** list endpoints answer `{items: [...], next_cursor: ...}` and take `cursor`; the client
-passes the cursor back unchanged and never builds one.
+This is the contract the Android app calls. It is written so the app can be built against it
+before the service is finished. Field names, paths and error codes here are stable for v1.
 
 ---
 
-## Accounts and identity — `HttpAccountsApi.kt`
+## 1. Basics
 
-| Call | Request | Notes |
-| --- | --- | --- |
-| `anonymous(device)` | `POST /auth/anonymous` | no session; creates the guest account, once per install |
-| `registerEmail(email, password, displayName, device)` | `POST /auth/email/register` | no session; the email screen's create half |
-| `loginEmail(email, password, device)` | `POST /auth/email/login` | no session; the email screen's sign-in half |
-| `google(idToken, device)` | `POST /auth/google` | no session; needs a Google client id the app does not have |
-| `linkGoogle(idToken)` | `POST /auth/link/google` | attaches a Google identity to the current account |
-| `logout()` | `POST /auth/logout` | clears the stored session |
-| `deleteAccount()` | `DELETE /accounts/me` | what the account card's «احذف حسابي» calls |
-| `me()` | `GET /me` | the account's own profile |
-| `updateProfile(...)` | `PATCH /me` | display name and bio |
-| `setUsername(username)` | `PUT /me/username` | 409 when the name is taken |
-| `usernameAvailable(username)` | `GET /usernames/check?username=` | asked before a save, never after |
-| `user(userId)` | `GET /users/{userId}` | one public profile |
-| `searchUsers(query)` | `GET /users/search?q=` | refuses a query shorter than the client's own minimum |
+- Base URL: `https://<backend-host>/v1` (the deployed host is announced separately; every path
+  below is relative to `/v1`).
+- Transport: HTTPS only. JSON in, JSON out, UTF-8. `Content-Type: application/json`.
+- Media upload is the only multipart endpoint (`POST /media`).
+- All times are ISO-8601 UTC with milliseconds, e.g. `2026-12-11T02:15:31.412Z`. Server time
+  is authoritative; client clocks are never trusted for ordering or points.
+- IDs are opaque strings (ULID-style, 26 chars). Never parse them.
+- Pagination is cursor based. A list response is
+  `{ "items": [...], "next_cursor": "..." | null }`. Pass `?cursor=` back for the next page and
+  `?limit=` (default 30, max 100) for page size.
 
-## Devices — `HttpDevicesApi.kt`
+### Response envelope
 
-| Call | Request | Notes |
-| --- | --- | --- |
-| `register(device)` | `POST /devices` | registers this phone against the account; the deployed Worker requires `fcm_token` (verified 13 Dec 2026) |
-| `list()` | `GET /auth/devices` | the account's devices |
-| `remove(deviceId)` | `DELETE /auth/devices/{deviceId}` | |
+Success: the resource itself, with HTTP 200/201/204.
 
-## Prayer, Quran and points — `HttpQuranApi.kt`, `HttpPointsApi.kt`
+Error:
 
-| Call | Request | Notes |
-| --- | --- | --- |
-| `progress()` | `GET /quran/progress` | the other phone's place, merged by write instant |
-| `saveProgress(...)` | `PUT /quran/progress` | |
-| `bookmarks()` | `GET /quran/bookmarks` | |
-| `addBookmark(...)` | `POST /quran/bookmarks` | |
-| `deleteBookmark(id)` | `DELETE /quran/bookmarks/{id}` | |
-| `sharePosition(...)` | `POST /quran/share` | writes a `quran_position` message into a conversation |
-| `snapshot()` | `GET /points` | total, level, next level |
-| `transactions()` | `GET /points/transactions` | the points log |
-| `rewards()` | `GET /me/rewards` | badges, titles, frames, certificates |
-| `selectTitle(...)` / `selectFrame(...)` | `PUT /me/rewards` | refuses one that was not earned |
-| `report(kind, sourceId)` | `POST /points/events` | a kind and a source id, never an amount |
+```json
+{ "error": { "code": "forbidden", "message": "You can only message accepted friends." } }
+```
 
-## Friends — `HttpFriendsApi.kt`, `HttpSocialFriends.kt`
+Error codes used by v1:
 
-| Call | Request | Notes |
-| --- | --- | --- |
-| `request(userId)` | `POST /friends/requests` | |
-| `requests(incoming, cursor)` | `GET /friends/requests?incoming=&cursor=` | |
-| `accept(requestId)` | `POST /friends/requests/{requestId}/accept` | |
-| `decline(requestId)` | `POST /friends/requests/{requestId}/decline` | |
-| `friends(cursor)` | `GET /friends?cursor=` | |
-| `remove(userId)` | `DELETE /friends/{userId}` | |
-| `block(userId)` | `POST /blocks` | |
-| `report(...)` | `POST /reports` | a reason and a note |
-| `shareConversations()` | `GET /conversations` | the conversations a share can go to |
-| `shareToConversation(id, payload)` | `POST /conversations/{id}/messages` | the share itself is a message |
+| code | HTTP | meaning |
+|---|---|---|
+| `validation_failed` | 400 | body or query failed validation; `fields` map is included |
+| `unauthorized` | 401 | missing/expired/invalid access token |
+| `token_expired` | 401 | access token expired; refresh it |
+| `forbidden` | 403 | authenticated but not allowed (not a friend, not a member, blocked) |
+| `not_found` | 404 | object does not exist **or** you may not see it (deliberately indistinguishable) |
+| `conflict` | 409 | username taken, friend request already pending, group code already used |
+| `rate_limited` | 429 | `retry_after_seconds` sits inside the `error` object: `{"error":{"code":"rate_limited","message":"Too many requests.","retry_after_seconds":N}}` |
+| `payload_too_large` | 413 | media over the size limit |
+| `unsupported_media_type` | 415 | media type not allowed |
+| `assistant_unavailable` | 503 | the assistant has no model key configured, or the provider failed; safe to retry once. Show the `message` as-is |
+| `internal` | 500 | unexpected; never leaks stack traces or SQL |
 
-## Groups, challenges and the group khatma — `HttpGroupsApi.kt`
+### Auth headers
 
-| Call | Request | Notes |
-| --- | --- | --- |
-| `create(name, description)` | `POST /groups` | |
-| `mine(cursor)` | `GET /groups?cursor=` | |
-| `group(groupId)` | `GET /groups/{groupId}` | |
-| `join(joinCode)` | `POST /groups/join` | |
-| `members(groupId, cursor)` | `GET /groups/{groupId}/members?cursor=` | |
-| `rename(groupId, name)` | `PATCH /groups/{groupId}` | |
-| `invite(groupId, userIds)` | `POST /groups/{groupId}/invites` | |
-| `acceptInvite(inviteId)` | `POST /groups/invites/{inviteId}/accept` | |
-| `kick(groupId, userId)` | `DELETE /groups/{groupId}/members/{userId}` | |
-| `setMemberRole(...)` | `PATCH /groups/{groupId}/members/{userId}` | |
-| `leave(groupId)` | `POST /groups/{groupId}/leave` | |
-| `delete(groupId)` | `DELETE /groups/{groupId}` | |
-| `leaderboard(groupId)` | `GET /groups/{groupId}/leaderboard` | |
-| `challenges(groupId)` | `GET /groups/{groupId}/challenges` | |
-| `createChallenge(...)` | `POST /groups/{groupId}/challenges` | |
-| `challenge(challengeId)` | `GET /challenges/{challengeId}` | |
-| `joinChallenge(challengeId)` | `POST /challenges/{challengeId}/join` | |
-| `khatma(groupId)` | `GET /groups/{groupId}/khatma` | |
-| `startKhatma(groupId)` | `POST /groups/{groupId}/khatma` | the server splits the 604 pages |
-| `reportKhatmaPages(groupId, pages)` | `POST /groups/{groupId}/khatma/progress` | |
-| `remind(...)` | `POST /groups/{groupId}/reminders` | text and time both required by the client |
+- `Authorization: Bearer <access_token>` on every authenticated call.
+- `X-Device-Id: <device_id>` on auth calls and media upload (links the session to a device row).
+- `Idempotency-Key` is a **body field** (`client_id`) on message send, not a header.
 
-## Chat — `HttpChatApi.kt`, `HttpMediaApi.kt`
+### Rate limits (per user, per minute, unless stated)
 
-| Call | Request | Notes |
-| --- | --- | --- |
-| `directConversation(userId)` | `POST /conversations/direct` | |
-| `groupConversation(groupId)` | `POST /conversations/group` | |
-| `conversations(cursor)` | `GET /conversations?cursor=` | |
-| `conversation(id)` | `GET /conversations/{id}` | |
-| `messages(id, cursor, limit)` | `GET /conversations/{id}/messages?cursor=&limit=` | ordered by `seq` |
-| `send(id, ...)` | `POST /conversations/{id}/messages` | carries a `client_id` so a retry is not a second message |
-| `sendMedia(id, ...)` | `POST /conversations/{id}/messages` | type, `media_id`, metadata (a voice note's length) |
-| `search(id, query)` | `GET /conversations/{id}/search?q=` | |
-| `markDelivered(id, messageIds)` | `POST /conversations/{id}/delivered` | |
-| `markRead(id, upToSeq)` | `POST /conversations/{id}/read` | |
-| `deleteMessage(messageId)` | `DELETE /messages/{messageId}` | |
-| `upload(...)` | `POST /media` | multipart, bytes verbatim |
-| `download(url)` | `GET /media/{id}` | with the session's header |
+| bucket | limit |
+|---|---|
+| general authenticated calls | 120 |
+| `POST /auth/*` | 10 per IP per minute, 30 per hour per IP |
+| username check + user search | 20 |
+| message send | 60 (plus 20 per conversation per minute) |
+| friend requests | 20 per day |
+| reports | 10 per day |
+| media upload | 20 per hour, 100 MB per day |
+| assistant | 30 per day (server-configured) |
 
-Realtime: a WebSocket (`data/net/WebSocket.kt`) carries the same events; the client checks the
-handshake's accept value, masks its frames and reconnects with backoff.
-
-## Gifts — `HttpGiftsApi.kt`
-
-| Call | Request | Notes |
-| --- | --- | --- |
-| `catalogue()` | `GET /gifts/catalog` | symbolic gifts, not currency |
-| `send(toUserId, giftId, message)` | `POST /gifts` | |
-| `received(cursor)` | `GET /gifts/received?cursor=` | |
-| `sent(cursor)` | `GET /gifts/sent?cursor=` | |
-| `thank(giftId)` | `POST /gifts/{giftId}/thank` | |
-
-## The assistant — `HttpAssistantApi.kt`
-
-| Call | Request | Notes |
-| --- | --- | --- |
-| `ask(question, screen, locale)` | `POST /assistant/ask` | the answer, its sources and its disclaimer are the server's |
-| `history()` | `GET /assistant/history` | |
+Exceeding a bucket returns 429 with `retry_after_seconds`.
 
 ---
 
-## الحالات (statuses) — not implemented, and what the server has to provide
+## 2. Auth
 
-The app now carries a statuses screen (`ui/statuses/`): a status is text, lives 24 hours, is meant for
-friends, and is kept on the phone so writing one works with no connection. It is deliberately **not**
-wired to any endpoint, because none exists yet: `grep` for `status` across `data/api/` and this
-document returned nothing on 2026-12-12. Rather than invent a path and let a screen look finished,
-here is the list the backend needs to build. Every row names what the client needs from it, so a
-response that omits a field is a field the screen cannot draw.
+Three ways in. Every account has an internal `user_id`; anonymous accounts can be upgraded
+to Google or email without losing data.
 
-| Call the client will make | Request | What the client needs back |
-| --- | --- | --- |
-| `post(text, mediaId?)` | `POST /statuses` | `id`, `createdAt`, `expiresAt`. Text or `mediaId`, at least one; text capped at 280 characters. `mediaId` is the existing `POST /media` upload, so images need no new upload path. |
-| `feed(cursor?)` | `GET /statuses` | the live statuses of me and my friends, newest first, paged: `id`, `author {id, displayName, avatarUrl?}`, `text?`, `mediaUrl?`, `createdAt`, `expiresAt`, `seenByMe`, `mine`. Expired statuses must not come back. |
-| `markSeen(statusId)` | `POST /statuses/{statusId}/seen` | idempotent; 204 is enough. This is what makes the ring around a friend's circle go quiet, and what feeds `viewerCount`. |
-| `viewers(statusId)` | `GET /statuses/{statusId}/viewers` | who saw mine, with their names and when. Only the author may call it; 403 for anyone else. |
-| `delete(statusId)` | `DELETE /statuses/{statusId}` | mine only; 204. The phone deletes locally straight away and retries the call, so the endpoint must be idempotent. |
-| `seenBy(statusId)` (optional, later) | `GET /statuses/{statusId}` | a single status, for a notification deep link. |
+### POST /auth/anonymous
+Guest account so the app works before sign-in.
 
-Two rules the client already assumes, so the server should confirm or refuse them explicitly:
+```json
+{ "device_id": "string", "device_name": "OPPO A78", "platform": "android" }
+```
+→ `201 { "user": User, "tokens": Tokens }`
 
-- **Friends only.** A status is visible to accepted friends and its author, never to a stranger, and
-  never through a public link. The client sends no audience field: the audience is the friend list.
-- **24 hours.** `expiresAt` is the server's own answer, not the phone's arithmetic. The phone prunes
-  on its own clock as a fallback, so a clock that disagrees shows a status slightly long rather than
-  hiding one early.
+**Call this exactly once per install and never again: a second call with the same `device_id`
+creates a second account and abandons the first, with its points, friends and messages. Measured,
+not assumed, and covered by a test and by the contract check.** Persist the flag before the call, not
+after it, and treat a stored account as the only reason not to call it.
 
-What the client already does without any of this: writes a status, keeps it across restarts, marks it
-as not yet sent, opens it as its author, deletes it, and drops it after a day. What it cannot do is
-show a friend's status, count a viewer, or make a status of mine visible to anyone else - which is
-exactly the list above.
+A 503 with `code: "storage_exhausted"` is not a failure of this endpoint: it carries `retry_at` and
+`retryable: true`, and it means the database's daily write allowance is spent. Show it as its own
+state with the time to come back, never as a generic error with a retry button that will fail again.
+
+### DELETE /accounts/me
+Delete the account the token belongs to. **No user id in the path or the body: the token is the
+only identifier**, so it is not possible to delete someone else by guessing an id.
+
+```
+DELETE /v1/accounts/me        Authorization: Bearer <access token>
+```
+→ `204` and the account is gone. `401` when the session is already gone, which the app treats as
+already deleted. `503 storage_exhausted` when the write cannot happen, same body as everywhere else.
+
+What happens to other people's data, decided here rather than by the database:
+
+- **Their messages** become tombstones. The row keeps its `seq` and `created_at` so the thread keeps
+  its shape, and loses its words, its media and its sender. A friend reading the conversation sees
+  «this message was deleted» where the words were, and their own messages untouched. Message items
+  carry `sender.deleted: true` for those, with `sender.user_id`, `sender.display_name` and
+  `sender.avatar_url` all **null**.
+
+  That null is deliberate and it is the opposite of the rule for deeds and scripture: content comes
+  from the source or does not appear, but a label for a UI state belongs to the client. The app draws
+  «حساب محذوف» itself, because that sentence describes the screen and not the person, and it should
+  be changeable without a server deploy. The server never substitutes a placeholder name.
+- **A group they owned** is handed to the earliest-joined admin, else the earliest-joined member,
+  and a `system` message in the group says so. A group where they were the only member is deleted.
+- **A gift they sent** stays with whoever received it; only the sender side is tombstoned
+  (`sender_deleted: true`, `from: null`, and the app draws its own label for the sender).
+- Everything else that hangs off them - devices, sessions, memberships, friends, points, Fajr
+  records, notifications - is deleted with them.
+
+The whole deletion is one transaction: if any part fails, nothing is deleted and the account is
+intact. A second call with the dead token returns `401`, never a 500.
+
+### GET /sync
+
+One call a second device makes on first launch so it lands where the first one is. Everything here
+is already stored server-side; the call is a read of it, not new state.
+
+```json
+{ "server_time": "2026-12-12T06:00:00.000Z", "me": User, "points": { "balance", "level" },
+  "settings": { } | null,
+  "quran": { "progress": { } | null, "bookmarks": [ "20 newest" ], "bookmarks_total": 42,
+             "khatma": { } | null },
+  "fajr_days": 7,
+  "daily": { "date": "2026-12-12", "items": [ "same shape as GET /daily/today" ] },
+  "rewards": { "badges": 3, "titles": 2, "frames": 1, "certificates": 1 },
+  "friends_changed": true, "cursor": "ISO" }
+```
+Bookmarks are paged here (20 newest plus a total); `GET /quran/bookmarks?cursor=` has the rest.
+
+### POST /auth/email/recover
+
+Password recovery without a mail provider. No transactional email service on this project can send
+to an arbitrary address without a verified domain, and a domain needs a card, so a reset link would
+be a button that does nothing. Instead the account gets a code at signup.
+
+- `POST /auth/email/register` → `201 { user, tokens, recovery_code: "ABCD-EFGH-JKMN" }`. That is the
+  only time the code is shown; the server keeps a SHA-256 hash, never the code.
+- `POST /auth/email/recover` `{ "email", "recovery_code", "password" }` → `200 { user, tokens,
+  recovery_code }`. Sets the new password, ends every existing session (access tokens included, so
+  a token already in someone's hands stops working), and returns a fresh code because the old one
+  is spent. A wrong code and an unknown email answer identically: `401 recovery_code_rejected`.
+- `POST /auth/email/recovery-code` (signed in) → `200 { recovery_code }`. `409` on an account that
+  signs in with Google, which has no password to recover.
+
+The code is 12 characters from an alphabet without I, L, O or U, so it cannot be misread off a
+screen. `POST /password/reset/request` and `/confirm` stay in place for the day a provider is
+wired; today they answer `202` and send nothing.
+
+### POST /auth/google
+Android Google Sign-In: send the ID token from `GoogleSignInAccount.idToken`.
+
+```json
+{ "id_token": "eyJ...", "device_id": "string", "device_name": "OPPO A78" }
+```
+→ `200 { "user": User, "tokens": Tokens, "created": true|false }`
+
+The ID token is verified against Google's published keys and against this server's own client id
+(`GOOGLE_CLIENT_ID`, a Worker secret), and refusals say which check failed rather than collapsing
+into one message:
+
+| `error.code` | meaning |
+|---|---|
+| `google_audience_mismatch` | the token is genuine but was minted for another app: the app is pointed at a different OAuth client id than this server |
+| `google_token_expired` | the token's `exp` has passed; sign in again for a fresh one |
+| `google_token_not_yet_valid` | `iat` is in the future; usually a device clock |
+| `google_token_invalid` | not a well-formed Google ID token, wrong issuer, or a signature that is not Google's |
+| `google_sign_in_unavailable` | `503`; no client id is configured on this deployment yet |
+
+While the Google Cloud consent screen is in **Testing**, only the accounts listed as test users can
+complete sign-in at all; everyone else is stopped inside Google before the app ever gets a token.
+That is a console setting, not something this endpoint can see.
+
+Server verifies the ID token signature against Google's JWKS, checks `aud` equals the app's
+OAuth client ID, checks `exp`, and keys the account on `sub` (never on email alone).
+
+### POST /auth/email/register
+```json
+{ "email": "a@b.com", "password": "min 8 chars", "display_name": "أحمد", "device_id": "string" }
+```
+→ `201 { "user": User, "tokens": Tokens }` (email verification is a later phase; the field
+`email_verified` is returned and starts `false`)
+
+### POST /auth/email/login
+```json
+{ "email": "a@b.com", "password": "...", "device_id": "string" }
+```
+→ `200 { "user": User, "tokens": Tokens }`
+
+### POST /auth/link/google  (authenticated)
+Attaches a Google identity to the current (anonymous or email) account.
+
+```json
+{ "id_token": "eyJ..." }
+```
+→ `200 { "user": User }`. `409 conflict` if that Google identity already belongs to another account.
+
+### POST /auth/refresh
+```json
+{ "refresh_token": "..." }
+```
+→ `200 { "tokens": Tokens }`. Refresh tokens rotate on every use; reusing a rotated token
+revokes the whole device session (`401 unauthorized`).
+
+### POST /auth/logout  (authenticated)
+`{ "refresh_token": "...", "all_devices": false }` → `204`.
+
+### POST /auth/password/reset/request
+`{ "email": "a@b.com" }` → `202 {}` always (no account enumeration).
+
+### POST /auth/password/reset/confirm
+`{ "token": "...", "password": "..." }` → `200 {}`.
+
+### GET /auth/devices  (authenticated)
+→ `{ "items": [Device], "next_cursor": null }`; `DELETE /auth/devices/{device_id}` → `204`.
+
+### Objects
+
+```json
+Tokens = {
+  "access_token": "jwt", "access_expires_at": "ISO",
+  "refresh_token": "opaque", "refresh_expires_at": "ISO", "token_type": "Bearer"
+}
+
+User = {
+  "id": "string",
+  "display_name": "أحمد",
+  "username": "ahmed_92" | null,
+  "avatar_url": "https://..." | null,
+  "bio": "string" | null,
+  "level": 4, "points": 1250, "points_to_next_level": 250,
+  "badges_count": 3,
+  "friend_code": "RM7K2Q",          // shown only on /me
+  "account_type": "anonymous" | "google" | "email",
+  "created_at": "ISO"
+}
+```
 
 ---
 
-## What this document does not say
+## 3. Profile, username, settings
 
-- **No request or response schemas beyond the paths.** The bodies are built in the same files and
-  read by `data/model/Models.kt`; a schema written from the client's reader would describe what the
-  client tolerates, not what the server promises. That half belongs to the backend repository.
-- **No rate limits, quotas or retention.** Those are the server's and the client does not know them.
-- **No database schema.** Row 1.2 of `PROMPT_CHECKLIST.md` stays open for the same reason: the
-  tables live in the backend repository, and inventing them here would be a document that looks
-  authoritative and is wrong.
+- `GET /me` → `User` plus `settings` and `counters` (`friends`, `fajr_days`, `khatma_pages`).
+- `PATCH /me` → `{ display_name?, bio?, avatar_media_id?, country?, timezone? }` → `200 User`.
+- `PUT /me/username` → `{ "username": "ahmed_92" }` → `200 User`.
+  Rules: 3–20 chars, `^[a-z0-9_]+$`, lowercase-normalised, not reserved
+  (`admin`, `ramadan`, `support`, `quran`, `ramadanplus`, … full list in `src/domain/usernames.ts`),
+  not already taken. `409 conflict` when taken, `400` when invalid. Max 3 changes per 30 days.
+- `GET /usernames/check?username=ahmed_92` → `{ "available": true, "reason": null }` (unauthenticated-safe, rate limited).
+- `GET /me/friend-code` → `{ "friend_code": "RM7K2Q" }`; `POST /me/friend-code/rotate` → new code.
+- `GET /me/settings` → `Settings`; `PATCH /me/settings` → partial update.
 
-Verified against the code on 2026-12-12 by reading each file in `data/http/`. Where a path is built
-inside a function rather than written as a literal, the row above was checked against the string
-that function builds.
+```json
+Settings = {
+  "phone_visible_to_friends": false,
+  "read_receipts": true,
+  "status_visibility": "friends" | "nobody",
+  "notifications": {
+    "prayer": true, "suhoor": true, "iftar": true, "adhkar": true, "wird": true,
+    "fajr": true, "daily_deed": true, "messages": true, "gifts": true, "groups": true
+  },
+  "quiet_hours": { "from": "23:00", "to": "04:30", "enabled": false },
+  "locale": "ar", "theme": "dark"
+}
+```
+
+Phone numbers are never returned by any endpoint. `phone` exists only as a private field the
+user may add, and no endpoint exposes it in v1.
+
+---
+
+## 4. Users, friends, blocks, reports
+
+- `GET /users/{user_id}` → public view: `id, display_name, username, avatar_url, bio, level, badges[], is_friend, friend_request_state`.
+  Never includes email, phone, settings, or points transactions.
+- `GET /users/search?q=` → matches username prefix or display name (min 2 chars). Returns public views only. Blocked users are excluded both ways.
+- `POST /friends/requests` → `{ "username": "..." } | { "friend_code": "..." } | { "user_id": "..." }`, optional `"message"`.
+  → `201 FriendRequest`. `403 forbidden` if blocked either way, `409 conflict` if already friends or already pending.
+- `GET /friends/requests?direction=incoming|outgoing` → list.
+- `POST /friends/requests/{request_id}/accept` → `200 { "friend": PublicUser, "conversation_id": "..." }` (a direct conversation is created on accept).
+- `POST /friends/requests/{request_id}/decline` → `204`.
+- `GET /friends` → `{ items: [PublicUser], next_cursor }`.
+- `DELETE /friends/{user_id}` → `204` (removes friendship; existing conversation stays but sending is blocked until re-friended).
+- `POST /blocks` `{ "user_id": "..." }` → `201`; `DELETE /blocks/{user_id}` → `204`; `GET /blocks` → list.
+  Blocking removes friendship, pending requests, and hides both users' statuses and messages.
+- `POST /reports` → `{ "target_user_id", "target_type": "user"|"message"|"group"|"status", "target_id", "reason": "abuse"|"spam"|"harassment"|"other", "note" }` → `201 { "report_id": "..." }`.
+### Statuses (24 hours)
+
+A status is one line of text or one picture that stops existing 24 hours after it is posted.
+Visibility is friends only, and a block wins over a friendship in both directions.
+
+- `POST /media` with `purpose=status` first, for an image status: the bytes are stored with a
+  24-hour expiry and the response carries `expires_at`. A file uploaded without `purpose=status`
+  cannot be posted as a status (`400`).
+- `POST /statuses` `{ "kind": "text", "body": "..." }` (max 700 chars) or
+  `{ "kind": "image", "media_id": "..." }` → `201 Status`.
+  `400 validation_error` when a text status has no body or an image status has no `media_id`.
+- `GET /statuses` → `{ "items": [ { "user": PublicUser, "statuses": [Status], "unseen_count": 2,
+  "latest_at": "..." } ], "next_cursor": null }`. My own statuses come first, then whoever posted
+  most recently. `unseen_count` counts a friend's statuses I have not marked seen; my own are
+  never counted.
+- `GET /statuses/{user_id}` → `{ "user": PublicUser, "items": [Status] }`, oldest first. Friends or
+  myself only: `404` for a stranger, and `404` when either of us has blocked the other.
+- `POST /statuses/{status_id}/seen` → `204`. Idempotent; a second call changes nothing. Looking at
+  my own status is allowed and does not count me as a viewer.
+- `DELETE /statuses/{status_id}` → `204` (own only, `404` otherwise). Deletes the row and, for an
+  image status, the file behind it, freeing the quota immediately.
+
+`Status` = `{ id, user_id, kind: "text"|"image", body, media_id, media_url, created_at, expires_at,
+seen, seen_count }`. `expires_at` is always `created_at + 24h`, written on the row at creation.
+
+Expiry is a comparison on every read, so a status disappears on time even if the cleanup never
+runs. A daily cron (`0 3 * * *`) deletes expired rows and their media rows; the bytes themselves
+are already gone because KV holds them with a 24-hour TTL.
+
+---
+
+### The app's error log
+
+The app keeps a bounded queue of its own failures on the phone and posts it here, in one envelope.
+
+- `POST /errors` — no authentication required; a bearer token is used when it is present and valid
+  to attach the account, and an expired one does not refuse the row.
+  Headers: `Content-Type: application/json`, `X-Error-Client: ramadan-plus-android`,
+  `X-Error-Install: <random per install>`.
+  ```json
+  {
+    "client": "ramadan-plus-android",
+    "install": "b1f0…-uuid",
+    "device": "android 14 (sdk 34) · samsung SM-A155F · app 0.9",
+    "events": [
+      {"at": 1765572000000, "kind": "playback", "message": "…", "count": 3, "detail": "surah=2 ayah=255 …"}
+    ]
+  }
+  ```
+  Each event becomes one row. `kind` and `message` are stored verbatim (they are the app's row
+  identity, `kind + "|" + message`), `count` is stored in `occurrence_count` because it is the app's
+  collapse of repeats and the only record of how often something failed, `install` in `install_id`,
+  and `at` in `client_ts` (as an ISO time) and echoed back as sent.
+
+  → `202`
+  ```json
+  {
+    "accepted": 2, "duplicates": 0, "coerced": 0, "dropped": 0,
+    "ids": ["row-7f3a", "row-9c1b"],
+    "ack": [
+      {"id": "row-7f3a", "signature": "playback|…", "at": 1765572000000}
+    ]
+  }
+  ```
+  **The app must drop only the rows listed in `ack`, never a whole 2xx.** `ack[].id` is the event's
+  own `id` when it sent one, echoed verbatim, because that is what the app matches on; `signature`
+  is the fallback handle for a build that sends no id. `ack` carries one entry per
+  row the server now holds, including a row that was already stored from an earlier attempt
+  (`duplicates`), so a lost response costs nothing. `id` is the client's own id when it sent one and
+  the `kind|message` signature otherwise.
+
+  `coerced` counts the stored rows whose `kind` was missing and had to be stored as `other`; those
+  rows are still stored, and are flagged in `ack`. `accepted` means stored, not well formed.
+
+  Limits: 200 rows and 128 KB a request, 30 requests an hour per address, 5,000 rows a day in total.
+  Past the daily cap the answer is still `202` with `"reason": "daily_cap"` and nothing stored, so
+  the phone keeps its rows. An envelope whose events carry neither a message nor a detail is a
+  `400` — the rows stay on the phone rather than being deleted for nothing.
+
+  The three earlier shapes (a bare array, `{ "items": [...] }`, one row object) still work, and their
+  rows come back with their `client_id`.
+
+- `GET /errors?limit=&kind=&since=` → `{ items, by_kind, limit }`, newest first, with `by_kind`
+  carrying rows, total hits (`SUM(occurrence_count)`) and distinct installs. Developer side only: it
+  needs the self-heal service token (`SELF_HEAL_TOKEN`), and no app holds it.
+
+### A database over its budget
+
+When D1 refuses a query because it is momentarily over its ten-second resource budget, the answer is
+`503` with `{ "error": { "code": "database_busy", "retry_after_seconds": 2, "retryable": true } }`
+and a `Retry-After: 2` header, never a `500`. Proven at 800 and 1,200 simultaneous connections; see
+`docs/TEST_REPORT.md`. The client should back off and retry, not show an error.
+
+## 5. Groups
+
+- `POST /groups` `{ "name", "description"?, "avatar_media_id"?, "visibility": "private" }` → `201 Group` (creator is `owner`; a `join_code` and the group conversation are created).
+- `GET /groups` → my groups with `member_count`, `my_role`, `last_message_at`.
+- `GET /groups/{group_id}` → `Group` (members only).
+- `PATCH /groups/{group_id}` `{ name?, description?, avatar_media_id?, join_code_rotate?: true }` → admin/owner only.
+  All four are optional and independent; only the fields present change. `description` is capped at
+  300 characters and an empty string clears it. `join_code_rotate: true` issues a new join code in
+  the same statement, so the old one stops working at the same moment. Returns the full `Group`.
+- `POST /groups/{group_id}/invites/reset` → `200 { "group_id", "join_code", "rotated_at" }`.
+  Owner or admin only; a plain member gets `403`, a non-member `404`. Issues a new 6-character join
+  code and kills the old one in the same `UPDATE`, so there is no window where both work. The
+  returned code is the one to show on the invite screen. This is the dedicated route; the
+  `join_code_rotate` field above does the same thing inside a rename.
+- `POST /groups/join` `{ "join_code": "..." }` → `200 Group`; `409` if already a member.
+- `GET /groups/invites` → the invites addressed to me that I have not answered:
+  `{ "items": [{ "id", "group": { "id", "name", "avatar_url", "member_count" },
+  "inviter": { "id", "display_name", "avatar_url" }, "created_at" }], "next_cursor": null }`.
+  Newest first, answered invites gone from the list. This is the list a client reads before
+  `POST /groups/invites/{invite_id}/accept`; a notification is not a place to read state from.
+- `POST /groups/{group_id}/invites` `{ "user_ids": ["..."] }` → `201 { "created": ["invite_id", ...] }`
+  (invites appear as `group_invite` notifications; invited user accepts with
+  `POST /groups/invites/{invite_id}/accept`).
+  The request is all-or-nothing: every id is checked before any invite is written, so a
+  `201` always means every named person was invited. Refusals:
+  `403 forbidden` when a target is not an accepted friend of the sender ("You can only invite
+  accepted friends."), `409 conflict` when a target is already a member ("That person is
+  already in the group.") or already has a pending invite ("That person already has a pending
+  invite."). Never treat a `201` with an empty `created` as "invited".
+- `GET /groups/{group_id}/members?cursor=` → members with `role`, `joined_at`, `points`.
+- `PATCH /groups/{group_id}/members/{user_id}` `{ "role": "admin"|"member" }` → owner only.
+- `DELETE /groups/{group_id}/members/{user_id}` → kick (admin; admins cannot kick the owner).
+- `POST /groups/{group_id}/leave` → `204` (owner must transfer ownership or delete first).
+- `DELETE /groups/{group_id}` → owner only, `204`.
+- `POST /groups/{group_id}/reminders` `{ "text", "scheduled_at", "repeat": "none"|"daily" }` → admin only.
+- `GET /groups/{group_id}/leaderboard` → members ordered by points earned inside the group window.
+- `GET /groups/{group_id}/challenges` → `{ "items": [Challenge & { "participant_count", "joined" }], "next_cursor": null }`
+  for any member, newest first. `joined` is whether the caller is a participant, so one call draws
+  the whole challenges screen. A non-member gets `404`, not an empty list.
+- `POST /groups/{group_id}/challenges` `{ "title", "description", "target_type": "quran_pages"|"fajr_days"|"deeds"|"adhkar", "target_value", "starts_at", "ends_at" }` → `201 Challenge` (admin).
+- `POST /challenges/{challenge_id}/join` → `201`; `GET /challenges/{challenge_id}` → progress of all participants.
+- Group khatma: `POST /groups/{group_id}/khatma` `{ "pages_per_member"?: number }` → splits the 604 pages across members and returns each member's range; `GET /groups/{group_id}/khatma` → progress.
+
+---
+
+## 6. RAMADAN CHAT
+
+### Conversations
+
+- `POST /conversations/direct` `{ "user_id": "..." }` → `200 Conversation` (idempotent; `403` unless accepted friends).
+- `POST /conversations/group` `{ "group_id": "..." }` → `200 Conversation` (members only).
+- `GET /conversations?cursor=` → list ordered by `last_message_at` desc, each with `last_message` (trimmed), `unread_count`, `peer` (for direct) or `group` (for group).
+- `GET /conversations/{conversation_id}` → `Conversation` with members.
+- `GET /conversations/{conversation_id}/messages?cursor=&limit=50` → newest first; `cursor` pages backwards in time.
+- `GET /conversations/{conversation_id}/search?q=` → full-text search inside that conversation (FTS5), members only.
+
+```json
+Conversation = {
+  "id": "string", "type": "direct" | "group", "group_id": "string" | null,
+  "peer": PublicUser | null, "group": { "id", "name", "avatar_url" } | null,
+  "members": [{ "user_id", "display_name", "avatar_url", "role" }],
+  "last_message": Message | null, "unread_count": 0,
+  "my_last_read_seq": 41, "created_at": "ISO"
+}
+```
+
+### Messages
+
+`POST /conversations/{conversation_id}/messages`
+
+```json
+{
+  "client_id": "uuid-v4 from the app, idempotency key",
+  "type": "text" | "image" | "voice" | "sticker" | "gift" | "card" | "achievement" | "quran_position" | "khatma_share",
+  "body": "text for type=text",
+  "media_id": "string for image/voice/sticker",
+  "metadata": { "any": "type specific" },
+  "reply_to_message_id": "string | null",
+  "mentions": ["user_id", "..."]
+}
+```
+`mentions` is optional and may be omitted. Each id must be a member of the conversation at send
+time; an id that is not a member is dropped rather than rejecting the send, so a stale picker can
+never fail a message. At most 50 ids are accepted and the first 20 are kept, with duplicates
+collapsed. The response's `mentions` is what was actually kept.
+→ `201 Message`. Sending the same `client_id` twice returns the first message with `200` (never a duplicate).
+`body` is trimmed before it is stored, and a `text` message whose body is empty or only
+whitespace is refused with `400 validation_failed` (`fields.body`), not stored.
+
+`Message`:
+```json
+{
+  "id": "string", "conversation_id": "string", "seq": 42,
+  "sender": { "user_id", "display_name", "avatar_url" },
+  "type": "text", "body": "...", "media": Media | null, "metadata": {},
+  "reply_to_message_id": null,
+  "mentions": ["user_id", "..."],
+  "mention_users": [{ "user_id": "...", "display_name": "مريم", "avatar_url": null }],
+  "reactions": [{ "emoji": "🤲", "count": 1, "mine": false }],
+  "state": "sent" | "delivered" | "read",
+  "created_at": "ISO", "edited_at": null, "deleted_at": null
+}
+```
+
+`seq` is a per-conversation, gap-free, server-assigned integer. Order by `seq`, never by clock.
+
+`mentions` is always an array, empty when nobody is mentioned. The ids are stored with the message,
+so a rename never breaks a mention; `mention_users` carries the names as they are now, resolved at
+read time. Both fields appear on every message the server returns: the thread, search results, the
+`last_message` of a conversation row, the send response, and the `message.new` socket event. An id
+whose account is gone keeps its place with `display_name: null`.
+
+- `PATCH /conversations/{conversation_id}/settings`
+
+```json
+{ "muted": true, "archived": false, "pinned": true }
+```
+
+  → `200 { "conversation_id": "...", "muted": true, "archived": false, "pinned": true }`
+
+  Three optional boolean fields, and nothing else. Exact meaning of each case:
+
+  | What the client sends | What happens |
+  | --- | --- |
+  | field left out | that setting keeps its current value, untouched |
+  | `"pinned": true` | pinned now; pinning an already pinned conversation keeps its original pin time |
+  | `"pinned": false` | **unpins.** `false` clears the setting; it is never ignored |
+  | `"pinned": null` | `400 validation_failed` with `fields.pinned`. `null` is not accepted: it is not a boolean, so the request is refused rather than silently treated as "keep" or as "clear" |
+  | `{}` (empty body) | `200`, all three unchanged |
+
+  So: omit to leave alone, `false` to clear, `true` to set. There is no null case to handle.
+  My own view of the conversation only, in one call because the long-press menu sets the three
+  together. Members only (`404` otherwise). Always answers with all three as booleans, never null.
+  The same three booleans are on every row of `GET /conversations` and on `GET /conversations/{id}`.
+- `GET /conversations?archived=1` → only the conversations I archived; `?include_archived=1` → both.
+  Without either, archived conversations are left out. A conversation I hid is out of all three
+  until a message newer than the moment I hid it arrives.
+- `DELETE /conversations/{conversation_id}` → `204`. "Delete for me" only: it sets `hidden_at` on my
+  own membership row. The messages are kept for everyone, the other person sees nothing change, and
+  the thread comes back to my list when a new message arrives. Nothing is deleted for everyone.
+- `POST /conversations/{conversation_id}/unread` → `200 { "conversation_id", "unread_count" }`. Moves
+  my read cursor back one message, so the count the app already draws is 1 and reading it again
+  clears it.
+- `PUT /messages/{message_id}/reactions` `{ "emoji": "🤲" }` → `200 { "message_id", "reactions" }`.
+  One reaction per person: a second emoji replaces the first. `DELETE /messages/{message_id}/reactions`
+  removes mine and answers the same shape.
+- `POST /conversations/{conversation_id}/read` `{ "up_to_seq": 42 }` → `204`. Marks read and emits receipts to the sender if `read_receipts` is on.
+- `POST /conversations/{conversation_id}/delivered` `{ "message_ids": ["..."] }` → `204`.
+- `DELETE /messages/{message_id}` → soft delete, own message only, within 24h; body is cleared and `deleted_at` set.
+- `POST /conversations/{conversation_id}/typing` `{ "state": "start"|"stop" }` → `204` (rate limited to 1 per 3s).
+
+Permissions enforced server-side, all covered by tests:
+1. Sending in a direct conversation requires an accepted friendship that is not blocked in either direction.
+2. Sending in a group conversation requires current group membership.
+3. Reading a conversation requires membership; a non-member gets `404`, never `403` with details.
+4. A message can only be deleted by its sender.
+5. Group admins cannot read a direct conversation they are not part of.
+
+### Media
+
+- `POST /media` — `multipart/form-data` with `file`, plus `kind=image|voice|sticker`, and
+  optionally `purpose=message|status` (default `message`). `purpose=status` gives the file a
+  24-hour life and returns `expires_at`; that is the only kind of file a status can be built on.
+  Limits: image 8 MB (`image/jpeg`, `image/png`, `image/webp`), voice 5 MB (`audio/m4a`, `audio/aac`, `audio/mpeg`, `audio/ogg`), sticker 1 MB (`image/webp`, `image/png`).
+  Server verifies the real content type from magic bytes, not the client's header.
+  → `201 Media { id, kind, mime_type, byte_size, width, height, duration_ms, url, created_at, expires_at }`
+  (`expires_at` is `null` unless the upload carried `purpose=status`).
+- `DELETE /media/{media_id}` → `204`, owner only. Refused with `409` while a message points at it
+  (delete the message first), and it clears any profile or group avatar that referenced it in the
+  same transaction. This is the only way a person reclaims quota.
+- `GET /media/{media_id}` → `302` to a short-lived signed URL (5 min), or the bytes directly.
+  Authorization: owner, a member of a conversation that contains a message referencing it, anyone
+  signed in for a user avatar, or a member of the group for a group avatar. A removed group member
+  loses the group avatar in the same request that removes them from the roster.
+- Media over the limit: `413`. Wrong type: `415`. Daily quota exceeded: `429`.
+  **Per-account quota**: 200 files and 20 MB in total, both freed by `DELETE /media/{id}`; over
+  either, an upload answers `413` with the number that was hit. The project has 1 GB of KV on the
+  free plan, so the cap is per person, not per request.
+  **A profile picture, in three calls** (no endpoint was missing):
+  1. `POST /media` with `kind=image` and the file → `201 { id, url, ... }`.
+  2. `PATCH /me { "avatar_media_id": "<id>" }` → the profile now carries `avatar_url`. A group
+     picture is the same call on `/groups/{id}` (admin or owner).
+  3. To change it, upload the new one and patch the id again, then `DELETE /media/{old_id}` to get
+     the quota back. `PATCH /me { "avatar_media_id": null }` clears it without deleting the file.
+
+### Gifts
+
+- `GET /gifts/catalog` → `{ items: [{ id, name_ar, emoji, description_ar, category }] }` (server-owned list, رمضانية; symbolic, not currency).
+- `POST /gifts` `{ "to_user_id", "gift_id", "message"?, "conversation_id"? }` → `201 UserGift`; also lands as a `gift` message when `conversation_id` is given. Friends only, 20 per day.
+- `GET /gifts/received`, `GET /gifts/sent` → paginated.
+- `POST /gifts/{gift_id}/thank` → `204` (sends a thank-you card message back).
+
+---
+
+## 7. Points, levels, badges, certificates
+
+Points are **server-authoritative**. The app never sends an amount. It reports an event; the
+server decides whether it counts and how much it is worth.
+
+- `GET /points` → `{ "balance": 1250, "level": 4, "level_name_ar": "…", "next_level_at": 1500, "earned_today": 45, "streak_days": 6 }`.
+- `GET /points/transactions?cursor=` → `{ items: [{ id, kind, amount, balance_after, created_at, source_id }] }`.
+- `POST /points/events`
+
+```json
+{ "kind": "quran_page" | "morning_adhkar" | "evening_adhkar" | "daily_deed" | "wird_complete" | "fajr_record" | "khatma_complete",
+  "source_id": "stable id of the thing credited, e.g. 2026-12-11 or page:42",
+  "metadata": {} }
+```
+→ `200 { "awarded": 5, "balance": 1255, "duplicate": false }`. Replaying the same
+`kind + source_id` returns `{ "awarded": 0, "duplicate": true }` and never double-credits.
+Unknown `kind` → `400`. Attempting to post an amount field has no effect.
+
+Award table (server constants, `src/domain/points.ts`):
+
+| kind | points | extra rule |
+|---|---|---|
+| `quran_page` | 5 | max 604 per plan, one credit per page per day |
+| `morning_adhkar` | 10 | once per local day |
+| `evening_adhkar` | 10 | once per local day |
+| `daily_deed` | 15 | once per assigned deed |
+| `wird_complete` | 20 | once per local day |
+| `fajr_record` | 25 | once per local day |
+| `khatma_complete` | 200 | once per completed khatma plan |
+
+Levels: thresholds `[0, 100, 300, 600, 1000, 1500, 2200, 3000, 4000, 5200, 6600, 8200, 10000]`.
+
+- `GET /badges` → catalogue; `GET /me/badges` → earned with `earned_at`.
+- `GET /me/certificates` → certificates earned (khatma, fajr 30, ramadan complete); each has `id, type, title_ar, issued_at, serial`.
+- `GET /me/rewards` → everything the rewards screen draws in one answer:
+
+```json
+{
+  "points": { "balance": 1250, "level": 4, "level_name_ar": "إخلاص", "next_level_at": 1500,
+              "points_to_next_level": 250, "earned_today": 45 },
+  "badges":       [{ "id", "name_ar", "icon", "rule_kind", "rule_value", "earned_at" }],
+  "titles":       [{ "id", "name_ar", "icon", "rule_kind", "rule_value", "earned_at" }],
+  "frames":       [{ "id", "name_ar", "icon", "rule_kind", "rule_value", "earned_at" }],
+  "certificates": [{ "id", "type", "title_ar", "serial", "issued_at" }],
+  "selected":     { "title_id": "title_beginner", "frame_id": null },
+  "counts":       { "badges_earned": 1, "badges_total": 8, "titles_earned": 1, "titles_total": 6,
+                    "frames_earned": 1, "frames_total": 5, "certificates": 1 }
+}
+```
+
+  The catalogues are complete and `earned_at` is the only thing that says whether a reward is
+  held: `null` means not earned. `rule_kind` is one of `none | points | fajr_days |
+  khatma_complete | deed_days`, and the app writes the sentence; the server never sends prose for
+  a rule. Reading this endpoint evaluates the rules first, so a reward earned through any path
+  appears without waiting for another event, and evaluation is idempotent.
+- `PUT /me/rewards` `{ "title_id"?: string|null, "frame_id"?: string|null }` → the same body as
+  `GET /me/rewards`. An omitted field is left as it is; an explicit `null` clears the choice; a
+  reward that was not earned → `403 forbidden`, and nothing changes. The selection is what the
+  person shows, never what they own: ownership stays in `user_titles` / `user_frames`.
+
+Titles and frames are server-owned catalogues seeded in `schema/seed.sql`, the same shape as
+badges, so a new title is a row and not an app release. Certificates are issued once per account
+per type (`khatma`, `fajr_30`, `ramadan_complete`), with a serial the server derives; the unique
+index on `(user_id, type, serial)` is what makes a second issue impossible.
+
+---
+
+## 8. Daily deeds, Fajr, Quran progress
+
+- `GET /daily/today` → `{ "date": "2026-12-11", "items": [{ "assignment_id", "deed_id", "title_ar", "description_ar", "points", "completed_at", "retired", "successor_id" }] }`
+  The server picks 30 deeds per user per Ramadan day with a fair rotation: no deed repeats until
+  the pool is exhausted, assignment is deterministic per `(user, day)` and stable across devices.
+  Every item carries `retired` and `successor_id`, on live deeds too, so the client parses one
+  shape: a live deed is `"retired": false, "successor_id": null`.
+  `successor_id` means **the same act under a new id**, never a similar deed. It is set on a deed
+  from the retired catalogue that the current catalogue states in different words (`deed_15`
+  «الوتر» → `deed-17` «صلاة الوتر»), and it is null where no such counterpart exists. The server
+  sends the title and description of a retired deed as they were, so the client only needs
+  `retired` to decide presentation (a small «من الخطة السابقة» label, no completion action) and
+  must never map ids itself. The mapping and the reason for each row live in
+  `schema/migrations/0009_deed_catalogue.sql`.
+- `POST /daily/{assignment_id}/complete` → `200 { "completed_at", "points_awarded", "balance" }`.
+- `POST /daily/request-extra` → swaps one uncompleted assignment for an unused deed from the live
+  catalogue → `200 item` (same fields, `retired: false`).
+- `GET /daily/history?from=&to=` → per-day completion.
+- `POST /fajr/records` `{ "date": "2026-12-11" }` → `201 { "streak_days", "total_days", "badges_unlocked": [] }`.
+  Idempotent per day. Self-reported by design; the API never claims it verified the prayer.
+- `GET /fajr/records?from=&to=`, `GET /fajr/summary` → `{ total_days, streak_days, next_badge_at }`.
+- `PUT /quran/progress` `{ "surah": 2, "ayah": 255, "page": 42, "juz": 3, "client_updated_at": "ISO" }` → `200`.
+  Last-write-wins by `client_updated_at`, so two devices converge.
+- `GET /quran/progress` → the saved position.
+- `POST /quran/bookmarks` `{ "surah", "ayah", "page", "label"? }`, `GET /quran/bookmarks`, `DELETE /quran/bookmarks/{id}`.
+- `POST /quran/notes` `{ "surah", "ayah", "body" }`, `GET /quran/notes?cursor=`, `PATCH /quran/notes/{id}`, `DELETE /quran/notes/{id}` (private to the owner, always).
+- `POST /quran/khatma` `{ "pages_per_day": 20, "start_date": "2026-12-11" }` → plan with daily targets.
+- `GET /quran/khatma`, `POST /quran/khatma/progress` `{ "pages_read": 42, "date": "..." }`.
+- `POST /quran/share` `{ "to_user_id" | "group_id", "surah", "ayah" }` → sends a `quran_position` message.
+
+---
+
+## 9. Notifications
+
+- `POST /devices` `{ "fcm_token", "platform": "android", "device_id", "locale": "ar" }` → `201 Device`.
+- `DELETE /devices/{device_id}` → `204`.
+- `GET /notifications?cursor=` → in-app inbox (`type`, `title_ar`, `body_ar`, `data`, `read_at`).
+- `POST /notifications/read` `{ "ids": ["..."] }` → `204`.
+- Per-type push preferences live in `Settings.notifications`; the server never pushes a type the user turned off.
+
+Local prayer/adhkar notifications are scheduled on the device; the server only pushes what needs
+a server (messages, gifts, friend requests, group activity, group reminders).
+
+---
+
+## 10. AI assistant
+
+- `POST /assistant/ask` `{ "question": "ما حكم من نسي الصيام؟", "locale": "ar", "context": { "screen": "quran" } }`
+  → `200 { "status": "grounded"|"declined", "answer": "...", "sources": [...], "credits": [...],
+  "confidence": "high"|"limited", "decline_reason": null|"no_source"|"unverified",
+  "disclaimer_ar": "...", "request_id": "...", "cached": true|false, "context_turns": 0..6 }`.
+- `status` is the field the app branches on, and it is not the same thing as an error:
+  - `"grounded"`: `sources` is non-empty and every source is a verse or a hadith the server
+    copied out of its stored corpus. The model chose *which* one; it never wrote the text.
+  - `"declined"`: we had no source we could stand behind, so `answer` is one of two fixed Arabic
+    sentences and `sources` is empty. When the corpus has nothing on the subject at all:
+    `مالقيتش عندي مصدر للسؤال ده. جرّب تسأل عن موضوع تاني، أو اسأل عالم.`
+    When sources were found but none of them answered the question:
+    `مش قادر أجاوب على السؤال ده من مصدر موثوق. جرّب تسأل صيغة تانية، أو اسأل عالم.`
+    Render whichever arrives; do not choose between them yourself. **This is a correct answer, not a failure.** Render it as an answer, in
+    the same place and style as a grounded one, and do not show a retry button or an error icon.
+  - An HTTP error (`503 assistant_unavailable`, `429 rate_limited`, `400`) means something is
+    broken or the person is going too fast. That is the only case to show as a problem.
+  - `decline_reason` is diagnostic: `no_source` means retrieval found nothing at all (the model
+    was never called), `insufficient` means the retrieved sources did not answer the question,
+    and `unverified` means the model's answer did not survive the check. All three show the same
+    sentence, so the client may ignore the field.
+- A source is the same object the references endpoint returns (see section 10.1): `id`,
+  `reference_ar`, `text`, `credit`, and for a hadith `collection`, `number`, `grade`,
+  `attribution`, `explanation`. `text` must be rendered exactly as received. `credit` must be
+  rendered with the source: `credit.label` as the name and `credit.url` as the link.
+  `credits` repeats the distinct credits for the whole answer, for a single footer.
+- The verse and hadith text comes back vocalised exactly as the source published it. Do not strip
+  the diacritics, do not re-wrap it, and do not paraphrase it in the same block.
+  The server remembers the conversation: up to the last 6 exchanges (about 1,500 characters of
+  context) go back to the model with each question, so a follow-up like «وما الثاني؟» means
+  something. `context_turns` says how many past exchanges were sent, so the app can show that
+  the answer used them. `cached: true` means the same question was already answered in the same
+  context within 30 days and the stored answer came back without spending a model call.
+  The server owns the system prompt: answers only from grounded Islamic sources, refuses to issue
+  fatwas, and always says when a question needs a qualified scholar. The model key never reaches the app.
+- `POST /assistant/ask/stream` → `text/event-stream` of `{ "delta": "..." }` chunks, then `{ "done": true, "sources": [...] }`.
+- `GET /assistant/history?cursor=` → `200 { "items": [...], "next_cursor": null }`, the user's own past
+  questions. Note the asymmetry while the assistant is unconfigured: `ask` answers
+  `503 assistant_unavailable` but `history` still answers `200` with an empty list, so a screen
+  that only reads history looks healthy and then fails on the first question. Treat a `503`
+  from `ask` as "assistant not available yet", not as a network error, and do not infer
+  availability from `history`.
+- Rate limit 30/day per user; `503 assistant_unavailable` when the upstream provider fails.
+- The model is configured server-side (`ASSISTANT_MODEL`, currently `qwen/qwen3.8-27b`) and the key
+  is a server secret; neither reaches the app.
+- The service also has one budget for everybody (`ASSISTANT_GLOBAL_DAILY_LIMIT`, a server var,
+  200 a day by default) because the model key is shared with another project. When it is spent,
+  everyone gets `503` with the code `assistant_unavailable` and the text below until midnight UTC.
+- Every `503` from this endpoint carries the code `assistant_unavailable` and one of three Arabic
+  texts, all meant to be shown as-is, so the client needs one branch. The states are:
+  no model key configured (below), the daily budget spent
+  (`المساعد الذكي مش متاح دلوقتي` / `وصلنا للحد اليومي. جرّب تاني بكرة.`), and the provider failing
+  (`المساعد الذكي مش متاح دلوقتي` / `في مشكلة مؤقتة عندنا. جرّب تاني بعدين.`).
+- While no model key is configured, `POST /assistant/ask` answers `503` with the code
+  `assistant_unavailable` and this exact Arabic text, meant to be shown as-is:
+
+  ```
+  المساعد الذكي مش متاح دلوقتي
+  لسه بيتفعّل، ومش مشكلة في تليفونك. جرّب تاني بعدين.
+  ```
+
+  Do not reword it into an apology or a promise of a date, and do not retry in a loop.
+  The same text comes back when the provider itself fails, so the client needs one branch, not two.
+
+### References (the grounding corpus, no model involved)
+
+- `GET /references/search?q=<question>&kind=all|quran|hadith`
+  → `200 { "query", "tokens": ["صيام","المريض"], "counts": { "quran": 8, "hadith": 8 },
+  "quran": [...], "hadith": [...], "notices": { "quran": "...", "hadith": "..." } }`.
+  Public, read-only, no auth. `q` is 2 to 300 characters. When the corpus has nothing relevant
+  both lists are empty and `counts` are zero: that is the answer, not an error, and the client
+  must not treat it as a failure.
+- A quran item is `{ "type": "quran", "id": "q:2:183", "surah": 2, "ayah": 183, "surah_name":
+  "البقرة", "text": "...", "source": "Tanzil Project", "source_url": "https://tanzil.net",
+  "notice": "...", "matched": 2 }`.
+- A hadith item is `{ "type": "hadith", "id": "h:65272", "collection": "صحيح البخاري", "number":
+  "1915", "grade": "صحيح", "attribution": "...", "text": "...", "explanation": "..." | null,
+  "source": "HadeethEnc.com", "source_url": "https://hadeethenc.com", "notice": "...",
+  "matched": 2 }`.
+- `text` is the source's own text, copied on the server and never written by the model. The app
+  must render `notice` and link `source_url` wherever that text appears: the Tanzil terms require
+  the credit and the link, and HadeethEnc requires the credit.
+- `explanation` is the source's explanation. Show it, if at all, under the hadith and labelled as
+  the source's explanation. It is never the answer.
+- `GET /references/<id>` (`q:<surah>:<ayah>` or `h:<hadeeth-id>`) → `200` with the same object,
+  `404` when it is not stored.
+- Every source carries `credit: { "required": true, "label": "Tanzil Project", "url":
+  "https://tanzil.net", "notice": "..." }`. It is not decoration: both licences require the source
+  to be named, and Tanzil requires the link, wherever the text appears. The response also lists
+  the distinct `credits` for the whole result.
+- `reference_ar` is the reference as a person reads it: «سورة البقرة، الآية 183» or
+  «صحيح البخاري، حديث 1915».
+- Rate limit: 120 requests a minute per IP address, shared by both endpoints. Over that the
+  answer is `429` with `retry_after_seconds`. A person tapping through references will not reach
+  it; a script pulling the corpus will.
+
+---
+
+## 11. Realtime (WebSocket)
+
+`GET /ws?token=<access_token>` (or `Authorization: Bearer` header) upgrades to a WebSocket.
+One socket per device. Server closes idle sockets after 5 minutes; client reconnects with backoff
+and then calls the REST catch-up endpoints (`GET /conversations?cursor=` and
+`GET /conversations/{id}/messages?cursor=`) to fill the gap. Messages are never only in the socket.
+
+Server → client events:
+
+```json
+{ "event": "message.new",   "data": Message }
+{ "event": "message.read",  "data": { "conversation_id", "user_id", "up_to_seq" } }
+{ "event": "message.deleted","data": { "conversation_id", "message_id" } }
+{ "event": "typing",        "data": { "conversation_id", "user_id", "state": "start"|"stop" } }
+{ "event": "presence",      "data": { "user_id", "online": true } }
+{ "event": "friend.request", "data": FriendRequest }
+{ "event": "friend.accepted","data": { "user": PublicUser, "conversation_id" } }
+{ "event": "gift.new",      "data": UserGift }
+{ "event": "group.update",  "data": { "group_id", "kind": "member_joined"|"member_left"|"role_changed"|"renamed" } }
+{ "event": "notification.new", "data": Notification }
+{ "event": "points.awarded", "data": { "amount", "balance", "kind" } }
+{ "event": "error", "data": { "code", "message" } }
+```
+
+Client → server:
+
+```json
+{ "event": "ping" }
+{ "event": "typing", "data": { "conversation_id": "...", "state": "start" } }
+{ "event": "subscribe", "data": { "conversation_ids": ["..."] } }
+```
+
+---
+
+## 12. Sync and health
+
+- `GET /sync?since=<ISO>` → `{ "server_time", "me": User, "points": {...}, "friends_changed": bool, "daily": {...}, "cursor": "..." }`
+  for cheap multi-device reconciliation after reconnect.
+- `GET /health` → `{ "status": "ok", "version", "time" }` (unauthenticated, no secrets).
+- `GET /config` → public client config the app may need: assistant enabled, max media sizes, gift catalogue version. No secrets.
+
+---
+
+## 13. What the app must not assume
+
+- No end-to-end encryption in v1. Transport is TLS; message bodies are encrypted at rest by the
+  provider. Do not label the chat E2EE in the UI.
+- No offline send queue on the server: if the POST fails, the app retries with the same `client_id`.
+- No phone-number sharing, no contact-book upload, no location on the server.
+- No feature that the app shows must exist without a matching endpoint here.
+
+---
+
+## 14. Self-heal (app crash intake)
+
+The app repairs the failures it can verify on its own (`:core:selfheal` in the app repo) and
+escalates the rest. This section is the server side of that loop: where an escalated incident goes,
+and how a developer agent picks it up and closes it.
+
+An incident is one bug, not one crash. The app fingerprints a failure (exception class + top frame
+inside the app + the message with numbers, ids and quoted values stripped) and reports the
+fingerprint, so a crash loop is one row with a `report_count`. A report carries the exception's own
+words, the frame, the app version and the device model. It never carries screen content, a message
+body, a token, a location, or who reported it.
+
+### `POST /self-heal/incidents` (session required)
+
+Body:
+
+```json
+{
+  "fingerprint": "0123456789abcdef",
+  "exception_type": "java.lang.IllegalArgumentException",
+  "message": "no channel found for pkg com.ramadanplus, channelid=adhan",
+  "top_frame": "com.ramadanplus.prayer.AdhanNotifier.show",
+  "app_version": "0.1.0-scaffold",
+  "device": "OPPO CPH / API 34",
+  "occurred_at": "2026-12-11T10:00:00.000Z",
+  "count": 1,
+  "status": "escalated",
+  "playbook_id": null,
+  "note": "no playbook matches"
+}
+```
+
+`fingerprint` is 16 lowercase hex characters; anything else is `400 validation_failed`. `message`
+and `top_frame` are stored truncated to 300 characters rather than rejected, so a long message
+never costs a report. `status` accepts `open` or `escalated` here; `fixing`, `fixed` and `wontfix`
+belong to the service endpoints.
+
+The response is the incident as stored. Idempotent per fingerprint: a second report increments
+`report_count` and moves `last_seen`. A report arriving after `fixed` reopens the incident as
+`open`, because a crash that comes back is not fixed. `fixing` and `wontfix` are left alone.
+
+Rate limit: 10 reports a minute per account.
+
+### `GET /self-heal/incidents?status=escalated&limit=20` (service token)
+
+Returns `{ "items": [...] }`, newest `last_seen` first, `limit` 1-50. `status` accepts any status
+or `all`.
+
+### `POST /self-heal/incidents/{fingerprint}/result` (service token)
+
+Body: `{ "status": "fixing" | "fixed" | "wontfix", "pull_request_url": "https://github.com/...", "note": "..." }`.
+`pull_request_url` must be a github.com URL. Each call writes a row to `self_heal_events`. An
+unknown fingerprint is `404`.
+
+### The service token
+
+`SELF_HEAL_TOKEN` is a Worker secret, sent as `Authorization: Bearer <token>`. A user session is
+**not** accepted on those two endpoints, and an unset `SELF_HEAL_TOKEN` makes them answer
+`503 self_heal_disabled` rather than letting anyone through.
+
+### What the loop may do
+
+The developer agent may open a pull request, run the tests, and report `fixing` / `fixed` /
+`wontfix` here. It may never merge, deploy, or touch a release. The loop ends at a pull request a
+person or the build agent reviews.
+
