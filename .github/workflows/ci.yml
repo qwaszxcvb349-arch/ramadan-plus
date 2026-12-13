@@ -15,9 +15,19 @@ on:
   # Every branch, not just main: a stream branch pushes its own work and needs its own build
   # evidence before it reaches main. The device job is what stays gated (see its `if:` below), so
   # this costs one build per push and no emulator time.
+  #
+  # Docs are the exception. A markdown file cannot change what the app compiles or what a test
+  # asserts, and a docs-only push used to start the whole pipeline - which on release day is minutes
+  # spent proving that a paragraph is still a paragraph. Everything that ships is still watched.
   push:
     branches: ['**']
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   workflow_dispatch:
 
 permissions:
