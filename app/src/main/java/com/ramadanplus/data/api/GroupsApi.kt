@@ -54,10 +54,10 @@ interface GroupsApi {
     /**
      * Turns the join queue on or off for a group: `PATCH /groups/{id}` with `join_requests_enabled`.
      *
-     * GAP, named rather than hidden: the spec defines the flag and its default but never names the
-     * route or field that sets it. `PATCH /groups/{id}` is the one route that carries a group's own
-     * settings (it already carries the four member switches), so the field goes there. If the
-     * backend does not accept it, this call is the thing that must change, not the screen.
+     * The spec defines the flag and its default without naming the route that sets it. The field is
+     * confirmed on this route against the running backend - a PATCH with `{"join_requests_enabled":
+     * true}` answered `200 {"join_requests_enabled":true}`, and a join attempt after it answered
+     * `201 pending` - so the screen's switch is real and not a decoration.
      */
     suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group>
 
