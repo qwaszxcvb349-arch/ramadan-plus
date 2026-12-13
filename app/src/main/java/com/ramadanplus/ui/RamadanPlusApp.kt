@@ -38,6 +38,7 @@ import com.ramadanplus.ui.assistant.AssistantScreen
 import com.ramadanplus.ui.duas.DuaScreen
 import com.ramadanplus.ui.chat.ChatListScreen
 import com.ramadanplus.ui.chat.ChatSurface
+import com.ramadanplus.ui.chat.chatColors
 import com.ramadanplus.ui.chat.ChatThreadScreen
 import com.ramadanplus.ui.chat.ChatWithUserScreen
 import com.ramadanplus.ui.extras.ExtrasRoutes
@@ -110,7 +111,7 @@ private fun RamadanBottomBar(whatsAppSurface: Boolean, destinations: List<Bottom
     // at the top edge. Nothing about the layout changes - the row below is the same row, in the same
     // place, at the same size - which is the condition for touching the look while he is reviewing it.
     val barChrome = if (whatsAppSurface) chatColors().chrome else null
-    val bar: @Composable (@Composable () -> Unit) -> Unit = { content ->
+    val bar: @Composable (content: @Composable () -> Unit) -> Unit = { content ->
         if (barChrome != null) {
             Box(modifier = Modifier.fillMaxWidth().background(barChrome)) { content() }
         } else {
