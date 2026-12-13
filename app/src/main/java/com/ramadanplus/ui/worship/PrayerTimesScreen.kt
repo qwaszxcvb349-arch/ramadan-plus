@@ -88,7 +88,7 @@ import kotlinx.coroutines.delay
  * plainly with a button to fix it, instead of a switch that silently does nothing.
  */
 @Composable
-fun PrayerTimesScreen() {
+fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
     val context = LocalContext.current
     val store = remember { PrayerCityStore(context) }
     val cityStore = remember { WorshipCityStore(context) }
@@ -607,6 +607,19 @@ fun PrayerTimesScreen() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 16.dp).testTag("prayer_method_note"),
         )
+
+        // The one way out of this screen that is not the bottom bar: the adhkar and the rest of the
+        // worship pages used to live on a chip strip across the top, and that strip is gone from here
+        // because the approved screen has none. One quiet line at the end, where a person who has
+        // read the times naturally arrives.
+        if (onOpenAdhkar != null) {
+            TextButton(
+                onClick = onOpenAdhkar,
+                modifier = Modifier.fillMaxWidth().testTag("worship_open_more"),
+            ) {
+                Text("الأذكار والأدعية والتقويم ›")
+            }
+        }
     }
 
     if (pickingCity) {

@@ -60,26 +60,32 @@ enum class WorshipPage(val labelAr: String, val tag: String) {
 fun WorshipScreen() {
     var page by remember { mutableStateOf(WorshipPage.Prayer) }
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            // Scroll first, then pad: with the padding outside the scroll container the first and
-            // last chips sit flush against the screen edge and read as clipped.
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(start = Space.screen, end = Space.screen, top = Space.sm),
-            horizontalArrangement = Arrangement.spacedBy(Space.chip),
-        ) {
-            WorshipPage.entries.forEach { option ->
-                FilterChip(
-                    modifier = Modifier.testTag(option.tag),
-                    selected = option == page,
-                    onClick = { page = option },
-                    label = { Text(option.labelAr) },
-                )
+        // The chip scroller is gone from the timetable, because the approved screen has no strip
+        // across the top and that strip is one of the things that read as messy. It stays on the
+        // pages behind it, where it is the only way between them, and the timetable reaches them
+        // through one quiet link at its end.
+        if (page != WorshipPage.Prayer) {
+            Row(
+                // Scroll first, then pad: with the padding outside the scroll container the first
+                // and last chips sit flush against the screen edge and read as clipped.
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = Space.screen, end = Space.screen, top = Space.sm),
+                horizontalArrangement = Arrangement.spacedBy(Space.chip),
+            ) {
+                WorshipPage.entries.forEach { option ->
+                    FilterChip(
+                        modifier = Modifier.testTag(option.tag),
+                        selected = option == page,
+                        onClick = { page = option },
+                        label = { Text(option.labelAr) },
+                    )
+                }
             }
         }
         when (page) {
-            WorshipPage.Prayer -> PrayerTimesScreen()
+            WorshipPage.Prayer -> PrayerTimesScreen(onOpenAdhkar = { page = WorshipPage.Adhkar })
             WorshipPage.Adhkar -> AdhkarScreen()
             WorshipPage.Duas -> AdhkarLibraryScreen(AdhkarLibrarySection.Duas)
             WorshipPage.Hadith -> AdhkarLibraryScreen(AdhkarLibrarySection.Hadith)

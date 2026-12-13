@@ -99,16 +99,11 @@ private fun RamadanBottomBar(destinations: List<BottomBarSlot>) {
     // rather than a group or shortened labels: so the row scrolls by hand, every slot keeps a
     // comfortable fixed width with its label intact, and the selected one is brought into view when
     // a screen is opened from anywhere else.
+    // The row keeps the position the person left it in. It does not scroll itself to the selected
+    // slot: he asked for a bar you scroll by hand, and a bar that jumps under the thumb - showing
+    // العبادات centred after home was opened from elsewhere - is exactly what that rules out.
     val scroll = rememberScrollState()
-    val density = LocalDensity.current
     val slotWidth = 76.dp
-    val selectedIndex = destinations.indexOfFirst { it.selected }
-    LaunchedEffect(selectedIndex) {
-        if (selectedIndex < 0) return@LaunchedEffect
-        val slotPx = with(density) { slotWidth.toPx() }
-        val target = (selectedIndex * slotPx - slotPx).toInt().coerceAtLeast(0)
-        scroll.animateScrollTo(target)
-    }
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
             modifier = Modifier

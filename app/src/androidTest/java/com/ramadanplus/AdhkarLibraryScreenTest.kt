@@ -30,6 +30,9 @@ class AdhkarLibraryScreenTest {
     @Test
     fun duasAndHadithScreensShowTheirSourcedRecords() {
         rule.onNodeWithTag("tab_worship").performClick()
+        // The chip strip is gone from the timetable, so the library pages are reached through the one
+        // link at the end of it - the same path a person takes.
+        rule.onNodeWithTag("worship_open_more").performScrollTo().performClick()
         rule.onNodeWithTag("worship_duas").performScrollTo().performClick()
         rule.onNodeWithTag("ramadan_duas_screen").assertExists()
         rule.onNodeWithTag("dua_dua_qadr").assertExists()
@@ -46,12 +49,14 @@ class AdhkarLibraryScreenTest {
     @Test
     fun tasbihTapsPersistInDevicePreferencesAndCanBeReset() {
         rule.onNodeWithTag("tab_worship").performClick()
+        rule.onNodeWithTag("worship_open_more").performScrollTo().performClick()
         rule.onNodeWithTag("worship_tasbih").performScrollTo().performClick()
         rule.onNodeWithTag("tasbih_count").assertTextContains("٠")
         rule.onNodeWithTag("tasbih_increment").performClick()
         rule.onNodeWithTag("tasbih_count").assertTextContains("١")
         rule.activityRule.scenario.recreate()
         rule.onNodeWithTag("tab_worship").performClick()
+        rule.onNodeWithTag("worship_open_more").performScrollTo().performClick()
         rule.onNodeWithTag("worship_tasbih").performScrollTo().performClick()
         rule.onNodeWithTag("tasbih_count").assertTextContains("١")
         rule.onNodeWithTag("tasbih_reset").performClick()
@@ -61,6 +66,9 @@ class AdhkarLibraryScreenTest {
     @Test
     fun favoritesPersistAndAppearOnFavoritesScreen() {
         rule.onNodeWithTag("tab_worship").performClick()
+        // The chip strip is gone from the timetable, so the library pages are reached through the one
+        // link at the end of it - the same path a person takes.
+        rule.onNodeWithTag("worship_open_more").performScrollTo().performClick()
         rule.onNodeWithTag("worship_duas").performScrollTo().performClick()
         rule.onNodeWithTag("favorite_dua_qadr").performClick()
         rule.onNodeWithTag("worship_favorites").performScrollTo().performClick()
