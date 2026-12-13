@@ -322,6 +322,16 @@ if [ -n "${TEST_APK:-}" ] && [ -n "${APP_APK:-}" ]; then
     | grep -E '^com\.ramadanplus.*\.test$' | head -1)
   echo "test package: ${TEST_PKG:-not found}" | tee -a evidence-apk-install.txt
   if [ -n "$TEST_PKG" ]; then
+    # A device that is asleep, locked, or animating refuses taps, and a refused tap is reported as
+    # "Failed to inject touch input" on whichever test happened to be running. That is how 19 tests
+    # failed with a message about the device rather than about the app. Put the device in the state
+    # a person's hand would: awake, unlocked, still.
+    adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    adb shell svc power stayon true >/dev/null 2>&1 || true
+    adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
+    adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
+    adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
     timeout --signal=INT --kill-after=120 "$TEST_LIMIT_SECONDS" \
       adb shell am instrument -w -r "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" \
       > instrumented-tests.txt 2>&1

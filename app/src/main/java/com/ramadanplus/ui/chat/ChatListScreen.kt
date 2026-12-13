@@ -160,24 +160,6 @@ fun ChatListContent(
                 title = ChatFormat.LIST_TITLE,
                 modifier = Modifier.weight(1f),
             )
-            if (onOpenContacts != null) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(chatColors().action)
-                        .clickable(onClick = onOpenContacts)
-                        .testTag("chat_list_new_chat"),
-                ) {
-                    Text(
-                        text = "+",
-                        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium),
-                        color = Color.White,
-                    )
-                }
-                androidx.compose.foundation.layout.Spacer(Modifier.width(Space.s))
-            }
             Box {
                 Text(
                     text = "\u22EE",
@@ -509,7 +491,14 @@ private fun ChatListRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ChatAvatar(title = row.title, conversationId = row.conversationId, avatarUrl = row.avatarUrl)
-        Column(modifier = Modifier.weight(1f).padding(horizontal = ChatSurface.listRowGap)) {
+        // The extra trailing gap is for the time and the count: a long preview used to run to within
+        // a few pixels of the green badge.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = ChatSurface.listRowGap)
+                .padding(end = Space.s),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.pinned) {
                     Text(

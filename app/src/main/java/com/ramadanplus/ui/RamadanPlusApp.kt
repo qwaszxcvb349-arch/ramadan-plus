@@ -402,12 +402,28 @@ fun RamadanPlusApp(
             )
             }
         },
-        // Nothing floats here any more. The assistant used to be a disc in this corner, and it sat
-        // on top of whatever card was under it - the daily duaa on the home, a prayer time on the
-        // timetable - which is a large part of why he called the screens messy. The approved design
-        // has no floating assistant: it is reached from its own row on the account tab, and if it
-        // ever needs a permanent entry point it goes in the bar, not over the content.
-        floatingActionButton = {},
+        // Nothing floats over the religious screens: the assistant used to be a disc in this corner,
+        // sitting on whatever card was under it, which is a large part of why he called the screens
+        // messy. The one exception is the chat list, where he asked for exactly this: «الزرار الأخضر
+        // اللي بتبقى تحت» - the green button underneath. It sits at the bottom corner the way a
+        // messaging app puts its new-chat button, and it opens جهات الاتصال, which is the road to a
+        // conversation.
+        floatingActionButton = {
+            val onChatList = currentRoute?.hierarchy?.any { it.route == Routes.ChatList } == true
+            if (onChatList) {
+                androidx.compose.material3.FloatingActionButton(
+                    onClick = { navController.navigate(Routes.ContactsList) { launchSingleTop = true } },
+                    containerColor = chatColors().action,
+                    contentColor = Color.White,
+                    modifier = Modifier.testTag("chat_list_new_chat"),
+                ) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Outlined.Add,
+                        contentDescription = "محادثة جديدة",
+                    )
+                }
+            }
+        },
     ) { innerPadding ->
         NavHost(
             navController = navController,
