@@ -83,7 +83,12 @@ data class ChatBubble(
     /** The quoted message, resolved from the thread the phone already holds. */
     val quotedSender: String? = null,
     val quotedText: String? = null,
+    /** The reactions the server counts on this message. */
+    val reactions: List<com.ramadanplus.data.model.MessageReaction> = emptyList(),
 ) {
+
+    /** True when anyone has reacted, so the row under the bubble has something to draw. */
+    val hasReactions: Boolean get() = reactions.isNotEmpty()
 
     /** True when this bubble can draw the quoted line a reply carries. */
     val hasQuote: Boolean get() = quotedText != null

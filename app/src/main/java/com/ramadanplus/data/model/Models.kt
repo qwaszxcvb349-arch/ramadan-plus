@@ -388,6 +388,21 @@ data class MessageMedia(
  * [seq] is the per-conversation, gap-free number the server assigns. It is the only ordering
  * the app may use: [createdAt] is a timestamp, and a device clock is never trusted for order.
  */
+/** One emoji and how many people used it on a message; [mine] is true when this account did. */
+data class MessageReaction(
+    val emoji: String,
+    val count: Int,
+    val mine: Boolean,
+) {
+    companion object {
+        fun read(json: JsonValue): MessageReaction = MessageReaction(
+            emoji = json.requiredString("emoji"),
+            count = json.int("count", fallback = 1),
+            mine = json.boolean("mine", fallback = false),
+        )
+    }
+}
+
 data class Message(
     val id: String,
     val conversationId: String,
@@ -406,6 +421,8 @@ data class Message(
     /** How long a voice note runs, from the metadata the sender attached to it. */
     val durationMs: Long? = null,
     val replyToMessageId: String?,
+    /** The reactions on this message, as the server counts them. Empty when nobody reacted. */
+    val reactions: List<MessageReaction> = emptyList(),
     val state: String,
     val createdAt: String,
     val deletedAt: String?,
@@ -425,6 +442,7 @@ data class Message(
                 media = json.objectOrNull("media")?.let { MessageMedia.read(it) },
                 durationMs = json.nested("metadata")?.long("duration_ms")?.takeIf { it > 0 },
                 replyToMessageId = json.string("reply_to_message_id"),
+                reactions = json.array("reactions").map { MessageReaction.read(it) },
                 state = json.string("state") ?: "sent",
                 createdAt = json.string("created_at") ?: "",
                 deletedAt = json.string("deleted_at"),

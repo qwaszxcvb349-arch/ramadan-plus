@@ -119,6 +119,12 @@ class ChatThreadViewModel(
         _state.value = controller?.updateDraft(text) ?: _state.value
     }
 
+    /** Puts an emoji on a message, or takes mine off when it is already there. */
+    fun react(messageId: String, emoji: String) {
+        val active = controller ?: return
+        viewModelScope.launch { _state.value = active.react(messageId, emoji) }
+    }
+
     /** Deletes one of my own messages from the thread, for both sides. */
     fun delete(messageId: String) {
         val active = controller ?: return

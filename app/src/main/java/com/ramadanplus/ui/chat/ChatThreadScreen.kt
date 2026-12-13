@@ -108,6 +108,7 @@ fun ChatThreadScreen(conversationId: String) {
         onPickImage = { pickImage.launch("image/*") },
         onDelete = viewModel::delete,
         onSendReply = viewModel::sendReply,
+        onReact = viewModel::react,
         onRecordToggle = viewModel::toggleRecording,
         recording = recording,
         playingKey = playingKey,
@@ -136,6 +137,7 @@ fun ChatThreadContent(
     onPickImage: () -> Unit = {},
     onDelete: (String) -> Unit = {},
     onSendReply: (String) -> Unit = {},
+    onReact: (String, String) -> Unit = { _, _ -> },
     onRecordToggle: () -> Unit = {},
     recording: Boolean = false,
     playingKey: String? = null,
@@ -286,6 +288,19 @@ fun ChatThreadContent(
                 title = { Text("الرسالة") },
                 text = {
                     Column {
+                        // One row of emoji, in the slot the menu reserved for it. Tapping the emoji
+                        // already on the message takes it off, which is what the server does too.
+                        Row(modifier = Modifier.testTag("chat_reaction_row")) {
+                            for (emoji in listOf("\u2764", "\uD83D\uDE02", "\uD83D\uDC4D", "\uD83D\uDE22")) {
+                                TextButton(
+                                    onClick = {
+                                        onReact(bubble.key, emoji)
+                                        actionFor = null
+                                    },
+                                    modifier = Modifier.testTag("chat_react_$emoji"),
+                                ) { Text(emoji) }
+                            }
+                        }
                         TextButton(
                             onClick = {
                                 replyingTo = bubble
@@ -531,6 +546,20 @@ private fun ChatBubbleRow(
                         text = bubble.quotedText ?: "",
                         mine = bubble.mine,
                     )
+                }
+                if (bubble.hasReactions) {
+                    Row(
+                        modifier = Modifier.padding(top = Space.xxs).testTag("chat_reactions_${bubble.key}"),
+                        horizontalArrangement = Arrangement.spacedBy(Space.xxs),
+                    ) {
+                        for (reaction in bubble.reactions) {
+                            Text(
+                                text = reaction.emoji + " " + com.ramadanplus.ui.calendar.ArabicDigits.of(reaction.count.toLong()),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (reaction.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
                 if (!bubble.mine && (bubble.senderDeleted || bubble.senderName.isNotBlank())) {
                     Text(

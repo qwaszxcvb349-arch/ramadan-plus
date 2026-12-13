@@ -9,6 +9,7 @@ import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.net.ApiClient
 
@@ -158,5 +159,27 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
     override suspend fun deleteMessage(messageId: String): DataResult<Unit> {
         badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
         return client.delete("/messages/$messageId")
+    }
+
+    override suspend fun setReaction(messageId: String, emoji: String): DataResult<List<MessageReaction>> {
+        badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
+        return client.put("/messages/$messageId/reactions", jsonObject("emoji" to jsonString(emoji))) { json ->
+            json.array("reactions").map { MessageReaction.read(it) }
+        }
+    }
+
+    override suspend fun clearReaction(messageId: String): DataResult<Unit> {
+        badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
+        return client.delete("/messages/$messageId/reactions")
+    }
+
+    override suspend fun markUnread(conversationId: String): DataResult<Unit> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        return client.post("/conversations/$conversationId/unread", jsonObject()) { Unit }
+    }
+
+    override suspend fun deleteConversation(conversationId: String): DataResult<Unit> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        return client.delete("/conversations/$conversationId")
     }
 }

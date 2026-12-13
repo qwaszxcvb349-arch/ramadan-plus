@@ -494,6 +494,22 @@ class ChatThreadController(
         }
     }
 
+    /**
+     * Puts one emoji on a message, or takes this account's off when it is already there.
+     *
+     * One reaction per person per message: the server replaces a second one rather than stacking it,
+     * so the screen reads the thread back instead of guessing what the row should say.
+     */
+    suspend fun react(messageId: String, emoji: String): ChatThreadUiState {
+        val bubble = state.bubbles.firstOrNull { it.key == messageId } ?: return state
+        val mine = bubble.reactions.firstOrNull { it.mine && it.emoji == emoji }
+        val result = if (mine != null) api.clearReaction(messageId) else api.setReaction(messageId, emoji)
+        return when (result) {
+            is DataResult.Success -> load()
+            is DataResult.Failure -> fail(result.error)
+        }
+    }
+
     private fun fail(error: DataError): ChatThreadUiState {
         state = state.copy(error = error)
         publish()
@@ -545,6 +561,7 @@ class ChatThreadController(
             // only a receipt the other phone caused can say it was read.
             receipt = if (mine && peerReadSeq > 0 && seq <= peerReadSeq) BubbleReceipt.Read else BubbleReceipt.Sent,
             replyToMessageId = replyToMessageId,
+            reactions = reactions,
         )
     }
 

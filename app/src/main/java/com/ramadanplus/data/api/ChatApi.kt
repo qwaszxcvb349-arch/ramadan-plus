@@ -1,8 +1,10 @@
 package com.ramadanplus.data.api
 
+import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.Page
 
 /**
@@ -95,6 +97,32 @@ interface ChatApi {
 
     /** `DELETE /messages/{id}`: own message only, within 24 hours. */
     suspend fun deleteMessage(messageId: String): DataResult<Unit>
+
+    /**
+     * `PUT /messages/{id}/reactions` with one emoji. One reaction per person per message: a second
+     * emoji replaces the first, which is why this returns the message's reactions as the server now
+     * counts them rather than nothing.
+     */
+    suspend fun setReaction(messageId: String, emoji: String): DataResult<List<MessageReaction>> =
+        DataResult.Failure(DataError.NotConfigured("PUT /messages/{id}/reactions"))
+
+    /** `DELETE /messages/{id}/reactions`: takes this account's reaction off. */
+    suspend fun clearReaction(messageId: String): DataResult<Unit> =
+        DataResult.Failure(DataError.NotConfigured("DELETE /messages/{id}/reactions"))
+
+    /**
+     * `POST /conversations/{id}/unread`: moves the read cursor back one message, so the count the
+     * list already draws becomes one. There is no separate unread flag to keep in step.
+     */
+    suspend fun markUnread(conversationId: String): DataResult<Unit> =
+        DataResult.Failure(DataError.NotConfigured("POST /conversations/{id}/unread"))
+
+    /**
+     * `DELETE /conversations/{id}`: removes the conversation for this account only. The messages are
+     * kept, the other person still sees the thread, and the next incoming message brings it back.
+     */
+    suspend fun deleteConversation(conversationId: String): DataResult<Unit> =
+        DataResult.Failure(DataError.NotConfigured("DELETE /conversations/{id}"))
 
     companion object {
         const val DEFAULT_PAGE_SIZE = 50

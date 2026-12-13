@@ -6,6 +6,7 @@ import com.ramadanplus.data.api.GiftsApi
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.GiftOffer
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.MessageMedia
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.UserGift
@@ -207,6 +208,38 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
             stored.lastRead[me] = maxOf(current, upToSeq)
             DataResult.Success(Unit)
         }
+
+    override suspend fun setReaction(messageId: String, emoji: String): DataResult<List<MessageReaction>> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.conversations.values.firstOrNull { it.messages.any { m -> m.id == messageId } }
+                ?: return@synchronized notFound("message")
+            val index = stored.messages.indexOfFirst { it.id == messageId }
+            val message = stored.messages[index]
+            val others = message.reactions.filter { it.emoji != emoji }
+            val same = message.reactions.firstOrNull { it.emoji == emoji }
+            val count = (same?.count ?: 0) + if (same?.mine == true) 0 else 1
+            val updated = (others + MessageReaction(emoji, count, mine = true)).sortedBy { it.emoji }
+            stored.messages[index] = message.copy(reactions = updated)
+            DataResult.Success(updated)
+        }
+
+    override suspend fun clearReaction(messageId: String): DataResult<Unit> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.conversations.values.firstOrNull { it.messages.any { m -> m.id == messageId } }
+            ?: return@synchronized notFound("message")
+        val index = stored.messages.indexOfFirst { it.id == messageId }
+        val message = stored.messages[index]
+        val updated = message.reactions.mapNotNull { reaction ->
+            when {
+                !reaction.mine -> reaction
+                reaction.count <= 1 -> null
+                else -> reaction.copy(count = reaction.count - 1, mine = false)
+            }
+        }
+        stored.messages[index] = message.copy(reactions = updated)
+        DataResult.Success(Unit)
+    }
 
     override suspend fun deleteMessage(messageId: String): DataResult<Unit> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()
