@@ -40,6 +40,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.outlined.Videocam
@@ -272,6 +274,26 @@ fun ChatThreadContent(
                     color = chatColors().primaryText,
                 )
             }
+            Spacer(Modifier.width(ChatSurface.composerGapPlus))
+            Box {
+                GlassCircle(
+                    diameter = ChatSurface.headerGlassCircle,
+                    tag = "chat_header_more",
+                    onClick = { headerMenu = true },
+                ) {
+                    Text("⋮", style = TextStyle(fontSize = 17.sp), color = chatColors().primaryText)
+                }
+                DropdownMenu(expanded = headerMenu, onDismissRequest = { headerMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("خلفية المحادثة", style = TextStyle(fontSize = 15.sp)) },
+                        onClick = {
+                            headerMenu = false
+                            wallpaperSheet = true
+                        },
+                        modifier = Modifier.testTag("chat_menu_wallpaper"),
+                    )
+                }
+            }
             if (state.hasOlder) {
                 Spacer(Modifier.width(ChatSurface.composerGapPlus))
                 GlassCircle(
@@ -340,7 +362,7 @@ fun ChatThreadContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .background(chatColors().wallpaper)
+                    .background(wallpaper.brush(isSystemInDarkTheme()))
                     .testTag("chat_bubbles"),
                 state = rememberLazyListState(),
                 reverseLayout = true,
@@ -410,6 +432,17 @@ fun ChatThreadContent(
                 onPickImage = onPickImage,
                 onRecordToggle = onRecordToggle,
                 recording = recording,
+            )
+        }
+        if (wallpaperSheet) {
+            ChatWallpaperSheet(
+                current = wallpaper,
+                onPick = { choice ->
+                    wallpaper = choice
+                    ChatWallpaperStore(context).save(choice)
+                    wallpaperSheet = false
+                },
+                onDismiss = { wallpaperSheet = false },
             )
         }
         actionFor?.let { bubble ->
@@ -673,6 +706,13 @@ private fun ChatBubbleRow(
     }
     if (bubble.isSystem) return
 
+    // §18: the wall paper the conversation is drawn on. It is read once from the store and kept in
+    // state, so a choice redraws the thread without a trip through the view model.
+    val context = LocalContext.current
+    val storedWallpaper = rememberChatWallpaper()
+    var wallpaper by remember { mutableStateOf(storedWallpaper) }
+    var wallpaperSheet by remember { mutableStateOf(false) }
+    var headerMenu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     // The chat's own two bubble colours, from the skin's palette, not the app's card colours: a
     // conversation is the one surface that is not a card.
