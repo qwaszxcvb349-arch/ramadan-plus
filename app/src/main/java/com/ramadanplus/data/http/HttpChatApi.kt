@@ -3,19 +3,20 @@ package com.ramadanplus.data.http
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
-import com.ramadanplus.data.json.jsonArray
-import com.ramadanplus.data.json.jsonLong
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.array
+import com.ramadanplus.data.json.jsonArray
+import com.ramadanplus.data.json.jsonLong
 import com.ramadanplus.data.json.jsonNumber
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
+import com.ramadanplus.data.json.string
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
 import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
-import com.ramadanplus.data.model.PinnedMessage
 import com.ramadanplus.data.model.Page
+import com.ramadanplus.data.model.PinnedMessage
 import com.ramadanplus.data.net.ApiClient
 
 /**

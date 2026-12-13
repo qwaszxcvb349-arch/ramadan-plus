@@ -4,9 +4,14 @@ import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.json.JsonValue
+import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.jsonArray
+import com.ramadanplus.data.json.jsonNumber
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
+import com.ramadanplus.data.json.nested
+import com.ramadanplus.data.json.requiredString
+import com.ramadanplus.data.json.string
 import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupChallenge
@@ -15,12 +20,11 @@ import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupRoleChange
 import com.ramadanplus.data.model.GroupStanding
+import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.JoinCodeReset
 import com.ramadanplus.data.model.JoinOutcome
 import com.ramadanplus.data.model.JoinRequest
-import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.Page
-import com.ramadanplus.data.json.jsonNumber
 import com.ramadanplus.data.net.ApiClient
 import java.util.Locale
 
