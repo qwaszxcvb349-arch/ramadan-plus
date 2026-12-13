@@ -1,11 +1,31 @@
 {
-  "updated": "2026-12-13T14:04:02Z",
+  "updated": "2026-12-13T14:09:10Z",
   "note": "newest frame first",
   "frames": [
     {
       "file": "frames/20261213T133802Z-1bed75d-seed-screenshot-identity-signed-in.png",
       "ts": "2026-12-13T13:38:02Z",
       "label": "الهوية — مسجّل الدخول",
+      "commit": "1bed75d",
+      "version": "",
+      "run": "49111150297",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T133802Z-1bed75d-screenshot-identity-signed-in.png",
+      "ts": "2026-12-13T13:38:02Z",
+      "label": "الهوية — مسجّل الدخول",
+      "commit": "1bed75d",
+      "version": "",
+      "run": "49111150297",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T133658Z-1bed75d-screenshot-push-poll-notification.png",
+      "ts": "2026-12-13T13:36:58Z",
+      "label": "إشعار الاستفتاء",
       "commit": "1bed75d",
       "version": "",
       "run": "49111150297",
@@ -23,7 +43,67 @@
       "branch": "nav/screens"
     },
     {
+      "file": "frames/20261213T133612Z-1bed75d-screenshot-chats-signed-in.png",
+      "ts": "2026-12-13T13:36:12Z",
+      "label": "المحادثات — مسجّل الدخول",
+      "commit": "1bed75d",
+      "version": "",
+      "run": "49111150297",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T133558Z-1bed75d-screenshot-account-signed-in.png",
+      "ts": "2026-12-13T13:35:58Z",
+      "label": "الحساب — مسجّل الدخول",
+      "commit": "1bed75d",
+      "version": "",
+      "run": "49111150297",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T133516Z-1bed75d-screenshot-session-signin.png",
+      "ts": "2026-12-13T13:35:16Z",
+      "label": "تسجيل الدخول",
+      "commit": "1bed75d",
+      "version": "",
+      "run": "49111150297",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T133352Z-1bed75d-screenshot-adhan-picker-bottom.png",
+      "ts": "2026-12-13T13:33:52Z",
+      "label": "اختيار الأذان — الأسفل",
+      "commit": "1bed75d",
+      "version": "",
+      "run": "49111150297",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T133346Z-1bed75d-screenshot-adhan-picker-selected.png",
+      "ts": "2026-12-13T13:33:46Z",
+      "label": "الأذان المختار",
+      "commit": "1bed75d",
+      "version": "",
+      "run": "49111150297",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
+      "branch": "nav/screens"
+    },
+    {
       "file": "frames/20261213T133324Z-1bed75d-seed-screenshot-adhan-picker-fresh.png",
+      "ts": "2026-12-13T13:33:24Z",
+      "label": "اختيار الأذان",
+      "commit": "1bed75d",
+      "version": "",
+      "run": "49111150297",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T133324Z-1bed75d-screenshot-adhan-picker-fresh.png",
       "ts": "2026-12-13T13:33:24Z",
       "label": "اختيار الأذان",
       "commit": "1bed75d",
