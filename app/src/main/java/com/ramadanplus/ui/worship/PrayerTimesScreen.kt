@@ -482,6 +482,18 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
             )
         }
 
+        // The way out of this screen that is not the bottom bar, directly under the times a person
+        // came to read. It used to sit at the very end, past the whole settings block and the
+        // method note, which is not where anyone looks for it.
+        if (onOpenAdhkar != null) {
+            TextButton(
+                onClick = onOpenAdhkar,
+                modifier = Modifier.fillMaxWidth().padding(top = Space.s).testTag("worship_open_more"),
+            ) {
+                Text("الأذكار والأدعية والتقويم ›")
+            }
+        }
+
         Text(
             text = "الإعدادات",
             style = MaterialTheme.typography.titleMedium,
@@ -607,19 +619,6 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 16.dp).testTag("prayer_method_note"),
         )
-
-        // The one way out of this screen that is not the bottom bar: the adhkar and the rest of the
-        // worship pages used to live on a chip strip across the top, and that strip is gone from here
-        // because the approved screen has none. One quiet line at the end, where a person who has
-        // read the times naturally arrives.
-        if (onOpenAdhkar != null) {
-            TextButton(
-                onClick = onOpenAdhkar,
-                modifier = Modifier.fillMaxWidth().testTag("worship_open_more"),
-            ) {
-                Text("الأذكار والأدعية والتقويم ›")
-            }
-        }
     }
 
     if (pickingCity) {
