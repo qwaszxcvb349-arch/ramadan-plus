@@ -456,6 +456,33 @@ class GroupsModelTest {
     }
 
     @Test
+    fun `the switches decide which controls a member is offered`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).value()
+
+        val asMember = GroupDetailModel(groups, scope, group.id)
+        asMember.load()
+        // The two defaults that are on let a member edit the info; the one that is off does not let
+        // them rotate the invite code.
+        assertTrue("a member may edit the info by default", asMember.canEditInfo)
+        assertFalse("the invite link stays admins-only by default", asMember.canUseInviteLink)
+
+        signInAsAhmed()
+        val asOwner = GroupDetailModel(groups, scope, group.id)
+        asOwner.load()
+        asOwner.setMemberSwitch(editInfo = false)
+
+        signInAsSara()
+        val after = GroupDetailModel(groups, scope, group.id)
+        after.load()
+        assertFalse("the owner closed it, so the control goes", after.canEditInfo)
+        assertTrue("the owner keeps every control", asOwner.canEditInfo)
+    }
+
+    @Test
     fun `the owner closes a member switch and the group reads it back`() = runBlocking {
         signInAsAhmed()
         val group = groups.create("عيلة").value()

@@ -128,7 +128,7 @@ fun GroupDetailScreen(
                         fallbackText = group.name,
                         tag = "group_avatar",
                     )
-                    if (model.canManage) {
+                    if (model.canEditInfo) {
                         Column(modifier = Modifier.weight(1f)) {
                             com.ramadanplus.ui.media.AvatarControls(
                                 currentUrl = group.avatarUrl,
@@ -158,7 +158,7 @@ fun GroupDetailScreen(
                 }
                 // The description is the one piece of group info an owner or an admin can change
                 // from here; the name and the picture are set where they are drawn, above.
-                if (model.canManage) {
+                if (model.canEditInfo) {
                     var editingDescription by remember { mutableStateOf(false) }
                     var descriptionDraft by remember { mutableStateOf(description.orEmpty()) }
                     if (editingDescription) {
@@ -212,7 +212,7 @@ fun GroupDetailScreen(
                 // Rotating the code is the one action here that hurts somebody else: whoever is
                 // holding the old one is turned away the moment it returns. So it asks first, and
                 // the wording says exactly that rather than "change the code".
-                if (!joinCode.isNullOrBlank() && model.canManage) {
+                if (!joinCode.isNullOrBlank() && model.canUseInviteLink) {
                     var confirmingReset by remember { mutableStateOf(false) }
                     if (confirmingReset) {
                         Text(

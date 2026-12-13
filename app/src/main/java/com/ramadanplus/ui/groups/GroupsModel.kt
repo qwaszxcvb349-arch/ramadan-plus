@@ -268,6 +268,38 @@ class GroupDetailModel(
         private set
 
     /**
+     * May this caller edit the group's info, the way the server decides it?
+     *
+     * The owner always may; an admin may while holding can_edit_info; a plain member may while the
+     * group's members_can_edit_info is on. The screen draws the controls from this rather than from
+     * the role, because with the switches on by default a member really can edit the info and a
+     * control hidden from them would be the app disagreeing with its own server.
+     */
+    val canEditInfo: Boolean
+        get() = group?.let { g ->
+            when (g.myRole) {
+                "owner" -> true
+                "admin" -> g.myPermissions?.canEditInfo ?: true
+                else -> g.membersCanEditInfo
+            }
+        } == true
+
+    /**
+     * May this caller rotate the invite code, the same way the server decides it.
+     *
+     * The switch defaults off, which is the one default that differs: the link stays an admin thing
+     * until the owner opens it up, exactly as it is in WhatsApp.
+     */
+    val canUseInviteLink: Boolean
+        get() = group?.let { g ->
+            when (g.myRole) {
+                "owner" -> true
+                "admin" -> g.myPermissions?.canInviteByLink ?: true
+                else -> g.membersCanInviteByLink
+            }
+        } == true
+
+    /**
      * The switches are the owner's, or an admin's who holds can_edit_info.
      *
      * A plain member never gets them, even when members_can_edit_info is on: the server refuses
