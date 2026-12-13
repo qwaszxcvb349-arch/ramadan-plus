@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
@@ -115,6 +116,12 @@ fun ChatListContent(
     onOpenCommunities: () -> Unit = {},
     onOpenInvites: () -> Unit = {},
     onOpenNewContact: () -> Unit = {},
+    /**
+     * The green door to a new chat: his words, «خانة خضراء أقدر أخش منها على جهات اتصالي وأختار
+     * الرقم اللي أنا عايزه». It opens the contacts directory, and a person there opens their chat.
+     * Null keeps the screen usable where there is nothing to open.
+     */
+    onOpenContacts: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     archived: ChatListUiState? = null,
     onToggleArchived: () -> Unit = {},
@@ -146,6 +153,24 @@ fun ChatListContent(
                 subtitle = ChatFormat.LIST_SUBTITLE,
                 modifier = Modifier.weight(1f),
             )
+            if (onOpenContacts != null) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(chatColors().action)
+                        .clickable(onClick = onOpenContacts)
+                        .testTag("chat_list_new_chat"),
+                ) {
+                    Text(
+                        text = "+",
+                        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium),
+                        color = Color.White,
+                    )
+                }
+                androidx.compose.foundation.layout.Spacer(Modifier.width(Space.s))
+            }
             Box {
                 Text(
                     text = "\u22EE",

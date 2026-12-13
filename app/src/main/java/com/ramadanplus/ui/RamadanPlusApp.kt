@@ -364,7 +364,12 @@ fun RamadanPlusApp(
             } else {
             RamadanBottomBar(
                 whatsAppSurface = whatsAppSurface,
-                destinations = TopDestination.entries.map { destination ->
+                // الأصدقاء is not a bar slot: he asked for it out of the bar, and the page keeps
+                // its own door from the chat list's empty state («افتح الأصدقاء») and from the
+                // account tab. The bar shows what he reaches for, not everything that exists.
+                destinations = TopDestination.entries
+                    .filter { it != TopDestination.Friends }
+                    .map { destination ->
                     BottomBarSlot(
                         tag = "tab_${destination.route}",
                         icon = iconFor(destination),
@@ -755,6 +760,9 @@ fun RamadanPlusApp(
                     },
                     onOpenInvites = {
                         navController.navigate(Routes.InviteScan) { launchSingleTop = true }
+                    },
+                    onOpenContacts = {
+                        navController.navigate(Routes.ContactsList) { launchSingleTop = true }
                     },
                     onOpenNewContact = {
                         navController.navigate(Routes.NewContact) { launchSingleTop = true }
