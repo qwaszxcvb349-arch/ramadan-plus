@@ -1,0 +1,39 @@
+# The verification manifest: one line per specification row, and what proves it.
+#
+# Read by scripts/verify-manifest.sh. Adding a row is a line here, not a code change.
+#
+# Five fields, separated by a pipe (|). A pipe rather than a tab on purpose: tab is an IFS
+# whitespace character, so an empty "needs" field would collapse and shift every field after it.
+#
+#   row     the row number in the 313-row review (docs are numbered by that list, not by
+#           PROMPT_CHECKLIST.md, so the two files do not disagree about what "9.1" means)
+#   area    the area the row belongs to, lowercase, one word
+#   needs   empty for a row one phone can prove; otherwise a comma list of what it needs.
+#           The only token understood today is "two-accounts": such a row is reported as
+#           SKIPPED and never faked with a single account.
+#   steps   the walk to the state, separated by "; ". Verbs:
+#             launch              force-stop, cold start, wait for the app
+#             tap:TEXT            tap the control whose text is TEXT (scrolls to find it)
+#             desc:TEXT           tap the control whose content description is TEXT
+#             swipe_up/swipe_down one scroll
+#             back                the system back key
+#             wait:SECONDS        a deliberate pause for a screen that loads
+#   expect  the text that has to be on the screen at the end, separated by "; ".
+#           All of it must appear. It is read off the device's own view hierarchy, not guessed
+#           from the source.
+#
+# Every row starts with "launch", so rows never depend on each other's order.
+#
+# Rows whose walk needs something the app does not offer yet are NOT written here with a fake
+# step. They go in docs/VERIFY_UNREACHABLE.md with the reason.
+#
+row|area|needs|steps|expect
+9.1|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أذكار الصباح|أذكار الصباح; عدّ
+9.2|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أذكار المساء|أذكار المساء; عدّ
+9.3|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أذكار بعد الصلاة|أذكار بعد الصلاة; عدّ
+9.4|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أدعية رمضان|أدعية رمضان
+9.5|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أحاديث موثقة|أحاديث موثقة; الدرجة
+9.6|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:السبحة|السبحة; سبّح
+9.7|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:المفضلة|المفضلة
+9.8|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أذكار الصباح; tap:عدّ|عدّ
+9.9|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أذكار الصباح; tap:المصدر والحقوق|المصدر

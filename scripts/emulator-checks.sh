@@ -13,6 +13,10 @@ set -uo pipefail
 # says a screen stuttered is the run whose pictures show which screen.
 FRAME_OVER=0
 
+# Whether the verification walk at the end came back clean. It is a gate, not a screenshot pass:
+# a row that fails its own expectation is a row this run did not verify.
+VERIFY_RC=0
+
 # Tap a control by its Arabic content description, using the device's own view hierarchy. The
 # controls are drawn shapes, so there is no text to tap and image coordinates are not device pixels.
 tap_desc() {
@@ -1332,6 +1336,21 @@ else
     > evidence-session-setup.txt
 fi
 
+# The verification manifest: one frame and one evidence file per specification row, named after the
+# row. scripts/verify/manifest.tsv says what to tap and what has to be on screen; adding a row is a
+# line there. A row that needs two phones is reported as skipped rather than faked with one.
+#
+# The manifest is checked before it is walked: a typo in a step verb or a row that does not start
+# with `launch` would otherwise prove nothing while looking like it did.
+if python3 scripts/check-verify-manifest.py; then
+  bash scripts/verify-manifest.sh scripts/verify/manifest.tsv verify-manifest || VERIFY_RC=1
+else
+  VERIFY_RC=1
+  echo "the verification manifest is broken; the walk did not run"
+fi
+echo "--- verification walk ---"
+cat verify-manifest/summary.txt 2>/dev/null || true
+
 # The last word, and a gate: a build that cannot be installed over the published one must not pass
 # as green. It runs here rather than at the check itself so every screenshot above is still taken
 # and uploaded - the run that says NOT PROVEN is the run whose pictures show what happened.
@@ -1340,6 +1359,11 @@ fi
 # emulator.
 if [ "${FRAME_OVER:-0}" -gt 0 ]; then
   echo "FAIL: $FRAME_OVER frame measurement(s) went over the tripwire; see frames-*-summary.txt"
+  exit 1
+fi
+
+if [ "${VERIFY_RC:-0}" -ne 0 ]; then
+  echo "FAIL: the verification walk did not come back clean; see verify-manifest/summary.txt"
   exit 1
 fi
 
