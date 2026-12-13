@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,13 +25,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ramadanplus.core.design.RamadanCard
+import com.ramadanplus.core.design.CreamLine
+import com.ramadanplus.core.design.GoldSoft
+import com.ramadanplus.core.design.HairlineRule
+import com.ramadanplus.core.design.InkPrimary
 import com.ramadanplus.core.design.ScreenHeading
 import com.ramadanplus.core.design.Sizes
 import com.ramadanplus.core.design.Space
@@ -98,69 +106,93 @@ fun ChatListContent(
                 actionTag = "chat_list_retry",
             )
 
-            is ChatListUiState.Ready -> LazyColumn(
-                // The list takes the height that is left. Without the weight it measures as tall
-                // as its content inside a Column and runs under the bottom bar.
-                modifier = Modifier.fillMaxWidth().weight(1f).testTag("chat_list_rows"),
-                verticalArrangement = Arrangement.spacedBy(Space.s),
+            // One sheet with rules between the rows, the way the approved frame draws it: a card per
+            // conversation made every row its own object and the list read as a stack of boxes.
+            is ChatListUiState.Ready -> Card(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
-                items(state.rows, key = { it.conversationId }) { row ->
-                    ChatRowCard(row = row, onOpenThread = onOpenThread)
+                LazyColumn(
+                    // The list takes the height that is left. Without the weight it measures as tall
+                    // as its content inside a Column and runs under the bottom bar.
+                    modifier = Modifier.fillMaxSize().testTag("chat_list_rows"),
+                ) {
+                    itemsIndexed(state.rows, key = { _, row -> row.conversationId }) { index, row ->
+                        ChatListRow(row = row, onOpenThread = onOpenThread)
+                        if (index != state.rows.lastIndex) {
+                            HairlineRule(
+                                modifier = Modifier.padding(horizontal = Space.card),
+                                color = CreamLine,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/**
+ * One conversation in the sheet.
+ *
+ * The frame's order, right to left: the person's disc, then the name with a «مجموعة» pill when it is
+ * a group, the last message under it, and the time at the far end with the unread count under the
+ * disc. The disc is gold with a dark initial, not a tinted panel, because that is the one accent the
+ * approved design uses for people.
+ */
 @Composable
-private fun ChatRowCard(row: ChatRow, onOpenThread: (String) -> Unit) {
-    RamadanCard(
+private fun ChatListRow(row: ChatRow, onOpenThread: (String) -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onOpenThread(row.conversationId) }
+            .padding(horizontal = Space.card, vertical = Space.rowVertical)
             .testTag("chat_row_${row.conversationId}"),
+        verticalAlignment = Alignment.Top,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             ChatAvatar(title = row.title, conversationId = row.conversationId, avatarUrl = row.avatarUrl)
-            Column(modifier = Modifier.weight(1f).padding(start = Space.m)) {
-                val kindLabel = ChatFormat.rowKindLabel(row.isGroup)
-                if (kindLabel != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ChatRowTitle(title = row.title, modifier = Modifier.weight(1f, fill = false))
-                        Text(
-                            text = kindLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .padding(start = Space.xs)
-                                .testTag("chat_row_kind_${row.conversationId}"),
-                        )
-                    }
-                } else {
-                    ChatRowTitle(title = row.title)
-                }
-                Text(
-                    text = row.preview,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = Space.xxs),
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                if (row.timeLabel.isNotEmpty()) {
-                    Text(
-                        text = row.timeLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                row.unreadLabel?.let { label ->
+            row.unreadLabel?.let { label ->
+                Box(modifier = Modifier.padding(top = Space.xs)) {
                     UnreadBadge(label = label, conversationId = row.conversationId)
                 }
             }
+        }
+        Column(modifier = Modifier.weight(1f).padding(start = Space.m, end = Space.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val kindLabel = ChatFormat.rowKindLabel(row.isGroup)
+                if (kindLabel != null) {
+                    Text(
+                        text = kindLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .border(1.dp, CreamLine, RoundedCornerShape(percent = 50))
+                            .padding(horizontal = Space.xs, vertical = Space.xxs)
+                            .testTag("chat_row_kind_${row.conversationId}"),
+                    )
+                }
+                ChatRowTitle(
+                    title = row.title,
+                    modifier = Modifier.padding(start = if (kindLabel != null) Space.xs else 0.dp),
+                )
+            }
+            Text(
+                text = row.preview,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = Space.xxs),
+            )
+        }
+        if (row.timeLabel.isNotEmpty()) {
+            Text(
+                text = row.timeLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -184,7 +216,7 @@ private fun ChatAvatar(title: String, conversationId: String, avatarUrl: String?
             // A size, not a gap: Sizes.medallion is the 32 the scale already uses for a small disc.
             .size(Sizes.medallion)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .background(GoldSoft)
             .testTag("chat_avatar_$conversationId"),
         contentAlignment = Alignment.Center,
     ) {
@@ -194,7 +226,7 @@ private fun ChatAvatar(title: String, conversationId: String, avatarUrl: String?
         Text(
             text = ChatFormat.initials(title),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = InkPrimary,
             maxLines = 1,
         )
         if (avatarUrl != null) {
