@@ -535,3 +535,198 @@ fun OtpScreen(
         Spacer(Modifier.height(Space.l))
     }
 }
+
+/**
+ * Frame 280/281: the name, and frame 282/283: the About line.
+ *
+ * One screen for both because they are the same shape - a field, a hint, a rule - and because the
+ * profile step is where a person stops reading screens and starts typing.
+ */
+@Composable
+fun NameScreen(
+    name: String,
+    onNameChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val valid = name.trim().length >= 2
+    Column(modifier = modifier.fillMaxSize().padding(horizontal = Space.screen)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Space.l),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "‹",
+                style = TextStyle(fontSize = 28.sp),
+                color = colors.onBackground,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = Space.s)
+                    .testTag("onboarding_back"),
+            )
+        }
+        Spacer(Modifier.height(Space.l))
+        Text(
+            text = OnboardingCopy.NAME_TITLE,
+            style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold),
+            color = colors.onBackground,
+        )
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            text = OnboardingCopy.NAME_SUBTITLE,
+            style = TextStyle(fontSize = 15.sp),
+            color = colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Space.l))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surfaceVariant),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = name,
+                onValueChange = onNameChange,
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 18.sp, color = colors.onBackground),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m).testTag("name_field"),
+                decorationBox = { field ->
+                    Box {
+                        if (name.isEmpty()) {
+                            Text(
+                                text = OnboardingCopy.NAME_HINT,
+                                style = TextStyle(fontSize = 18.sp),
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        field()
+                    }
+                },
+            )
+        }
+        if (name.isNotEmpty() && !valid) {
+            Spacer(Modifier.height(Space.s))
+            Text(
+                text = OnboardingCopy.NAME_INVALID,
+                style = TextStyle(fontSize = 14.sp),
+                color = colors.error,
+                modifier = Modifier.testTag("name_error"),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        OnboardingPrimary(OnboardingCopy.CONTINUE, valid, "name_continue") { onContinue() }
+        Spacer(Modifier.height(Space.l))
+    }
+}
+
+/**
+ * Frames 284-287: the username, with the live availability line the package draws.
+ *
+ * The check is the server's (`GET /usernames/check`), and the line under the field says what it
+ * said: available, taken, still asking, or the rule the name breaks. The rules are applied before
+ * the request, so a name that could never be accepted never costs a call.
+ */
+@Composable
+fun UsernameScreen(
+    value: String,
+    status: UsernameStatus,
+    onValueChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val line = when (status) {
+        UsernameStatus.Empty -> OnboardingCopy.USERNAME_RULES
+        UsernameStatus.Invalid -> OnboardingCopy.USERNAME_RULES
+        UsernameStatus.Checking -> OnboardingCopy.USERNAME_CHECKING
+        UsernameStatus.Available -> OnboardingCopy.USERNAME_AVAILABLE
+        UsernameStatus.Taken -> OnboardingCopy.USERNAME_TAKEN
+    }
+    val lineColor = when (status) {
+        UsernameStatus.Available -> colors.primary
+        UsernameStatus.Taken, UsernameStatus.Invalid -> colors.error
+        else -> colors.onSurfaceVariant
+    }
+    Column(modifier = modifier.fillMaxSize().padding(horizontal = Space.screen)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Space.l),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "‹",
+                style = TextStyle(fontSize = 28.sp),
+                color = colors.onBackground,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = Space.s)
+                    .testTag("onboarding_back"),
+            )
+        }
+        Spacer(Modifier.height(Space.l))
+        Text(
+            text = OnboardingCopy.USERNAME_TITLE,
+            style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold),
+            color = colors.onBackground,
+        )
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            text = OnboardingCopy.USERNAME_SUBTITLE,
+            style = TextStyle(fontSize = 15.sp),
+            color = colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Space.l))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surfaceVariant),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 18.sp, color = colors.onBackground),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m).testTag("username_field"),
+                decorationBox = { field ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("@", style = TextStyle(fontSize = 18.sp), color = colors.onSurfaceVariant)
+                        Spacer(Modifier.width(Space.xxs))
+                        Box(Modifier.weight(1f)) {
+                            if (value.isEmpty()) {
+                                Text(
+                                    text = OnboardingCopy.USERNAME_HINT,
+                                    style = TextStyle(fontSize = 18.sp),
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            field()
+                        }
+                    }
+                },
+            )
+        }
+        Spacer(Modifier.height(Space.s))
+        Text(
+            text = line,
+            style = TextStyle(fontSize = 14.sp),
+            color = lineColor,
+            modifier = Modifier.testTag("username_line"),
+        )
+        Spacer(Modifier.weight(1f))
+        OnboardingPrimary(
+            label = OnboardingCopy.CONTINUE,
+            enabled = status == UsernameStatus.Available,
+            tag = "username_continue",
+        ) { onContinue() }
+        Spacer(Modifier.height(Space.l))
+    }
+}

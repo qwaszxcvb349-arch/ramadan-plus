@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.api.AccountsApi
 import com.ramadanplus.data.api.PhoneAuthApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,12 +35,18 @@ data class OnboardingUiState(
     /** The last failure, in the words the screen shows. Null when there is nothing wrong. */
     val notice: String? = null,
     val signedIn: Boolean = false,
+    /** The profile step's own fields: what was typed, and what the server said about the name. */
+    val displayName: String = "",
+    val username: String = "",
+    val usernameStatus: UsernameStatus = UsernameStatus.Empty,
+    val profileSaved: Boolean = false,
 )
 
-enum class OnboardingStep { Welcome, Country, Phone, Code, Done }
+enum class OnboardingStep { Welcome, Country, Phone, Code, Name, Username, Done }
 
 class OnboardingViewModel(
     private val phone: PhoneAuthApi,
+    private val accounts: AccountsApi,
     private val deviceId: String,
 ) : ViewModel() {
 
@@ -66,6 +73,8 @@ class OnboardingViewModel(
             OnboardingStep.Country -> it.copy(step = OnboardingStep.Welcome, notice = null)
             OnboardingStep.Phone -> it.copy(step = OnboardingStep.Country, notice = null)
             OnboardingStep.Code -> it.copy(step = OnboardingStep.Phone, notice = null)
+            OnboardingStep.Name -> it.copy(step = OnboardingStep.Code, notice = null)
+            OnboardingStep.Username -> it.copy(step = OnboardingStep.Name, notice = null)
             OnboardingStep.Done -> it
         }
     }
@@ -125,8 +134,10 @@ class OnboardingViewModel(
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             when (val answer = phone.verify(current.e164, current.otp.digits, deviceId)) {
+                // A verified code is a session, but the account has no name yet: the flow moves to
+                // the profile step rather than ending, which is the order the package draws.
                 is DataResult.Success -> _state.update {
-                    it.copy(busy = false, signedIn = true, step = OnboardingStep.Done, notice = null)
+                    it.copy(busy = false, step = OnboardingStep.Name, notice = null)
                 }
                 is DataResult.Failure -> _state.update {
                     it.copy(busy = false, otp = it.otp.refused(answer.error.code))
@@ -152,6 +163,79 @@ class OnboardingViewModel(
         super.onCleared()
     }
 
+    fun typeName(value: String) = _state.update { it.copy(displayName = value, notice = null) }
+
+    /** Saves the name, then asks about the username the person types next. */
+    fun saveName() {
+        val current = _state.value
+        if (current.displayName.trim().length < 2) return
+        _state.update { it.copy(busy = true, notice = null) }
+        viewModelScope.launch {
+            when (val answer = accounts.updateProfile(displayName = current.displayName.trim())) {
+                is DataResult.Success -> _state.update {
+                    it.copy(busy = false, step = OnboardingStep.Username, notice = null)
+                }
+                is DataResult.Failure -> _state.update {
+                    it.copy(busy = false, notice = failureText(answer.error))
+                }
+            }
+        }
+    }
+
+    /**
+     * Asks the server whether a name is free, once the local rules allow it.
+     *
+     * The request is made on every keystroke that leaves a well-formed name, because the answer is
+     * what the line under the field says; a name that breaks the rules never costs a request.
+     */
+    fun typeUsername(value: String) {
+        val normalised = UsernameRules.normalise(value)
+        val wellFormed = UsernameRules.isWellFormed(normalised)
+        _state.update {
+            it.copy(
+                username = normalised,
+                usernameStatus = usernameStatus(normalised, checking = wellFormed, available = null),
+            )
+        }
+        if (!wellFormed) return
+        viewModelScope.launch {
+            when (val answer = accounts.usernameAvailable(normalised)) {
+                is DataResult.Success -> _state.update {
+                    // A stale answer for a name the person has already changed is ignored.
+                    if (it.username != normalised) it
+                    else it.copy(
+                        usernameStatus = usernameStatus(normalised, checking = false, available = answer.value),
+                    )
+                }
+                is DataResult.Failure -> _state.update {
+                    it.copy(usernameStatus = UsernameStatus.Empty, notice = failureText(answer.error))
+                }
+            }
+        }
+    }
+
+    /** Claims the name. The server's conflict is what says "taken", not the local check. */
+    fun saveUsername() {
+        val current = _state.value
+        if (current.usernameStatus != UsernameStatus.Available) return
+        _state.update { it.copy(busy = true, notice = null) }
+        viewModelScope.launch {
+            when (val answer = accounts.setUsername(current.username)) {
+                is DataResult.Success -> _state.update {
+                    it.copy(busy = false, profileSaved = true, signedIn = true, step = OnboardingStep.Done)
+                }
+                is DataResult.Failure -> _state.update {
+                    it.copy(
+                        busy = false,
+                        usernameStatus = if (answer.error.code == "conflict") UsernameStatus.Taken
+                        else it.usernameStatus,
+                        notice = failureText(answer.error),
+                    )
+                }
+            }
+        }
+    }
+
     /**
      * What a failure says to a person.
      *
@@ -168,11 +252,12 @@ class OnboardingViewModel(
 
     class Factory(
         private val phone: PhoneAuthApi,
+        private val accounts: AccountsApi,
         private val deviceId: String,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             @Suppress("UNCHECKED_CAST")
-            return OnboardingViewModel(phone, deviceId) as T
+            return OnboardingViewModel(phone, accounts, deviceId) as T
         }
     }
 
@@ -180,6 +265,7 @@ class OnboardingViewModel(
         /** The wiring a screen uses: the real routes, and this phone's own device id. */
         fun factory(context: Context): Factory = Factory(
             phone = com.ramadanplus.ui.nav.AppDeps.phoneAuth(context),
+            accounts = com.ramadanplus.ui.nav.AppDeps.data(context).accounts,
             deviceId = com.ramadanplus.ui.nav.AppDeps.deviceId(context),
         )
     }

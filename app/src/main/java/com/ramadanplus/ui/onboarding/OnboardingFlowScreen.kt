@@ -67,6 +67,21 @@ fun OnboardingFlowScreen(
             onBack = { model.back() },
             modifier = modifier,
         )
+        OnboardingStep.Name -> NameScreen(
+            name = state.displayName,
+            onNameChange = { model.typeName(it) },
+            onContinue = { model.saveName() },
+            onBack = { model.back() },
+            modifier = modifier,
+        )
+        OnboardingStep.Username -> UsernameScreen(
+            value = state.username,
+            status = state.usernameStatus,
+            onValueChange = { model.typeUsername(it) },
+            onContinue = { model.saveUsername() },
+            onBack = { model.back() },
+            modifier = modifier,
+        )
         OnboardingStep.Done -> Unit
     }
 }
