@@ -275,6 +275,183 @@ data class FriendsSharePayload(
 
 // --- groups --------------------------------------------------------------------------------
 
+/**
+ * The four rights an admin can hold in a group.
+ *
+ * Null on a plain member and on the owner: the owner is never listed and always has all four, and a
+ * member has none of them. A first promotion with no rights named grants all four, which is exactly
+ * what an admin could do before this existed.
+ */
+data class AdminRights(
+    val canSendMessages: Boolean = true,
+    val canEditInfo: Boolean = true,
+    val canAddMembers: Boolean = true,
+    val canInviteByLink: Boolean = true,
+) {
+    companion object {
+        val ALL = AdminRights()
+
+        fun read(json: JsonValue): AdminRights = AdminRights(
+            canSendMessages = json.boolean("can_send_messages", fallback = true),
+            canEditInfo = json.boolean("can_edit_info", fallback = true),
+            canAddMembers = json.boolean("can_add_members", fallback = true),
+            canInviteByLink = json.boolean("can_invite_by_link", fallback = true),
+        )
+    }
+}
+
+/**
+ * What asking to join a group answered.
+ *
+ * A group with join_requests_enabled on files a request instead of adding the person, and the two
+ * are the same call: the answer is what tells them apart. Asking again while a request is waiting
+ * answers the same request id, never a second request.
+ */
+sealed interface JoinOutcome {
+    data class Joined(val group: Group) : JoinOutcome
+    data class Pending(val requestId: String, val groupId: String, val groupName: String) : JoinOutcome
+}
+
+/**
+ * One pinned message, with the pin's own expiry rather than the message's.
+ *
+ * A pin is a separate fact from the message: it can end before the message does, and a message that
+ * disappears takes its pin with it. `expires_at` null means it stays until somebody unpins it.
+ */
+data class PinnedMessage(
+    val message: Message,
+    val pinnedAt: String?,
+    val expiresAt: String?,
+    val pinnedBy: String?,
+) {
+    companion object {
+        /** Null when the row carries no message: a pin with nothing to show is not a pin. */
+        fun read(json: JsonValue): PinnedMessage? {
+            val message = json.nested("message") ?: return null
+            return PinnedMessage(
+                message = Message.read(message),
+                pinnedAt = json.string("pinned_at"),
+                expiresAt = json.string("expires_at"),
+                pinnedBy = json.nested("pinned_by")?.string("display_name")
+                    ?: json.string("pinned_by"),
+            )
+        }
+    }
+}
+
+/**
+ * A group conversation's permissions for the caller, from `group_permissions`.
+ *
+ * The four `can_*` fields are effective and are the ones to read; the `members_can_*` ones are the
+ * group's raw switches, kept so a screen can explain a lockout without a second call.
+ */
+data class GroupPermissions(
+    val myRole: String,
+    val canSendMessages: Boolean,
+    val canEditInfo: Boolean,
+    val canAddMembers: Boolean,
+    val canInviteByLink: Boolean,
+    val membersCanSend: Boolean,
+    val membersCanEditInfo: Boolean,
+    val membersCanAddMembers: Boolean,
+    val membersCanInviteByLink: Boolean,
+) {
+    companion object {
+        fun read(json: JsonValue): GroupPermissions = GroupPermissions(
+            myRole = json.string("my_role") ?: "member",
+            canSendMessages = json.boolean("can_send_messages", fallback = true),
+            canEditInfo = json.boolean("can_edit_info", fallback = true),
+            canAddMembers = json.boolean("can_add_members", fallback = true),
+            canInviteByLink = json.boolean("can_invite_by_link", fallback = false),
+            membersCanSend = json.boolean("members_can_send", fallback = true),
+            membersCanEditInfo = json.boolean("members_can_edit_info", fallback = true),
+            membersCanAddMembers = json.boolean("members_can_add_members", fallback = true),
+            membersCanInviteByLink = json.boolean("members_can_invite_by_link", fallback = false),
+        )
+    }
+}
+
+/**
+ * What a `system` message records, from its `metadata`.
+ *
+ * Today the spec defines one kind, `member_joined`, written when a join request is approved. A kind
+ * this build does not know reads as [kind] with nothing filled in, so the thread can leave it out
+ * rather than print a line it invented.
+ */
+data class MessageSystem(
+    val kind: String,
+    val userId: String?,
+    val userName: String?,
+    val approvedByName: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): MessageSystem {
+            val metadata = json.nested("metadata")
+            val user = metadata?.nested("user")
+            val approver = metadata?.nested("approved_by")
+            return MessageSystem(
+                kind = metadata?.string("kind") ?: "",
+                userId = user?.string("user_id"),
+                userName = user?.string("display_name"),
+                approvedByName = approver?.string("display_name"),
+            )
+        }
+    }
+}
+
+/**
+ * One hit from the search that runs across every conversation.
+ *
+ * The message is the same object the thread draws, so one row model renders both, and the
+ * conversation it came from travels with it. [snippet] is the server's own excerpt with the matched
+ * words in square brackets, so the app never has to guess where the match was.
+ */
+data class SearchHitMessage(
+    val message: Message,
+    val conversationId: String,
+    val conversationType: String,
+    val conversationName: String,
+    val conversationAvatarUrl: String?,
+    val snippet: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): SearchHitMessage? {
+            val conversation = json.nested("conversation") ?: return null
+            val id = conversation.string("id") ?: return null
+            return SearchHitMessage(
+                message = Message.read(json),
+                conversationId = id,
+                conversationType = conversation.string("type") ?: "direct",
+                conversationName = conversation.string("name") ?: "",
+                conversationAvatarUrl = conversation.string("avatar_url"),
+                snippet = json.string("snippet"),
+            )
+        }
+    }
+}
+
+/** One person waiting to be let into a group. */
+data class JoinRequest(
+    val id: String,
+    val userId: String,
+    val displayName: String,
+    val avatarUrl: String?,
+    val createdAt: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): JoinRequest {
+            val user = json.nested("user")
+            return JoinRequest(
+                id = json.requiredString("id"),
+                userId = user?.string("user_id") ?: "",
+                displayName = user?.string("display_name") ?: "مستخدم",
+                avatarUrl = user?.string("avatar_url"),
+                createdAt = json.string("created_at"),
+            )
+        }
+    }
+}
+
 data class Group(
     val id: String,
     val name: String,
@@ -287,6 +464,22 @@ data class Group(
     val conversationId: String?,
     val lastMessageAt: String?,
     val createdAt: String?,
+    /** What a plain member may do, four switches the owner or an admin sets. */
+    val membersCanSend: Boolean = true,
+    val membersCanEditInfo: Boolean = true,
+    /** Whether a join code files a request instead of adding the person. Off unless the owner turns it on. */
+    val joinRequestsEnabled: Boolean = false,
+    /**
+     * The group's disappearing-message timer, in seconds: 0, 86400, 604800 or 7776000.
+     *
+     * It is the timer new messages take, not a fact about old ones: a message carries its own
+     * `expires_at` from the moment it was sent, and changing this later does not reach back.
+     */
+    val disappearingSeconds: Int = 0,
+    val membersCanAddMembers: Boolean = true,
+    val membersCanInviteByLink: Boolean = false,
+    /** The caller's own four rights, so a composer does not have to infer them from the role. */
+    val myPermissions: AdminRights? = null,
 ) {
     companion object {
         fun read(json: JsonValue): Group = Group(
@@ -298,6 +491,13 @@ data class Group(
             memberCount = json.int("member_count"),
             myRole = json.string("my_role") ?: "member",
             joinCode = json.string("join_code"),
+            membersCanSend = json.boolean("members_can_send", fallback = true),
+            membersCanEditInfo = json.boolean("members_can_edit_info", fallback = true),
+            joinRequestsEnabled = json.boolean("join_requests_enabled", fallback = false),
+            disappearingSeconds = json.int("disappearing_seconds", fallback = 0),
+            membersCanAddMembers = json.boolean("members_can_add_members", fallback = true),
+            membersCanInviteByLink = json.boolean("members_can_invite_by_link", fallback = false),
+            myPermissions = json.nested("my_permissions")?.let { AdminRights.read(it) },
             conversationId = json.string("conversation_id"),
             lastMessageAt = json.string("last_message_at"),
             createdAt = json.string("created_at"),
@@ -330,6 +530,8 @@ data class GroupMember(
     val role: String,
     val joinedAt: String?,
     val points: Int,
+    /** An admin's four rights. Null for the owner and for a plain member. */
+    val permissions: AdminRights? = null,
 ) {
     companion object {
         fun read(json: JsonValue): GroupMember = GroupMember(
@@ -338,6 +540,7 @@ data class GroupMember(
             avatarUrl = json.string("avatar_url"),
             role = json.string("role") ?: "member",
             joinedAt = json.string("joined_at"),
+            permissions = json.nested("permissions")?.let { AdminRights.read(it) },
             points = json.int("points"),
         )
     }
@@ -384,8 +587,29 @@ data class Conversation(
      * body already carries it; the paginated group endpoint is the fuller list.
      */
     val members: List<ChatMember> = emptyList(),
+    /**
+     * The caller's rights on this conversation, or null in a direct chat.
+     *
+     * The server resolves the three layers - owner, an admin's stored rights, the group's switches -
+     * into the `can_*` fields, so the app reads those and never re-derives them. It is never absent
+     * on a group row and never an empty object; null means there is no group to resolve.
+     */
+    val groupPermissions: GroupPermissions? = null,
+    /**
+     * The live pins on this conversation, newest first.
+     *
+     * The conversation body carries them so opening a chat fills the banner without a second call.
+     * A pin whose message has disappeared or been deleted is not among them.
+     */
+    val pins: List<PinnedMessage> = emptyList(),
 ) {
     val isGroup: Boolean get() = type == "group"
+
+    /** The pin the banner shows: the newest live one. */
+    val topPin: PinnedMessage? get() = pins.firstOrNull()
+
+    /** May this person post here right now. True when there is nothing to ask (a direct chat). */
+    val canPost: Boolean get() = groupPermissions?.canSendMessages ?: true
 
     companion object {
         fun read(json: JsonValue): Conversation = Conversation(
@@ -398,6 +622,8 @@ data class Conversation(
             muted = json.boolean("muted", fallback = false),
             archived = json.boolean("archived", fallback = false),
             pinned = json.boolean("pinned", fallback = false),
+            groupPermissions = json.nested("group_permissions")?.let { GroupPermissions.read(it) },
+            pins = json.array("pins").mapNotNull { PinnedMessage.read(it) },
             members = json.array("members").map { member ->
                 ChatMember(
                     userId = member.string("user_id") ?: member.string("id") ?: "",
@@ -502,6 +728,22 @@ data class Message(
      * by the build before the switch are already stored that way.
      */
     val mentions: List<MessageMention> = emptyList(),
+    /**
+     * The facts behind a `system` message, when this is one.
+     *
+     * A system message carries no sender and no body: the server writes what happened into
+     * `metadata` and leaves the sender block null. The thread draws the line from these facts and
+     * ignores the sender, which is why this is read here rather than by guessing at the body.
+     */
+    val system: MessageSystem? = null,
+    /**
+     * When this message disappears, frozen at the moment it was sent, or null if it stays.
+     *
+     * The group's timer is what a new message takes; a message already sent keeps its own instant,
+     * so changing the group's timer never resurrects or kills anything. A countdown reads this and
+     * never the group's current setting.
+     */
+    val expiresAt: String? = null,
 ) {
     companion object {
         fun read(json: JsonValue): Message {
@@ -523,6 +765,8 @@ data class Message(
                 createdAt = json.string("created_at") ?: "",
                 deletedAt = json.string("deleted_at"),
                 mentions = readMentions(json),
+                system = if ((json.string("type") ?: "text") == "system") MessageSystem.read(json) else null,
+                expiresAt = json.string("expires_at"),
             )
         }
 

@@ -5,6 +5,7 @@ import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.fake.InMemoryBackend
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.JoinOutcome
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.GroupRoleChange
 import com.ramadanplus.data.model.InviteOutcome
@@ -34,9 +35,19 @@ class GroupsModelTest {
     private val groups = backend.groups
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
-    private fun signInAsAhmed() = backend.addAccount("أحمد", username = "ahmed_92").also { backend.signInAs(it.id) }
+    /**
+     * One account per test, signed in again on each call.
+     *
+     * These used to create a fresh account every time, so a test that signed out and back in got a
+     * different person with the same name - a stranger to the group it had just made, which is why
+     * a reload came back empty. A test that needs a second person asks for a different one by name.
+     */
+    private val ahmed by lazy { backend.addAccount("أحمد", username = "ahmed_92") }
+    private val sara by lazy { backend.addAccount("سارة", username = "sara_1") }
 
-    private fun signInAsSara() = backend.addAccount("سارة", username = "sara_1").also { backend.signInAs(it.id) }
+    private fun signInAsAhmed() = ahmed.also { backend.signInAs(it.id) }
+
+    private fun signInAsSara() = sara.also { backend.signInAs(it.id) }
 
     /**
      * Counts the calls that reach the API, and can answer every one of them with a chosen failure.
@@ -65,8 +76,23 @@ class GroupsModelTest {
         override suspend fun group(groupId: String): DataResult<Group> =
             answer("group") { delegate!!.group(groupId) }
 
-        override suspend fun join(joinCode: String): DataResult<Group> =
+        override suspend fun join(joinCode: String): DataResult<JoinOutcome> =
             answer("join") { delegate!!.join(joinCode) }
+
+        override suspend fun setDisappearing(groupId: String, seconds: Int): DataResult<Group> =
+            answer("setDisappearing") { delegate!!.setDisappearing(groupId, seconds) }
+
+        override suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group> =
+            answer("setJoinRequests") { delegate!!.setJoinRequests(groupId, enabled) }
+
+        override suspend fun joinRequests(groupId: String): DataResult<List<com.ramadanplus.data.model.JoinRequest>> =
+            answer("joinRequests") { delegate!!.joinRequests(groupId) }
+
+        override suspend fun approveJoinRequest(groupId: String, requestId: String): DataResult<Unit> =
+            answer("approveJoinRequest") { delegate!!.approveJoinRequest(groupId, requestId) }
+
+        override suspend fun rejectJoinRequest(groupId: String, requestId: String): DataResult<Unit> =
+            answer("rejectJoinRequest") { delegate!!.rejectJoinRequest(groupId, requestId) }
 
         override suspend fun resetInviteCode(groupId: String): DataResult<com.ramadanplus.data.model.JoinCodeReset> =
             answer("resetInviteCode") { delegate!!.resetInviteCode(groupId) }
@@ -92,8 +118,25 @@ class GroupsModelTest {
         override suspend fun kick(groupId: String, userId: String): DataResult<Unit> =
             answer("kick") { delegate!!.kick(groupId, userId) }
 
-        override suspend fun setMemberRole(groupId: String, userId: String, role: String): DataResult<GroupRoleChange> =
-            answer("setMemberRole") { delegate!!.setMemberRole(groupId, userId, role) }
+        override suspend fun setMemberSwitches(
+            groupId: String,
+            membersCanSend: Boolean?,
+            membersCanEditInfo: Boolean?,
+            membersCanAddMembers: Boolean?,
+            membersCanInviteByLink: Boolean?,
+        ): DataResult<Group> = answer("setMemberSwitches") {
+            delegate!!.setMemberSwitches(
+                groupId, membersCanSend, membersCanEditInfo, membersCanAddMembers, membersCanInviteByLink,
+            )
+        }
+
+        override suspend fun setMemberRole(
+            groupId: String,
+            userId: String,
+            role: String,
+            permissions: com.ramadanplus.data.model.AdminRights?,
+        ): DataResult<GroupRoleChange> =
+            answer("setMemberRole") { delegate!!.setMemberRole(groupId, userId, role, permissions) }
 
         override suspend fun leave(groupId: String): DataResult<Unit> =
             answer("leave") { delegate!!.leave(groupId) }
@@ -284,7 +327,7 @@ class GroupsModelTest {
         val group = groups.create("عيلة").value()
         val code = group.joinCode!!
         signInAsSara()
-        groups.join(code).value()
+        groups.join(code).joined()
 
         val detail = GroupDetailModel(groups, scope, group.id)
         detail.load()
@@ -302,7 +345,7 @@ class GroupsModelTest {
         val group = groups.create("عيلة").value()
         val code = group.joinCode!!
         signInAsSara()
-        groups.join(code).value()
+        groups.join(code).joined()
 
         val detail = GroupDetailModel(groups, scope, group.id)
         detail.load()
@@ -418,7 +461,7 @@ class GroupsModelTest {
         // Somebody holding the old code is turned away; the new one is the way in.
         signInAsSara()
         assertTrue(groups.join(oldCode) is DataResult.Failure)
-        assertEquals(group.id, groups.join(newCode!!).value().id)
+        assertEquals(group.id, groups.join(newCode!!).joined().id)
     }
 
     @Test
@@ -427,7 +470,7 @@ class GroupsModelTest {
         val group = groups.create("عيلة").value()
         val code = group.joinCode!!
         signInAsSara()
-        groups.join(code).value()
+        groups.join(code).joined()
 
         val detail = GroupDetailModel(groups, scope, group.id)
         detail.load()
@@ -439,12 +482,102 @@ class GroupsModelTest {
     }
 
     @Test
+    fun `the switches decide which controls a member is offered`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).joined()
+
+        val asMember = GroupDetailModel(groups, scope, group.id)
+        asMember.load()
+        // The two defaults that are on let a member edit the info; the one that is off does not let
+        // them rotate the invite code.
+        assertTrue("a member may edit the info by default", asMember.canEditInfo)
+        assertFalse("the invite link stays admins-only by default", asMember.canUseInviteLink)
+
+        signInAsAhmed()
+        val asOwner = GroupDetailModel(groups, scope, group.id)
+        asOwner.load()
+        asOwner.setMemberSwitch(editInfo = false)
+
+        signInAsSara()
+        val after = GroupDetailModel(groups, scope, group.id)
+        after.load()
+        assertFalse("the owner closed it, so the control goes", after.canEditInfo)
+        assertTrue("the owner keeps every control", asOwner.canEditInfo)
+    }
+
+    @Test
+    fun `the owner closes a member switch and the group reads it back`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        assertTrue("sending is on by default", detail.group?.membersCanSend == true)
+
+        detail.setMemberSwitch(send = false)
+
+        assertEquals(false, detail.group?.membersCanSend)
+        // Only the switch that changed is sent, so the others keep the server's values.
+        assertEquals(true, detail.group?.membersCanEditInfo)
+        assertFalse(detail.switchesBusy)
+    }
+
+    @Test
+    fun `a plain member cannot move a switch and the group does not change`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).joined()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        assertFalse("a member must not be offered the switches", detail.canChangeSwitches)
+        detail.setMemberSwitch(send = false)
+
+        assertEquals("مالكش صلاحية تغيير صلاحيات المجموعة", detail.notice)
+        assertEquals(true, detail.group?.membersCanSend)
+    }
+
+    @Test
+    fun `the owner takes a right away from an admin and the roster says so`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).joined()
+        signInAsAhmed()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        val sara = detail.members.first { it.role == "member" }
+        detail.setRole(sara, "admin")
+        val promoted = detail.members.first { it.userId == sara.userId }
+        assertEquals(
+            "a promotion with no rights named grants all four",
+            true,
+            promoted.permissions?.canAddMembers,
+        )
+
+        detail.setAdminRights(
+            promoted,
+            (promoted.permissions ?: com.ramadanplus.data.model.AdminRights.ALL).copy(canAddMembers = false),
+        )
+
+        val after = detail.members.first { it.userId == sara.userId }
+        assertEquals(false, after.permissions?.canAddMembers)
+        assertEquals(true, after.permissions?.canSendMessages)
+    }
+
+    @Test
     fun `a plain member cannot write the description and is told why`() = runBlocking {
         signInAsAhmed()
         val group = groups.create("عيلة").value()
         val code = group.joinCode!!
         signInAsSara()
-        groups.join(code).value()
+        groups.join(code).joined()
 
         val detail = GroupDetailModel(groups, scope, group.id)
         detail.load()
@@ -477,5 +610,253 @@ class GroupsModelTest {
         assertTrue(detail.members.isEmpty())
     }
 
+    /**
+     * A group changed on another phone. The event carries no text, so each kind names the part that
+     * changed and the screen reads that part again: nothing here is drawn from the event.
+     */
+    @Test
+    fun `a rename on another phone lands without a reload of the screen`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val model = GroupDetailModel(groups, scope, group.id)
+        model.load()
+        assertEquals("عيلة", model.group?.name)
+
+        // Sara renames it from her phone; Ahmed's screen only hears the event.
+        signInAsSara()
+        groups.join(group.joinCode!!).value()
+        signInAsAhmed()
+        backend.groupsById.getValue(group.id).group = backend.groupsById.getValue(group.id).group.copy(name = "العيلة الكبيرة")
+
+        model.onGroupUpdate("renamed", null)
+        assertEquals("العيلة الكبيرة", model.group?.name)
+    }
+
+    @Test
+    fun `a member leaving is picked up and an unknown kind changes nothing`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val sara = signInAsSara()
+        groups.join(group.joinCode!!).value()
+
+        signInAsAhmed()
+        val model = GroupDetailModel(groups, scope, group.id)
+        model.load()
+        assertEquals("two members", 2, model.members.size)
+
+        // Sara leaves on her phone.
+        signInAsSara()
+        groups.leave(group.id).value()
+        signInAsAhmed()
+        model.onGroupUpdate("member_left", sara.id)
+        assertEquals("the roster is read again", 1, model.members.size)
+        assertFalse("and Ahmed is still in it", model.removed)
+
+        // A kind this build does not know draws nothing and changes nothing.
+        model.onGroupUpdate("something_new", null)
+        assertEquals(1, model.members.size)
+        assertFalse(model.removed)
+        assertFalse(model.left)
+    }
+
+    @Test
+    fun `being removed is its own state, not the same as leaving`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val sara = signInAsSara()
+        groups.join(group.joinCode!!).value()
+
+        val member = GroupDetailModel(groups, scope, group.id)
+        member.load()
+        assertEquals("she is a member before the kick", 2, member.members.size)
+
+        // The owner takes her out.
+        signInAsAhmed()
+        groups.kick(group.id, sara.id).value()
+        signInAsSara()
+
+        member.onGroupUpdate("member_left", sara.id)
+        assertTrue("she was removed", member.removed)
+        assertFalse("which is not the same as leaving", member.left)
+        assertTrue("and the group is not drawn", member.members.isEmpty())
+    }
+
+    @Test
+    fun `the group list picks a rename up even when the group screen was never opened`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val list = GroupsListModel(groups, scope)
+        list.refresh()
+        assertEquals("عيلة", list.groups.single().name)
+
+        backend.groupsById.getValue(group.id).group = backend.groupsById.getValue(group.id).group.copy(name = "العيلة الكبيرة")
+        list.onGroupUpdate()
+        assertEquals("العيلة الكبيرة", list.groups.single().name)
+    }
+
+    @Test
+    fun `the owner sets the disappearing timer and a member cannot`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        assertEquals("a new group keeps its messages", 0, group.disappearingSeconds)
+
+        val model = GroupDetailModel(groups, scope, group.id)
+        model.load()
+        model.setDisappearing(86_400)
+        assertEquals("the owner's timer took", 86_400, model.group?.disappearingSeconds)
+        assertEquals(
+            "and the row says it in words",
+            "الرسايل الجديدة بتتمسح بعد ٢٤ ساعة.",
+            GroupsFormat.disappearingLabel(model.group?.disappearingSeconds ?: 0),
+        )
+
+        signInAsSara()
+        groups.join(group.joinCode!!).value()
+        val member = GroupDetailModel(groups, scope, group.id)
+        member.load()
+        member.setDisappearing(0)
+        assertTrue("a member is refused", member.noticeIsError)
+        assertEquals(
+            "and the timer did not move",
+            86_400,
+            backend.groupsById.getValue(group.id).group.disappearingSeconds,
+        )
+        // Only the four the server takes are ever offered.
+        assertEquals(
+            listOf(0, 86_400, 604_800, 7_776_000),
+            GroupsFormat.DISAPPEARING_CHOICES.map { it.first },
+        )
+    }
+
+    @Test
+    fun `the owner turns the join queue on and a member cannot`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        assertFalse("a new group lets people in on the code", group.joinRequestsEnabled)
+
+        val model = GroupDetailModel(groups, scope, group.id)
+        model.load()
+        model.setJoinRequests(true)
+        assertTrue("the owner's switch took", model.group?.joinRequestsEnabled == true)
+
+        signInAsSara()
+        // The queue is on, so this ask files a request instead of adding her: in a group that asks
+        // first, the owner answering the request is the only way a member exists at all.
+        groups.join(group.joinCode!!).value()
+        signInAsAhmed()
+        model.load()
+        model.approveRequest(model.joinRequests.single())
+
+        signInAsSara()
+        val member = GroupDetailModel(groups, scope, group.id)
+        member.load()
+        assertTrue("a member reads the state", member.group?.joinRequestsEnabled == true)
+        member.setJoinRequests(false)
+        assertTrue("and cannot change it", member.noticeIsError)
+        assertTrue(
+            "the switch did not move",
+            backend.groupsById.getValue(group.id).group.joinRequestsEnabled,
+        )
+    }
+
+    @Test
+    fun `a join code files a request when the group asks for approval`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        groups.setJoinRequests(group.id, true).value()
+        val stored = backend.groupsById.getValue(group.id)
+
+        val sara = signInAsSara()
+        val first = groups.join(group.joinCode!!).value()
+        assertTrue("the group files requests, so nothing was joined", first is JoinOutcome.Pending)
+        val pending = first as JoinOutcome.Pending
+        assertEquals("عيلة", pending.groupName)
+
+        // Asking again answers the same request, never a second one.
+        val second = groups.join(group.joinCode!!).value() as JoinOutcome.Pending
+        assertEquals("asking twice is one request", pending.requestId, second.requestId)
+        assertTrue("the person is not a member yet", stored.members.none { it.userId == sara.id })
+
+        // And the list screen says the request is waiting rather than opening the group.
+        val list = GroupsListModel(groups, scope)
+        var opened: Group? = null
+        list.join(group.joinCode!!) { opened = it }
+        assertNull("a pending request does not open the group", opened)
+        assertFalse("and the person is told why", list.noticeIsError)
+        assertNotNull(list.notice)
+    }
+
+    @Test
+    fun `the owner approves a request and the person becomes a member`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        groups.setJoinRequests(group.id, true).value()
+        val stored = backend.groupsById.getValue(group.id)
+
+        signInAsSara()
+        groups.join(group.joinCode!!).value()
+
+        signInAsAhmed()
+        val model = GroupDetailModel(groups, scope, group.id)
+        model.load()
+        assertEquals("the owner sees one waiting", 1, model.joinRequests.size)
+        val request = model.joinRequests.single()
+        assertEquals("سارة", request.displayName)
+        assertTrue("the owner may answer it", model.canApproveJoinRequests)
+
+        model.approveRequest(request)
+        assertEquals("the queue is empty once answered", 0, model.joinRequests.size)
+        assertTrue(
+            "and the person is in the group",
+            stored.members.any { it.userId == request.userId },
+        )
+    }
+
+    @Test
+    fun `a rejected request leaves nobody behind and can be asked again`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        groups.setJoinRequests(group.id, true).value()
+        val stored = backend.groupsById.getValue(group.id)
+
+        val sara = signInAsSara()
+        val pending = groups.join(group.joinCode!!).value() as JoinOutcome.Pending
+
+        signInAsAhmed()
+        val model = GroupDetailModel(groups, scope, group.id)
+        model.load()
+        model.rejectRequest(model.joinRequests.single())
+        assertEquals("the queue is empty", 0, model.joinRequests.size)
+        assertTrue("nobody was added", stored.members.none { it.userId == sara.id })
+
+        signInAsSara()
+        val again = groups.join(group.joinCode!!).value() as JoinOutcome.Pending
+        assertTrue("a rejected person may ask again", again.requestId != pending.requestId)
+    }
+
+    @Test
+    fun `a member who may not add members never reads the queue`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val stored = backend.groupsById.getValue(group.id)
+        // She is in before the switch closes: the point is what a member may do, not how she got in.
+        signInAsSara()
+        groups.join(group.joinCode!!).value()
+        signInAsAhmed()
+        groups.setMemberSwitches(group.id, membersCanAddMembers = false).value()
+        groups.setJoinRequests(group.id, true).value()
+
+        signInAsSara()
+        val member = GroupDetailModel(groups, scope, group.id)
+        member.load()
+        assertFalse("the switch is closed, so the section is not drawn", member.canApproveJoinRequests)
+        assertFalse("and the queue is unread, not empty", member.joinRequestsLoaded)
+        assertEquals(0, member.joinRequests.size)
+    }
+
     private fun <T> DataResult<T>.value(): T = (this as DataResult.Success<T>).value
+
+    /** The group a join answered, for the tests that only care that the person is in. */
+    private fun DataResult<JoinOutcome>.joined(): Group =
+        (value() as JoinOutcome.Joined).group
 }

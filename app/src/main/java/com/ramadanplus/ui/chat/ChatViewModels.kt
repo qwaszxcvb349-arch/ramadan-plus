@@ -12,7 +12,9 @@ import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.chat.ChatEvent
 import com.ramadanplus.ui.nav.AppDeps
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -23,17 +25,99 @@ import kotlinx.coroutines.launch
  * The work itself is in [ChatListController], which has no Android in it and is where the tests
  * point; this class owns the coroutine scope and the flow the screen collects.
  */
-class ChatListViewModel(private val controller: ChatListController) : ViewModel() {
+class ChatListViewModel(
+    private val controller: ChatListController,
+    private val searcher: ChatAllSearchController,
+    private val accounts: AccountsApi,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(controller.state)
     val state: StateFlow<ChatListUiState> = _state.asStateFlow()
 
+    /**
+     * A group changed on another phone, so the conversation row that carries its name is stale.
+     *
+     * The list is read again rather than patched: the row's title, its members and whether this
+     * account is still in the group all come from the same call.
+     */
+    private val realtime: (ChatEvent) -> Unit = { event ->
+        when (event) {
+            // A message, a deletion or a read arrives for a row this list is already drawing: the
+            // row is patched rather than the list reloaded, so nothing flickers and nothing is lost.
+            is ChatEvent.NewMessage,
+            is ChatEvent.MessageDeleted,
+            is ChatEvent.ReadReceipt,
+            -> viewModelScope.launch { _state.value = controller.onEvent(event) }
+            is ChatEvent.GroupUpdate -> refresh()
+            else -> Unit
+        }
+    }
+
     init {
+        ChatRealtimeHub.addListener(realtime)
         refresh()
+    }
+
+    override fun onCleared() {
+        ChatRealtimeHub.removeListener(realtime)
+        super.onCleared()
     }
 
     fun refresh() {
         viewModelScope.launch { _state.value = controller.load() }
+    }
+
+    /**
+     * The search box on the list, which searches every conversation rather than the one that
+     * happens to be open. The signed-in id is read here because the hits label the person's own
+     * messages "أنت" rather than with their name.
+     */
+    private val _search = MutableStateFlow<ChatAllSearchUiState>(ChatAllSearchUiState.Idle)
+    val search: StateFlow<ChatAllSearchUiState> = _search.asStateFlow()
+
+    /** The search in flight, so a new keystroke cancels the one it replaced. */
+    private var searchJob: Job? = null
+
+    /**
+     * Searches every conversation for what has been typed so far.
+     *
+     * The box calls this on every keystroke, and the search is twenty round trips: without the
+     * cancel, the answer to "خ" can land after the answer to "ختمة" and replace it, which shows
+     * results for a query the person has already finished typing. The loading state goes up before
+     * the first call so a slow connection reads as working rather than as frozen.
+     */
+    fun searchAll(query: String) {
+        val trimmed = query.trim()
+        searchJob?.cancel()
+        if (trimmed.length < ChatSearchAll.MIN_QUERY) {
+            _search.value = ChatAllSearchUiState.TooShort
+            return
+        }
+        searchJob = viewModelScope.launch {
+            _search.value = ChatAllSearchUiState.Loading
+            val myUserId = (accounts.me() as? DataResult.Success)?.value?.user?.id.orEmpty()
+            val answer = searcher.search(trimmed, myUserId)
+            // A cancelled search may still come back with an answer; it must not replace a newer one.
+            if (isActive) _search.value = answer
+        }
+    }
+
+    /** The next page of the same search, appended under the conversations already shown. */
+    fun searchMore() {
+        val current = _search.value as? ChatAllSearchUiState.Ready ?: return
+        searchJob?.cancel()
+        // No Loading here: the person is reading the page they have, and blanking it to load more
+        // of the same search is the flicker this screen avoids everywhere else.
+        searchJob = viewModelScope.launch {
+            val myUserId = (accounts.me() as? DataResult.Success)?.value?.user?.id.orEmpty()
+            val answer = searcher.more(current, myUserId)
+            if (isActive) _search.value = answer
+        }
+    }
+
+    fun clearSearch() {
+        searchJob?.cancel()
+        _search.value = ChatAllSearchUiState.Idle
     }
 
     /**
@@ -81,8 +165,14 @@ class ChatListViewModel(private val controller: ChatListController) : ViewModel(
 
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            ChatListViewModel(ChatListController(AppDeps.data(context).chat)) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val data = AppDeps.data(context)
+            return ChatListViewModel(
+                controller = ChatListController(data.chat),
+                searcher = ChatAllSearchController(data.chat),
+                accounts = data.accounts,
+            ) as T
+        }
     }
 }
 
@@ -129,6 +219,9 @@ class ChatThreadViewModel(
                     active.markReadUpToNewest()
                 }
                 is ChatEvent.Typing -> expireTypingLater()
+                is ChatEvent.Pins -> viewModelScope.launch {
+                    if (active.pinsNeedRefresh) _state.value = active.refreshPinsFromServer()
+                }
                 else -> Unit
             }
         }
@@ -216,6 +309,17 @@ class ChatThreadViewModel(
     fun react(messageId: String, emoji: String) {
         val active = controller ?: return
         viewModelScope.launch { _state.value = active.react(messageId, emoji) }
+    }
+
+    /** Pins a message to the conversation's banner, or takes the pin down. */
+    fun pin(messageId: String) {
+        val active = controller ?: return
+        viewModelScope.launch { _state.value = active.pin(messageId) }
+    }
+
+    fun unpin(messageId: String) {
+        val active = controller ?: return
+        viewModelScope.launch { _state.value = active.unpin(messageId) }
     }
 
     /** Deletes one of my own messages from the thread, for both sides. */

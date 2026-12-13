@@ -172,10 +172,12 @@ jobs:
   device:
     name: "emulator + instrumented tests [device queue: serialised, one emulator]"
     runs-on: ubuntu-latest
-    # 60, not 45: the job now photographs nineteen more screens than it used to, and a slow run
-    # was already taking 35 of the old 45. The timeout is a safety net for a hung emulator, not a
-    # budget, so the fix is to leave room rather than to trim the evidence.
-    timeout-minutes: 60
+    # 85, not 60: the verification walk at the end of the run now costs about eleven more minutes
+    # (19 rows, each a cold launch plus its taps, a frame and two hierarchy dumps), and the device
+    # phase alone has been measured at 44 and 50 minutes. 60 would have been a timeout in the
+    # middle of the walk, and a timeout loses every frame the run had already taken. The timeout is
+    # a safety net for a hung emulator, not a budget, so the fix is to leave room.
+    timeout-minutes: 85
     needs: build
 
     # Deliberate runs only: main, or someone pressing "Run workflow". Branch pushes and pull
@@ -267,6 +269,11 @@ jobs:
         uses: ReactiveCircus/android-emulator-runner@v2
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # The verification walk at the end of the run reports; it does not fail the job. A row
+          # whose label is worded differently on screen than in the manifest is a finding to fix,
+          # not a reason to lose every frame the run took, and certainly not a reason to block an
+          # install. Set to 1 once the walk has come back clean on a run we have read.
+          VERIFY_ENFORCE: 0
         with:
           api-level: 34
           target: google_apis
@@ -289,6 +296,7 @@ jobs:
             screenshot-*.png
             evidence-*.txt
             frames-*.txt
+            verify-manifest/**
             logcat.txt
           if-no-files-found: warn
 

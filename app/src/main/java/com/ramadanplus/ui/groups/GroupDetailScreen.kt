@@ -12,10 +12,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,10 +35,14 @@ import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.ScreenHeading
 import com.ramadanplus.core.design.SectionHeading
 import com.ramadanplus.core.design.Space
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.JoinRequest
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.ui.nav.AppDeps
+import com.ramadanplus.data.chat.ChatEvent
+import com.ramadanplus.ui.chat.ChatRealtimeHub
 
 /**
  * One group: who is in it, its join code, the way into its chat, and the way out.
@@ -69,6 +75,18 @@ fun GroupDetailScreen(
 
     LaunchedEffect(model) { model.load() }
 
+    // A group changed on another phone. The event names the part that changed and the model reads
+    // that part again; nothing is drawn from the event itself.
+    DisposableEffect(model) {
+        val listener: (ChatEvent) -> Unit = { event ->
+            if (event is ChatEvent.GroupUpdate && event.groupId == groupId) {
+                model.onGroupUpdate(event.kind, event.userId)
+            }
+        }
+        ChatRealtimeHub.addListener(listener)
+        onDispose { ChatRealtimeHub.removeListener(listener) }
+    }
+
     val group = model.group
 
     Column(
@@ -86,6 +104,7 @@ fun GroupDetailScreen(
         ) { Text("رجوع للمجموعات") }
 
         when {
+            model.removed -> RemovedFromGroup()
             model.left -> LeftTheGroup()
 
             model.deleted -> DeletedTheGroup()
@@ -126,7 +145,7 @@ fun GroupDetailScreen(
                         fallbackText = group.name,
                         tag = "group_avatar",
                     )
-                    if (model.canManage) {
+                    if (model.canEditInfo) {
                         Column(modifier = Modifier.weight(1f)) {
                             com.ramadanplus.ui.media.AvatarControls(
                                 currentUrl = group.avatarUrl,
@@ -156,7 +175,7 @@ fun GroupDetailScreen(
                 }
                 // The description is the one piece of group info an owner or an admin can change
                 // from here; the name and the picture are set where they are drawn, above.
-                if (model.canManage) {
+                if (model.canEditInfo) {
                     var editingDescription by remember { mutableStateOf(false) }
                     var descriptionDraft by remember { mutableStateOf(description.orEmpty()) }
                     if (editingDescription) {
@@ -210,7 +229,7 @@ fun GroupDetailScreen(
                 // Rotating the code is the one action here that hurts somebody else: whoever is
                 // holding the old one is turned away the moment it returns. So it asks first, and
                 // the wording says exactly that rather than "change the code".
-                if (!joinCode.isNullOrBlank() && model.canManage) {
+                if (!joinCode.isNullOrBlank() && model.canUseInviteLink) {
                     var confirmingReset by remember { mutableStateOf(false) }
                     if (confirmingReset) {
                         Text(
@@ -243,6 +262,8 @@ fun GroupDetailScreen(
                         ) { Text("غيّر كود الانضمام") }
                     }
                 }
+
+                GroupPermissions(model)
 
                 val conversationId = group.conversationId
                 if (!conversationId.isNullOrBlank()) {
@@ -293,7 +314,9 @@ fun GroupDetailScreen(
                     model.visibleMembers.forEach { member -> MemberRow(member, model) }
                 }
 
-                InviteSection(model)
+                JoinRequestsSection(model)
+
+                if (model.canAddMembers) InviteSection(model)
 
                 if (group.myRole == "owner") {
                     OwnerDangerZone(model)
@@ -606,6 +629,68 @@ private fun GroupReminders(model: GroupDetailModel) {
     }
 }
 
+/**
+ * Who is waiting to be let in.
+ *
+ * Only someone who may add members sees the section at all, so a member never reads a queue they
+ * cannot answer. The count is in the heading because that is what the person came for.
+ */
+@Composable
+private fun JoinRequestsSection(model: GroupDetailModel) {
+    if (!model.canApproveJoinRequests) return
+    SectionHeading(
+        if (model.joinRequests.isEmpty()) "طلبات الانضمام"
+        else "طلبات الانضمام (${model.joinRequests.size})",
+        modifier = Modifier.padding(top = Space.section),
+    )
+    when {
+        model.requestsBusy && !model.joinRequestsLoaded -> Text(
+            text = "بنجيب الطلبات…",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.stack).testTag("group_requests_loading"),
+        )
+        !model.joinRequestsLoaded && model.joinRequests.isEmpty() -> Text(
+            text = "معرفناش نجيب الطلبات. جرّب تاني.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = Space.stack).testTag("group_requests_unread"),
+        )
+        model.joinRequests.isEmpty() -> Text(
+            text = "مفيش حد مستني.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.stack).testTag("group_requests_none"),
+        )
+        else -> model.joinRequests.forEach { request -> JoinRequestRow(request, model) }
+    }
+}
+
+@Composable
+private fun JoinRequestRow(request: JoinRequest, model: GroupDetailModel) {
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+        Text(
+            text = request.displayName,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("group_request_${request.id}"),
+        )
+        Row(modifier = Modifier.padding(top = Space.stack)) {
+            Button(
+                onClick = { model.approveRequest(request) },
+                enabled = !model.requestsBusy,
+                modifier = Modifier.testTag("group_request_${request.id}_approve"),
+            ) { Text("موافقة") }
+            TextButton(
+                onClick = { model.rejectRequest(request) },
+                enabled = !model.requestsBusy,
+                modifier = Modifier.padding(start = Space.stack)
+                    .testTag("group_request_${request.id}_reject"),
+            ) { Text("رفض") }
+        }
+    }
+}
+
 @Composable
 private fun InviteSection(model: GroupDetailModel) {
     SectionHeading("دعوة أصحاب", modifier = Modifier.padding(top = Space.section))
@@ -699,6 +784,30 @@ private fun Notice(text: String?, isError: Boolean, modifier: Modifier = Modifie
     )
 }
 
+/**
+ * The card for a person somebody else removed.
+ *
+ * It never says "you left": they did not. The way out of the screen is the back control at the top,
+ * which is already there, and re-joining is by the code, as it is for anyone outside the group.
+ */
+@Composable
+private fun RemovedFromGroup() {
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.screen)) {
+        Text(
+            text = "مش بقيت عضو في المجموعة دي.",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("group_removed"),
+        )
+        Text(
+            text = "حد شالك منها. مش هتشوف رسايلها ولا أعضائها، وتقدر ترجع تنضم لو حد باعتلك الكود.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xs),
+        )
+    }
+}
+
 @Composable
 private fun LeftTheGroup() {
     RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.screen)) {
@@ -731,6 +840,166 @@ private fun DeletedTheGroup() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Space.xs),
+        )
+    }
+}
+
+/**
+ * The four member switches, and the owner's rights over each admin.
+ *
+ * A section of this screen rather than a screen of its own: every group setting in this app is a
+ * section here (members, board, challenges, khatma, reminders), and four switches do not deserve
+ * the only separate route of its kind. Only the owner, or an admin holding can_edit_info, gets
+ * working switches; everyone else sees the same four, read only.
+ */
+@Composable
+private fun GroupPermissions(model: GroupDetailModel) {
+    val group = model.group ?: return
+    SectionHeading("صلاحيات المجموعة", modifier = Modifier.padding(top = Space.section))
+    val locked = !model.canChangeSwitches || model.switchesBusy
+    SwitchRow(
+        title = "الأعضاء يبعتوا رسايل",
+        subtitle = "لما يتقفل، المشرفين بس اللي يبعتوا في المجموعة",
+        checked = group.membersCanSend,
+        enabled = !locked,
+        tag = "group_switch_send",
+        onChange = { model.setMemberSwitch(send = it) },
+    )
+    SwitchRow(
+        title = "الأعضاء يعدّلوا معلومات المجموعة",
+        subtitle = "الاسم والوصف والصورة",
+        checked = group.membersCanEditInfo,
+        enabled = !locked,
+        tag = "group_switch_edit_info",
+        onChange = { model.setMemberSwitch(editInfo = it) },
+    )
+    SwitchRow(
+        title = "الأعضاء يضيفوا أعضاء",
+        subtitle = "دعوة الأصدقاء للمجموعة",
+        checked = group.membersCanAddMembers,
+        enabled = !locked,
+        tag = "group_switch_add_members",
+        onChange = { model.setMemberSwitch(addMembers = it) },
+    )
+    SwitchRow(
+        title = "الأعضاء يستخدموا رابط الدعوة",
+        subtitle = "تغيير كود الانضمام ومشاركته",
+        checked = group.membersCanInviteByLink,
+        enabled = !locked,
+        tag = "group_switch_invite_by_link",
+        onChange = { model.setMemberSwitch(inviteByLink = it) },
+    )
+
+    // Not a member switch: how people get in is the group's own rule, so it sits after the four
+    // and is drawn with the same read-only treatment for whoever may not change it.
+    SwitchRow(
+        title = "الموافقة قبل الانضمام",
+        subtitle = "الكود بيسيب طلب، والموافقة بتحصل من هنا",
+        checked = group.joinRequestsEnabled,
+        enabled = !locked,
+        tag = "group_switch_join_requests",
+        onChange = { model.setJoinRequests(it) },
+    )
+
+    // The timer is the group's own rule about how long a message lives, so it sits with the other
+    // group settings and not with the four member switches.
+    SectionHeading("الرسايل المؤقتة", modifier = Modifier.padding(top = Space.section))
+    Text(
+        text = GroupsFormat.disappearingLabel(group.disappearingSeconds),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = Space.xs).testTag("group_disappearing_state"),
+    )
+    Row(modifier = Modifier.padding(top = Space.stack)) {
+        GroupsFormat.DISAPPEARING_CHOICES.forEach { (seconds, label) ->
+            TextButton(
+                onClick = { model.setDisappearing(seconds) },
+                enabled = model.canEditInfo && !model.switchesBusy,
+                modifier = Modifier.testTag("group_disappearing_$seconds"),
+            ) { Text(label) }
+        }
+    }
+
+    val admins = model.members.filter { it.role == "admin" }
+    if (model.isOwner && admins.isNotEmpty()) {
+        SectionHeading("صلاحيات المشرفين", modifier = Modifier.padding(top = Space.section))
+        for (admin in admins) {
+            val rights = admin.permissions ?: AdminRights.ALL
+            Text(
+                text = admin.displayName,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = Space.stack).testTag("group_admin_${admin.userId}"),
+            )
+            SwitchRow(
+                title = "يبعت رسايل",
+                subtitle = "",
+                checked = rights.canSendMessages,
+                enabled = !model.switchesBusy,
+                tag = "group_admin_send_${admin.userId}",
+                onChange = { model.setAdminRights(admin, rights.copy(canSendMessages = it)) },
+            )
+            SwitchRow(
+                title = "يعدّل معلومات المجموعة",
+                subtitle = "",
+                checked = rights.canEditInfo,
+                enabled = !model.switchesBusy,
+                tag = "group_admin_edit_info_${admin.userId}",
+                onChange = { model.setAdminRights(admin, rights.copy(canEditInfo = it)) },
+            )
+            SwitchRow(
+                title = "يضيف أعضاء",
+                subtitle = "",
+                checked = rights.canAddMembers,
+                enabled = !model.switchesBusy,
+                tag = "group_admin_add_members_${admin.userId}",
+                onChange = { model.setAdminRights(admin, rights.copy(canAddMembers = it)) },
+            )
+            SwitchRow(
+                title = "يستخدم رابط الدعوة",
+                subtitle = "",
+                checked = rights.canInviteByLink,
+                enabled = !model.switchesBusy,
+                tag = "group_admin_invite_by_link_${admin.userId}",
+                onChange = { model.setAdminRights(admin, rights.copy(canInviteByLink = it)) },
+            )
+        }
+    }
+}
+
+/** One switch with its two lines, the shape the notification settings already use. */
+@Composable
+private fun SwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean,
+    tag: String,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            modifier = Modifier.testTag(tag),
         )
     }
 }

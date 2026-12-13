@@ -7,6 +7,8 @@ import com.ramadanplus.data.model.Message
 import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.Page
+import com.ramadanplus.data.model.PinnedMessage
+import com.ramadanplus.data.model.SearchHitMessage
 
 /**
  * RAMADAN CHAT: conversations and messages.
@@ -95,6 +97,22 @@ interface ChatApi {
     ): DataResult<Page<Message>>
 
     /**
+     * `GET /search/messages`: every conversation in one call, newest hit first.
+     *
+     * Membership is the server's filter rather than a post-check, so a conversation this person
+     * left or was removed from cannot appear, and an expired or deleted message is not a hit. A
+     * query under two characters answers an empty page rather than an error, so the client checks
+     * the length only to avoid a pointless call, not to handle a refusal.
+     */
+    suspend fun searchEverywhere(
+        query: String,
+        limit: Int = 20,
+        cursor: String? = null,
+    ): DataResult<Page<SearchHitMessage>> {
+        return DataResult.Failure(DataError.Validation("searching every conversation is not available"))
+    }
+
+    /**
      * `POST /conversations/{id}/delivered`: the ids this device now holds. It is the sender's
      * only evidence that a message reached the other phone, and the server stores one receipt
      * per message per person.
@@ -103,6 +121,36 @@ interface ChatApi {
 
     /** `DELETE /messages/{id}`: own message only, within 24 hours. */
     suspend fun deleteMessage(messageId: String): DataResult<Unit>
+
+    /**
+     * `GET /conversations/{id}/pins`: the live pins, newest first, at most four.
+     *
+     * A pin whose message has disappeared or been deleted drops out rather than showing as an empty
+     * card.
+     */
+    suspend fun pins(conversationId: String): DataResult<List<PinnedMessage>> {
+        return DataResult.Success(emptyList())
+    }
+
+    /**
+     * `POST /conversations/{id}/pins`. `durationSeconds` is 0, 86400, 604800 (the server's default)
+     * or 2592000; pinning the same message again replaces its pin and its expiry.
+     *
+     * A fifth live pin answers `409` and the oldest is never pushed out silently, so the screen has
+     * to offer an unpin. A message that does not exist, was deleted or has disappeared is `404`.
+     */
+    suspend fun pin(
+        conversationId: String,
+        messageId: String,
+        durationSeconds: Int? = null,
+    ): DataResult<PinnedMessage> {
+        return DataResult.Failure(DataError.Validation("pinning is not available"))
+    }
+
+    /** `DELETE /conversations/{id}/pins/{message_id}`: `204`, or `403` for a member in a group. */
+    suspend fun unpin(conversationId: String, messageId: String): DataResult<Unit> {
+        return DataResult.Failure(DataError.Validation("unpinning is not available"))
+    }
 
     /**
      * `PUT /messages/{id}/reactions` with one emoji. One reaction per person per message: a second

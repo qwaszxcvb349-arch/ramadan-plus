@@ -10,8 +10,11 @@ import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.JoinOutcome
+import com.ramadanplus.data.model.JoinRequest
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupKhatma
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupStanding
@@ -55,6 +58,17 @@ class GroupsListModel(
     /** Set once a group was created, so its join code can be shown before the person moves on. */
     var created by mutableStateOf<Group?>(null)
         private set
+
+    /**
+     * A group changed somewhere else: the list row is stale until it is read again.
+     *
+     * The list is the one place that holds every group, so this is where a rename, a new member
+     * count or a group the person was removed from is picked up even when the group screen was
+     * never opened.
+     */
+    fun onGroupUpdate() {
+        refresh()
+    }
 
     fun refresh() {
         scope.launch {
@@ -138,10 +152,18 @@ class GroupsListModel(
         scope.launch {
             busy = true
             when (val result = api.join(code)) {
-                is DataResult.Success -> {
-                    clearNotice()
-                    refresh()
-                    onJoined(result.value)
+                is DataResult.Success -> when (val outcome = result.value) {
+                    is JoinOutcome.Joined -> {
+                        clearNotice()
+                        refresh()
+                        onJoined(outcome.group)
+                    }
+                    // The group files requests, so nothing was joined: say the request is waiting
+                    // instead of opening a group the person is not in yet.
+                    is JoinOutcome.Pending -> showMessage(
+                        "طلبك وصل. المجموعة دي بتوافق على الطلبات، فهيستنى موافقتهم.",
+                        isError = false,
+                    )
                 }
                 is DataResult.Failure -> showMessage(joinFailureText(result.error), isError = true)
             }
@@ -209,6 +231,17 @@ class GroupDetailModel(
     var members by mutableStateOf<List<GroupMember>>(emptyList())
         private set
 
+    /** Who is waiting to be let in, oldest first. Empty until [loadJoinRequests] answers. */
+    var joinRequests by mutableStateOf<List<JoinRequest>>(emptyList())
+        private set
+
+    /** True once the queue has been read, so an empty list reads as "nobody" not "not loaded". */
+    var joinRequestsLoaded by mutableStateOf(false)
+        private set
+
+    var requestsBusy by mutableStateOf(false)
+        private set
+
     /** What the member search field holds. The roster it leaves is [visibleMembers]. */
     var memberQuery by mutableStateOf("")
 
@@ -224,6 +257,16 @@ class GroupDetailModel(
 
     /** True once the person has left, so the screen says so instead of showing a stale group. */
     var left by mutableStateOf(false)
+        private set
+
+    /**
+     * True when somebody else took this person out of the group.
+     *
+     * It is not the same fact as [left]: leaving is something they did, being removed is something
+     * that happened to them, and a screen that says "غادرت المجموعة" to someone who was removed is
+     * telling them they made a choice they did not make.
+     */
+    var removed by mutableStateOf(false)
         private set
 
     /** True once the owner deleted the group: the screen says so and the group is gone. */
@@ -265,6 +308,266 @@ class GroupDetailModel(
     /** True while a group picture is uploading, so the buttons do not fire twice. */
     var avatarBusy by mutableStateOf(false)
         private set
+
+    /**
+     * May this caller edit the group's info, the way the server decides it?
+     *
+     * The owner always may; an admin may while holding can_edit_info; a plain member may while the
+     * group's members_can_edit_info is on. The screen draws the controls from this rather than from
+     * the role, because with the switches on by default a member really can edit the info and a
+     * control hidden from them would be the app disagreeing with its own server.
+     */
+    val canEditInfo: Boolean
+        get() = group?.let { g ->
+            when (g.myRole) {
+                "owner" -> true
+                "admin" -> g.myPermissions?.canEditInfo ?: true
+                else -> g.membersCanEditInfo
+            }
+        } == true
+
+    /**
+     * May this caller see and answer the join queue, by the same rule the server enforces.
+     *
+     * The server resolves the precedence and this only reads it: owner, an admin whose rights say
+     * can_add_members, or a member while the group's members_can_add_members switch is on.
+     */
+    val canApproveJoinRequests: Boolean
+        get() = group?.let { g ->
+            when (g.myRole) {
+                "owner" -> true
+                "admin" -> g.myPermissions?.canAddMembers ?: true
+                else -> g.membersCanAddMembers
+            }
+        } == true
+
+    /**
+     * What a `group.update` event from another phone means for this screen.
+     *
+     * The event carries no rendered text, so nothing is drawn from it: each kind names the part of
+     * the group that changed and that part is read again. A kind this build does not know is
+     * dropped, because the database is the record and the next load has it anyway.
+     *
+     * `member_left` is the one that can be about this person. The model does not know its own user
+     * id, so it does not guess from the payload: it reloads, and a `not_found` answer is the
+     * server saying this account is no longer a member. That is the same answer whether the person
+     * was removed or left on another device, and it is the state the screen has to draw.
+     */
+    fun onGroupUpdate(kind: String, userId: String?) {
+        when (kind) {
+            "renamed" -> load()
+            "member_joined" -> {
+                loadMembers()
+                // The count on the group row moved too, and so did the roster the switch screen reads.
+                load()
+            }
+            "member_left" -> {
+                scope.launch {
+                    when (val result = api.group(groupId)) {
+                        is DataResult.Success -> {
+                            group = result.value
+                            loadMembers()
+                        }
+                        is DataResult.Failure ->
+                            // No longer a member: the group is not readable, so it is not drawn.
+                            if (result.error is DataError.NotFound) removedFromGroup() else showError(result.error)
+                    }
+                }
+            }
+            "challenge_created" -> loadChallenges()
+            "khatma_started" -> loadKhatma()
+            else -> Unit
+        }
+    }
+
+    /** This account is no longer in the group: stop drawing it, and say so. */
+    private fun removedFromGroup() {
+        removed = true
+        members = emptyList()
+        joinRequests = emptyList()
+        joinRequestsLoaded = false
+        clearNotice()
+    }
+
+    fun loadJoinRequests() {
+        if (!canApproveJoinRequests) return
+        scope.launch {
+            requestsBusy = true
+            when (val result = api.joinRequests(groupId)) {
+                is DataResult.Success -> {
+                    joinRequests = result.value
+                    joinRequestsLoaded = true
+                }
+                is DataResult.Failure -> {
+                    // A refused read leaves the queue unread, never empty: an empty queue and a
+                    // queue nobody could read are different facts.
+                    joinRequestsLoaded = false
+                    showMessage(requestsFailureText(result.error), isError = true)
+                }
+            }
+            requestsBusy = false
+        }
+    }
+
+    fun approveRequest(request: JoinRequest) =
+        answerRequest(request, refreshGroup = true) { api.approveJoinRequest(groupId, request.id) }
+
+    fun rejectRequest(request: JoinRequest) =
+        answerRequest(request, refreshGroup = false) { api.rejectJoinRequest(groupId, request.id) }
+
+    private fun answerRequest(
+        request: JoinRequest,
+        refreshGroup: Boolean,
+        call: suspend () -> DataResult<Unit>,
+    ) {
+        if (requestsBusy) return
+        scope.launch {
+            requestsBusy = true
+            when (val result = call()) {
+                is DataResult.Success -> {
+                    clearNotice()
+                    // The row goes as soon as the server has answered it, so the same request is
+                    // never answered twice from a stale list.
+                    joinRequests = joinRequests.filterNot { it.id == request.id }
+                    // The member count on the group row moved, so it is read again. `load` is the
+                    // detail screen's own reload; nothing here assumes a second method exists.
+                    if (refreshGroup) load()
+                    loadJoinRequests()
+                }
+                is DataResult.Failure -> showMessage(requestsFailureText(result.error), isError = true)
+            }
+            requestsBusy = false
+        }
+    }
+
+    private fun requestsFailureText(error: DataError): String = when (error) {
+        is DataError.Conflict -> "الطلب ده اترد عليه خلاص، حدّث القايمة"
+        is DataError.Forbidden -> "مالكش صلاحية الموافقة على الطلبات"
+        is DataError.NotFound -> "الطلب مش موجود، يمكن صاحبه سحبه"
+        else -> GroupsFormat.errorText(error)
+    }
+
+    /** May this caller add people, by the same rule the server enforces. */
+    val canAddMembers: Boolean
+        get() = group?.let { g ->
+            when (g.myRole) {
+                "owner" -> true
+                "admin" -> g.myPermissions?.canAddMembers ?: true
+                else -> g.membersCanAddMembers
+            }
+        } == true
+
+    /**
+     * May this caller rotate the invite code, the same way the server decides it.
+     *
+     * The switch defaults off, which is the one default that differs: the link stays an admin thing
+     * until the owner opens it up, exactly as it is in WhatsApp.
+     */
+    val canUseInviteLink: Boolean
+        get() = group?.let { g ->
+            when (g.myRole) {
+                "owner" -> true
+                "admin" -> g.myPermissions?.canInviteByLink ?: true
+                else -> g.membersCanInviteByLink
+            }
+        } == true
+
+    /**
+     * The switches are the owner's, or an admin's who holds can_edit_info.
+     *
+     * A plain member never gets them, even when members_can_edit_info is on: the server refuses
+     * that with a 403 of its own, and a control that can only fail is not drawn.
+     */
+    val canChangeSwitches: Boolean
+        get() = group?.let { it.myRole == "owner" || (it.myRole == "admin" && (it.myPermissions?.canEditInfo ?: true)) } == true
+
+    /** True while a switch is being written, so a second tap cannot race the first. */
+    var switchesBusy by mutableStateOf(false)
+        private set
+
+    /** Writes one member switch. The screen reads the group back from the server's answer. */
+    fun setMemberSwitch(
+        send: Boolean? = null,
+        editInfo: Boolean? = null,
+        addMembers: Boolean? = null,
+        inviteByLink: Boolean? = null,
+    ) {
+        if (!canChangeSwitches) {
+            showMessage("مالكش صلاحية تغيير صلاحيات المجموعة", isError = true)
+            return
+        }
+        scope.launch {
+            switchesBusy = true
+            when (val result = api.setMemberSwitches(groupId, send, editInfo, addMembers, inviteByLink)) {
+                is DataResult.Success -> group = result.value
+                is DataResult.Failure -> showMessage(switchesFailureText(result.error), isError = true)
+            }
+            switchesBusy = false
+        }
+    }
+
+    /**
+     * Sets the group's disappearing-message timer.
+     *
+     * Gated on the right the server checks - the owner, or an admin with can_edit_info - and not on
+     * the switch-changing right: turning a timer on is editing the group's info, not its rules about
+     * who may post. Only the four accepted values are ever sent.
+     */
+    fun setDisappearing(seconds: Int) {
+        if (!canEditInfo) {
+            showMessage("مالكش صلاحية تعديل معلومات المجموعة", isError = true)
+            return
+        }
+        scope.launch {
+            switchesBusy = true
+            when (val result = api.setDisappearing(groupId, seconds)) {
+                is DataResult.Success -> group = result.value
+                is DataResult.Failure -> showMessage(switchesFailureText(result.error), isError = true)
+            }
+            switchesBusy = false
+        }
+    }
+
+    /**
+     * Turns the join queue on or off.
+     *
+     * Not one of the four member switches: it is the group's own rule about how people get in, so it
+     * is offered to whoever may change the group's settings and never to a plain member.
+     */
+    fun setJoinRequests(enabled: Boolean) {
+        if (!canChangeSwitches) {
+            showMessage("مالكش صلاحية تغيير إعدادات المجموعة", isError = true)
+            return
+        }
+        scope.launch {
+            switchesBusy = true
+            when (val result = api.setJoinRequests(groupId, enabled)) {
+                is DataResult.Success -> group = result.value
+                is DataResult.Failure -> showMessage(switchesFailureText(result.error), isError = true)
+            }
+            switchesBusy = false
+        }
+    }
+
+    /** The owner gives one admin their four rights, or takes them away. */
+    fun setAdminRights(member: GroupMember, rights: AdminRights) {
+        if (!isOwner) {
+            showMessage("المالك بس هو اللي بيحدد صلاحيات المشرفين", isError = true)
+            return
+        }
+        scope.launch {
+            switchesBusy = true
+            when (val result = api.setMemberRole(groupId, member.userId, "admin", rights)) {
+                is DataResult.Success -> {
+                    // Read back for the same reason: what the server stored is the truth, and this
+                    // copy could differ from it the moment the two disagree.
+                    loadMembers()
+                }
+                is DataResult.Failure -> showMessage(switchesFailureText(result.error), isError = true)
+            }
+            switchesBusy = false
+        }
+    }
 
     /** True while the join code is being rotated, so the button does not fire twice. */
     var resetBusy by mutableStateOf(false)
@@ -419,6 +722,7 @@ class GroupDetailModel(
                     loadBoard()
                     loadChallenges()
                     loadKhatma()
+                    loadJoinRequests()
                 }
                 is DataResult.Failure -> showError(result.error)
             }
@@ -535,10 +839,11 @@ class GroupDetailModel(
             busy = true
             when (val result = api.setMemberRole(groupId, member.userId, role)) {
                 is DataResult.Success -> {
-                    members = GroupsFormat.sortMembers(
-                        members.map { if (it.userId == member.userId) it.copy(role = result.value.role) else it },
-                    )
+                    // The roster is read again rather than patched: a promotion that named no rights
+                    // grants all four on the server, and copying only the role here would leave the
+                    // new admin showing no rights at all.
                     clearNotice()
+                    loadMembers()
                 }
                 is DataResult.Failure -> showMessage(GroupsFormat.errorText(result.error), isError = true)
             }
@@ -767,6 +1072,13 @@ class GroupDetailModel(
         fun leaveFailureText(error: DataError): String = when (error) {
             is DataError.Forbidden, is DataError.Conflict ->
                 "مينفعش تغادر مجموعة أنت مالكها: انقل الملكية أو احذفها الأول"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun switchesFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "المالك أو المشرف هو اللي يغيّر صلاحيات المجموعة"
+            is DataError.NotFound -> "المجموعة مش موجودة أصلاً"
+            is DataError.Validation -> "الخدمة ما قبلتش الصلاحية بالشكل ده"
             else -> GroupsFormat.errorText(error)
         }
 

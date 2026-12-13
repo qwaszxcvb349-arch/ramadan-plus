@@ -4,9 +4,15 @@ import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.json.JsonValue
+import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.jsonArray
+import com.ramadanplus.data.json.jsonNumber
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
+import com.ramadanplus.data.json.nested
+import com.ramadanplus.data.json.requiredString
+import com.ramadanplus.data.json.string
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupKhatma
@@ -14,10 +20,11 @@ import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupRoleChange
 import com.ramadanplus.data.model.GroupStanding
-import com.ramadanplus.data.model.JoinCodeReset
 import com.ramadanplus.data.model.InviteOutcome
+import com.ramadanplus.data.model.JoinCodeReset
+import com.ramadanplus.data.model.JoinOutcome
+import com.ramadanplus.data.model.JoinRequest
 import com.ramadanplus.data.model.Page
-import com.ramadanplus.data.json.jsonNumber
 import com.ramadanplus.data.net.ApiClient
 import java.util.Locale
 
@@ -44,12 +51,42 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         return client.get("/groups/$groupId") { json -> Group.read(json) }
     }
 
-    override suspend fun join(joinCode: String): DataResult<Group> {
+    override suspend fun join(joinCode: String): DataResult<JoinOutcome> {
         val code = joinCode.trim()
         if (code.isEmpty()) return DataResult.Failure(DataError.Validation("a join code is required"))
         return client.post("/groups/join", jsonObject("join_code" to jsonString(code))) { json ->
-            Group.read(json)
+            // The same call answers one of two things, and the body says which: a group means you are
+            // in, `status: pending` means the group files requests and yours is waiting.
+            if (json.string("status") == "pending") {
+                val group = json.nested("group")
+                JoinOutcome.Pending(
+                    requestId = json.requiredString("request_id"),
+                    groupId = group?.string("id") ?: "",
+                    groupName = group?.string("name") ?: "المجموعة",
+                )
+            } else {
+                JoinOutcome.Joined(Group.read(json))
+            }
         }
+    }
+
+    override suspend fun joinRequests(groupId: String): DataResult<List<JoinRequest>> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.get("/groups/$groupId/join-requests") { json ->
+            json.array("items").map { JoinRequest.read(it) }
+        }
+    }
+
+    override suspend fun approveJoinRequest(groupId: String, requestId: String): DataResult<Unit> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        badPathId(requestId, "request id")?.let { return DataResult.Failure(it) }
+        return client.post("/groups/$groupId/join-requests/$requestId/approve", null) { }
+    }
+
+    override suspend fun rejectJoinRequest(groupId: String, requestId: String): DataResult<Unit> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        badPathId(requestId, "request id")?.let { return DataResult.Failure(it) }
+        return client.post("/groups/$groupId/join-requests/$requestId/reject", null) { }
     }
 
     override suspend fun resetInviteCode(groupId: String): DataResult<JoinCodeReset> {
@@ -115,10 +152,45 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         return client.delete("/groups/$groupId/members/$userId")
     }
 
+    override suspend fun setMemberSwitches(
+        groupId: String,
+        membersCanSend: Boolean?,
+        membersCanEditInfo: Boolean?,
+        membersCanAddMembers: Boolean?,
+        membersCanInviteByLink: Boolean?,
+    ): DataResult<Group> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        val fields = buildMap<String, JsonValue> {
+            membersCanSend?.let { put("members_can_send", JsonValue.Bool(it)) }
+            membersCanEditInfo?.let { put("members_can_edit_info", JsonValue.Bool(it)) }
+            membersCanAddMembers?.let { put("members_can_add_members", JsonValue.Bool(it)) }
+            membersCanInviteByLink?.let { put("members_can_invite_by_link", JsonValue.Bool(it)) }
+        }
+        if (fields.isEmpty()) return DataResult.Failure(DataError.Validation("no switch to change"))
+        return client.patch("/groups/$groupId", JsonValue.Obj(fields)) { json -> Group.read(json) }
+    }
+
+    override suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.patch(
+            "/groups/$groupId",
+            jsonObject("join_requests_enabled" to JsonValue.Bool(enabled)),
+        ) { json -> Group.read(json) }
+    }
+
+    override suspend fun setDisappearing(groupId: String, seconds: Int): DataResult<Group> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.patch(
+            "/groups/$groupId",
+            jsonObject("disappearing_seconds" to jsonNumber(seconds)),
+        ) { json -> Group.read(json) }
+    }
+
     override suspend fun setMemberRole(
         groupId: String,
         userId: String,
         role: String,
+        permissions: AdminRights?,
     ): DataResult<GroupRoleChange> {
         badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
         badPathId(userId, "user id")?.let { return DataResult.Failure(it) }
@@ -129,7 +201,21 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         }
         return client.patch(
             "/groups/$groupId/members/$userId",
-            jsonObject("role" to jsonString(wanted)),
+            if (permissions == null) {
+                jsonObject("role" to jsonString(wanted))
+            } else {
+                jsonObject(
+                    "role" to jsonString(wanted),
+                    "permissions" to JsonValue.Obj(
+                        mapOf(
+                            "can_send_messages" to JsonValue.Bool(permissions.canSendMessages),
+                            "can_edit_info" to JsonValue.Bool(permissions.canEditInfo),
+                            "can_add_members" to JsonValue.Bool(permissions.canAddMembers),
+                            "can_invite_by_link" to JsonValue.Bool(permissions.canInviteByLink),
+                        ),
+                    ),
+                )
+            },
         ) { json -> GroupRoleChange.read(json) }
     }
 

@@ -3,17 +3,21 @@ package com.ramadanplus.data.http
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
-import com.ramadanplus.data.json.jsonArray
-import com.ramadanplus.data.json.jsonLong
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.array
+import com.ramadanplus.data.json.jsonArray
+import com.ramadanplus.data.json.jsonLong
+import com.ramadanplus.data.json.jsonNumber
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
+import com.ramadanplus.data.json.string
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.SearchHitMessage
 import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.Page
+import com.ramadanplus.data.model.PinnedMessage
 import com.ramadanplus.data.net.ApiClient
 
 /**
@@ -23,6 +27,9 @@ import com.ramadanplus.data.net.ApiClient
  * class never sorts messages and never fills in a `seq`: ordering is the server's job, and a
  * client that re-sorted by `created_at` would reorder a conversation whenever a phone clock drifted.
  */
+/** The server takes at most fifty hits per page on the cross-conversation search. */
+private const val MAX_EVERYWHERE_LIMIT = 50
+
 class HttpChatApi(private val client: ApiClient) : ChatApi {
 
     override suspend fun directConversation(userId: String): DataResult<Conversation> {
@@ -151,6 +158,25 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
         ) { json -> Page.read(json) { Message.read(it) } }
     }
 
+    override suspend fun searchEverywhere(
+        query: String,
+        limit: Int,
+        cursor: String?,
+    ): DataResult<Page<SearchHitMessage>> {
+        val q = query.trim()
+        // The server answers an empty page below two characters; asking would cost a round trip to
+        // be told what is already known.
+        if (q.length < 2) return DataResult.Success(Page(emptyList(), nextCursor = null))
+        val size = limit.coerceIn(1, MAX_EVERYWHERE_LIMIT)
+        return client.get(
+            "/search/messages",
+            mapOf("q" to q, "limit" to size.toString(), "cursor" to cursor),
+        ) { json ->
+            val page = Page.read(json) { SearchHitMessage.read(it) }
+            Page(page.items.filterNotNull(), page.nextCursor)
+        }
+    }
+
     override suspend fun markDelivered(
         conversationId: String,
         messageIds: List<String>,
@@ -177,6 +203,54 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
     override suspend fun deleteMessage(messageId: String): DataResult<Unit> {
         badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
         return client.delete("/messages/$messageId")
+    }
+
+    override suspend fun pins(conversationId: String): DataResult<List<PinnedMessage>> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        return client.get("/conversations/$conversationId/pins") { json ->
+            json.array("items").mapNotNull { PinnedMessage.read(it) }
+        }
+    }
+
+    override suspend fun pin(
+        conversationId: String,
+        messageId: String,
+        durationSeconds: Int?,
+    ): DataResult<PinnedMessage> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
+        val body = buildMap<String, JsonValue> {
+            put("message_id", jsonString(messageId))
+            // Omitted means the server's own default of seven days; sending a number we invented
+            // would silently choose a different lifetime.
+            durationSeconds?.let { put("duration_seconds", jsonNumber(it)) }
+        }
+        return client.post("/conversations/$conversationId/pins", JsonValue.Obj(body)) { json ->
+            PinnedMessage.read(json) ?: PinnedMessage(
+                message = Message(
+                    id = messageId,
+                    conversationId = conversationId,
+                    seq = 0,
+                    senderId = "",
+                    senderName = "",
+                    type = "text",
+                    body = null,
+                    replyToMessageId = null,
+                    state = "sent",
+                    createdAt = "",
+                    deletedAt = null,
+                ),
+                pinnedAt = json.string("pinned_at"),
+                expiresAt = json.string("expires_at"),
+                pinnedBy = null,
+            )
+        }
+    }
+
+    override suspend fun unpin(conversationId: String, messageId: String): DataResult<Unit> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
+        return client.delete("/conversations/$conversationId/pins/$messageId")
     }
 
     override suspend fun setReaction(messageId: String, emoji: String): DataResult<List<MessageReaction>> {
@@ -222,4 +296,5 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
         client.get("/conversations", mapOf("archived" to "1", "cursor" to cursor)) { json ->
             Page.read(json) { Conversation.read(it) }
         }
+
 }

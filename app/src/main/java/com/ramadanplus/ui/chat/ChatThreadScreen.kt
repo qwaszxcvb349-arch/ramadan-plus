@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -63,6 +64,7 @@ import coil.compose.AsyncImage
 import com.ramadanplus.core.design.GoldSoft
 import com.ramadanplus.core.design.InkPrimary
 import com.ramadanplus.core.design.Sizes
+import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
@@ -130,6 +132,8 @@ fun ChatThreadScreen(conversationId: String) {
         recording = recording,
         playingKey = playingKey,
         onPlayVoice = viewModel::playVoice,
+        onPin = viewModel::pin,
+        onUnpin = viewModel::unpin,
     )
 }
 
@@ -164,6 +168,8 @@ fun ChatThreadContent(
     recording: Boolean = false,
     playingKey: String? = null,
     onPlayVoice: (ChatBubble) -> Unit = {},
+    onPin: (String) -> Unit = {},
+    onUnpin: (String) -> Unit = {},
 ) {
     var pendingDelete by remember { mutableStateOf<ChatBubble?>(null) }
     var actionFor by remember { mutableStateOf<ChatBubble?>(null) }
@@ -212,6 +218,18 @@ fun ChatThreadContent(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Space.screen).testTag("chat_typing"),
+            )
+        }
+
+        // The banner sits above the thread and reads the live pins the conversation carried. It
+        // draws the message itself, not a copy of it: an unpinned or expired pin simply is not here.
+        state.topPin?.let { pin ->
+            PinBanner(
+                text = ChatFormat.preview(pin.message),
+                sender = pin.message.senderName,
+                canUnpin = state.canPin && !state.pinBusy,
+                onUnpin = { onUnpin(pin.message.id) },
+                tag = "chat_pin_banner",
             )
         }
 
@@ -349,6 +367,16 @@ fun ChatThreadContent(
                                 modifier = Modifier.testTag("chat_action_copy"),
                             ) { Text("نسخ") }
                         }
+                        if (state.canPin && !bubble.deleted) {
+                            val pinned = state.pins.any { it.message.id == bubble.key }
+                            TextButton(
+                                onClick = {
+                                    if (pinned) onUnpin(bubble.key) else onPin(bubble.key)
+                                    actionFor = null
+                                },
+                                modifier = Modifier.testTag("chat_action_pin"),
+                            ) { Text(if (pinned) "إلغاء التثبيت" else "تثبيت") }
+                        }
                         if (bubble.mine && bubble.clientId == null && !bubble.deleted) {
                             TextButton(
                                 onClick = {
@@ -461,17 +489,18 @@ private fun SearchPanel(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("chat_search_error"),
             )
-            state.needsMoreCharacters -> Text(
-                text = ChatFormat.SEARCH_TOO_SHORT,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("chat_search_too_short"),
+            // A bare "لا نتائج" leaves the person with nothing to do next. Both states are the
+            // app's own card, with the title saying what happened and the second line saying what
+            // to try instead - the same treatment the empty thread already gets.
+            state.needsMoreCharacters -> ChatMessageBlock(
+                title = ChatFormat.SEARCH_TOO_SHORT,
+                body = ChatFormat.SEARCH_TOO_SHORT_HINT,
+                tag = "chat_search_too_short",
             )
-            state.isEmpty -> Text(
-                text = ChatFormat.SEARCH_EMPTY,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("chat_search_empty"),
+            state.isEmpty -> ChatMessageBlock(
+                title = ChatFormat.SEARCH_EMPTY,
+                body = ChatFormat.SEARCH_EMPTY_HINT,
+                tag = "chat_search_empty",
             )
             else -> LazyColumn(
                 modifier = Modifier.fillMaxWidth().testTag("chat_search_hits"),
@@ -564,6 +593,23 @@ private fun ChatBubbleRow(
     onPlayVoice: (ChatBubble) -> Unit,
     onDeleteRequest: (ChatBubble) -> Unit,
 ) {
+    // A system message is a line about the group, not somebody talking: no sender, no bubble, and
+    // nothing a person can reply to, react to or delete. One whose kind this build does not know
+    // draws nothing at all.
+    bubble.systemLine?.let { line ->
+        Text(
+            text = line,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+                .padding(vertical = Space.xs)
+                .testTag("chat_system_${bubble.key}"),
+        )
+        return
+    }
+    if (bubble.isSystem) return
+
     val colors = MaterialTheme.colorScheme
     val container = when {
         bubble.state == ChatBubbleState.Failed -> colors.errorContainer
@@ -672,6 +718,38 @@ private fun ChatBubbleRow(
     }
 }
 
+/** One pinned message, with the control to take it down for whoever may. */
+@Composable
+private fun PinBanner(
+    text: String,
+    sender: String,
+    canUnpin: Boolean,
+    onUnpin: () -> Unit,
+    tag: String,
+) {
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen).testTag(tag)) {
+        Text(
+            text = "مثبتة · " + sender,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = Space.xxs),
+        )
+        if (canUnpin) {
+            TextButton(
+                onClick = onUnpin,
+                modifier = Modifier.testTag("chat_pin_unpin"),
+            ) { Text("إلغاء التثبيت", style = MaterialTheme.typography.labelSmall) }
+        }
+    }
+}
+
 @Composable
 private fun Composer(
     state: ChatThreadUiState,
@@ -694,22 +772,35 @@ private fun Composer(
         if (state.mentionPickerOpen) {
             MentionPicker(state = state, onPick = onPickMention)
         }
+        // Locked by the server, not by this screen: the line says why, and every control that would
+        // send something is off. Reading stays as it was.
+        state.composerLockLine?.let { line ->
+            Text(
+                text = line,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = Space.xs).testTag("chat_composer_locked"),
+            )
+        }
         Row(verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = state.draft,
                 onValueChange = onDraftChange,
                 placeholder = { Text(ChatFormat.DRAFT_HINT) },
                 maxLines = 4,
+                enabled = state.canPost,
                 modifier = Modifier.weight(1f).testTag("chat_draft"),
             )
             Button(
                 onClick = onPickImage,
+                enabled = state.canPost,
                 modifier = Modifier.padding(start = Space.xs).testTag("chat_attach_image"),
             ) {
                 Text("صورة")
             }
             Button(
                 onClick = onRecordToggle,
+                enabled = state.canPost,
                 modifier = Modifier.padding(start = Space.xs).testTag("chat_record"),
             ) {
                 Text(if (recording) ChatFormat.RECORD_STOP else ChatFormat.RECORD_START)

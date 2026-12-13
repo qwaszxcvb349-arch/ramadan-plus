@@ -3,6 +3,8 @@ package com.ramadanplus.ui.chat
 import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.model.Conversation
+import com.ramadanplus.data.model.MessageSystem
+import com.ramadanplus.ui.worship.arabicDigits
 import com.ramadanplus.data.model.Message
 import java.text.ParseException
 import java.text.SimpleDateFormat
@@ -79,6 +81,9 @@ object ChatFormat {
     const val ATTACH_VOICE = "تسجيل صوتي"
     const val ATTACH_STICKER = "ملصقات"
     const val RECORD_START = "تسجيل"
+
+    /** Why the composer is closed, in the group's own words. */
+    const val COMPOSER_LOCKED = "المشرفين بس اللي بيبعتوا في المجموعة دي. تقدر تقرا عادي."
     const val RECORD_STOP = "إيقاف"
     const val RECORDING = "جارٍ التسجيل"
     const val VOICE_PLAY = "تشغيل"
@@ -98,6 +103,21 @@ object ChatFormat {
     const val SEARCH_HINT = "ابحث في المحادثة"
     const val SEARCH_CLOSE = "إغلاق البحث"
     const val SEARCH_EMPTY = "لا نتائج في هذه المحادثة"
+
+    /**
+     * The line under a search that found nothing, and under one that was too short to run.
+     *
+     * The title alone tells a person what they already know ("no results"). The second line is the
+     * one that stops them thinking the app is broken, so the two live together here and are drawn
+     * as the app's own card rather than as a bare line of text.
+     */
+    /** The search box on the conversation list, which searches every conversation at once. */
+    const val SEARCH_ALL_HINT = "ابحث في كل المحادثات"
+    const val SEARCH_ALL_EMPTY = "مفيش نتائج في محادثاتك"
+    const val SEARCH_ALL_EMPTY_HINT = "جرّب كلمة تانية، أو كلمة أقصر."
+
+    const val SEARCH_EMPTY_HINT = "جرّب كلمة أقصر، أو ابحث في محادثة تانية من تاب المحادثات."
+    const val SEARCH_TOO_SHORT_HINT = "البحث بيبدأ من حرفين، عشان ميجيبلكش كل رسالة في المحادثة."
     const val SEARCH_TOO_SHORT = "اكتب حرفين على الأقل"
 
     /** The badge text: Arabic-Indic digits, ٩+ above nine, and nothing at all for zero. */
@@ -151,6 +171,11 @@ object ChatFormat {
     fun preview(message: Message?): String {
         if (message == null) return NO_MESSAGES_YET
         if (message.deletedAt != null) return DELETED_MESSAGE
+        // A system line has no body, so the row would read as a group with nothing in it. It gets
+        // the same sentence the thread draws, shortened: a list row has one line to say it in.
+        if (message.type == "system") {
+            return systemLine(message.system)?.let { shorten(it) } ?: NO_MESSAGES_YET
+        }
         val flat = message.body?.trim().orEmpty().replace('\n', ' ')
         return when (message.type) {
             "gift" -> GIFT_MESSAGE
@@ -186,6 +211,59 @@ object ChatFormat {
      * empty bubble would look like a bug to the person receiving it. A body the sender wrote is
      * kept and the label sits in front of it, never replacing it.
      */
+    /**
+     * The line a `system` message draws, or null when this build does not know its kind.
+     *
+     * A name is wrapped in a directional isolate: it can be Latin while the sentence around it is
+     * Arabic, and without the isolate the sentence flips around it.
+     */
+    /**
+     * How long a disappearing message has left, or null when it stays or its instant has passed.
+     *
+     * It reads the message's own `expires_at` and never the group's current timer: a message sent
+     * under a 24-hour timer keeps its own instant even after the group moves to 90 days. Rounding is
+     * downward and by whole units, so "بعد ١ يوم" is never shown for twenty-three hours.
+     */
+    fun expiryLabel(expiresAt: String?, nowMillis: Long, zone: TimeZone): String? {
+        val left = ChatFormat.secondsLeft(expiresAt, nowMillis) ?: return null
+        if (left <= 0) return null
+        val text = when {
+            left >= 86_400 -> arabicDigits(left / 86_400) + " يوم"
+            left >= 3_600 -> arabicDigits(left / 3_600) + " ساعة"
+            left >= 60 -> arabicDigits(left / 60) + " دقيقة"
+            else -> "أقل من دقيقة"
+        }
+        return "بتتمسح بعد " + text
+    }
+
+    /** Whole seconds between now and an ISO instant, or null when the instant cannot be read. */
+    fun secondsLeft(expiresAt: String?, nowMillis: Long): Long? {
+        if (expiresAt.isNullOrBlank()) return null
+        val at = parseIso(expiresAt) ?: return null
+        return (at - nowMillis) / 1000L
+    }
+
+    /** One line, cut at a word boundary, so a row never grows to three lines of history. */
+    fun shorten(text: String, limit: Int = 80): String {
+        val flat = text.replace('\n', ' ').trim()
+        if (flat.length <= limit) return flat
+        val cut = flat.take(limit).substringBeforeLast(' ')
+        return (if (cut.isEmpty()) flat.take(limit) else cut) + "…"
+    }
+
+    fun systemLine(system: MessageSystem?): String? {
+        val kind = system?.kind.orEmpty()
+        if (kind != "member_joined") return null
+        val who = system?.userName?.takeIf { it.isNotBlank() } ?: return null
+        val by = system?.approvedByName?.takeIf { it.isNotBlank() }
+        val name = "\u2066" + who + "\u2069"
+        return if (by == null) {
+            "$name بقى عضو في المجموعة"
+        } else {
+            "$name بقى عضو في المجموعة بموافقة " + "\u2066" + by + "\u2069"
+        }
+    }
+
     fun bubbleText(kind: String, body: String?): String {
         val text = body?.trim().orEmpty()
         val label = mediaLabel(kind, null)
@@ -233,14 +311,75 @@ object ChatFormat {
         return ranges
     }
 
+    /**
+     * A window of [text] around the first match, with the ranges moved into it.
+     *
+     * A hit inside a long message used to draw the whole message, so the person scrolled a wall of
+     * text to find the word they had searched for. The window is cut at [radius] characters on each
+     * side of the first match and says so with an ellipsis where it cut. A text that already fits
+     * comes back unchanged, because a snippet that adds "…" to a short message is noise.
+     */
+    fun cutAround(
+        text: String,
+        ranges: List<IntRange>,
+        radius: Int = 60,
+    ): Pair<String, List<IntRange>> {
+        val first = ranges.firstOrNull() ?: return text to ranges
+        if (text.length <= radius * 2 + (first.last - first.first)) return text to ranges
+        val start = (first.first - radius).coerceAtLeast(0)
+        val end = (first.last + radius + 1).coerceAtMost(text.length)
+        val cut = text.substring(start, end)
+        val withMarks = buildString {
+            if (start > 0) append('…')
+            append(cut)
+            if (end < text.length) append('…')
+        }
+        val shift = (if (start > 0) 1 else 0) - start
+        val moved = ranges
+            .filter { it.first >= start && it.last < end }
+            .map { (it.first + shift)..(it.last + shift) }
+        return withMarks to moved
+    }
+
+    /**
+     * The server's own snippet, with the match in square brackets, turned back into text and ranges.
+     *
+     * The brackets are the server telling the client where the match is, so they are read rather
+     * than searched for again: a second search here could disagree with the server about a match
+     * the server already made.
+     */
+    fun fromServerSnippet(snippet: String): Pair<String, List<IntRange>> {
+        val text = StringBuilder()
+        val ranges = mutableListOf<IntRange>()
+        var open = -1
+        for (character in snippet) {
+            when (character) {
+                '[' -> open = text.length
+                ']' -> {
+                    if (open >= 0 && text.length > open) ranges += open..(text.length - 1)
+                    open = -1
+                }
+                else -> text.append(character)
+            }
+        }
+        return text.toString() to ranges
+    }
+
     /** One search result, formatted for the list the search bar draws. */
     fun searchHit(
         message: Message,
         myUserId: String,
         query: String,
         zone: TimeZone = TimeZone.getDefault(),
+        snippet: String? = null,
     ): ChatSearchHit {
-        val text = mediaLabel(message.type, message.body).ifEmpty { NO_MESSAGES_YET }
+        val full = mediaLabel(message.type, message.body).ifEmpty { NO_MESSAGES_YET }
+        // The server's snippet when it sent one; otherwise the message itself, cut around the match.
+        val (text, ranges) = if (snippet != null) {
+            fromServerSnippet(snippet)
+        } else {
+            cutAround(full, highlight(full, query))
+        }
         val mine = myUserId.isNotEmpty() && message.senderId == myUserId
         return ChatSearchHit(
             messageId = message.id,
@@ -249,7 +388,7 @@ object ChatFormat {
             mine = mine,
             timeLabel = timeLabel(message.createdAt, zone),
             text = text,
-            ranges = highlight(text, query),
+            ranges = ranges,
         )
     }
 

@@ -12,8 +12,11 @@ import com.ramadanplus.data.model.Message
 import com.ramadanplus.data.model.FriendsSharePayload
 import com.ramadanplus.data.model.ReportTargetType
 import com.ramadanplus.data.model.FriendRequest
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.JoinCodeReset
+import com.ramadanplus.data.model.JoinOutcome
+import com.ramadanplus.data.model.JoinRequest
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupKhatma
 import com.ramadanplus.data.model.GroupMember
@@ -260,13 +263,33 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
         DataResult.Success(view(stored, me))
     }
 
-    override suspend fun join(joinCode: String): DataResult<Group> = synchronized(backend.lock) {
+    override suspend fun join(joinCode: String): DataResult<JoinOutcome> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()
         val code = joinCode.trim()
         if (code.isEmpty()) return@synchronized validation("a join code is required")
         val stored = backend.groupsById.values.firstOrNull { it.joinCode == code }
             ?: return@synchronized notFound("group")
         if (stored.members.any { it.userId == me }) return@synchronized conflict("you are already a member")
+        if (stored.group.joinRequestsEnabled) {
+            // The group files requests instead of adding people. Asking twice answers the request
+            // that is already waiting rather than filing a second one.
+            val waiting = backend.joinRequests.values.firstOrNull {
+                it.groupId == stored.group.id && it.userId == me && it.status == "pending"
+            } ?: InMemoryBackend.StoredJoinRequest(
+                id = backend.nextId("joinreq"),
+                groupId = stored.group.id,
+                userId = me,
+                status = "pending",
+                createdAt = backend.now(),
+            ).also { backend.joinRequests[it.id] = it }
+            return@synchronized DataResult.Success(
+                JoinOutcome.Pending(
+                    requestId = waiting.id,
+                    groupId = stored.group.id,
+                    groupName = stored.group.name,
+                ),
+            )
+        }
         stored.members += GroupMember(
             userId = me,
             displayName = backend.users.getValue(me).displayName,
@@ -278,8 +301,124 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
         backend.conversations.values
             .filter { it.type == "group" && it.groupId == stored.group.id }
             .forEach { it.memberIds += me }
-        DataResult.Success(view(stored, me))
+        DataResult.Success(JoinOutcome.Joined(view(stored, me)))
     }
+
+    /** The spec's rule for who may read the queue, in one place so the routes agree. */
+    private fun mayAddMembers(stored: InMemoryBackend.StoredGroup, userId: String): Boolean {
+        val member = stored.members.firstOrNull { it.userId == userId } ?: return false
+        val rights = stored.group.myPermissions
+        return when (member.role) {
+            "owner" -> true
+            "admin" -> rights?.canAddMembers ?: true
+            else -> stored.group.membersCanAddMembers
+        }
+    }
+
+    override suspend fun setDisappearing(groupId: String, seconds: Int): DataResult<Group> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            val member = stored.members.firstOrNull { it.userId == me }
+                ?: return@synchronized notFound("group")
+            val may = when (member.role) {
+                "owner" -> true
+                "admin" -> (member.permissions ?: AdminRights.ALL).canEditInfo
+                else -> false
+            }
+            if (!may) return@synchronized forbidden("Only admins can edit this group's info.")
+            if (seconds !in setOf(0, 86_400, 604_800, 7_776_000)) {
+                return@synchronized validation("that is not one of the four timers")
+            }
+            stored.group = stored.group.copy(disappearingSeconds = seconds)
+            DataResult.Success(view(stored, me))
+        }
+
+    override suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            val member = stored.members.firstOrNull { it.userId == me }
+                ?: return@synchronized notFound("group")
+            if (member.role != "owner" && member.role != "admin") {
+                return@synchronized forbidden("Only the owner or an admin can change this group's permissions.")
+            }
+            stored.group = stored.group.copy(joinRequestsEnabled = enabled)
+            DataResult.Success(view(stored, me))
+        }
+
+    override suspend fun joinRequests(groupId: String): DataResult<List<JoinRequest>> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            if (stored.members.none { it.userId == me }) return@synchronized notFound("group")
+            if (!mayAddMembers(stored, me)) {
+                return@synchronized forbidden("only someone who may add members can read the requests")
+            }
+            DataResult.Success(
+                backend.joinRequests.values
+                    .filter { it.groupId == groupId && it.status == "pending" }
+                    .map { request ->
+                        val user = backend.users[request.userId]
+                        JoinRequest(
+                            id = request.id,
+                            userId = request.userId,
+                            displayName = user?.displayName ?: "مستخدم",
+                            avatarUrl = null,
+                            createdAt = request.createdAt,
+                        )
+                    },
+            )
+        }
+
+    override suspend fun approveJoinRequest(groupId: String, requestId: String): DataResult<Unit> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            if (!mayAddMembers(stored, me)) {
+                return@synchronized forbidden("only someone who may add members can approve")
+            }
+            val request = backend.joinRequests[requestId]
+                ?: return@synchronized notFound("join request")
+            if (request.groupId != groupId) return@synchronized notFound("join request")
+            if (request.status != "pending") {
+                return@synchronized conflict("That request has already been answered.")
+            }
+            if (stored.members.any { it.userId == request.userId }) {
+                return@synchronized conflict("Already a member.")
+            }
+            stored.members += GroupMember(
+                userId = request.userId,
+                displayName = backend.users[request.userId]?.displayName ?: "مستخدم",
+                avatarUrl = null,
+                role = "member",
+                joinedAt = backend.now(),
+                points = backend.balanceOf(request.userId),
+            )
+            stored.group = stored.group.copy(memberCount = stored.members.size)
+            backend.conversations.values
+                .filter { it.type == "group" && it.groupId == stored.group.id }
+                .forEach { it.memberIds += request.userId }
+            request.status = "approved"
+            DataResult.Success(Unit)
+        }
+
+    override suspend fun rejectJoinRequest(groupId: String, requestId: String): DataResult<Unit> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            if (!mayAddMembers(stored, me)) {
+                return@synchronized forbidden("only someone who may add members can reject")
+            }
+            val request = backend.joinRequests[requestId]
+                ?: return@synchronized notFound("join request")
+            if (request.groupId != groupId) return@synchronized notFound("join request")
+            if (request.status != "pending") {
+                return@synchronized conflict("That request has already been answered.")
+            }
+            request.status = "rejected"
+            DataResult.Success(Unit)
+        }
 
     override suspend fun resetInviteCode(groupId: String): DataResult<JoinCodeReset> =
         synchronized(backend.lock) {
@@ -428,10 +567,40 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
         DataResult.Success(Unit)
     }
 
+    override suspend fun setMemberSwitches(
+        groupId: String,
+        membersCanSend: Boolean?,
+        membersCanEditInfo: Boolean?,
+        membersCanAddMembers: Boolean?,
+        membersCanInviteByLink: Boolean?,
+    ): DataResult<Group> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+        val mine = stored.members.firstOrNull { it.userId == me }
+            ?: return@synchronized notFound("group")
+        // A member may not grant themselves the power, even with edit-info on.
+        if (mine.role != "owner" && mine.role != "admin") {
+            return@synchronized forbidden("only the owner or an admin can change this group's permissions")
+        }
+        if (membersCanSend == null && membersCanEditInfo == null &&
+            membersCanAddMembers == null && membersCanInviteByLink == null
+        ) {
+            return@synchronized validation("no switch to change")
+        }
+        stored.group = stored.group.copy(
+            membersCanSend = membersCanSend ?: stored.group.membersCanSend,
+            membersCanEditInfo = membersCanEditInfo ?: stored.group.membersCanEditInfo,
+            membersCanAddMembers = membersCanAddMembers ?: stored.group.membersCanAddMembers,
+            membersCanInviteByLink = membersCanInviteByLink ?: stored.group.membersCanInviteByLink,
+        )
+        DataResult.Success(view(stored, me))
+    }
+
     override suspend fun setMemberRole(
         groupId: String,
         userId: String,
         role: String,
+        permissions: AdminRights?,
     ): DataResult<GroupRoleChange> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()
         val wanted = role.trim().lowercase(Locale.US)
@@ -447,7 +616,12 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
         if (stored.members[index].role == "owner") {
             return@synchronized forbidden("the owner's role cannot be changed")
         }
-        stored.members[index] = stored.members[index].copy(role = wanted)
+        // Rights are read only when promoting, and a promotion with none named grants all four.
+        val rights = when (wanted) {
+            "admin" -> permissions ?: AdminRights.ALL
+            else -> null
+        }
+        stored.members[index] = stored.members[index].copy(role = wanted, permissions = rights)
         DataResult.Success(GroupRoleChange(userId, wanted))
     }
 

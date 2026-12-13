@@ -3,6 +3,7 @@ package com.ramadanplus.ui.chat
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.chat.ChatEvent
 import com.ramadanplus.data.fake.InMemoryBackend
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
@@ -12,6 +13,7 @@ import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,7 +35,18 @@ class ChatThreadControllerTest {
     private val ahmed = backend.addAccount("أحمد")
     private val sara = backend.addAccount("سارة")
 
+    /**
+     * Client ids, one per send.
+     *
+     * A test that sends more messages than there are ids listed here gets a generated one rather
+     * than an empty deque: the ids only have to be distinct, and a test should not fail on the
+     * size of its own helper.
+     */
     private val clientIds = ArrayDeque(listOf("client-1", "client-2", "client-3", "client-4"))
+    private var generatedIds = 0
+
+    private fun nextClientId(): String =
+        clientIds.removeFirstOrNull() ?: "client-auto-${++generatedIds}"
     private lateinit var conversationId: String
 
     private fun controller(api: ChatApi = chat) = ChatThreadController(
@@ -41,7 +54,7 @@ class ChatThreadControllerTest {
         conversationId = conversationId,
         myUserId = ahmed.id,
         zone = cairo,
-        newClientId = { clientIds.removeFirst() },
+        newClientId = { nextClientId() },
         clock = { now },
     )
 
@@ -49,6 +62,181 @@ class ChatThreadControllerTest {
         backend.befriend(ahmed.id, sara.id)
         conversationId = backend.conversationBetween(ahmed.id, sara.id)!!
         backend.signInAs(ahmed.id)
+    }
+
+    /**
+     * The group's own switch, resolved by the server, is what closes the composer: the app reads
+     * `group_permissions.can_send_messages` and never the member's role. A member who may not post
+     * still reads the thread, and a send that fires anyway never reaches the server.
+     */
+    @Test
+    fun `a group that closed posting locks the composer and refuses the send`() = runBlocking {
+        backend.signInAs(ahmed.id)
+        val group = (backend.groups.create("عيلة") as DataResult.Success).value
+        backend.signInAs(sara.id)
+        (backend.groups.join(group.joinCode!!) as DataResult.Success)
+        val groupConversation = (backend.chat.groupConversation(group.id) as DataResult.Success).value
+        conversationId = groupConversation.id
+
+        backend.signInAs(ahmed.id)
+        backend.groups.setMemberSwitches(group.id, membersCanSend = false)
+        backend.signInAs(sara.id)
+
+        val model = ChatThreadController(
+            api = chat,
+            conversationId = conversationId,
+            myUserId = sara.id,
+            zone = cairo,
+            newClientId = { nextClientId() },
+            clock = { now },
+        )
+        val loaded = model.load()
+        assertFalse("the server says she may not post here", loaded.canPost)
+        assertEquals("and the composer says why", ChatFormat.COMPOSER_LOCKED, loaded.composerLockLine)
+
+        // A send that fires anyway - a queued tap, a retry - is dropped before the network.
+        model.updateDraft("السلام عليكم")
+        val after = model.send()
+        assertEquals("the words are still in the composer", "السلام عليكم", after.draft)
+        assertTrue("and nothing was added to the thread", after.bubbles.isEmpty())
+        assertFalse("and the send button is off", after.canSend)
+    }
+
+    /** The owner is never limited by the switch: the server resolves that, and the app reads it. */
+    @Test
+    fun `the owner keeps the composer in a group that closed posting`() = runBlocking {
+        backend.signInAs(ahmed.id)
+        val group = (backend.groups.create("عيلة") as DataResult.Success).value
+        backend.signInAs(sara.id)
+        (backend.groups.join(group.joinCode!!) as DataResult.Success)
+        val groupConversation = (backend.chat.groupConversation(group.id) as DataResult.Success).value
+        conversationId = groupConversation.id
+
+        backend.signInAs(ahmed.id)
+        backend.groups.setMemberSwitches(group.id, membersCanSend = false)
+
+        val owner = ChatThreadController(
+            api = chat,
+            conversationId = conversationId,
+            myUserId = ahmed.id,
+            zone = cairo,
+            newClientId = { nextClientId() },
+            clock = { now },
+        )
+        val state = owner.load()
+        assertTrue("the owner may still post", state.canPost)
+        assertNull(state.composerLockLine)
+    }
+
+    /**
+     * The timer is frozen onto the message when it is sent. Moving the group's timer afterwards
+     * neither kills a message already sent nor brings back one that has gone.
+     */
+    @Test
+    fun `a message in a group with a timer carries its own expiry and disappears`() = runBlocking {
+        backend.signInAs(ahmed.id)
+        val group = (backend.groups.create("عيلة") as DataResult.Success).value
+        backend.signInAs(sara.id)
+        (backend.groups.join(group.joinCode!!) as DataResult.Success)
+        val groupConversation = (backend.chat.groupConversation(group.id) as DataResult.Success).value
+        conversationId = groupConversation.id
+
+        backend.signInAs(ahmed.id)
+        backend.groups.setDisappearing(group.id, 86_400)
+        val model = ChatThreadController(
+            api = chat,
+            conversationId = conversationId,
+            myUserId = ahmed.id,
+            zone = cairo,
+            newClientId = { nextClientId() },
+            clock = { now },
+        )
+        model.load()
+        model.updateDraft("السلام عليكم")
+        val sent = model.send()
+        assertEquals(1, sent.bubbles.size)
+        assertNotNull("the message counts down", sent.bubbles.single().expiryLabel)
+
+        // Twenty-five hours later the message is gone from the thread, and the timer is still on.
+        now += 25 * 60 * 60 * 1000L
+        val later = model.load()
+        assertTrue("an expired message is not returned", later.bubbles.isEmpty())
+        assertEquals(86_400, backend.groupsById.getValue(group.id).group.disappearingSeconds)
+    }
+
+    /**
+     * The banner reads the live pins the conversation carried. A pin is not a message: its own
+     * expiry decides whether it is live, and pinning the same message again replaces it.
+     */
+    @Test
+    fun `a pinned message shows in the banner and unpinning takes it down`() = runBlocking {
+        setUpConversation()
+        val model = controller()
+        model.load()
+        model.updateDraft("السلام عليكم")
+        val sent = model.send()
+        val messageId = sent.bubbles.single().key
+        assertTrue("nothing is pinned yet", sent.pins.isEmpty())
+        assertTrue("a direct chat's two people may pin", sent.canPin)
+
+        val pinned = model.pin(messageId)
+        assertEquals(1, pinned.pins.size)
+        assertEquals(messageId, pinned.topPin?.message?.id)
+        assertNotNull("the banner has a lifetime to read", pinned.topPin?.expiresAt)
+
+        // Pinning it again replaces the pin rather than adding a second one.
+        assertEquals(1, model.pin(messageId).pins.size)
+
+        val unpinned = model.unpin(messageId)
+        assertTrue("the banner is empty again", unpinned.pins.isEmpty())
+    }
+
+    @Test
+    fun `a fifth pin is refused and the oldest is not pushed out`() = runBlocking {
+        setUpConversation()
+        val model = controller()
+        model.load()
+        val ids = (1..5).map { index ->
+            model.updateDraft("رسالة $index")
+            model.send().bubbles.first().key
+        }
+        ids.take(4).forEach { model.pin(it) }
+        assertEquals(4, model.state.pins.size)
+
+        val refused = model.pin(ids[4])
+        assertEquals("the four stay", 4, refused.pins.size)
+        assertNotNull("and the person is told why", refused.sendError)
+        assertTrue("the newest of the four is still there", refused.pins.any { it.message.id == ids[3] })
+    }
+
+    /**
+     * The socket event is the only way a pin made on another phone reaches this one. It carries no
+     * expiry, so an unpin is applied at once and a pin asks for the banner to be read back.
+     */
+    @Test
+    fun `a pins event moves the banner without waiting for a reload`() = runBlocking {
+        setUpConversation()
+        val model = controller()
+        model.load()
+        model.updateDraft("السلام عليكم")
+        val messageId = model.send().bubbles.first().key
+        model.pin(messageId)
+        assertEquals(1, model.state.pins.size)
+
+        // The other phone unpinned it: the event takes the row out, and the server agrees.
+        chat.unpin(conversationId, messageId)
+        val afterEvent = model.onEvent(ChatEvent.Pins(conversationId, messageId, false))
+        assertTrue("the banner is empty at once", afterEvent.pins.isEmpty())
+        assertTrue("and no read-back was needed", !model.pinsNeedRefresh)
+
+        // A pin from the other phone has no expiry in it, so the banner is read back rather than
+        // guessed at.
+        chat.pin(conversationId, messageId)
+        model.onEvent(ChatEvent.Pins(conversationId, messageId, true))
+        assertTrue("a pin asks for a read-back", model.pinsNeedRefresh)
+        val refreshed = model.refreshPinsFromServer()
+        assertEquals(1, refreshed.pins.size)
+        assertFalse("and the flag is cleared", model.pinsNeedRefresh)
     }
 
     @Test

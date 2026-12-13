@@ -13,6 +13,34 @@ set -uo pipefail
 # says a screen stuttered is the run whose pictures show which screen.
 FRAME_OVER=0
 
+# Whether the verification walk at the end came back clean. A row that fails its own expectation
+# is a row this run did not verify.
+VERIFY_RC=0
+
+# Whether a dirty walk fails the run. Off by default and on only when we trust the walk: the first
+# run that carries a row can go red on a label that is worded differently on screen than in the
+# manifest, and that must not cost a release its evidence. ci.yml sets this explicitly.
+VERIFY_ENFORCE="${VERIFY_ENFORCE:-0}"
+
+# The verification walk moves the device's time zone for one row and puts it back itself. A run
+# killed in the middle of that row never reaches its own restore, and whatever runs next would
+# inherit the zone, so the zone is pinned back here on every exit path, clean or not.
+ZONE_BEFORE_WALK=""
+restore_device_zone() {
+  [ -n "${ZONE_BEFORE_WALK:-}" ] || return 0
+  NOW_ZONE=$(adb shell getprop persist.sys.timezone 2>/dev/null | tr -d '\r')
+  if [ "$NOW_ZONE" != "$ZONE_BEFORE_WALK" ]; then
+    adb shell setprop persist.sys.timezone "$ZONE_BEFORE_WALK" >/dev/null 2>&1 || true
+    adb shell cmd alarm set-timezone "$ZONE_BEFORE_WALK" >/dev/null 2>&1 || true
+    echo "restored the device time zone to $ZONE_BEFORE_WALK (it was $NOW_ZONE)"
+  fi
+}
+trap restore_device_zone EXIT
+# A cancelled job is the likeliest way to lose the zone: the runner sends a signal and the
+# script stops where it is. Put the zone back, then leave with the signal's own code.
+trap 'restore_device_zone; exit 130' INT
+trap 'restore_device_zone; exit 143' TERM
+
 # Tap a control by its Arabic content description, using the device's own view hierarchy. The
 # controls are drawn shapes, so there is no text to tap and image coordinates are not device pixels.
 tap_desc() {
@@ -1332,6 +1360,26 @@ else
     > evidence-session-setup.txt
 fi
 
+# The verification manifest: one frame and one evidence file per specification row, named after the
+# row. scripts/verify/manifest.tsv says what to tap and what has to be on screen; adding a row is a
+# line there. A row that needs two phones is reported as skipped rather than faked with one.
+#
+# The manifest is checked before it is walked: a typo in a step verb or a row that does not start
+# with `launch` would otherwise prove nothing while looking like it did.
+ZONE_BEFORE_WALK=$(adb shell getprop persist.sys.timezone 2>/dev/null | tr -d '\r')
+if python3 scripts/check-verify-manifest.py; then
+  # HAS_SESSION comes from the session block above: a row that reads the server is skipped rather
+  # than failed when this run could not create an account.
+  if [ -n "${USER_A:-}" ]; then HAS_SESSION=1; else HAS_SESSION=0; fi
+  HAS_SESSION="$HAS_SESSION" bash scripts/verify-manifest.sh scripts/verify/manifest.tsv verify-manifest || VERIFY_RC=1
+else
+  VERIFY_RC=1
+  echo "the verification manifest is broken; the walk did not run"
+fi
+echo "--- verification walk ---"
+cat verify-manifest/summary.txt 2>/dev/null || true
+cat verify-manifest/FAILURES.txt 2>/dev/null || true
+
 # The last word, and a gate: a build that cannot be installed over the published one must not pass
 # as green. It runs here rather than at the check itself so every screenshot above is still taken
 # and uploaded - the run that says NOT PROVEN is the run whose pictures show what happened.
@@ -1341,6 +1389,18 @@ fi
 if [ "${FRAME_OVER:-0}" -gt 0 ]; then
   echo "FAIL: $FRAME_OVER frame measurement(s) went over the tripwire; see frames-*-summary.txt"
   exit 1
+fi
+
+if [ "${VERIFY_RC:-0}" -ne 0 ]; then
+  if [ "${VERIFY_ENFORCE:-0}" = "1" ]; then
+    echo "FAIL: the verification walk did not come back clean; see verify-manifest/summary.txt"
+    exit 1
+  fi
+  # Reported, not enforced: the frames and the evidence are uploaded either way, and the run stays
+  # green so a differently worded label cannot cost a release its build. Flip VERIFY_ENFORCE to 1
+  # once the walk is trusted.
+  echo "REPORT ONLY: the verification walk did not come back clean; the run continues."
+  echo "            see verify-manifest/FAILURES.txt - set VERIFY_ENFORCE=1 to make this a gate."
 fi
 
 if [ "${INSTALL_OVER_PROVEN:-0}" != "1" ]; then

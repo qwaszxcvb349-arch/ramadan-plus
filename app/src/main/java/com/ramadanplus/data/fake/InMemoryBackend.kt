@@ -12,9 +12,12 @@ import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.CreateReport
 import com.ramadanplus.data.model.ReportReceipt
 import com.ramadanplus.data.model.Device
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.GroupPermissions
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.PinnedMessage
 import com.ramadanplus.data.model.PointsTransaction
 import com.ramadanplus.data.model.PublicUser
 import com.ramadanplus.data.model.User
@@ -62,6 +65,10 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     internal val requests = LinkedHashMap<String, StoredRequest>()
     internal val groupsById = LinkedHashMap<String, StoredGroup>()
     internal val invites = LinkedHashMap<String, StoredInvite>()
+    internal val joinRequests = LinkedHashMap<String, StoredJoinRequest>()
+
+    /** Pins, keyed by conversation and message: pinning the same message again replaces its pin. */
+    internal val pins = LinkedHashMap<String, StoredPin>()
     internal val challenges = LinkedHashMap<String, StoredChallenge>()
     internal val khatmas = LinkedHashMap<String, StoredKhatma>()
     internal val reminders = LinkedHashMap<String, StoredReminder>()
@@ -285,7 +292,7 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     internal fun conversationView(stored: StoredConversation, viewer: String): Conversation {
         val peer = if (stored.type == "direct") stored.memberIds.firstOrNull { it != viewer } else null
         val lastRead = stored.lastRead[viewer] ?: 0L
-        val unread = stored.messages.count { it.seq > lastRead && it.senderId != viewer }
+        val unread = stored.messages.count { it.seq > lastRead && it.senderId != viewer && !isExpired(it) }
         return Conversation(
             id = stored.id,
             type = stored.type,
@@ -294,9 +301,89 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
             peer = peer?.let { publicUser(it) },
             unreadCount = unread,
             myLastReadSeq = lastRead,
-            lastMessage = stored.messages.lastOrNull(),
+            // An expired message is gone from every read, so it cannot be the row's preview either.
+            lastMessage = stored.messages.lastOrNull { !isExpired(it) },
             createdAt = stored.createdAt,
+            groupPermissions = stored.groupId?.let { groupPermissions(it, viewer) },
+            pins = livePins(stored.id),
         )
+    }
+
+    /**
+     * The live pins on one conversation, newest first.
+     *
+     * A pin drops out when its own instant has passed, when its message was deleted, or when the
+     * message itself has disappeared: the banner never draws an empty card.
+     */
+    internal fun livePins(conversationId: String): List<PinnedMessage> {
+        val stored = conversations[conversationId] ?: return emptyList()
+        val now = now()
+        return pins.values
+            .filter { it.conversationId == conversationId }
+            .filter { it.expiresAt == null || it.expiresAt!! > now }
+            .sortedByDescending { it.pinnedAt }
+            .mapNotNull { pin ->
+                val message = stored.messages.firstOrNull { it.id == pin.messageId }
+                    ?: return@mapNotNull null
+                if (message.deletedAt != null || isExpired(message)) return@mapNotNull null
+                PinnedMessage(
+                    message = message,
+                    pinnedAt = pin.pinnedAt,
+                    expiresAt = pin.expiresAt,
+                    pinnedBy = users[pin.pinnedBy]?.displayName,
+                )
+            }
+    }
+
+    /**
+     * The caller's rights on a group conversation, resolved here the way the server resolves them.
+     *
+     * The fake keeps the three layers - the owner, an admin's stored rights, the group's switches -
+     * so a test can prove the app reads the resolved answer rather than re-deriving it.
+     */
+    private fun groupPermissions(groupId: String, viewer: String): GroupPermissions? {
+        val stored = groupsById[groupId] ?: return null
+        val member = stored.members.firstOrNull { it.userId == viewer } ?: return null
+        val group = stored.group
+        // An admin's own row carries their rights; the group's my_permissions belongs to whoever
+        // loaded it last, which is not necessarily this caller.
+        val rights = if (member.role == "owner") AdminRights.ALL else (member.permissions ?: AdminRights.ALL)
+        return GroupPermissions(
+            myRole = member.role,
+            canSendMessages = when (member.role) {
+                "owner" -> true
+                "admin" -> rights?.canSendMessages ?: true
+                else -> group.membersCanSend
+            },
+            canEditInfo = when (member.role) {
+                "owner" -> true
+                "admin" -> rights?.canEditInfo ?: true
+                else -> group.membersCanEditInfo
+            },
+            canAddMembers = when (member.role) {
+                "owner" -> true
+                "admin" -> rights?.canAddMembers ?: true
+                else -> group.membersCanAddMembers
+            },
+            canInviteByLink = when (member.role) {
+                "owner" -> true
+                "admin" -> rights?.canInviteByLink ?: true
+                else -> group.membersCanInviteByLink
+            },
+            membersCanSend = group.membersCanSend,
+            membersCanEditInfo = group.membersCanEditInfo,
+            membersCanAddMembers = group.membersCanAddMembers,
+            membersCanInviteByLink = group.membersCanInviteByLink,
+        )
+    }
+
+    /** The clock's now, moved forward: what a disappearing message's `expires_at` is stamped from. */
+    internal fun isoTimePlus(seconds: Int): String = isoTime(clock() + seconds * 1000L)
+
+    /** True once a message's own instant has passed. Both times are UTC and the same width. */
+    internal fun isExpired(message: Message): Boolean {
+        val expiresAt = message.expiresAt ?: return false
+        return expiresAt <= now()
     }
 
     internal fun isoTime(millis: Long): String {
@@ -317,9 +404,32 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     )
 
     internal class StoredGroup(
-        val group: Group,
+        var group: Group,
         val members: MutableList<GroupMember>,
         var joinCode: String,
+    )
+
+    /**
+     * One person waiting to be let into a group.
+     *
+     * A rejected person may ask again, so the key is the request id and the same person can hold
+     * more than one row over time: only the pending one counts.
+     */
+    /** One pin: which message, when it was pinned, when it lapses, and by whom. */
+    internal class StoredPin(
+        val conversationId: String,
+        val messageId: String,
+        val pinnedBy: String,
+        var pinnedAt: String,
+        var expiresAt: String?,
+    )
+
+    internal class StoredJoinRequest(
+        val id: String,
+        val groupId: String,
+        val userId: String,
+        var status: String,
+        val createdAt: String,
     )
 
     internal class StoredInvite(

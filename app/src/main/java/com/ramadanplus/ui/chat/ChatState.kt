@@ -108,7 +108,19 @@ data class ChatBubble(
     val reactions: List<com.ramadanplus.data.model.MessageReaction> = emptyList(),
     /** The members this message mentions, ready to be marked inside the bubble. */
     val mentions: List<BubbleMention> = emptyList(),
+    /**
+     * The line a `system` message draws, already written out.
+     *
+     * Null on every ordinary message. A system message whose kind this build does not know keeps
+     * null too, and the thread draws nothing for it rather than a line nobody wrote.
+     */
+    val systemLine: String? = null,
+    /** How long this message has left before it disappears, already written out, or null. */
+    val expiryLabel: String? = null,
 ) {
+
+    /** True when this is a system line: no sender, no bubble, nothing to reply to or delete. */
+    val isSystem: Boolean get() = kind == "system"
 
     /** True when one of those mentions is the reader: the marking says "this one is for you". */
     val mentionsMe: Boolean get() = mentions.any { it.isMe }
@@ -199,6 +211,25 @@ data class ChatThreadUiState(
     val mentionQuery: String? = null,
     /** The members picked for the message being written, still named in the draft. */
     val pendingMentions: List<MessageMention> = emptyList(),
+    /**
+     * False when the server says this person may not post in this group right now.
+     *
+     * It comes from the conversation's own `group_permissions.can_send_messages`, never from the
+     * member's role: the server resolves the owner, the admin's rights and the group switch, and a
+     * second copy of that rule here is a copy that can disagree.
+     */
+    val canPost: Boolean = true,
+    /**
+     * The live pins on this conversation, newest first, as the conversation body carried them.
+     *
+     * A pin whose message disappeared or was deleted is not here: the banner draws a message, and a
+     * pin with no message is not something to draw.
+     */
+    val pins: List<com.ramadanplus.data.model.PinnedMessage> = emptyList(),
+    /** Whether this person may pin here: anyone in a direct chat, an owner or admin in a group. */
+    val canPin: Boolean = false,
+    /** A pin or unpin is in flight, so the controls wait rather than fire twice. */
+    val pinBusy: Boolean = false,
 ) {
 
     /**
@@ -216,7 +247,13 @@ data class ChatThreadUiState(
 
 
     /** An empty field is not a message, so the button stays off rather than sending nothing. */
-    val canSend: Boolean get() = draft.isNotEmpty() && !sending
+    val canSend: Boolean get() = draft.isNotEmpty() && !sending && canPost
+
+    /** The pin the banner shows: the newest live one, or null when nothing is pinned. */
+    val topPin: com.ramadanplus.data.model.PinnedMessage? get() = pins.firstOrNull()
+
+    /** The line under a locked composer, or null when this person may post. */
+    val composerLockLine: String? get() = if (canPost) null else ChatFormat.COMPOSER_LOCKED
 
     /** True only once the server has answered and the answer was an empty conversation. */
     val isEmpty: Boolean get() = !loading && error == null && bubbles.isEmpty()

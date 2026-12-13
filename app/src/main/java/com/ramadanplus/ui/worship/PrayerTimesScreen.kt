@@ -380,6 +380,14 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
                 }
             }
         }
+        // Until the place is answered, this screen has one job, and it is the card above. Everything
+        // below it talks about times that are not on the screen yet: two refusal strips that are
+        // about the alarm rather than about the times, the iqama offsets, and the calculation card
+        // with its method note. On the frame of a phone that had not answered yet they stacked under
+        // the question and pushed the whole app's settings in front of the person who only wanted to
+        // know when Fajr is - a red strip above an unanswered question reads as an error he caused.
+        // They all come back with the timetable, which is the moment any of them can matter.
+        if (needsPlace) return@Column
         // The same navy hero the home card draws, from one component: the timetable and the card are
         // the two places a person reads the next prayer, and they must not look like two products.
         if (!needsPlace) {

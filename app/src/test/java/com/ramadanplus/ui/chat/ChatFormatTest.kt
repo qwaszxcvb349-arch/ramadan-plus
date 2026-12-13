@@ -3,6 +3,9 @@ package com.ramadanplus.ui.chat
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.json.Json
+import com.ramadanplus.data.json.JsonValue
+import com.ramadanplus.data.model.MessageSystem
 import com.ramadanplus.data.model.PublicUser
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
@@ -53,6 +56,12 @@ class ChatFormatTest {
         lastMessage = last,
         createdAt = null,
     )
+
+    private fun isoFrom(millis: Long): String {
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US)
+        format.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        return format.format(java.util.Date(millis))
+    }
 
     private fun message(
         id: String = "msg_1",
@@ -114,6 +123,145 @@ class ChatFormatTest {
         assertEquals(ChatFormat.GIFT_MESSAGE, ChatFormat.preview(message(type = "gift", body = null)))
         assertEquals(ChatFormat.NO_MESSAGES_YET, ChatFormat.preview(message(body = "   ")))
         assertEquals(ChatFormat.NO_MESSAGES_YET, ChatFormat.preview(null))
+    }
+
+    @Test
+    fun `the caller's rights are read off the conversation, and a direct chat has none`() {
+        val groupJson = Json.parse(
+            """
+            {"id":"cnv_9","type":"group","group_id":"grp_1","group":{"id":"grp_1","name":"عيلة"},
+             "unread_count":0,"my_last_read_seq":0,"created_at":"2026-12-13T09:00:00Z",
+             "group_permissions":{"my_role":"member","members_can_send":false,
+               "members_can_edit_info":true,"members_can_add_members":true,
+               "members_can_invite_by_link":false,
+               "can_send_messages":false,"can_edit_info":true,
+               "can_add_members":true,"can_invite_by_link":false}}
+            """.trimIndent(),
+        )
+        val group = Conversation.read(groupJson)
+        assertEquals("member", group.groupPermissions?.myRole)
+        assertFalse("the effective right is what closes the composer", group.canPost)
+
+        val directJson = Json.parse(
+            """
+            {"id":"cnv_1","type":"direct","group_permissions":null,"unread_count":0,
+             "my_last_read_seq":0,"created_at":"2026-12-13T09:00:00Z"}
+            """.trimIndent(),
+        )
+        assertNull("a direct chat has no group to resolve", Conversation.read(directJson).groupPermissions)
+        assertTrue("so there is nothing to lock", Conversation.read(directJson).canPost)
+    }
+
+    @Test
+    fun `a system message draws its own line and a kind this build does not know draws nothing`() {
+        val joined = MessageSystem(
+            kind = "member_joined",
+            userId = "usr_2",
+            userName = "سارة",
+            approvedByName = "أحمد",
+        )
+        assertEquals(
+            "\u2066سارة\u2069 بقى عضو في المجموعة بموافقة \u2066أحمد\u2069",
+            ChatFormat.systemLine(joined),
+        )
+        // A line with no approver is still a line: the server does not always name one.
+        assertEquals(
+            "\u2066سارة\u2069 بقى عضو في المجموعة",
+            ChatFormat.systemLine(joined.copy(approvedByName = null)),
+        )
+        // A kind from a newer server is left out rather than drawn as a line nobody wrote.
+        assertNull(ChatFormat.systemLine(joined.copy(kind = "member_left")))
+        assertNull(ChatFormat.systemLine(null))
+        // A name that never arrived cannot be guessed at.
+        assertNull(ChatFormat.systemLine(joined.copy(userName = "  ")))
+    }
+
+    @Test
+    fun `a system message is read from metadata, not from a sender it does not have`() {
+        val json = Json.parse(
+            """
+            {"id":"msg_9","conversation_id":"cnv_1","seq":12,"type":"system","body":null,
+             "sender":null,"state":"sent","created_at":"2026-12-13T09:00:00Z","deleted_at":null,
+             "metadata":{"kind":"member_joined","via":"join_request",
+               "user":{"user_id":"usr_2","display_name":"سارة","avatar_url":null},
+               "approved_by":{"user_id":"usr_1","display_name":"أحمد","avatar_url":null}}}
+            """.trimIndent(),
+        )
+        val message = Message.read(json)
+        assertEquals("", message.senderId)
+        assertNull(message.body)
+        assertEquals("member_joined", message.system?.kind)
+        assertEquals("سارة", message.system?.userName)
+        assertEquals("أحمد", message.system?.approvedByName)
+    }
+
+    @Test
+    fun `a disappearing message counts down from its own instant, in whole units`() {
+        val now = 1_800_000_000_000L
+        fun label(seconds: Int): String? =
+            ChatFormat.expiryLabel(isoFrom(now + seconds * 1000L), now, cairo)
+
+        assertEquals("بتتمسح بعد ٢ يوم", label(2 * 86_400))
+        assertEquals("بتتمسح بعد ٢٣ ساعة", label(23 * 3_600 + 59 * 60))
+        assertEquals("بتتمسح بعد ٥ دقيقة", label(5 * 60))
+        assertEquals("بتتمسح بعد أقل من دقيقة", label(30))
+        // Its instant has passed, or it never had one: nothing to count down.
+        assertNull(label(-1))
+        assertNull(ChatFormat.expiryLabel(null, now, cairo))
+        assertNull(ChatFormat.expiryLabel("not a time", now, cairo))
+    }
+
+    @Test
+    fun `a hit inside a long message draws a window around the match, not the whole message`() {
+        val long = "كلام كتير ".repeat(20) + "الختمة بدأت" + " وكلام بعدها ".repeat(20)
+        val (text, ranges) = ChatFormat.cutAround(long, ChatFormat.highlight(long, "ختمة"))
+
+        assertTrue("the window is much shorter than the message", text.length < long.length)
+        assertTrue("it says where it cut", text.startsWith("…") && text.endsWith("…"))
+        assertEquals("one match survives the cut", 1, ranges.size)
+        assertEquals(
+            "and the range points at the word inside the window",
+            "ختمة",
+            text.substring(ranges.single().first, ranges.single().last + 1),
+        )
+        // A message that already fits is returned untouched: an ellipsis on a short message is noise.
+        val short = "الختمة بدأت"
+        val (same, sameRanges) = ChatFormat.cutAround(short, ChatFormat.highlight(short, "ختمة"))
+        assertEquals(short, same)
+        assertEquals(listOf(2..5), sameRanges)
+    }
+
+    @Test
+    fun `the server's snippet is read rather than searched again`() {
+        val (text, ranges) = ChatFormat.fromServerSnippet("نتكلم عن [الصبر] اليوم")
+        assertEquals("the brackets are gone", "نتكلم عن الصبر اليوم", text)
+        assertEquals(
+            "and the match is where the server put it",
+            "الصبر",
+            text.substring(ranges.single().first, ranges.single().last + 1),
+        )
+        // A snippet with no brackets is just text, and a message with no match has no range.
+        assertEquals("لا شيء", ChatFormat.fromServerSnippet("لا شيء").first)
+        assertTrue(ChatFormat.fromServerSnippet("لا شيء").second.isEmpty())
+    }
+
+    @Test
+    fun `a group whose last message is a system line does not read as an empty row`() {
+        val system = message(type = "system", body = null).copy(
+            system = MessageSystem("member_joined", "usr_2", "سارة", "أحمد"),
+        )
+        assertEquals(
+            "\u2066سارة\u2069 بقى عضو في المجموعة بموافقة \u2066أحمد\u2069",
+            ChatFormat.preview(system),
+        )
+        // A kind this build does not know has no line to shorten, so the row keeps its old answer
+        // rather than inventing one.
+        val unknown = system.copy(system = MessageSystem("member_left", "usr_2", "سارة", null))
+        assertEquals(ChatFormat.NO_MESSAGES_YET, ChatFormat.preview(unknown))
+        // And the shortening is at a word boundary, never mid-word.
+        // Five characters of "أ ب ج د" is "أ ب ج"; cutting back to the last space leaves "أ ب".
+        assertEquals("أ ب…", ChatFormat.shorten("أ ب ج د", limit = 5))
+        assertEquals("قصير", ChatFormat.shorten("قصير"))
     }
 
     @Test

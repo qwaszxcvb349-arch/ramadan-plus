@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,8 @@ import com.ramadanplus.core.design.Sizes
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.ui.nav.AppDeps
+import com.ramadanplus.data.chat.ChatEvent
+import com.ramadanplus.ui.chat.ChatRealtimeHub
 
 private enum class GroupsMode { Browsing, Creating, Joining }
 
@@ -70,6 +73,16 @@ fun GroupsScreen(onOpenGroup: (groupId: String) -> Unit) {
     var mode by remember { mutableStateOf(GroupsMode.Browsing) }
 
     LaunchedEffect(model) { model.refresh() }
+
+    // The list holds every group, so it is where a rename or a roster change lands even when the
+    // group's own screen was never opened.
+    DisposableEffect(model) {
+        val listener: (ChatEvent) -> Unit = { event ->
+            if (event is ChatEvent.GroupUpdate) model.onGroupUpdate()
+        }
+        ChatRealtimeHub.addListener(listener)
+        onDispose { ChatRealtimeHub.removeListener(listener) }
+    }
 
     Column(
         modifier = Modifier

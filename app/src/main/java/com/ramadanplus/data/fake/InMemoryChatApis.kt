@@ -6,6 +6,9 @@ import com.ramadanplus.data.api.GiftsApi
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.GiftOffer
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.AdminRights
+import com.ramadanplus.data.model.PinnedMessage
+import com.ramadanplus.data.model.SearchHitMessage
 import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.MessageMedia
@@ -77,7 +80,11 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
         // A sender whose account is gone leaves a tombstone: the row keeps its seq and its place,
         // the body is null and there is no name. The real service does this with a left join, so the
         // fake does it here too - a message that vanished would make the thread lie about itself.
-        val newestFirst = stored.messages.sortedByDescending { it.seq }.map { it.tombstoned(backend.users) }
+        // A message past its own `expires_at` is not returned at all: no tombstone, no text.
+        val newestFirst = stored.messages
+            .filterNot { backend.isExpired(it) }
+            .sortedByDescending { it.seq }
+            .map { it.tombstoned(backend.users) }
         val page = newestFirst.filter { before == null || it.seq < before }.take(limit.coerceIn(1, ChatApi.MAX_PAGE_SIZE))
         val oldestOnPage = page.lastOrNull()?.seq
         val hasMore = oldestOnPage != null && newestFirst.any { it.seq < oldestOnPage }
@@ -131,6 +138,11 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
             state = "sent",
             createdAt = backend.now(),
             deletedAt = null,
+            // The timer in force now, frozen onto this message. A group with no timer stamps null.
+            expiresAt = stored.groupId
+                ?.let { backend.groupsById[it]?.group?.disappearingSeconds }
+                ?.takeIf { it > 0 }
+                ?.let { backend.isoTimePlus(it) },
         )
         stored.messages += message
         backend.messageByClientId[key] = message
@@ -193,10 +205,69 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
         val q = query.trim()
         if (q.length < 2) return@synchronized DataResult.Success(Page(emptyList(), nextCursor = null))
         val hits = stored.messages
+            .filter { !backend.isExpired(it) }
             .filter { it.deletedAt == null && it.body?.contains(q, ignoreCase = true) == true }
             .sortedByDescending { it.seq }
             .take(limit.coerceIn(1, ChatApi.MAX_PAGE_SIZE))
         DataResult.Success(Page(hits, nextCursor = null))
+    }
+
+    /**
+     * `GET /search/messages` in the fake: every conversation this person is in, newest hit first.
+     *
+     * Membership is the filter here too - a conversation they left or were removed from is not in
+     * their `conversations` map, so it cannot be searched - and an expired or deleted message is
+     * skipped, because the real query skips it.
+     */
+    override suspend fun searchEverywhere(
+        query: String,
+        limit: Int,
+        cursor: String?,
+    ): DataResult<Page<SearchHitMessage>> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val q = query.trim()
+        if (q.length < 2) return@synchronized DataResult.Success(Page(emptyList(), nextCursor = null))
+        val before = cursor?.removePrefix(CURSOR_PREFIX)?.toLongOrNull()
+        if (cursor != null && before == null) return@synchronized validation("that cursor is not valid")
+
+        val hits = backend.conversations.values
+            .filter { me in it.memberIds }
+            .flatMap { stored ->
+                stored.messages
+                    .filter { !backend.isExpired(it) }
+                    .filter { it.deletedAt == null && it.body?.contains(q, ignoreCase = true) == true }
+                    .map { message -> stored to message }
+            }
+            .sortedByDescending { (_, message) -> message.seq }
+            .filter { (_, message) -> before == null || message.seq < before }
+
+        val page = hits.take(limit.coerceIn(1, 50))
+        val items = page.map { (stored, message) ->
+            val body = message.body.orEmpty()
+            val at = body.indexOf(q, ignoreCase = true)
+            // The server brackets the match in its snippet; the fake does the same so the row that
+            // draws it is exercised against the shape it will really get.
+            val snippet = if (at < 0) body else {
+                body.substring(0, at) + "[" + body.substring(at, at + q.length) + "]" +
+                    body.substring(at + q.length)
+            }
+            SearchHitMessage(
+                message = message,
+                conversationId = stored.id,
+                conversationType = stored.type,
+                conversationName = if (stored.type == "group") {
+                    stored.groupId?.let { backend.groupsById[it]?.group?.name }.orEmpty()
+                } else {
+                    stored.memberIds.firstOrNull { it != me }
+                        ?.let { backend.users[it]?.displayName }.orEmpty()
+                },
+                conversationAvatarUrl = null,
+                snippet = snippet,
+            )
+        }
+        DataResult.Success(
+            Page(items, nextCursor = if (hits.size > page.size) CURSOR_PREFIX + page.last().second.seq else null),
+        )
     }
 
     override suspend fun markDelivered(
@@ -250,6 +321,87 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
         stored.messages[index] = message.copy(reactions = updated)
         DataResult.Success(Unit)
     }
+
+    override suspend fun pins(conversationId: String): DataResult<List<PinnedMessage>> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.conversations[conversationId]
+                ?: return@synchronized notFound("conversation")
+            if (me !in stored.memberIds) return@synchronized notFound("conversation")
+            DataResult.Success(backend.livePins(conversationId))
+        }
+
+    /** Who may pin here: any member of a direct chat, and in a group only the owner or an admin. */
+    private fun mayPin(stored: InMemoryBackend.StoredConversation, userId: String): Boolean {
+        val groupId = stored.groupId ?: return true
+        val group = backend.groupsById[groupId] ?: return false
+        val member = group.members.firstOrNull { it.userId == userId } ?: return false
+        return when (member.role) {
+            "owner" -> true
+            "admin" -> (member.permissions ?: AdminRights.ALL).canEditInfo
+            else -> false
+        }
+    }
+
+    override suspend fun pin(
+        conversationId: String,
+        messageId: String,
+        durationSeconds: Int?,
+    ): DataResult<PinnedMessage> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.conversations[conversationId] ?: return@synchronized notFound("conversation")
+        if (me !in stored.memberIds) return@synchronized notFound("conversation")
+        if (!mayPin(stored, me)) {
+            return@synchronized forbidden("Only the owner or an admin can pin a message in this group.")
+        }
+        val message = stored.messages.firstOrNull { it.id == messageId }
+            ?: return@synchronized notFound("message")
+        if (message.deletedAt != null || backend.isExpired(message)) {
+            return@synchronized notFound("message")
+        }
+        // Only the four lifetimes the server takes, and the server's own default when none is sent.
+        val seconds = durationSeconds ?: 604_800
+        if (seconds !in setOf(0, 86_400, 604_800, 2_592_000)) {
+            return@synchronized validation("that is not one of the four pin lifetimes")
+        }
+        val key = "$conversationId|$messageId"
+        val existing = backend.pins[key]
+        if (existing == null && backend.livePins(conversationId).size >= 4) {
+            // The oldest is never pushed out silently: the screen has to offer an unpin.
+            return@synchronized conflict("A chat can hold 4 pinned messages. Unpin one first.")
+        }
+        val pin = existing ?: InMemoryBackend.StoredPin(
+            conversationId = conversationId,
+            messageId = messageId,
+            pinnedBy = me,
+            pinnedAt = backend.now(),
+            expiresAt = null,
+        )
+        pin.pinnedAt = backend.now()
+        pin.expiresAt = if (seconds == 0) null else backend.isoTimePlus(seconds)
+        backend.pins[key] = pin
+        DataResult.Success(
+            PinnedMessage(
+                message = message,
+                pinnedAt = pin.pinnedAt,
+                expiresAt = pin.expiresAt,
+                pinnedBy = backend.users[me]?.displayName,
+            ),
+        )
+    }
+
+    override suspend fun unpin(conversationId: String, messageId: String): DataResult<Unit> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.conversations[conversationId]
+                ?: return@synchronized notFound("conversation")
+            if (me !in stored.memberIds) return@synchronized notFound("conversation")
+            if (!mayPin(stored, me)) {
+                return@synchronized forbidden("Only the owner or an admin can pin a message in this group.")
+            }
+            backend.pins.remove("$conversationId|$messageId")
+            DataResult.Success(Unit)
+        }
 
     override suspend fun deleteMessage(messageId: String): DataResult<Unit> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()

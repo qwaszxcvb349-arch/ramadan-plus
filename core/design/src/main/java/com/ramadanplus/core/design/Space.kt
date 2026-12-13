@@ -51,4 +51,5 @@ object Sizes {
     val playerSliderHeight: Dp = SizeScale.playerSliderHeight.dp
     val medallion: Dp = SizeScale.medallion.dp
     val medallionLarge: Dp = SizeScale.medallionLarge.dp
+    val starSmall: Dp = SizeScale.starSmall.dp
 }
