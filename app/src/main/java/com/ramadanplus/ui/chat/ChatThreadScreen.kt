@@ -210,6 +210,7 @@ fun ChatThreadContent(
     onPin: (String) -> Unit = {},
     onUnpin: (String) -> Unit = {},
     onOpenCalls: () -> Unit = {},
+    onOpenContactInfo: () -> Unit = {},
     onSetStar: (String, Boolean) -> Unit = { _, _ -> },
     onReportMessage: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
