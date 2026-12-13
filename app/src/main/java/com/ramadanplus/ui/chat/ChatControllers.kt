@@ -81,6 +81,8 @@ class ChatThreadController(
         val durationMs: Long? = null,
         /** Set once the file is on the server, so a retry sends the message without uploading again. */
         val mediaId: String? = null,
+        /** The message this one answers, kept so a retry still carries the reply. */
+        val replyToMessageId: String? = null,
     )
 
     private var conversation: Conversation? = null
@@ -174,17 +176,19 @@ class ChatThreadController(
      * A whitespace-only body is sent rather than filtered here: the contract refuses it, and a
      * client that silently drops it teaches the person nothing about why nothing happened.
      */
-    suspend fun send(): ChatThreadUiState {
+    suspend fun send(replyToMessageId: String? = null): ChatThreadUiState {
         val body = state.draft
         if (body.isEmpty() || state.sending) return state
-        return dispatch(clientId = newClientId(), body = body)
+        return dispatch(clientId = newClientId(), body = body, replyToMessageId = replyToMessageId)
     }
 
     /** Sends a failed bubble again, with the client id it was first given. */
     suspend fun retry(clientId: String): ChatThreadUiState {
         val failed = pending.firstOrNull { it.clientId == clientId } ?: return state
         if (failed.state == ChatBubbleState.Sending) return state
-        if (failed.kind == ChatApi.TYPE_TEXT) return dispatch(clientId = clientId, body = failed.body)
+        if (failed.kind == ChatApi.TYPE_TEXT) {
+            return dispatch(clientId = clientId, body = failed.body, replyToMessageId = failed.replyToMessageId)
+        }
         // A file that failed on the wire is retried from the bytes still held for it; one that
         // failed after the upload reuses the media id, so the same picture is not stored twice.
         val bytes = failed.localBytes ?: return state
@@ -195,17 +199,22 @@ class ChatThreadController(
         return deliver(clientId, failed.kind, bytes, mime, failed.durationMs)
     }
 
-    private suspend fun dispatch(clientId: String, body: String): ChatThreadUiState {
+    private suspend fun dispatch(
+        clientId: String,
+        body: String,
+        replyToMessageId: String? = null,
+    ): ChatThreadUiState {
         val index = pending.indexOfFirst { it.clientId == clientId }
         if (index >= 0) {
             pending[index] = pending[index].copy(state = ChatBubbleState.Sending)
         } else {
-            pending += Pending(clientId, body, clock(), ChatBubbleState.Sending)
+            pending += Pending(clientId, body, clock(), ChatBubbleState.Sending, replyToMessageId = replyToMessageId)
         }
         state = state.copy(draft = "", sendError = null)
         publish()
 
-        when (val result = api.send(conversationId, clientId, body)) {
+        val replyTo = pending.firstOrNull { it.clientId == clientId }?.replyToMessageId
+        when (val result = api.send(conversationId, clientId, body, replyTo)) {
             is DataResult.Success -> {
                 pending.removeAll { it.clientId == clientId }
                 sent[result.value.id] = result.value
@@ -496,9 +505,19 @@ class ChatThreadController(
             .sortedByDescending { it.seq }
             .map { it.toBubble(myUserId, zone, peerReadSeq) }
         val pendingBubbles = pending.asReversed().map { it.toBubble(zone) }
+        // A reply quotes a message this phone already holds: the server returns the id it answers,
+        // not the text of it, so the quote is resolved here rather than fetched again.
+        val byId = (sentBubbles + pendingBubbles).associateBy { it.key }
+        val quoted = sentBubbles.map { bubble ->
+            val parent = bubble.replyToMessageId?.let { byId[it] }
+            if (parent == null) bubble else bubble.copy(
+                quotedSender = if (parent.mine) ChatFormat.YOU else parent.senderName,
+                quotedText = parent.body,
+            )
+        }
         state = state.copy(
             loading = false,
-            bubbles = pendingBubbles + sentBubbles,
+            bubbles = pendingBubbles + quoted,
             sending = pending.any { it.state == ChatBubbleState.Sending },
             hasOlder = nextCursor != null,
             peerReadSeq = peerReadSeq,
@@ -525,6 +544,7 @@ class ChatThreadController(
             // Only a message the server has stored has a seq to compare with a read position, and
             // only a receipt the other phone caused can say it was read.
             receipt = if (mine && peerReadSeq > 0 && seq <= peerReadSeq) BubbleReceipt.Read else BubbleReceipt.Sent,
+            replyToMessageId = replyToMessageId,
         )
     }
 
@@ -543,6 +563,7 @@ class ChatThreadController(
         localBytes = localBytes,
         durationMs = durationMs,
         receipt = BubbleReceipt.Sent,
+        replyToMessageId = replyToMessageId,
     )
 
     private fun isoNow(): String {

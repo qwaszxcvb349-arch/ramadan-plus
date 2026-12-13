@@ -131,6 +131,13 @@ class ChatThreadViewModel(
         viewModelScope.launch { _state.value = active.send() }
     }
 
+    /** Sends the draft as a reply to one message, which the server stores by id. */
+    fun sendReply(messageId: String) {
+        val active = controller ?: return
+        if (!_state.value.canSend) return
+        viewModelScope.launch { _state.value = active.send(replyToMessageId = messageId) }
+    }
+
     fun retry(clientId: String) {
         val active = controller ?: return
         viewModelScope.launch { _state.value = active.retry(clientId) }

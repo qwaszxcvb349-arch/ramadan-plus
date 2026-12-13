@@ -78,7 +78,15 @@ data class ChatBubble(
     val localBytes: ByteArray? = null,
     val durationMs: Long? = null,
     val receipt: BubbleReceipt = BubbleReceipt.Sent,
+    /** The id of the message this one answers, as the server returned it. */
+    val replyToMessageId: String? = null,
+    /** The quoted message, resolved from the thread the phone already holds. */
+    val quotedSender: String? = null,
+    val quotedText: String? = null,
 ) {
+
+    /** True when this bubble can draw the quoted line a reply carries. */
+    val hasQuote: Boolean get() = quotedText != null
 
     /** A sticker is drawn on its own, without the bubble a message sits in. */
     val isSticker: Boolean get() = kind == "sticker"

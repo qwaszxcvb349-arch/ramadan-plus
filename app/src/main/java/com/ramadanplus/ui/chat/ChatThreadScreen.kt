@@ -13,6 +13,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +39,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -99,6 +107,7 @@ fun ChatThreadScreen(conversationId: String) {
         onPickSticker = { sticker -> viewModel.sendSticker(context, sticker) },
         onPickImage = { pickImage.launch("image/*") },
         onDelete = viewModel::delete,
+        onSendReply = viewModel::sendReply,
         onRecordToggle = viewModel::toggleRecording,
         recording = recording,
         playingKey = playingKey,
@@ -126,12 +135,16 @@ fun ChatThreadContent(
     onPickSticker: (String) -> Unit = {},
     onPickImage: () -> Unit = {},
     onDelete: (String) -> Unit = {},
+    onSendReply: (String) -> Unit = {},
     onRecordToggle: () -> Unit = {},
     recording: Boolean = false,
     playingKey: String? = null,
     onPlayVoice: (ChatBubble) -> Unit = {},
 ) {
     var pendingDelete by remember { mutableStateOf<ChatBubble?>(null) }
+    var actionFor by remember { mutableStateOf<ChatBubble?>(null) }
+    var replyingTo by remember { mutableStateOf<ChatBubble?>(null) }
+    val clipboard = LocalClipboardManager.current
     Column(
         modifier = modifier.fillMaxSize().testTag("screen_chat_thread"),
         verticalArrangement = Arrangement.spacedBy(Space.s),
@@ -222,7 +235,7 @@ fun ChatThreadContent(
                         onLoadMedia = onLoadMedia,
                         playing = playingKey == bubble.key,
                         onPlayVoice = onPlayVoice,
-                        onDeleteRequest = { bubble -> pendingDelete = bubble },
+                        onDeleteRequest = { bubble -> actionFor = bubble },
                     )
                 }
             }
@@ -230,13 +243,83 @@ fun ChatThreadContent(
 
         if (!state.search.open) {
             StickerSheet(onPick = onPickSticker)
+            replyingTo?.let { quoted ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Space.screen)
+                        .testTag("chat_reply_bar"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QuotedLine(
+                        sender = if (quoted.mine) ChatFormat.YOU else quoted.senderName,
+                        text = quoted.body,
+                        mine = false,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = { replyingTo = null },
+                        modifier = Modifier.testTag("chat_reply_cancel"),
+                    ) { Text("إلغاء") }
+                }
+            }
             Composer(
                 state = state,
                 onDraftChange = onDraftChange,
-                onSend = onSend,
+                onSend = {
+                    val target = replyingTo
+                    if (target != null) {
+                        onSendReply(target.key)
+                        replyingTo = null
+                    } else {
+                        onSend()
+                    }
+                },
                 onPickImage = onPickImage,
                 onRecordToggle = onRecordToggle,
                 recording = recording,
+            )
+        }
+        actionFor?.let { bubble ->
+            AlertDialog(
+                onDismissRequest = { actionFor = null },
+                title = { Text("الرسالة") },
+                text = {
+                    Column {
+                        TextButton(
+                            onClick = {
+                                replyingTo = bubble
+                                actionFor = null
+                            },
+                            modifier = Modifier.testTag("chat_action_reply"),
+                        ) { Text("رد") }
+                        if (bubble.body.isNotBlank()) {
+                            TextButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(bubble.body))
+                                    actionFor = null
+                                },
+                                modifier = Modifier.testTag("chat_action_copy"),
+                            ) { Text("نسخ") }
+                        }
+                        if (bubble.mine && bubble.clientId == null && !bubble.deleted) {
+                            TextButton(
+                                onClick = {
+                                    pendingDelete = bubble
+                                    actionFor = null
+                                },
+                                modifier = Modifier.testTag("chat_action_delete"),
+                            ) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(
+                        onClick = { actionFor = null },
+                        modifier = Modifier.testTag("chat_action_cancel"),
+                    ) { Text("إغلاق") }
+                },
             )
         }
         pendingDelete?.let { bubble ->
@@ -345,6 +428,49 @@ private fun SearchPanel(
     }
 }
 
+/**
+ * The line a reply carries: a thin accent bar on the leading edge (the right, in Arabic), the name
+ * of whoever wrote the quoted message above it in the small accent, and the quoted text clipped to
+ * two lines. Same drawing in both themes, because the colours come from the theme's own accent.
+ */
+@Composable
+private fun QuotedLine(sender: String, text: String, mine: Boolean, modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = Space.xxs)
+            .clip(RoundedCornerShape(Space.xxs))
+            .background(accent.copy(alpha = if (mine) 0.16f else 0.10f))
+            .testTag("chat_quote"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // RTL: the bar sits on the right edge, which is where the eye starts.
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(34.dp)
+                .background(accent),
+        )
+        Column(modifier = Modifier.padding(start = Space.xs, end = Space.xs, top = Space.xxs, bottom = Space.xxs)) {
+            Text(
+                text = sender,
+                style = MaterialTheme.typography.labelSmall,
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatBubbleRow(
@@ -399,6 +525,13 @@ private fun ChatBubbleRow(
                 ),
         ) {
             Column(modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs)) {
+                if (bubble.hasQuote) {
+                    QuotedLine(
+                        sender = bubble.quotedSender ?: "",
+                        text = bubble.quotedText ?: "",
+                        mine = bubble.mine,
+                    )
+                }
                 if (!bubble.mine && (bubble.senderDeleted || bubble.senderName.isNotBlank())) {
                     Text(
                         text = if (bubble.senderDeleted) ChatFormat.DELETED_ACCOUNT else bubble.senderName,
