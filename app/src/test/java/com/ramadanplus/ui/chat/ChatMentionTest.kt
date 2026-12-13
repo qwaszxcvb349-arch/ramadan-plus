@@ -101,6 +101,7 @@ class ChatMentionTest {
         val controller = controller(groupConversationId)
         controller.load()
 
+        controller.updateDraft("@")
         val picked = controller.pickMention(sara.id)
 
         assertEquals("@${sara.displayName} ", picked.draft)
@@ -113,7 +114,7 @@ class ChatMentionTest {
         setUpGroup()
         val controller = controller(groupConversationId)
         controller.load()
-        controller.updateDraft("يا ")
+        controller.updateDraft("يا @")
         controller.pickMention(sara.id)
         controller.updateDraft(controller.state.draft + "شوفي ده")
 
@@ -188,7 +189,7 @@ class ChatMentionTest {
         setUpGroup()
         val controller = controller(groupConversationId)
         controller.load()
-        controller.updateDraft("أهلا ")
+        controller.updateDraft("أهلا @")
         controller.pickMention(sara.id)
         controller.send()
 

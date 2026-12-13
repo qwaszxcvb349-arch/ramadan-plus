@@ -253,9 +253,12 @@ class ChatThreadController(
                 pages++
                 if (cursor == null) break
             }
-            if (listed.isNotEmpty()) return listed.distinctBy { it.userId }
+            if (listed.isNotEmpty()) {
+                // The reader is not somebody they can mention, so they are not in the list.
+                return listed.distinctBy { it.userId }.filter { it.userId != myUserId }
+            }
         }
-        return header.members
+        return header.members.filter { it.userId != myUserId }
     }
 
     /** The composer's text. Kept across a failed send so the words are not lost. */
