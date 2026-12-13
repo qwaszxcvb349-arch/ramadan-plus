@@ -47,6 +47,10 @@ class ChatListController(
      *
      * The marker a person sees comes from the server's row on the next load, never from a local flag
      * flipped here: mute survives a restart, and a flag in memory would not.
+     *
+     * The answer's own echo is discarded on purpose. The route answers 204 with no row, and even if
+     * it sent one, writing those three flags from a response would make this screen a second place
+     * that decides what the row says - so there is one path here, not two: send, then read.
      */
     suspend fun setSettings(
         conversationId: String,
