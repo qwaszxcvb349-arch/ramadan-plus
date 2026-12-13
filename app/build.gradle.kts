@@ -149,6 +149,13 @@ dependencies {
     // The shell's own menu and header need glyphs the core set does not carry (reply, forward,
     // copy, pin, video). R8 strips the unused ones from a release build.
     implementation(libs.compose.material.icons.extended)
+    // §37: the QR scanner. CameraX for the preview and the frame, zxing core to read a code out of
+    // it - a pure-Java decoder, so the scanner does not depend on Play Services being installed.
+    implementation(libs.camerax.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.zxing.core)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
