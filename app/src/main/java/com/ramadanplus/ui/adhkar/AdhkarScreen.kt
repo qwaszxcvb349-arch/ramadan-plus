@@ -1,6 +1,8 @@
 package com.ramadanplus.ui.adhkar
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,8 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
@@ -26,19 +33,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.ramadanplus.core.design.HairlineRule
 import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.ScreenHeading
 import com.ramadanplus.core.design.SectionHeading
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.core.design.SuccessGreen
+import com.ramadanplus.ui.calendar.ArabicDigits
+import kotlin.math.cos
+import kotlin.math.sin
 import java.util.Calendar
 
 /**
@@ -70,12 +87,29 @@ fun AdhkarScreen(
     var time by remember {
         mutableStateOf(AdhkarTime.forHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)))
     }
+    // The screen opens on its sections, the way the approved frame draws it: one card per set with
+    // the number of adhkar inside it, and the reader opens when a card is chosen. Only sets that
+    // have sourced text get a card - a card with nothing behind it promises what the app cannot
+    // keep, and this is the wrong screen to make that promise on.
+    var browsing by remember { mutableStateOf(true) }
 
     val items = loaded.getOrNull()
     if (items == null) {
         // A missing or malformed bundled table is a build problem. It is said plainly rather than
         // covered with an empty list that would look like "no adhkar today".
         AdhkarFailure(loaded.exceptionOrNull()?.message, modifier)
+        return
+    }
+
+    if (browsing) {
+        AdhkarSections(
+            all = items,
+            onOpen = { chosen ->
+                time = chosen
+                browsing = false
+            },
+            modifier = modifier,
+        )
         return
     }
 
@@ -109,22 +143,18 @@ fun AdhkarScreen(
                 .padding(start = Space.screen, end = Space.screen, top = Space.stack),
             verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
+            // The set is named in the heading now that the chips are gone, and the way back to the
+            // sections is one quiet line above it.
+            TextButton(
+                onClick = { browsing = true },
+                modifier = Modifier.testTag("adhkar_back"),
+            ) {
+                Text("‹ الأقسام")
+            }
             ScreenHeading(
-                // Three sets now, not two: the chips below name them, so the heading says what the
-                // screen is rather than repeating the first two.
-                title = "الأذكار",
+                title = time.titleAr,
                 subtitle = "أذكار الصباح والمساء من حصن المسلم، وأذكار بعد الصلاة من صحيح مسلم",
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.chip)) {
-                AdhkarTime.entries.forEach { option ->
-                    FilterChip(
-                        modifier = Modifier.testTag("adhkar_tab_${option.key}"),
-                        selected = option == time,
-                        onClick = { time = option },
-                        label = { Text(option.titleAr) },
-                    )
-                }
-            }
             Text(
                 text = AdhkarFormat.doneLabel(done, session.size),
                 style = MaterialTheme.typography.titleMedium,
@@ -306,5 +336,164 @@ private fun AdhkarFailure(message: String?, modifier: Modifier) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
         )
+    }
+}
+
+
+// --- the sections ---------------------------------------------------------------------------
+//
+// Colours read off the approved frame (23-adhkar-ios): the olive, slate and bronze its three cards
+// use, with the cream its text is set in. Nothing here is invented, and the three are the only sets
+// that have sourced text behind them.
+private val SectionMorning = Color(0xFF5A6B4A)
+private val SectionEvening = Color(0xFF46586B)
+private val SectionPostPrayer = Color(0xFF6A4F3A)
+private val SectionInk = Color(0xFFF7F3EA)
+
+/** The card colour of a set, in one place so the mark and the card cannot drift apart. */
+private fun sectionColour(time: AdhkarTime): Color = when (time) {
+    AdhkarTime.MORNING -> SectionMorning
+    AdhkarTime.EVENING -> SectionEvening
+    AdhkarTime.POST_PRAYER -> SectionPostPrayer
+}
+
+/**
+ * "٢٣ ذكرًا", "٦ أذكار": the count of what is actually inside the card, in the form Arabic uses for
+ * that number. Three to ten takes the plural, eleven and up the accusative singular - printing
+ * "٢٣ أذكار" would be wrong in a way an Arabic reader notices immediately.
+ */
+internal fun adhkarCountLabel(count: Int): String {
+    val digits = ArabicDigits.of(count.toLong())
+    return when (count) {
+        1 -> "ذكر واحد"
+        2 -> "ذكران"
+        in 3..10 -> "$digits أذكار"
+        else -> "$digits ذكرًا"
+    }
+}
+
+@Composable
+private fun AdhkarSections(
+    all: List<Dhikr>,
+    onOpen: (AdhkarTime) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxSize().testTag("adhkar_sections")) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(start = Space.screen, end = Space.screen, top = Space.stack),
+        ) {
+            ScreenHeading(
+                // «الأقسام» with no number: three cards are drawn because three sets have sourced
+                // text, and a figure here would promise a set the app does not have.
+                title = "الأذكار",
+                subtitle = "من حصن المسلم، وأذكار بعد الصلاة من صحيح مسلم. اختر قسمًا.",
+            )
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(
+                start = Space.screen,
+                end = Space.screen,
+                top = Space.stack,
+                bottom = Space.xxl,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(Space.m),
+            verticalArrangement = Arrangement.spacedBy(Space.m),
+        ) {
+            items(AdhkarTime.entries.toList(), key = { it.key }) { section ->
+                AdhkarSectionCard(
+                    time = section,
+                    count = AdhkarCatalog.itemsFor(all, section).size,
+                    onOpen = { onOpen(section) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdhkarSectionCard(time: AdhkarTime, count: Int, onOpen: () -> Unit) {
+    val ground = sectionColour(time)
+    val label = adhkarCountLabel(count)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(ground)
+            .clickable(onClick = onOpen)
+            .semantics { contentDescription = "${time.titleAr}، $label" }
+            .testTag("adhkar_section_${time.key}")
+            .padding(Space.card),
+        verticalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            SectionMark(time = time, ink = SectionInk, ground = ground)
+        }
+        Text(
+            text = time.titleAr,
+            style = MaterialTheme.typography.titleMedium,
+            color = SectionInk,
+            modifier = Modifier.padding(top = Space.xl),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = SectionInk.copy(alpha = 0.86f),
+            modifier = Modifier.testTag("adhkar_section_count_${time.key}"),
+        )
+    }
+}
+
+/**
+ * The mark on a card: a sun for the morning, a crescent for the evening, a mihrab arch for after
+ * the prayer. Drawn rather than pulled from an icon set, because the bundled set has no sun, moon or
+ * arch and a wrong icon would name the wrong thing.
+ */
+@Composable
+private fun SectionMark(time: AdhkarTime, ink: Color, ground: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(22.dp)) {
+        val r = size.minDimension / 2f
+        when (time) {
+            AdhkarTime.MORNING -> {
+                drawCircle(ink, radius = r * 0.40f, center = center)
+                repeat(8) { index ->
+                    val angle = Math.toRadians(index * 45.0)
+                    val dx = cos(angle).toFloat()
+                    val dy = sin(angle).toFloat()
+                    drawLine(
+                        color = ink,
+                        start = Offset(center.x + dx * r * 0.64f, center.y + dy * r * 0.64f),
+                        end = Offset(center.x + dx * r * 0.96f, center.y + dy * r * 0.96f),
+                        strokeWidth = size.minDimension * 0.085f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            AdhkarTime.EVENING -> {
+                // A crescent is a disc with a second disc taken out of it: the second one is the
+                // card's own colour, so the mark works on any ground.
+                drawCircle(ink, radius = r * 0.80f, center = center)
+                drawCircle(
+                    ground,
+                    radius = r * 0.74f,
+                    center = Offset(center.x + r * 0.44f, center.y - r * 0.24f),
+                )
+            }
+            AdhkarTime.POST_PRAYER -> {
+                val w = size.width
+                val h = size.height
+                val arch = Path().apply {
+                    moveTo(w * 0.10f, h * 0.96f)
+                    lineTo(w * 0.10f, h * 0.46f)
+                    cubicTo(w * 0.10f, h * 0.10f, w * 0.90f, h * 0.10f, w * 0.90f, h * 0.46f)
+                    lineTo(w * 0.90f, h * 0.96f)
+                }
+                drawPath(arch, ink, style = Stroke(width = w * 0.11f, cap = StrokeCap.Round))
+            }
+        }
     }
 }
