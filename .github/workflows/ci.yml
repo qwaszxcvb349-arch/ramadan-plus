@@ -231,6 +231,19 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The build cache is off for this job, and only this job, for one experiment.
+      #
+      # Two device runs in a row died inside Gradle itself with
+      # "java.lang.NullPointerException: Cannot invoke java.util.List.get(int) because path is null" -
+      # once in Assemble, once in checkDebugAarMetadata - on commits that had just built green in the
+      # build job. No Kotlin error appears anywhere in either log. That signature is a cache entry
+      # that cannot be read, not a code defect, so the cache is the suspect. The configuration cache
+      # is left alone: turning off both at once would answer nothing.
+      - name: Turn the build cache off for this run
+        run: |
+          echo "org.gradle.caching=false" >> gradle.properties
+          grep -n "org.gradle.caching" gradle.properties
+
       # The same key as the build job, from the same cache: the device job installs the newest
       # published preview and then installs its own build over it, which only proves anything when
       # both are signed with the same key. scripts/check-ci-config.py fails if these two drift.
