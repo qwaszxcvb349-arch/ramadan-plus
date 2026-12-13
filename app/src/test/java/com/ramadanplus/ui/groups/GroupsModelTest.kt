@@ -74,6 +74,9 @@ class GroupsModelTest {
         override suspend fun rename(groupId: String, name: String): DataResult<Group> =
             answer("rename") { delegate!!.rename(groupId, name) }
 
+        override suspend fun setDescription(groupId: String, description: String?): DataResult<Group> =
+            answer("setDescription") { delegate!!.setDescription(groupId, description) }
+
         override suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group> =
             answer("setAvatar") { delegate!!.setAvatar(groupId, mediaId) }
 
@@ -328,6 +331,50 @@ class GroupsModelTest {
         assertNotNull(notice)
         assertTrue("it has to name the reason: $notice", notice!!.contains("مالك"))
         assertTrue("no leave call: ${probe.calls}", probe.calls.none { it == "leave" })
+    }
+
+    @Test
+    fun `an owner writes the description and the group comes back with it`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        detail.saveDescription("  نقرا جزء كل يوم  ")
+
+        // The phone trims before it sends, and keeps the group the server answered with.
+        assertEquals("نقرا جزء كل يوم", detail.group?.description)
+        assertEquals("وصف المجموعة اتحدّث.", detail.notice)
+        assertFalse(detail.descriptionBusy)
+    }
+
+    @Test
+    fun `an emptied field clears the description instead of sending a blank one`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة", description = "قديم").value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        detail.saveDescription("   ")
+
+        assertNull(detail.group?.description)
+        assertEquals("وصف المجموعة اتشال.", detail.notice)
+    }
+
+    @Test
+    fun `a plain member cannot write the description and is told why`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        detail.saveDescription("نص")
+
+        assertEquals("مالكش صلاحية تغيير وصف المجموعة", detail.notice)
+        assertNull(detail.group?.description)
     }
 
     @Test

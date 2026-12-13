@@ -39,6 +39,16 @@ interface GroupsApi {
     /** `PATCH /groups/{id}` with a new name. Admin or owner only. */
     suspend fun rename(groupId: String, name: String): DataResult<Group>
 
+    /**
+     * `PATCH /groups/{id}` with a new description, or null to clear it.
+     *
+     * The same route the name uses, with the same `description` key the create call already posts.
+     * Whether the deployed service reads that key on an update is not yet confirmed in its contract,
+     * so a refusal comes back as the service's own error and the screen repeats it rather than
+     * claiming the description was saved.
+     */
+    suspend fun setDescription(groupId: String, description: String?): DataResult<Group>
+
     /** `PATCH /groups/{id}` with `avatar_media_id`, or null to remove the group's picture. */
     suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group>
 

@@ -66,6 +66,15 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         }
     }
 
+    override suspend fun setDescription(groupId: String, description: String?): DataResult<Group> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        val text = description?.trim()?.takeIf { it.isNotEmpty() }
+        val body = JsonValue.Obj(
+            mapOf("description" to (text?.let { JsonValue.Str(it) } ?: JsonValue.Null)),
+        )
+        return client.patch("/groups/$groupId", body) { json -> Group.read(json) }
+    }
+
     override suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group> {
         badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
         val id = mediaId?.trim()

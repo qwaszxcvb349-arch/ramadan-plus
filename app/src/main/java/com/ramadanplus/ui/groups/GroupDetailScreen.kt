@@ -146,6 +146,48 @@ fun GroupDetailScreen(
                         modifier = Modifier.padding(top = Space.xs).testTag("group_detail_description"),
                     )
                 }
+                // The description is the one piece of group info an owner or an admin can change
+                // from here; the name and the picture are set where they are drawn, above.
+                if (model.canManage) {
+                    var editingDescription by remember { mutableStateOf(false) }
+                    var descriptionDraft by remember { mutableStateOf(description.orEmpty()) }
+                    if (editingDescription) {
+                        OutlinedTextField(
+                            value = descriptionDraft,
+                            onValueChange = { descriptionDraft = it },
+                            label = { Text("وصف المجموعة") },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = Space.xs)
+                                .testTag("group_description_field"),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.chip)) {
+                            Button(
+                                onClick = {
+                                    model.saveDescription(descriptionDraft)
+                                    editingDescription = false
+                                },
+                                enabled = !model.descriptionBusy,
+                                modifier = Modifier.testTag("group_description_save"),
+                            ) { Text("حفظ") }
+                            TextButton(
+                                onClick = {
+                                    descriptionDraft = description.orEmpty()
+                                    editingDescription = false
+                                },
+                                modifier = Modifier.testTag("group_description_cancel"),
+                            ) { Text("إلغاء") }
+                        }
+                    } else {
+                        TextButton(
+                            onClick = {
+                                descriptionDraft = description.orEmpty()
+                                editingDescription = true
+                            },
+                            modifier = Modifier.padding(top = Space.xs).testTag("group_description_edit"),
+                        ) { Text(if (description.isNullOrBlank()) "أضف وصف للمجموعة" else "عدّل الوصف") }
+                    }
+                }
 
                 Notice(model.notice, model.noticeIsError, Modifier.padding(top = Space.stack))
 

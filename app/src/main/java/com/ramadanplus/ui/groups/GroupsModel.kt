@@ -266,6 +266,41 @@ class GroupDetailModel(
     var avatarBusy by mutableStateOf(false)
         private set
 
+    /** True while a description change is in flight, so the button does not fire twice. */
+    var descriptionBusy by mutableStateOf(false)
+        private set
+
+    /**
+     * Sets the group's description, or clears it when the field is left empty.
+     *
+     * The call goes out on the route the name uses, carrying the `description` key the create call
+     * already posts. A stale role must not be able to write, so the server's refusal is read and
+     * repeated rather than assumed away by the screen having drawn the control.
+     */
+    fun saveDescription(text: String) {
+        val current = group ?: return
+        if (!canManage) {
+            showMessage("مالكش صلاحية تغيير وصف المجموعة", isError = true)
+            return
+        }
+        val wanted = text.trim().takeIf { it.isNotEmpty() }
+        if (wanted == current.description) return
+        scope.launch {
+            descriptionBusy = true
+            when (val result = api.setDescription(groupId, wanted)) {
+                is DataResult.Success -> {
+                    group = result.value
+                    showMessage(
+                        if (wanted == null) "وصف المجموعة اتشال." else "وصف المجموعة اتحدّث.",
+                        isError = false,
+                    )
+                }
+                is DataResult.Failure -> showMessage(descriptionFailureText(result.error), isError = true)
+            }
+            descriptionBusy = false
+        }
+    }
+
     /**
      * Sets the group's picture, in the order that cannot lose the old one: upload, patch the id in,
      * then delete the old file. The server refuses this for anyone but an owner or an admin, and the
@@ -698,6 +733,13 @@ class GroupDetailModel(
         fun leaveFailureText(error: DataError): String = when (error) {
             is DataError.Forbidden, is DataError.Conflict ->
                 "مينفعش تغادر مجموعة أنت مالكها: انقل الملكية أو احذفها الأول"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun descriptionFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "المالك أو المشرف هو اللي يعدّل وصف المجموعة"
+            is DataError.NotFound -> "المجموعة مش موجودة أصلاً"
+            is DataError.Validation -> "الخدمة ما قبلتش الوصف بالشكل ده"
             else -> GroupsFormat.errorText(error)
         }
 

@@ -307,6 +307,25 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
             DataResult.Success(view(renamed, me))
         }
 
+    override suspend fun setDescription(groupId: String, description: String?): DataResult<Group> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            val member = stored.members.firstOrNull { it.userId == me }
+                ?: return@synchronized notFound("group")
+            if (member.role != "owner" && member.role != "admin") {
+                return@synchronized forbidden("only an owner or an admin can change the group description")
+            }
+            val text = description?.trim()?.takeIf { it.isNotEmpty() }
+            val updated = InMemoryBackend.StoredGroup(
+                group = stored.group.copy(description = text),
+                members = stored.members,
+                joinCode = stored.joinCode,
+            )
+            backend.groupsById[groupId] = updated
+            DataResult.Success(view(updated, me))
+        }
+
     override suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group> =
         synchronized(backend.lock) {
             val me = backend.meOrNull() ?: return@synchronized unauthorized()
