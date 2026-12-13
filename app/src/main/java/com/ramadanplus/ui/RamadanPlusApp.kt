@@ -428,7 +428,7 @@ fun RamadanPlusApp(
                         navController.navigate(Routes.NewCall) { launchSingleTop = true }
                     },
                     onOpenDetails = { info ->
-                        navController.navigate(Routes.callDetails(info.callId)) { launchSingleTop = true }
+                        navController.navigate(Routes.callDetails(info.id)) { launchSingleTop = true }
                     },
                 )
             }
