@@ -76,7 +76,10 @@
     "screenshot-contact*.png",
     "screenshot-qr*.png",
     "screenshot-family-*.png",
-    "screenshot-friends*.png"
+    "screenshot-friends*.png",
+    "screenshot-chat-thread-idle.png",
+    "screenshot-chat-sticker-panel.png",
+    "screenshot-chat-thread-recording.png"
   ],
   "redact": {},
   "max_dropped_lines": 3,

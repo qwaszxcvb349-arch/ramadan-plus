@@ -102,6 +102,11 @@ LABELS = {
     "screenshot-gifts-empty.png": "الهدايا — فارغة",
     "screenshot-chat-list-empty.png": "المحادثات — فارغة",
     "screenshot-chats-signed-in.png": "المحادثات — مسجّل الدخول",
+    # The composer in its three states. Each label names the state, because a frame called
+    # "the thread" cannot answer the question the frame was taken to answer.
+    "screenshot-chat-thread-idle.png": "المحادثة — الكومپوزر خامل، مفيش حاجة فوقه",
+    "screenshot-chat-sticker-panel.png": "المحادثة — شيت الستيكر مفتوح",
+    "screenshot-chat-thread-recording.png": "المحادثة — بيسجّل رسالة صوتية",
     "screenshot-session-signin.png": "تسجيل الدخول",
     "screenshot-account-tab.png": "تبويب الحساب",
     "screenshot-account-tab-bottom.png": "تبويب الحساب — الأسفل",
