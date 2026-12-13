@@ -1420,7 +1420,9 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
   # The mode, photographed from the door he has to find: the «واتساب» slot in the bottom bar.
   # Tapped by its test tag, because a label-based tap cannot reach a slot whose label is what the
   # layout is being judged on.
-  if tap_tag "tab_whatsapp"; then
+  # Compose only publishes its test tags to uiautomator when the tree asks for them, so the door is
+  # tried by tag first and then by its label, which is unique in the bar.
+  if tap_tag "tab_whatsapp" || tap_text "واتساب"; then
     sleep 3
     capture_expecting mode-chats "التحديثات"
     for tab in wa_tab_updates wa_tab_calls wa_tab_contacts wa_tab_you; do

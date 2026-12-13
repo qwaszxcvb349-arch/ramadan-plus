@@ -43,10 +43,9 @@ class NavigationShellTest {
             "home" to "screen_home",
         )
         rootFor.forEach { (route, root) ->
-            // The bar carries seven destinations now and scrolls by hand, so a tab can be outside
-            // the visible strip. A person scrolls to it before tapping; the test does the same rather
-            // than clicking a node that is not on screen.
-            rule.onNodeWithTag("tab_$route").performScrollTo().performClick()
+            // Every slot shares the bar's width equally, so all of them are on screen; the test taps
+            // the node it asserts on, with no scroll in between to hide a slot that fell off the edge.
+            rule.onNodeWithTag("tab_$route").performClick()
             rule.waitForIdle()
             rule.onNodeWithTag(root).assertExists()
         }
@@ -63,7 +62,7 @@ class NavigationShellTest {
     @Test
     fun nothingFloatsOverTheContentAndTheAssistantIsReachedFromTheAccountTab() {
         rule.onNodeWithTag("fab_assistant").assertDoesNotExist()
-        rule.onNodeWithTag("tab_account").performScrollTo().performClick()
+        rule.onNodeWithTag("tab_account").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("fab_assistant").assertDoesNotExist()
         rule.onNodeWithTag("account_row_assistant").performScrollTo().performClick()

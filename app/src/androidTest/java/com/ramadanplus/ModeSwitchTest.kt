@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -41,12 +40,12 @@ class ModeSwitchTest {
     fun theReligiousBarCarriesTheModeDoor() {
         // The door has to be on screen: a slot outside the screen edge is a destination that does
         // not exist, which is exactly how the mode was unreachable on 0.17.
-        rule.onNodeWithTag("tab_whatsapp").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("tab_whatsapp").assertIsDisplayed()
     }
 
     @Test
     fun tappingTheDoorShowsTheMessagingBar() {
-        rule.onNodeWithTag("tab_whatsapp").performScrollTo().performClick()
+        rule.onNodeWithTag("tab_whatsapp").performClick()
         rule.waitForIdle()
         messagingBar.forEach { tag ->
             rule.onNodeWithTag(tag).assertExists()
@@ -57,14 +56,14 @@ class ModeSwitchTest {
 
     @Test
     fun theModeLandsOnTheChatsTab() {
-        rule.onNodeWithTag("tab_whatsapp").performScrollTo().performClick()
+        rule.onNodeWithTag("tab_whatsapp").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("screen_chat_list").assertExists()
     }
 
     @Test
     fun exitReturnsToTheReligiousSide() {
-        rule.onNodeWithTag("tab_whatsapp").performScrollTo().performClick()
+        rule.onNodeWithTag("tab_whatsapp").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("wa_exit").performClick()
         rule.waitForIdle()
@@ -74,7 +73,7 @@ class ModeSwitchTest {
 
     @Test
     fun eachMessagingTabOpensItsOwnScreen() {
-        rule.onNodeWithTag("tab_whatsapp").performScrollTo().performClick()
+        rule.onNodeWithTag("tab_whatsapp").performClick()
         rule.waitForIdle()
         // The root tag each tab is expected to draw. A screen that reports its own failure still
         // draws its root, so a refused request does not read as a broken tab.
