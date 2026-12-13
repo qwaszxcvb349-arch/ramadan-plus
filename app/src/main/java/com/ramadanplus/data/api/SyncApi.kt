@@ -1,5 +1,6 @@
 package com.ramadanplus.data.api
 
+import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.model.Counters
 import com.ramadanplus.data.model.QuranBookmark
@@ -86,4 +87,14 @@ data class SyncRewards(
 /** `GET /sync`: the whole account, for a phone that has just signed in. */
 interface SyncApi {
     suspend fun sync(): DataResult<SyncSnapshot>
+
+    /**
+     * `PATCH /me/settings` with one key, for the settings a person changes on the privacy row.
+     *
+     * It is a partial update on purpose: the body carries only the field being changed, so a screen
+     * that saves one row cannot overwrite the other rows with values it happened to be holding.
+     * [value] is the server's own value (`everyone`, `contacts`, ...), never a translated label.
+     */
+    suspend fun updateStatusVisibility(value: String): DataResult<Unit> =
+        DataResult.Failure(DataError.NotConfigured("PATCH /me/settings"))
 }

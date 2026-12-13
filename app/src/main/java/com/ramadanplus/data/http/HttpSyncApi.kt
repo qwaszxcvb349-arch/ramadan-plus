@@ -29,6 +29,13 @@ import com.ramadanplus.data.net.ApiClient
  */
 class HttpSyncApi(private val client: ApiClient) : SyncApi {
 
+    override suspend fun updateStatusVisibility(value: String): DataResult<Unit> {
+        return client.patch(
+            "/me/settings",
+            jsonObject("status_visibility" to jsonString(value)),
+        ) { Unit }
+    }
+
     override suspend fun sync(): DataResult<SyncSnapshot> = client.get("/sync") { json ->
         val me = json.objectOrNull("me") ?: json
         val quran = json.objectOrNull("quran")
