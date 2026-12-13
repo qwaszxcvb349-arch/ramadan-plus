@@ -38,7 +38,9 @@ import com.ramadanplus.ui.nav.AppDeps
  * The one way out of this screen is [onSendTo], which the shell turns into the send route.
  */
 @Composable
-fun GiftsScreen(onSendTo: (userId: String) -> Unit, onOpenFriends: () -> Unit) {
+fun GiftsScreen(onSendTo: (userId: String) -> Unit, onOpenFriends: () -> Unit,
+    onBack: () -> Unit = {},
+) {
     val context = LocalContext.current
     val viewModel: GiftsViewModel = viewModel(factory = GiftsViewModel.Factory(AppDeps.data(context)))
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -49,6 +51,7 @@ fun GiftsScreen(onSendTo: (userId: String) -> Unit, onOpenFriends: () -> Unit) {
         onSendTo = onSendTo,
         onOpenFriends = onOpenFriends,
         onRetry = viewModel::refresh,
+        onBack = onBack,
     )
 }
 
@@ -61,6 +64,7 @@ fun GiftsContent(
     onSendTo: (userId: String) -> Unit,
     onOpenFriends: () -> Unit,
     onRetry: () -> Unit,
+    onBack: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -69,6 +73,13 @@ fun GiftsContent(
             .testTag("screen_gifts"),
     ) {
         Spacer(Modifier.height(Space.section))
+        // A screen reached from a list must not depend on the system back button: a device
+        // with the gesture bar hidden leaves it with no way out.
+        TextButton(
+            onClick = onBack,
+            modifier = Modifier.testTag("gifts_back"),
+        ) { Text("رجوع") }
+
         ScreenHeading(
             title = "الهدايا",
             subtitle = "هدايا رمزية بين الأصدقاء، بلا مقابل.",

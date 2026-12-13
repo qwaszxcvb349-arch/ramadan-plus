@@ -44,7 +44,9 @@ import com.ramadanplus.core.quran.BundledQuranRepository
  * Everything here is on the device. No account, no server, nothing uploaded.
  */
 @Composable
-fun QuranNotesScreen() {
+fun QuranNotesScreen(
+    onBack: () -> Unit = {},
+) {
     val context = LocalContext.current
     val store = remember(context) { QuranNotesStore(context) }
     val quran = remember(context) { BundledQuranRepository(context) }
@@ -66,6 +68,13 @@ fun QuranNotesScreen() {
                 .padding(start = Space.screen, end = Space.screen, top = Space.stack),
             verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
+            // A screen reached from a list must not depend on the system back button: a device
+            // with the gesture bar hidden leaves it with no way out.
+            TextButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("notes_back"),
+            ) { Text("رجوع") }
+
             ScreenHeading(
                 title = "ملاحظات قرآنية",
                 subtitle = "محفوظة على جهازك مع الآية التي كتبتها عندها",

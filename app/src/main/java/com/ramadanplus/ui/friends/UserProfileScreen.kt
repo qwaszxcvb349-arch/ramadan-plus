@@ -12,6 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ fun UserProfileScreen(
     userId: String,
     onOpenChat: (userId: String) -> Unit,
     onGift: (userId: String) -> Unit,
+    onBack: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val model: UserProfileViewModel = viewModel(factory = UserProfileViewModel.Factory(context, userId))
@@ -57,6 +59,15 @@ fun UserProfileScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
+        // The same way out the group screen got: a screen reached from a list must not depend on
+        // the system back button, which a hidden gesture bar takes away.
+        item {
+            TextButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("user_profile_back"),
+            ) { Text("رجوع") }
+        }
+
         val person = state.user
         if (person != null) {
             item { ScreenHeading(title = person.displayName, subtitle = friendHandleAr(person)) }

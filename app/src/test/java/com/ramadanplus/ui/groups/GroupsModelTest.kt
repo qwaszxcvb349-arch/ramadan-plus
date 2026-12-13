@@ -68,11 +68,17 @@ class GroupsModelTest {
         override suspend fun join(joinCode: String): DataResult<Group> =
             answer("join") { delegate!!.join(joinCode) }
 
+        override suspend fun resetInviteCode(groupId: String): DataResult<com.ramadanplus.data.model.JoinCodeReset> =
+            answer("resetInviteCode") { delegate!!.resetInviteCode(groupId) }
+
         override suspend fun members(groupId: String, cursor: String?): DataResult<Page<GroupMember>> =
             answer("members") { delegate!!.members(groupId, cursor) }
 
         override suspend fun rename(groupId: String, name: String): DataResult<Group> =
             answer("rename") { delegate!!.rename(groupId, name) }
+
+        override suspend fun setDescription(groupId: String, description: String?): DataResult<Group> =
+            answer("setDescription") { delegate!!.setDescription(groupId, description) }
 
         override suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group> =
             answer("setAvatar") { delegate!!.setAvatar(groupId, mediaId) }
@@ -328,6 +334,103 @@ class GroupsModelTest {
         assertNotNull(notice)
         assertTrue("it has to name the reason: $notice", notice!!.contains("مالك"))
         assertTrue("no leave call: ${probe.calls}", probe.calls.none { it == "leave" })
+    }
+
+    @Test
+    fun `an owner writes the description and the group comes back with it`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        detail.saveDescription("  نقرا جزء كل يوم  ")
+
+        // The phone trims before it sends, and keeps the group the server answered with.
+        assertEquals("نقرا جزء كل يوم", detail.group?.description)
+        assertEquals("وصف المجموعة اتحدّث.", detail.notice)
+        assertFalse(detail.descriptionBusy)
+    }
+
+    @Test
+    fun `a description over the service cap never leaves the phone`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val probe = ProbeGroupsApi(delegate = groups)
+
+        val detail = GroupDetailModel(probe, scope, group.id)
+        detail.load()
+        detail.saveDescription("ا".repeat(GroupsListModel.DESCRIPTION_MAX + 1))
+
+        assertEquals("الوصف أطول من 300 حرف.", detail.notice)
+        assertTrue("no setDescription call: ${probe.calls}", probe.calls.none { it == "setDescription" })
+    }
+
+    @Test
+    fun `an emptied field clears the description instead of sending a blank one`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة", description = "قديم").value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        detail.saveDescription("   ")
+
+        assertNull(detail.group?.description)
+        assertEquals("وصف المجموعة اتشال.", detail.notice)
+    }
+
+    @Test
+    fun `rotating the join code kills the old one and the new one still joins`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val oldCode = group.joinCode!!
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        detail.resetJoinCode()
+
+        val newCode = detail.group?.joinCode
+        assertNotNull("a rotated group has to keep a code", newCode)
+        assertTrue("the code has to actually change", newCode != oldCode)
+        assertEquals("الكود القديم بقى مش شغّال. الكود الجديد جاهز.", detail.notice)
+        assertFalse(detail.resetBusy)
+
+        // Somebody holding the old code is turned away; the new one is the way in.
+        signInAsSara()
+        assertTrue(groups.join(oldCode) is DataResult.Failure)
+        assertEquals(group.id, groups.join(newCode!!).value().id)
+    }
+
+    @Test
+    fun `a plain member cannot rotate the code and is told why`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        val before = detail.group?.joinCode
+        detail.resetJoinCode()
+
+        assertEquals("مالكش صلاحية تغيير كود الانضمام", detail.notice)
+        assertEquals(before, detail.group?.joinCode)
+    }
+
+    @Test
+    fun `a plain member cannot write the description and is told why`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        detail.saveDescription("نص")
+
+        assertEquals("مالكش صلاحية تغيير وصف المجموعة", detail.notice)
+        assertNull(detail.group?.description)
     }
 
     @Test

@@ -13,6 +13,7 @@ import com.ramadanplus.data.model.FriendsSharePayload
 import com.ramadanplus.data.model.ReportTargetType
 import com.ramadanplus.data.model.FriendRequest
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.JoinCodeReset
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupKhatma
 import com.ramadanplus.data.model.GroupMember
@@ -280,6 +281,20 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
         DataResult.Success(view(stored, me))
     }
 
+    override suspend fun resetInviteCode(groupId: String): DataResult<JoinCodeReset> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            val member = stored.members.firstOrNull { it.userId == me }
+                ?: return@synchronized notFound("group")
+            if (member.role != "owner" && member.role != "admin") {
+                return@synchronized forbidden("only an owner or an admin can reset the join code")
+            }
+            val code = backend.newFriendCode()
+            stored.joinCode = code
+            DataResult.Success(JoinCodeReset(joinCode = code, rotatedAt = backend.now()))
+        }
+
     override suspend fun members(groupId: String, cursor: String?): DataResult<Page<GroupMember>> =
         synchronized(backend.lock) {
             val me = backend.meOrNull() ?: return@synchronized unauthorized()
@@ -305,6 +320,26 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
             )
             backend.groupsById[groupId] = renamed
             DataResult.Success(view(renamed, me))
+        }
+
+    override suspend fun setDescription(groupId: String, description: String?): DataResult<Group> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            val member = stored.members.firstOrNull { it.userId == me }
+                ?: return@synchronized notFound("group")
+            if (member.role != "owner" && member.role != "admin") {
+                return@synchronized forbidden("only an owner or an admin can change the group description")
+            }
+            // An empty string clears it, the same way the deployed service reads it.
+            val text = description?.trim()?.takeIf { it.isNotEmpty() }
+            val updated = InMemoryBackend.StoredGroup(
+                group = stored.group.copy(description = text),
+                members = stored.members,
+                joinCode = stored.joinCode,
+            )
+            backend.groupsById[groupId] = updated
+            DataResult.Success(view(updated, me))
         }
 
     override suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group> =

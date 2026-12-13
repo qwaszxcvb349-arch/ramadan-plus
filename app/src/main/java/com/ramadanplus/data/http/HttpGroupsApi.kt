@@ -14,6 +14,7 @@ import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupRoleChange
 import com.ramadanplus.data.model.GroupStanding
+import com.ramadanplus.data.model.JoinCodeReset
 import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.json.jsonNumber
@@ -51,6 +52,11 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         }
     }
 
+    override suspend fun resetInviteCode(groupId: String): DataResult<JoinCodeReset> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.post("/groups/$groupId/invites/reset", null) { json -> JoinCodeReset.read(json) }
+    }
+
     override suspend fun members(groupId: String, cursor: String?): DataResult<Page<GroupMember>> {
         badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
         return client.get("/groups/$groupId/members", mapOf("cursor" to cursor)) { json ->
@@ -64,6 +70,15 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         return client.patch("/groups/$groupId", jsonObject("name" to jsonString(name.trim()))) { json ->
             Group.read(json)
         }
+    }
+
+    override suspend fun setDescription(groupId: String, description: String?): DataResult<Group> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        // The contract clears a description with an empty string, not with null: null on this route
+        // is refused rather than read as "remove it".
+        val text = description?.trim().orEmpty()
+        val body = JsonValue.Obj(mapOf("description" to JsonValue.Str(text)))
+        return client.patch("/groups/$groupId", body) { json -> Group.read(json) }
     }
 
     override suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group> {

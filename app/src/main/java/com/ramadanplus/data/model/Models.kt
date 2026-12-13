@@ -305,6 +305,24 @@ data class Group(
     }
 }
 
+/**
+ * The answer to a join-code rotation: the new code and when it was made.
+ *
+ * The old code stops working the moment this comes back, which is why the screen confirms before
+ * it asks and says so afterwards.
+ */
+data class JoinCodeReset(
+    val joinCode: String,
+    val rotatedAt: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): JoinCodeReset = JoinCodeReset(
+            joinCode = json.requiredString("join_code"),
+            rotatedAt = json.string("rotated_at"),
+        )
+    }
+}
+
 data class GroupMember(
     val userId: String,
     val displayName: String,

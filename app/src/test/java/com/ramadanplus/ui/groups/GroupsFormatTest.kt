@@ -100,6 +100,33 @@ class GroupsFormatTest {
     }
 
     @Test
+    fun `the member search keeps the order it was given and only narrows it`() {
+        val members = listOf(
+            GroupMember("u1", "أحمد", null, "owner", null, 90),
+            GroupMember("u2", "سارة", null, "admin", null, 50),
+            GroupMember("u3", "بهاء", null, "member", null, 10),
+        )
+        // An empty field, and a field holding only spaces, show the roster untouched.
+        assertEquals(members, GroupsFormat.filterMembers(members, ""))
+        assertEquals(members, GroupsFormat.filterMembers(members, "   "))
+        // A fragment finds the member, and the order is the caller's, not the filter's.
+        assertEquals(listOf("سارة"), GroupsFormat.filterMembers(members, "سار").map { it.displayName })
+        // A name that is not in the roster comes back empty rather than as everybody.
+        assertEquals(1, GroupsFormat.filterMembers(members, "بهاء").size)
+        assertTrue(GroupsFormat.filterMembers(members, "يوسف").isEmpty())
+    }
+
+    @Test
+    fun `a latin name matches whatever case it was typed in`() {
+        val members = listOf(
+            GroupMember("u1", "Noor", null, "member", null, 0),
+            GroupMember("u2", "سارة", null, "member", null, 0),
+        )
+        assertEquals(listOf("Noor"), GroupsFormat.filterMembers(members, "noo").map { it.displayName })
+        assertEquals(listOf("Noor"), GroupsFormat.filterMembers(members, "NOO").map { it.displayName })
+    }
+
+    @Test
     fun `a share message carries the group name and the grouped code`() {
         val text = GroupsFormat.shareText("عيلة رمضان", "B4JN2M")
         assertTrue(text.contains("عيلة رمضان"))

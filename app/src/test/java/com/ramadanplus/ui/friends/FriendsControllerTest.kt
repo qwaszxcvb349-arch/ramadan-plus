@@ -273,7 +273,9 @@ class FriendsControllerTest {
         assertEquals("٣", arabicFigures(3))
         assertEquals("١٢", arabicFigures(12))
         assertEquals("المستوى ٣ · ١٢ أوسمة", friendDetailAr(friend))
-        assertEquals("@mona", friendHandleAr(friend))
+        // The isolates are the fix, not decoration: without them the "@" is moved to the far end
+        // of a right-to-left line and the handle reads "mona@" on the screen.
+        assertEquals("\u2066@mona\u2069", friendHandleAr(friend))
         assertNull(friendHandleAr(friend.copy(username = " ")))
         assertEquals(
             "a request with no account attached still has a name",

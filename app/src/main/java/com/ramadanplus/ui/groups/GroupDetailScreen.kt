@@ -56,6 +56,7 @@ import com.ramadanplus.ui.nav.AppDeps
 @Composable
 fun GroupDetailScreen(
     groupId: String,
+    onBack: () -> Unit = {},
     onOpenChat: (conversationId: String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -77,6 +78,13 @@ fun GroupDetailScreen(
             .padding(horizontal = Space.screen)
             .testTag("screen_group_detail"),
     ) {
+        // A screen with no way out but the system back button is a dead end on a device whose
+        // gesture bar is hidden. The label names the place it returns to, like the archived list's.
+        TextButton(
+            onClick = onBack,
+            modifier = Modifier.padding(top = Space.xs).testTag("group_detail_back"),
+        ) { Text("رجوع للمجموعات") }
+
         when {
             model.left -> LeftTheGroup()
 
@@ -146,6 +154,48 @@ fun GroupDetailScreen(
                         modifier = Modifier.padding(top = Space.xs).testTag("group_detail_description"),
                     )
                 }
+                // The description is the one piece of group info an owner or an admin can change
+                // from here; the name and the picture are set where they are drawn, above.
+                if (model.canManage) {
+                    var editingDescription by remember { mutableStateOf(false) }
+                    var descriptionDraft by remember { mutableStateOf(description.orEmpty()) }
+                    if (editingDescription) {
+                        OutlinedTextField(
+                            value = descriptionDraft,
+                            onValueChange = { descriptionDraft = it },
+                            label = { Text("وصف المجموعة") },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = Space.xs)
+                                .testTag("group_description_field"),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.chip)) {
+                            Button(
+                                onClick = {
+                                    model.saveDescription(descriptionDraft)
+                                    editingDescription = false
+                                },
+                                enabled = !model.descriptionBusy,
+                                modifier = Modifier.testTag("group_description_save"),
+                            ) { Text("حفظ") }
+                            TextButton(
+                                onClick = {
+                                    descriptionDraft = description.orEmpty()
+                                    editingDescription = false
+                                },
+                                modifier = Modifier.testTag("group_description_cancel"),
+                            ) { Text("إلغاء") }
+                        }
+                    } else {
+                        TextButton(
+                            onClick = {
+                                descriptionDraft = description.orEmpty()
+                                editingDescription = true
+                            },
+                            modifier = Modifier.padding(top = Space.xs).testTag("group_description_edit"),
+                        ) { Text(if (description.isNullOrBlank()) "أضف وصف للمجموعة" else "عدّل الوصف") }
+                    }
+                }
 
                 Notice(model.notice, model.noticeIsError, Modifier.padding(top = Space.stack))
 
@@ -156,6 +206,42 @@ fun GroupDetailScreen(
                         joinCode = joinCode,
                         modifier = Modifier.padding(top = Space.stack),
                     )
+                }
+                // Rotating the code is the one action here that hurts somebody else: whoever is
+                // holding the old one is turned away the moment it returns. So it asks first, and
+                // the wording says exactly that rather than "change the code".
+                if (!joinCode.isNullOrBlank() && model.canManage) {
+                    var confirmingReset by remember { mutableStateOf(false) }
+                    if (confirmingReset) {
+                        Text(
+                            text = "لو غيّرت الكود، اللي معاه القديم مش هيعرف ينضم تاني. مفيش رجوع للكود القديم.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = Space.xs).testTag("group_reset_code_warning"),
+                        )
+                        Row(
+                            modifier = Modifier.padding(top = Space.xs),
+                            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+                        ) {
+                            Button(
+                                onClick = {
+                                    model.resetJoinCode()
+                                    confirmingReset = false
+                                },
+                                enabled = !model.resetBusy,
+                                modifier = Modifier.testTag("group_reset_code_confirm"),
+                            ) { Text("أيوه، غيّره") }
+                            TextButton(
+                                onClick = { confirmingReset = false },
+                                modifier = Modifier.testTag("group_reset_code_cancel"),
+                            ) { Text("إلغاء") }
+                        }
+                    } else {
+                        TextButton(
+                            onClick = { confirmingReset = true },
+                            modifier = Modifier.padding(top = Space.xs).testTag("group_reset_code"),
+                        ) { Text("غيّر كود الانضمام") }
+                    }
                 }
 
                 val conversationId = group.conversationId
@@ -175,6 +261,20 @@ fun GroupDetailScreen(
                 GroupReminders(model)
 
                 SectionHeading("الأعضاء", modifier = Modifier.padding(top = Space.section))
+                // Only over a roster that arrived: a search field above "بنجيب الأعضاء…" invites
+                // somebody to type into a list that is not there yet.
+                if (model.members.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = model.memberQuery,
+                        onValueChange = { model.memberQuery = it },
+                        singleLine = true,
+                        label = { Text("ابحث في الأعضاء") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = Space.stack)
+                            .testTag("group_members_search"),
+                    )
+                }
                 if (model.members.isEmpty()) {
                     Text(
                         text = "بنجيب الأعضاء…",
@@ -182,8 +282,15 @@ fun GroupDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = Space.stack).testTag("group_members_loading"),
                     )
+                } else if (model.visibleMembers.isEmpty()) {
+                    Text(
+                        text = "مفيش عضو بالاسم ده.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Space.stack).testTag("group_members_no_match"),
+                    )
                 } else {
-                    model.members.forEach { member -> MemberRow(member, model) }
+                    model.visibleMembers.forEach { member -> MemberRow(member, model) }
                 }
 
                 InviteSection(model)

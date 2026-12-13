@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +45,9 @@ import com.ramadanplus.core.quran.BundledQuranRepository
  * [VoiceSearchLogic], which is tested without a device.
  */
 @Composable
-fun VoiceSearchScreen() {
+fun VoiceSearchScreen(
+    onBack: () -> Unit = {},
+) {
     val context = LocalContext.current
     val quran = remember(context) { BundledQuranRepository(context) }
     val surahs = remember(quran) { quran.surahs().map { SurahName(it.number, it.nameAr) } }
@@ -96,6 +99,13 @@ fun VoiceSearchScreen() {
                 .padding(start = Space.screen, end = Space.screen, top = Space.stack),
             verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
+            // A screen reached from a list must not depend on the system back button: a device
+            // with the gesture bar hidden leaves it with no way out.
+            TextButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("voice_search_back"),
+            ) { Text("رجوع") }
+
             ScreenHeading(
                 title = "البحث الصوتي",
                 subtitle = "قل اسم سورة أو كلمة من آية، ويُبحث في نص المصحف",

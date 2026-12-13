@@ -89,6 +89,18 @@ object GroupsFormat {
     fun sortMembers(members: List<GroupMember>): List<GroupMember> =
         members.sortedWith(compareBy({ roleRank(it.role) }, { it.displayName }))
 
+    /**
+     * The roster under the member search field. An empty or blank field shows everyone; anything
+     * else keeps the members whose name contains it, case-folded so a Latin name matches either
+     * way. Only the name is matched: the role label is on every row anyway, and matching it would
+     * turn a search for one person into a search for a class of people.
+     */
+    fun filterMembers(members: List<GroupMember>, query: String): List<GroupMember> {
+        val needle = query.trim()
+        if (needle.isEmpty()) return members
+        return members.filter { it.displayName.contains(needle, ignoreCase = true) }
+    }
+
     private fun roleRank(role: String): Int = when (role) {
         "owner" -> 0
         "admin" -> 1

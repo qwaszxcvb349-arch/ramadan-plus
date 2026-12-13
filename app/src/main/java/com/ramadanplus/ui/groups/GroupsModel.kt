@@ -167,6 +167,9 @@ class GroupsListModel(
 
     companion object {
 
+        /** The service caps a group description at 300 characters and refuses anything longer. */
+        const val DESCRIPTION_MAX = 300
+
         /** `join` answers `conflict` for a second join and `not_found` for a code that is not one. */
         fun joinFailureText(error: DataError): String = when (error) {
             is DataError.Conflict -> "أنت عضو في المجموعة دي بالفعل"
@@ -208,6 +211,13 @@ class GroupDetailModel(
 
     var members by mutableStateOf<List<GroupMember>>(emptyList())
         private set
+
+    /** What the member search field holds. The roster it leaves is [visibleMembers]. */
+    var memberQuery by mutableStateOf("")
+
+    /** The roster as the search field leaves it: everyone while the field is empty. */
+    val visibleMembers: List<GroupMember>
+        get() = GroupsFormat.filterMembers(members, memberQuery)
 
     var notice by mutableStateOf<String?>(null)
         private set
@@ -258,6 +268,72 @@ class GroupDetailModel(
     /** True while a group picture is uploading, so the buttons do not fire twice. */
     var avatarBusy by mutableStateOf(false)
         private set
+
+    /** True while the join code is being rotated, so the button does not fire twice. */
+    var resetBusy by mutableStateOf(false)
+        private set
+
+    /**
+     * Rotates the group's join code. The old code stops working the moment the service answers, so
+     * the screen confirms first and the notice says what happened afterwards.
+     */
+    fun resetJoinCode() {
+        if (!canManage) {
+            showMessage("مالكش صلاحية تغيير كود الانضمام", isError = true)
+            return
+        }
+        scope.launch {
+            resetBusy = true
+            when (val result = api.resetInviteCode(groupId)) {
+                is DataResult.Success -> {
+                    group = group?.copy(joinCode = result.value.joinCode)
+                    showMessage("الكود القديم بقى مش شغّال. الكود الجديد جاهز.", isError = false)
+                }
+                is DataResult.Failure -> showMessage(resetCodeFailureText(result.error), isError = true)
+            }
+            resetBusy = false
+        }
+    }
+
+    /** True while a description change is in flight, so the button does not fire twice. */
+    var descriptionBusy by mutableStateOf(false)
+        private set
+
+    /**
+     * Sets the group's description, or clears it when the field is left empty.
+     *
+     * The call goes out on the route the name uses, carrying the `description` key the create call
+     * already posts. A stale role must not be able to write, so the server's refusal is read and
+     * repeated rather than assumed away by the screen having drawn the control.
+     */
+    fun saveDescription(text: String) {
+        val current = group ?: return
+        if (!canManage) {
+            showMessage("مالكش صلاحية تغيير وصف المجموعة", isError = true)
+            return
+        }
+        // Empty means "remove it", which the contract spells as an empty string.
+        val wanted = text.trim()
+        if (wanted.length > GroupsListModel.DESCRIPTION_MAX) {
+            showMessage("الوصف أطول من ${GroupsListModel.DESCRIPTION_MAX} حرف.", isError = true)
+            return
+        }
+        if (wanted == current.description.orEmpty()) return
+        scope.launch {
+            descriptionBusy = true
+            when (val result = api.setDescription(groupId, wanted)) {
+                is DataResult.Success -> {
+                    group = result.value
+                    showMessage(
+                        if (wanted.isEmpty()) "وصف المجموعة اتشال." else "وصف المجموعة اتحدّث.",
+                        isError = false,
+                    )
+                }
+                is DataResult.Failure -> showMessage(descriptionFailureText(result.error), isError = true)
+            }
+            descriptionBusy = false
+        }
+    }
 
     /**
      * Sets the group's picture, in the order that cannot lose the old one: upload, patch the id in,
@@ -691,6 +767,19 @@ class GroupDetailModel(
         fun leaveFailureText(error: DataError): String = when (error) {
             is DataError.Forbidden, is DataError.Conflict ->
                 "مينفعش تغادر مجموعة أنت مالكها: انقل الملكية أو احذفها الأول"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun resetCodeFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "المالك أو المشرف هو اللي يغيّر كود الانضمام"
+            is DataError.NotFound -> "المجموعة مش موجودة أصلاً"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun descriptionFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "المالك أو المشرف هو اللي يعدّل وصف المجموعة"
+            is DataError.NotFound -> "المجموعة مش موجودة أصلاً"
+            is DataError.Validation -> "الخدمة ما قبلتش الوصف بالشكل ده"
             else -> GroupsFormat.errorText(error)
         }
 
