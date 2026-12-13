@@ -309,7 +309,10 @@ fun RamadanPlusApp(
         // approved render is white by day and near-black at night, and a chat list on cream does not
         // read as a chat app. The rows already draw the chat chrome; this is the page behind them.
         containerColor = if (appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
-            chatColors().wallpaper
+            // The render's own paper, taken from the two approved skins: white by day, the near-black
+            // of the night skin after dark. chatColors().wallpaper is the chat's wallpaper, which is
+            // a shade of the app's cream, and a device frame showed it reading as beige behind a list.
+            if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF0B141A) else Color(0xFFFFFFFF)
         } else {
             MaterialTheme.colorScheme.background
         },
