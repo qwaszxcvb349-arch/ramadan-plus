@@ -23,7 +23,11 @@ import kotlinx.coroutines.launch
  * The work itself is in [ChatListController], which has no Android in it and is where the tests
  * point; this class owns the coroutine scope and the flow the screen collects.
  */
-class ChatListViewModel(private val controller: ChatListController) : ViewModel() {
+class ChatListViewModel(
+    private val controller: ChatListController,
+    private val searcher: ChatAllSearchController,
+    private val accounts: AccountsApi,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(controller.state)
     val state: StateFlow<ChatListUiState> = _state.asStateFlow()
@@ -59,6 +63,30 @@ class ChatListViewModel(private val controller: ChatListController) : ViewModel(
 
     fun refresh() {
         viewModelScope.launch { _state.value = controller.load() }
+    }
+
+    /**
+     * The search box on the list, which searches every conversation rather than the one that
+     * happens to be open. The signed-in id is read here because the hits label the person's own
+     * messages "أنت" rather than with their name.
+     */
+    private val _search = MutableStateFlow<ChatAllSearchUiState>(ChatAllSearchUiState.Idle)
+    val search: StateFlow<ChatAllSearchUiState> = _search.asStateFlow()
+
+    fun searchAll(query: String) {
+        if (query.trim().length < ChatSearchAll.MIN_QUERY) {
+            _search.value = ChatAllSearchUiState.TooShort
+            return
+        }
+        viewModelScope.launch {
+            _search.value = ChatAllSearchUiState.Loading
+            val myUserId = (accounts.me() as? DataResult.Success)?.value?.user?.id.orEmpty()
+            _search.value = searcher.search(query, myUserId)
+        }
+    }
+
+    fun clearSearch() {
+        _search.value = ChatAllSearchUiState.Idle
     }
 
     /**
@@ -106,8 +134,14 @@ class ChatListViewModel(private val controller: ChatListController) : ViewModel(
 
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            ChatListViewModel(ChatListController(AppDeps.data(context).chat)) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val data = AppDeps.data(context)
+            return ChatListViewModel(
+                controller = ChatListController(data.chat),
+                searcher = ChatAllSearchController(data.chat),
+                accounts = data.accounts,
+            ) as T
+        }
     }
 }
 

@@ -111,6 +111,11 @@ object ChatFormat {
      * one that stops them thinking the app is broken, so the two live together here and are drawn
      * as the app's own card rather than as a bare line of text.
      */
+    /** The search box on the conversation list, which searches every conversation at once. */
+    const val SEARCH_ALL_HINT = "ابحث في كل المحادثات"
+    const val SEARCH_ALL_EMPTY = "مفيش نتائج في محادثاتك"
+    const val SEARCH_ALL_EMPTY_HINT = "جرّب كلمة تانية، أو كلمة أقصر."
+
     const val SEARCH_EMPTY_HINT = "جرّب كلمة أقصر، أو ابحث في محادثة تانية من تاب المحادثات."
     const val SEARCH_TOO_SHORT_HINT = "البحث بيبدأ من حرفين، عشان ميجيبلكش كل رسالة في المحادثة."
     const val SEARCH_TOO_SHORT = "اكتب حرفين على الأقل"

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.core.design.CreamLine
 import com.ramadanplus.core.design.GoldSoft
 import com.ramadanplus.core.design.HairlineRule
@@ -63,8 +65,12 @@ fun ChatListScreen(
     val viewModel: ChatListViewModel = viewModel(factory = ChatListViewModel.Factory(context))
     val state by viewModel.state.collectAsStateWithLifecycle()
     val archived by viewModel.archived.collectAsStateWithLifecycle()
+    val search by viewModel.search.collectAsStateWithLifecycle()
     ChatListContent(
         state = state,
+        search = search,
+        onSearchAll = viewModel::searchAll,
+        onClearSearch = viewModel::clearSearch,
         onOpenThread = onOpenThread,
         onRetry = viewModel::refresh,
         onOpenFriends = onOpenFriends,
@@ -82,6 +88,9 @@ fun ChatListScreen(
 @Composable
 fun ChatListContent(
     state: ChatListUiState,
+    search: ChatAllSearchUiState = ChatAllSearchUiState.Idle,
+    onSearchAll: (String) -> Unit = {},
+    onClearSearch: () -> Unit = {},
     onOpenThread: (conversationId: String) -> Unit,
     onRetry: () -> Unit,
     onOpenFriends: () -> Unit = {},
@@ -105,6 +114,32 @@ fun ChatListContent(
             subtitle = ChatFormat.LIST_SUBTITLE,
             modifier = Modifier.padding(top = Space.screen),
         )
+
+        // Searching every conversation, from the list. It covers the first
+        // ChatSearchAll.MAX_CONVERSATIONS chats and says so when there are more, because a search
+        // that quietly stops short is worse than one that admits where it stopped.
+        var query by remember { mutableStateOf("") }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { text ->
+                query = text
+                if (text.isBlank()) onClearSearch() else onSearchAll(text)
+            },
+            placeholder = { Text(ChatFormat.SEARCH_ALL_HINT) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("chat_all_search_field"),
+        )
+        if (search !is ChatAllSearchUiState.Idle) {
+            AllSearchResults(
+                state = search,
+                onOpenThread = onOpenThread,
+                onClear = {
+                    query = ""
+                    onClearSearch()
+                },
+            )
+            return@Column
+        }
 
         if (state is ChatListUiState.Ready) {
             TextButton(
@@ -397,6 +432,91 @@ private fun ChatAvatar(title: String, conversationId: String, avatarUrl: String?
                     .matchParentSize()
                     .testTag("chat_avatar_image_$conversationId"),
             )
+        }
+    }
+}
+
+/**
+ * The results of a search across every conversation, grouped under the conversation they are in.
+ *
+ * A conversation with no hits is not drawn: an empty heading is a row that tells the person
+ * nothing. A hit opens the thread it belongs to, because a search result that cannot be opened is
+ * only a reminder that the message exists somewhere.
+ */
+@Composable
+private fun AllSearchResults(
+    state: ChatAllSearchUiState,
+    onOpenThread: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    when (state) {
+        is ChatAllSearchUiState.Idle -> Unit
+        is ChatAllSearchUiState.TooShort -> ChatMessageBlock(
+            title = ChatFormat.SEARCH_TOO_SHORT,
+            body = ChatFormat.SEARCH_TOO_SHORT_HINT,
+            tag = "chat_all_search_too_short",
+        )
+        is ChatAllSearchUiState.Loading -> ChatLoadingBlock("chat_all_search_loading")
+        is ChatAllSearchUiState.Failed -> ChatMessageBlock(
+            title = ChatFormat.SEARCH,
+            body = ChatFormat.loadErrorLabel(state.error),
+            tag = "chat_all_search_error",
+            actionLabel = ChatFormat.SEARCH_CLOSE,
+            onAction = onClear,
+            actionTag = "chat_all_search_clear",
+        )
+        is ChatAllSearchUiState.Ready -> Column(
+            modifier = Modifier.fillMaxWidth().testTag("chat_all_search_results"),
+            verticalArrangement = Arrangement.spacedBy(Space.xs),
+        ) {
+            if (state.isEmpty) {
+                ChatMessageBlock(
+                    title = ChatFormat.SEARCH_ALL_EMPTY,
+                    body = ChatFormat.SEARCH_ALL_EMPTY_HINT,
+                    tag = "chat_all_search_empty",
+                )
+            } else {
+                // The count first, then the word: a bare number beside Arabic text lands on the
+                // wrong side of it.
+                Text(
+                    text = "النتائج: " + ArabicText.digits(state.hitCount),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("chat_all_search_count"),
+                )
+            }
+            if (state.truncated) {
+                Text(
+                    text = "اتبحث في " + ArabicText.digits(state.searched) + " محادثة من أصل " +
+                        ArabicText.digits(state.total) + ".",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("chat_all_search_truncated"),
+                )
+            }
+            state.groups.forEach { group ->
+                Text(
+                    text = group.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = Space.xs).testTag(
+                        "chat_all_search_group_" + group.conversationId,
+                    ),
+                )
+                group.hits.forEach { hit ->
+                    TextButton(
+                        onClick = { onOpenThread(group.conversationId) },
+                        modifier = Modifier.testTag("chat_all_search_hit_" + hit.messageId),
+                    ) {
+                        Text(
+                            text = hit.senderName + " · " + hit.timeLabel + " · " + hit.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
 }
