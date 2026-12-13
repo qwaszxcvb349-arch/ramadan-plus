@@ -1,7 +1,177 @@
 {
-  "updated": "2026-12-13T17:48:46Z",
+  "updated": "2026-12-13T18:43:08Z",
   "note": "newest frame first",
   "frames": [
+    {
+      "file": "frames/20261213T184034Z-a6d7948-screenshot-chats-signed-in.png",
+      "ts": "2026-12-13T18:40:34Z",
+      "label": "المحادثات — مسجّل الدخول",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T183852Z-a6d7948-screenshot-adhan-picker-bottom.png",
+      "ts": "2026-12-13T18:38:52Z",
+      "label": "اختيار الأذان — الأسفل",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T183846Z-a6d7948-screenshot-adhan-picker-selected.png",
+      "ts": "2026-12-13T18:38:46Z",
+      "label": "الأذان المختار",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T183824Z-a6d7948-screenshot-adhan-picker-fresh.png",
+      "ts": "2026-12-13T18:38:24Z",
+      "label": "اختيار الأذان",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T183816Z-a6d7948-screenshot-adhan-settings.png",
+      "ts": "2026-12-13T18:38:16Z",
+      "label": "إعدادات الأذان",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T183746Z-a6d7948-screenshot-friends-offline.png",
+      "ts": "2026-12-13T18:37:46Z",
+      "label": "الأصدقاء",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T183658Z-a6d7948-screenshot-assistant-no-session.png",
+      "ts": "2026-12-13T18:36:58Z",
+      "label": "المساعد",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T183452Z-a6d7948-screenshot-family-hub.png",
+      "ts": "2026-12-13T18:34:52Z",
+      "label": "العائلة",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T183408Z-a6d7948-screenshot-greeting-cards.png",
+      "ts": "2026-12-13T18:34:08Z",
+      "label": "بطاقات التهنئة",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T183016Z-a6d7948-screenshot-points-history.png",
+      "ts": "2026-12-13T18:30:16Z",
+      "label": "سجل النقاط",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T182840Z-a6d7948-screenshot-rewards-frames.png",
+      "ts": "2026-12-13T18:28:40Z",
+      "label": "إطارات الملف",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T182730Z-a6d7948-screenshot-rewards-titles.png",
+      "ts": "2026-12-13T18:27:30Z",
+      "label": "عناوين المكافآت",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T182516Z-a6d7948-screenshot-rewards-badges.png",
+      "ts": "2026-12-13T18:25:16Z",
+      "label": "الشارات",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T182430Z-a6d7948-screenshot-rewards-hub.png",
+      "ts": "2026-12-13T18:24:30Z",
+      "label": "المكافآت",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T182350Z-a6d7948-screenshot-chat-list-empty.png",
+      "ts": "2026-12-13T18:23:50Z",
+      "label": "المحادثات — فارغة",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T182118Z-a6d7948-screenshot-adhkar-after-prayer.png",
+      "ts": "2026-12-13T18:21:18Z",
+      "label": "أذكار بعد الصلاة",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
+    {
+      "file": "frames/20261213T182108Z-a6d7948-screenshot-adhkar-counter.png",
+      "ts": "2026-12-13T18:21:08Z",
+      "label": "عدّاد الأذكار",
+      "commit": "a6d7948",
+      "version": "",
+      "run": "49142724790",
+      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49142724790",
+      "branch": "nav/screens"
+    },
     {
       "file": "frames/20261213T174652Z-aa1959a-screenshot-mushaf-page1.png",
       "ts": "2026-12-13T17:46:52Z",
@@ -230,176 +400,6 @@
       "version": "",
       "run": "49140481830",
       "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49140481830",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T173932Z-aa1959a-screenshot-prayer-times-bottom.png",
-      "ts": "2026-12-13T17:39:32Z",
-      "label": "مواقيت الصلاة — الأسفل",
-      "commit": "aa1959a",
-      "version": "",
-      "run": "49140481830",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49140481830",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T165724Z-3574f81-screenshot-chats-signed-in.png",
-      "ts": "2026-12-13T16:57:24Z",
-      "label": "المحادثات — مسجّل الدخول",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T165528Z-3574f81-screenshot-adhan-picker-bottom.png",
-      "ts": "2026-12-13T16:55:28Z",
-      "label": "اختيار الأذان — الأسفل",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T165522Z-3574f81-screenshot-adhan-picker-selected.png",
-      "ts": "2026-12-13T16:55:22Z",
-      "label": "الأذان المختار",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T165500Z-3574f81-screenshot-adhan-picker-fresh.png",
-      "ts": "2026-12-13T16:55:00Z",
-      "label": "اختيار الأذان",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T165454Z-3574f81-screenshot-adhan-settings.png",
-      "ts": "2026-12-13T16:54:54Z",
-      "label": "إعدادات الأذان",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T165424Z-3574f81-screenshot-friends-offline.png",
-      "ts": "2026-12-13T16:54:24Z",
-      "label": "الأصدقاء",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T165332Z-3574f81-screenshot-assistant-no-session.png",
-      "ts": "2026-12-13T16:53:32Z",
-      "label": "المساعد",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T165056Z-3574f81-screenshot-family-hub.png",
-      "ts": "2026-12-13T16:50:56Z",
-      "label": "العائلة",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T165016Z-3574f81-screenshot-greeting-cards.png",
-      "ts": "2026-12-13T16:50:16Z",
-      "label": "بطاقات التهنئة",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T164846Z-3574f81-screenshot-backup.png",
-      "ts": "2026-12-13T16:48:46Z",
-      "label": "النسخ الاحتياطي",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T164454Z-3574f81-screenshot-points-history.png",
-      "ts": "2026-12-13T16:44:54Z",
-      "label": "سجل النقاط",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T164416Z-3574f81-screenshot-rewards-frames.png",
-      "ts": "2026-12-13T16:44:16Z",
-      "label": "إطارات الملف",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T164316Z-3574f81-screenshot-rewards-titles.png",
-      "ts": "2026-12-13T16:43:16Z",
-      "label": "عناوين المكافآت",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T164144Z-3574f81-screenshot-rewards-badges.png",
-      "ts": "2026-12-13T16:41:44Z",
-      "label": "الشارات",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T164044Z-3574f81-screenshot-rewards-hub.png",
-      "ts": "2026-12-13T16:40:44Z",
-      "label": "المكافآت",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T163958Z-3574f81-screenshot-chat-list-empty.png",
-      "ts": "2026-12-13T16:39:58Z",
-      "label": "المحادثات — فارغة",
-      "commit": "3574f81",
-      "version": "",
-      "run": "49131624258",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49131624258",
       "branch": "nav/screens"
     }
   ]
