@@ -119,6 +119,12 @@ class ChatThreadViewModel(
         _state.value = controller?.updateDraft(text) ?: _state.value
     }
 
+    /** Deletes one of my own messages from the thread, for both sides. */
+    fun delete(messageId: String) {
+        val active = controller ?: return
+        viewModelScope.launch { _state.value = active.delete(messageId) }
+    }
+
     fun send() {
         val active = controller ?: return
         if (!_state.value.canSend) return

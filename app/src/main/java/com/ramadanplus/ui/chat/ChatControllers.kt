@@ -469,6 +469,22 @@ class ChatThreadController(
         return state
     }
 
+    /**
+     * Deletes one of my own messages, for both sides.
+     *
+     * Only a message the server already stored can be deleted: a pending one has no id yet, and
+     * someone else's is not mine to remove. The server keeps the row and marks it deleted, so the
+     * other phone sees it gone rather than the conversation quietly disagreeing with itself.
+     */
+    suspend fun delete(messageId: String): ChatThreadUiState {
+        val bubble = state.bubbles.firstOrNull { it.key == messageId } ?: return state
+        if (!bubble.mine || bubble.clientId != null || bubble.deleted) return state
+        return when (val result = api.deleteMessage(messageId)) {
+            is DataResult.Success -> reload()
+            is DataResult.Failure -> fail(result.error)
+        }
+    }
+
     private fun fail(error: DataError): ChatThreadUiState {
         state = state.copy(error = error)
         publish()

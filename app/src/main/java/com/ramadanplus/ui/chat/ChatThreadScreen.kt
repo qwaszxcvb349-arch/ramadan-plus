@@ -7,6 +7,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -92,6 +97,7 @@ fun ChatThreadScreen(conversationId: String) {
         onSearchSubmit = viewModel::submitSearch,
         onPickSticker = { sticker -> viewModel.sendSticker(context, sticker) },
         onPickImage = { pickImage.launch("image/*") },
+        onDelete = viewModel::delete,
         onRecordToggle = viewModel::toggleRecording,
         recording = recording,
         playingKey = playingKey,
@@ -118,11 +124,13 @@ fun ChatThreadContent(
     onSearchSubmit: () -> Unit = {},
     onPickSticker: (String) -> Unit = {},
     onPickImage: () -> Unit = {},
+    onDelete: (String) -> Unit = {},
     onRecordToggle: () -> Unit = {},
     recording: Boolean = false,
     playingKey: String? = null,
     onPlayVoice: (ChatBubble) -> Unit = {},
 ) {
+    var pendingDelete by remember { mutableStateOf<ChatBubble?>(null) }
     Column(
         modifier = modifier.fillMaxSize().testTag("screen_chat_thread"),
         verticalArrangement = Arrangement.spacedBy(Space.s),
@@ -213,6 +221,7 @@ fun ChatThreadContent(
                         onLoadMedia = onLoadMedia,
                         playing = playingKey == bubble.key,
                         onPlayVoice = onPlayVoice,
+                        onDeleteRequest = onDeleteRequest,
                     )
                 }
             }
@@ -227,6 +236,28 @@ fun ChatThreadContent(
                 onPickImage = onPickImage,
                 onRecordToggle = onRecordToggle,
                 recording = recording,
+            )
+        }
+        pendingDelete?.let { bubble ->
+            AlertDialog(
+                onDismissRequest = { pendingDelete = null },
+                title = { Text("تحذف الرسالة؟") },
+                text = { Text("هتتحذف عندك وعند الطرف التاني، ومش هينفع ترجعها.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onDelete(bubble.key)
+                            pendingDelete = null
+                        },
+                        modifier = Modifier.testTag("chat_delete_confirm"),
+                    ) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { pendingDelete = null },
+                        modifier = Modifier.testTag("chat_delete_cancel"),
+                    ) { Text("إلغاء") }
+                },
             )
         }
     }
@@ -313,6 +344,7 @@ private fun SearchPanel(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatBubbleRow(
     bubble: ChatBubble,
@@ -320,6 +352,7 @@ private fun ChatBubbleRow(
     onLoadMedia: suspend (String) -> DataResult<ByteArray>,
     playing: Boolean,
     onPlayVoice: (ChatBubble) -> Unit,
+    onDeleteRequest: (ChatBubble) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val container = when {
@@ -348,12 +381,21 @@ private fun ChatBubbleRow(
             color = container,
             contentColor = content,
             shape = bubbleShape(bubble.mine),
+            // Long press is where a person expects the actions on their own message. Today it holds
+            // one action - delete for both sides - and the rest of the menu comes with the next step.
             border = if (bubble.mine || bubble.state == ChatBubbleState.Failed) {
                 null
             } else {
                 BorderStroke(Space.hairline, colors.outline)
             },
-            modifier = Modifier.widthIn(max = 320.dp).testTag("chat_bubble_${bubble.key}"),
+            modifier = Modifier
+                .widthIn(max = 320.dp)
+                .testTag("chat_bubble_${bubble.key}")
+                .combinedClickable(
+                    enabled = bubble.mine && bubble.clientId == null && !bubble.deleted,
+                    onClick = {},
+                    onLongClick = { onDeleteRequest(bubble) },
+                ),
         ) {
             Column(modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs)) {
                 if (!bubble.mine && (bubble.senderDeleted || bubble.senderName.isNotBlank())) {
