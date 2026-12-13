@@ -1,0 +1,93 @@
+package com.ramadanplus
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The mode switch, asserted by tags rather than by a picture.
+ *
+ * This exists because the first real phone test of the mode was a person tapping «واتساب» and seeing
+ * nothing change, and a screenshot could not say why: a silent no-op and a mode that renders
+ * identically both look like "nothing happened". These cases fail the run when the tap does nothing,
+ * and each failure names the condition that was false.
+ *
+ * The rule for every case here: assert what the shell can legitimately show. A WhatsApp tab may land
+ * on a screen that is still loading or empty - the chat list with no conversations is still the chat
+ * list - so the assertions are on the bar's own tags and on the destination tags, never on content.
+ */
+@RunWith(AndroidJUnit4::class)
+class ModeSwitchTest {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private val messagingBar = listOf(
+        "wa_tab_updates",
+        "wa_tab_calls",
+        "wa_tab_contacts",
+        "wa_tab_chats",
+        "wa_tab_you",
+        "wa_exit",
+    )
+
+    @Test
+    fun theReligiousBarCarriesTheModeDoor() {
+        // The door has to be on screen: a slot outside the screen edge is a destination that does
+        // not exist, which is exactly how the mode was unreachable on 0.17.
+        rule.onNodeWithTag("tab_whatsapp").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingTheDoorShowsTheMessagingBar() {
+        rule.onNodeWithTag("tab_whatsapp").performScrollTo().performClick()
+        rule.waitForIdle()
+        messagingBar.forEach { tag ->
+            rule.onNodeWithTag(tag).assertExists()
+        }
+        // And the religious bar is gone: the swap is a swap, not an addition.
+        rule.onNodeWithTag("tab_home").assertDoesNotExist()
+    }
+
+    @Test
+    fun theModeLandsOnTheChatsTab() {
+        rule.onNodeWithTag("tab_whatsapp").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("screen_chat_list").assertExists()
+    }
+
+    @Test
+    fun exitReturnsToTheReligiousSide() {
+        rule.onNodeWithTag("tab_whatsapp").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("wa_exit").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("tab_home").assertExists()
+        rule.onNodeWithTag("wa_tab_chats").assertDoesNotExist()
+    }
+
+    @Test
+    fun eachMessagingTabOpensItsOwnScreen() {
+        rule.onNodeWithTag("tab_whatsapp").performScrollTo().performClick()
+        rule.waitForIdle()
+        // The root tag each tab is expected to draw. A screen that reports its own failure still
+        // draws its root, so a refused request does not read as a broken tab.
+        val rootFor = mapOf(
+            "wa_tab_chats" to "screen_chat_list",
+            "wa_tab_calls" to "screen_calls",
+            "wa_tab_contacts" to "contacts_list",
+            "wa_tab_you" to "screen_account",
+        )
+        rootFor.forEach { (tab, root) ->
+            rule.onNodeWithTag(tab).performClick()
+            rule.waitForIdle()
+            rule.onNodeWithTag(root).assertExists()
+        }
+    }
+}

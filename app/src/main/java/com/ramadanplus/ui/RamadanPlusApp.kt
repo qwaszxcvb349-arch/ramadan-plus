@@ -231,6 +231,14 @@ fun RamadanPlusApp(
     var appMode by remember {
         mutableStateOf(com.ramadanplus.ui.nav.AppModeStore.read(appContext))
     }
+    // Read here, in the shell's own body, and not only inside the bottom bar's lambda.
+    //
+    // The first version read the mode only inside `bottomBar = { ... }`, and on a real phone tapping
+    // «واتساب» changed the state and nothing on screen: the bar is composed inside the scaffold's own
+    // subcomposition, so a state read that happens only there is not guaranteed to re-run the shell
+    // that draws it. Reading it once in the body subscribes the whole shell, which is what a mode
+    // switch has to do anyway - the bar, the back handler and the exit all change together.
+    val currentMode = appMode
     // The religious destination to come back to. Kept as the route rather than the back stack entry:
     // entering the mode must not lose where the person was on the other side.
     var religiousRoute by remember { mutableStateOf(TopDestination.Home.route) }
@@ -275,7 +283,7 @@ fun RamadanPlusApp(
     // returns to the religious side rather than closing the app - the one place where back must not
     // exit, and the thing the navigation map calls out by name.
     androidx.activity.compose.BackHandler(
-        enabled = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp &&
+        enabled = currentMode == com.ramadanplus.ui.nav.AppMode.WhatsApp &&
             com.ramadanplus.ui.nav.WhatsAppTab.forRoute(currentRoute?.route) != null,
     ) {
         appMode = com.ramadanplus.ui.nav.AppMode.Religious
@@ -288,7 +296,7 @@ fun RamadanPlusApp(
 
     androidx.compose.runtime.LaunchedEffect(currentRoute?.route) {
         val route = currentRoute?.route
-        if (appMode == com.ramadanplus.ui.nav.AppMode.Religious && route != null &&
+        if (currentMode == com.ramadanplus.ui.nav.AppMode.Religious && route != null &&
             TopDestination.fromRoute(route) != null
         ) {
             religiousRoute = route
@@ -321,7 +329,7 @@ fun RamadanPlusApp(
                     entry.route?.startsWith("communities/") == true ||
                     entry.route?.startsWith("channels/") == true
             } == true
-            if (appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
+            if (currentMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
                 // The messaging bar: five slots, and the exit control in the last one so it is on
                 // every WhatsApp top-level screen without any screen having to draw it.
                 val waDestinations = com.ramadanplus.ui.nav.WhatsAppTab.entries.map { tab ->
