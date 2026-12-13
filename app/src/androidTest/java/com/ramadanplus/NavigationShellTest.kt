@@ -53,24 +53,21 @@ class NavigationShellTest {
     }
 
     /**
-     * The prompt asks for the assistant as a floating button, and it now has a screen to open.
+     * Nothing floats over the content, and the assistant is still reachable.
      *
-     * It used to be asserted absent: at that time there was no assistant screen, and a button that
-     * opens nothing is a placeholder. Both of those have changed.
+     * It used to be a disc in the bottom corner, drawn by the scaffold, sitting on top of whatever
+     * card was under it. The approved design has no floating assistant, so the button is gone from
+     * every screen and the assistant keeps its own row on the account tab. Both halves are asserted:
+     * a removed control that silently took the feature with it would be the worse bug.
      */
     @Test
-    fun theAssistantFloatsOnTheHomeScreenAndOpensItsScreen() {
-        rule.onNodeWithTag("fab_assistant").assertExists()
-        rule.onNodeWithTag("fab_assistant").performClick()
-        rule.waitForIdle()
-        rule.onNodeWithTag("screen_assistant").assertExists()
-    }
-
-    /** Not on the Quran tab: that is where the player bar lives, and the button would sit on it. */
-    @Test
-    fun theAssistantButtonStaysOffTheQuranTab() {
-        rule.onNodeWithTag("tab_quran").performClick()
+    fun nothingFloatsOverTheContentAndTheAssistantIsReachedFromTheAccountTab() {
+        rule.onNodeWithTag("fab_assistant").assertDoesNotExist()
+        rule.onNodeWithTag("tab_account").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("fab_assistant").assertDoesNotExist()
+        rule.onNodeWithTag("account_row_assistant").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("screen_assistant").assertExists()
     }
 }

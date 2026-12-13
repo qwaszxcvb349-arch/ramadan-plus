@@ -9,7 +9,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -220,12 +219,6 @@ fun RamadanPlusApp(
         }
     }
 
-    val routeNow = currentRoute?.route
-    val showAssistantButton = routeNow == TopDestination.Home.route ||
-        routeNow == TopDestination.Worship.route ||
-        routeNow == TopDestination.Challenges.route ||
-        routeNow == TopDestination.Account.route
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -254,26 +247,12 @@ fun RamadanPlusApp(
                 },
             )
         },
-        // The assistant floats, as the prompt asks, and the bar goes back to its own five: with
-        // seven slots the bar was carrying two destinations the prompt puts elsewhere (the
-        // conversations live on the account tab). It is hidden on the Quran tab because that is
-        // where the player bar lives, and a floating button over a player's controls is the exact
-        // overlap that made the first version of this button a bug; it is hidden on its own screen
-        // because a button that opens the screen you are on does nothing.
-        floatingActionButton = {
-            if (showAssistantButton) {
-                // Round, not an extended pill. The pill was drawn as a wide label and it covered a
-                // whole line of whatever it floated over - a prayer time on the timetable, the
-                // words of the daily duaa on the home. A round button covers the corner of one card
-                // instead, and its content description is the name the pill used to print.
-                FloatingActionButton(
-                    onClick = { navController.navigate(Routes.Assistant) { launchSingleTop = true } },
-                    modifier = Modifier.testTag("fab_assistant"),
-                ) {
-                    Icon(Icons.Filled.Face, contentDescription = "المساعد")
-                }
-            }
-        },
+        // Nothing floats here any more. The assistant used to be a disc in this corner, and it sat
+        // on top of whatever card was under it - the daily duaa on the home, a prayer time on the
+        // timetable - which is a large part of why he called the screens messy. The approved design
+        // has no floating assistant: it is reached from its own row on the account tab, and if it
+        // ever needs a permanent entry point it goes in the bar, not over the content.
+        floatingActionButton = {},
     ) { innerPadding ->
         NavHost(
             navController = navController,
