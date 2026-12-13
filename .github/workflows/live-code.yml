@@ -25,7 +25,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: live-code
+  group: live-publish
   cancel-in-progress: false
 
 jobs:
@@ -64,34 +64,36 @@ jobs:
             echo "branch=$BRANCH"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Record it
+      - name: Record it and push
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          python3 scripts/live/record_commit.py \
-            --sha "${{ steps.pick.outputs.sha }}" \
-            --branch "${{ steps.pick.outputs.branch }}"
-
-      - name: Commit and push
+          SHA: ${{ steps.pick.outputs.sha }}
+          BRANCH: ${{ steps.pick.outputs.branch }}
         run: |
           set -euo pipefail
           git config user.name "live-code"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/live
-          if git diff --cached --quiet; then
-            echo "nothing new to record"
-            exit 0
-          fi
-          git commit -m "live: record ${{ steps.pick.outputs.sha }} in the code feed [skip ci]"
-          for attempt in 1 2 3; do
-            if git push; then
+          # A lost push race must not lose the record: start again from the fresh
+          # main and record the same commit onto it (record_commit.py skips a
+          # commit that is already in the feed).
+          for attempt in 1 2 3 4; do
+            git rebase --abort 2>/dev/null || true
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 scripts/live/record_commit.py --sha "$SHA" --branch "$BRANCH"
+            git add docs/live
+            if git diff --cached --quiet; then
+              echo "nothing new to record"
+              exit 0
+            fi
+            git commit -q -m "live: record $SHA in the code feed [skip ci]"
+            if git push -q origin HEAD:main; then
               echo "pushed"
               exit 0
             fi
-            git pull --rebase --autostash || true
-            sleep 3
+            echo "lost the push race (attempt $attempt) - re-recording onto the fresh main"
+            sleep 5
           done
-          echo "could not push after 3 attempts" >&2
+          echo "could not push after 4 attempts" >&2
           exit 1

@@ -26,9 +26,10 @@ permissions:
   contents: write
   actions: read
 
-# One publisher at a time; a later run waits instead of racing the same files.
+# One publisher at a time across BOTH feeds: the code feed and the frame feed
+# write the same files under docs/live/, so they must not run together.
 concurrency:
-  group: live-frames
+  group: live-publish
   cancel-in-progress: false
 
 jobs:
@@ -105,7 +106,7 @@ jobs:
           fi
           tesseract --version | head -1
 
-      - name: Publish the newest frames
+      - name: Publish the newest frames and push
         if: steps.find.outputs.found == '1'
         env:
           SHA: ${{ steps.find.outputs.sha }}
@@ -113,56 +114,29 @@ jobs:
           BRANCH: ${{ steps.find.outputs.branch }}
         run: |
           set -euo pipefail
-          SHA7="${SHA:0:7}"
-          # Take a good slice of the run's captures, not just the newest few: the
-          # publish policy decides what may appear, and the ones it allows are not
-          # always the newest (account screens come last in a run).
-          mapfile -t SHOTS < <(ls -t /tmp/shots/screenshot-*.png 2>/dev/null | head -24 || true)
-          if [ "${#SHOTS[@]}" -eq 0 ]; then
-            echo "the artifact has no screenshots"
-            python3 scripts/live/publish.py log "تشغيل الجهاز على نسخة $SHA7 انتهى بدون لقطات" \
-              --event device_run --state idle --commit "$SHA7" --run "$RUN"
-          else
-            # publish.py drops anything the publish policy does not allow and
-            # records what it dropped in docs/live/filter.json.
-            # Synthetic-content declarations: the repo's vetted list, plus the
-            # capture step's own manifest when the artifact carries one.
-            SYN=(--synthetic docs/live/synthetic.json)
-            if [ -f /tmp/shots/capture-manifest.json ]; then
-              SYN+=(--synthetic /tmp/shots/capture-manifest.json)
-            fi
-            python3 scripts/live/publish.py frame "${SHOTS[@]}" "${SYN[@]}" \
-              --commit "$SHA7" --run "$RUN" --branch "$BRANCH"
-            KEPT=$(jq -r '.events[-1].kept // 0' docs/live/filter.json 2>/dev/null || echo 0)
-            DROPPED=$(jq -r '.events[-1].dropped // 0' docs/live/filter.json 2>/dev/null || echo 0)
-            if [ "${DROPPED:-0}" -gt 0 ]; then
-              python3 scripts/live/publish.py log "تشغيل الجهاز على نسخة $SHA7: اتنشرت $KEPT لقطة، واتشال $DROPPED لقطة مش على قائمة النشر" \
-                --event device_run --state idle --commit "$SHA7" --run "$RUN"
-            else
-              python3 scripts/live/publish.py log "تشغيل الجهاز على نسخة $SHA7: نُشرت $KEPT لقطة جديدة" \
-                --event device_run --state idle --commit "$SHA7" --run "$RUN"
-            fi
-          fi
-
-      - name: Commit and push
-        if: steps.find.outputs.found == '1'
-        run: |
-          set -euo pipefail
           git config user.name "live-frames"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/live
-          if git diff --cached --quiet; then
-            echo "nothing new to publish"
-            exit 0
-          fi
-          git commit -m "live: frames from run ${{ steps.find.outputs.run }} (${{ steps.find.outputs.sha }}) [skip ci]"
-          for attempt in 1 2 3; do
-            if git push; then
+          # A push can still lose a race (the build side pushing, a person pushing).
+          # Rebasing an append-only JSON log conflicts, so do not rebase: start
+          # again from the fresh main and publish the same captures onto it.
+          # frames-run.sh and record_filter() are safe to run twice.
+          for attempt in 1 2 3 4; do
+            git rebase --abort 2>/dev/null || true
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            bash scripts/live/frames-run.sh /tmp/shots "$SHA" "$RUN" "$BRANCH"
+            git add docs/live
+            if git diff --cached --quiet; then
+              echo "nothing new to publish"
+              exit 0
+            fi
+            git commit -q -m "live: frames from run $RUN ($SHA) [skip ci]"
+            if git push -q origin HEAD:main; then
               echo "pushed"
               exit 0
             fi
-            git pull --rebase --autostash || true
-            sleep 3
+            echo "lost the push race (attempt $attempt) - republishing onto the fresh main"
+            sleep 5
           done
-          echo "could not push after 3 attempts" >&2
+          echo "could not push after 4 attempts" >&2
           exit 1

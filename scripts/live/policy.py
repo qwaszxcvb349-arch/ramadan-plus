@@ -202,12 +202,19 @@ def record_filter(root: str, kept: int, dropped: int, note: str) -> None:
                 events = data.get("events") or []
         except (json.JSONDecodeError, OSError):
             events = []
-    events.append({
+    event = {
         "ts": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "kept": int(kept),
         "dropped": int(dropped),
         "note": note,
-    })
+    }
+    # A publisher that lost a push race retries from the fresh main and filters the
+    # same capture set again. That must not stack duplicate lines in the record.
+    if events and events[-1].get("note") == note and events[-1].get("kept") == int(kept) \
+            and events[-1].get("dropped") == int(dropped):
+        events[-1] = event
+    else:
+        events.append(event)
     events = events[-MAX_FILTER_EVENTS:]
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
