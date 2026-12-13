@@ -33,12 +33,13 @@ class AdhkarLibraryScreenTest {
         // The chip strip is gone from the timetable, so the library pages are reached through the one
         // link at the end of it - the same path a person takes.
         rule.onNodeWithTag("worship_open_more").performScrollTo().performClick()
-        rule.onNodeWithTag("worship_duas").performScrollTo().performClick()
+        rule.onNodeWithTag("worship_card_worship_duas").performScrollTo().performClick()
         rule.onNodeWithTag("ramadan_duas_screen").assertExists()
         rule.onNodeWithTag("dua_dua_qadr").assertExists()
         rule.onNodeWithText("اللَّهُمَّ إِنَّكَ عَفُوٌّ كَرِيمٌ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي").assertExists()
 
-        rule.onNodeWithTag("worship_hadith").performScrollTo().performClick()
+        rule.onNodeWithTag("worship_back_to_sections").performScrollTo().performClick()
+        rule.onNodeWithTag("worship_card_worship_hadith").performScrollTo().performClick()
         rule.onNodeWithTag("hadith_screen").assertExists()
         rule.onNodeWithTag("hadith_hadith_ramadan_merit").assertExists()
         // The screen lists several authentic reports, so this is "at least one grading is shown",
@@ -50,14 +51,14 @@ class AdhkarLibraryScreenTest {
     fun tasbihTapsPersistInDevicePreferencesAndCanBeReset() {
         rule.onNodeWithTag("tab_worship").performClick()
         rule.onNodeWithTag("worship_open_more").performScrollTo().performClick()
-        rule.onNodeWithTag("worship_tasbih").performScrollTo().performClick()
+        rule.onNodeWithTag("worship_card_worship_tasbih").performScrollTo().performClick()
         rule.onNodeWithTag("tasbih_count").assertTextContains("٠")
         rule.onNodeWithTag("tasbih_increment").performClick()
         rule.onNodeWithTag("tasbih_count").assertTextContains("١")
         rule.activityRule.scenario.recreate()
         rule.onNodeWithTag("tab_worship").performClick()
         rule.onNodeWithTag("worship_open_more").performScrollTo().performClick()
-        rule.onNodeWithTag("worship_tasbih").performScrollTo().performClick()
+        rule.onNodeWithTag("worship_card_worship_tasbih").performScrollTo().performClick()
         rule.onNodeWithTag("tasbih_count").assertTextContains("١")
         rule.onNodeWithTag("tasbih_reset").performClick()
         rule.onNodeWithTag("tasbih_count").assertTextContains("٠")
@@ -69,9 +70,11 @@ class AdhkarLibraryScreenTest {
         // The chip strip is gone from the timetable, so the library pages are reached through the one
         // link at the end of it - the same path a person takes.
         rule.onNodeWithTag("worship_open_more").performScrollTo().performClick()
-        rule.onNodeWithTag("worship_duas").performScrollTo().performClick()
+        rule.onNodeWithTag("worship_card_worship_duas").performScrollTo().performClick()
         rule.onNodeWithTag("favorite_dua_qadr").performClick()
-        rule.onNodeWithTag("worship_favorites").performScrollTo().performClick()
+        // Back to the sections grid first: the pages are cards there now, not chips above every page.
+        rule.onNodeWithTag("worship_back_to_sections").performScrollTo().performClick()
+        rule.onNodeWithTag("worship_card_worship_favorites").performScrollTo().performClick()
         rule.onNodeWithTag("favorites_screen").assertExists()
         // The catalogue's own id is `dua_qadr`, and the saved row is tagged from it.
         rule.onNodeWithTag("saved_dua_qadr").assertExists()

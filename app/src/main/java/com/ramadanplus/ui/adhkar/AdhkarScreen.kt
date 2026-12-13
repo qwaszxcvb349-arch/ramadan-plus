@@ -57,6 +57,7 @@ import com.ramadanplus.ui.calendar.ArabicDigits
 import kotlin.math.cos
 import kotlin.math.sin
 import java.util.Calendar
+import com.ramadanplus.ui.WorshipPage
 
 /**
  * Morning and evening adhkar with a counter on each.
@@ -76,6 +77,8 @@ import java.util.Calendar
 fun AdhkarScreen(
     modifier: Modifier = Modifier,
     onSessionCompleted: (AdhkarTime) -> Unit = {},
+    onOpenPage: (WorshipPage) -> Unit = {},
+    onBackToTimes: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val repository = remember(context) { AdhkarRepository(context) }
@@ -108,6 +111,8 @@ fun AdhkarScreen(
                 time = chosen
                 browsing = false
             },
+            onOpenPage = onOpenPage,
+            onBackToTimes = onBackToTimes,
             modifier = modifier,
         )
         return
@@ -376,6 +381,8 @@ internal fun adhkarCountLabel(count: Int): String {
 private fun AdhkarSections(
     all: List<Dhikr>,
     onOpen: (AdhkarTime) -> Unit,
+    onOpenPage: (WorshipPage) -> Unit,
+    onBackToTimes: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().testTag("adhkar_sections")) {
@@ -385,11 +392,17 @@ private fun AdhkarSections(
                 .background(MaterialTheme.colorScheme.background)
                 .padding(start = Space.screen, end = Space.screen, top = Space.stack),
         ) {
+            TextButton(
+                onClick = onBackToTimes,
+                modifier = Modifier.testTag("adhkar_back_to_times"),
+            ) {
+                Text("‹ مواقيت الصلاة")
+            }
             ScreenHeading(
-                // «الأقسام» with no number: three cards are drawn because three sets have sourced
-                // text, and a figure here would promise a set the app does not have.
-                title = "الأذكار",
-                subtitle = "من حصن المسلم، وأذكار بعد الصلاة من صحيح مسلم. اختر قسمًا.",
+                // No number: three adhkar cards are drawn because three sets have sourced text, and a
+                // figure here would promise a set the app does not have.
+                title = "العبادات",
+                subtitle = "أذكار من حصن المسلم وبعد الصلاة، وأدعية وأحاديث وسبحة وتقويم. اختر قسمًا.",
             )
         }
         LazyVerticalGrid(
@@ -410,6 +423,12 @@ private fun AdhkarSections(
                     count = AdhkarCatalog.itemsFor(all, section).size,
                     onOpen = { onOpen(section) },
                 )
+            }
+            // The pages that already exist behind this one. They were a chip strip across the top
+            // of every library screen; the approved frame has no strip, so they are entries in the
+            // same grid, in the same card language.
+            items(WorshipPage.libraryEntries.toList(), key = { it.name }) { page ->
+                WorshipPageCard(page = page, onOpen = { onOpenPage(page) })
             }
         }
     }
