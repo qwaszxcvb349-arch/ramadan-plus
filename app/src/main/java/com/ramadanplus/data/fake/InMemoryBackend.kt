@@ -288,7 +288,7 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     internal fun conversationView(stored: StoredConversation, viewer: String): Conversation {
         val peer = if (stored.type == "direct") stored.memberIds.firstOrNull { it != viewer } else null
         val lastRead = stored.lastRead[viewer] ?: 0L
-        val unread = stored.messages.count { it.seq > lastRead && it.senderId != viewer }
+        val unread = stored.messages.count { it.seq > lastRead && it.senderId != viewer && !isExpired(it) }
         return Conversation(
             id = stored.id,
             type = stored.type,
@@ -297,7 +297,8 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
             peer = peer?.let { publicUser(it) },
             unreadCount = unread,
             myLastReadSeq = lastRead,
-            lastMessage = stored.messages.lastOrNull(),
+            // An expired message is gone from every read, so it cannot be the row's preview either.
+            lastMessage = stored.messages.lastOrNull { !isExpired(it) },
             createdAt = stored.createdAt,
             groupPermissions = stored.groupId?.let { groupPermissions(it, viewer) },
         )
@@ -343,6 +344,15 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
             membersCanAddMembers = group.membersCanAddMembers,
             membersCanInviteByLink = group.membersCanInviteByLink,
         )
+    }
+
+    /** The clock's now, moved forward: what a disappearing message's `expires_at` is stamped from. */
+    internal fun isoTimePlus(seconds: Int): String = isoTime(clock() + seconds * 1000L)
+
+    /** True once a message's own instant has passed. Both times are UTC and the same width. */
+    internal fun isExpired(message: Message): Boolean {
+        val expiresAt = message.expiresAt ?: return false
+        return expiresAt <= now()
     }
 
     internal fun isoTime(millis: Long): String {

@@ -115,6 +115,8 @@ data class ChatBubble(
      * null too, and the thread draws nothing for it rather than a line nobody wrote.
      */
     val systemLine: String? = null,
+    /** How long this message has left before it disappears, already written out, or null. */
+    val expiryLabel: String? = null,
 ) {
 
     /** True when this is a system line: no sender, no bubble, nothing to reply to or delete. */

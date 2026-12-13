@@ -56,6 +56,12 @@ class ChatFormatTest {
         createdAt = null,
     )
 
+    private fun isoFrom(millis: Long): String {
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US)
+        format.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        return format.format(java.util.Date(millis))
+    }
+
     private fun message(
         id: String = "msg_1",
         seq: Long = 1,
@@ -186,6 +192,22 @@ class ChatFormatTest {
         assertEquals("member_joined", message.system?.kind)
         assertEquals("سارة", message.system?.userName)
         assertEquals("أحمد", message.system?.approvedByName)
+    }
+
+    @Test
+    fun `a disappearing message counts down from its own instant, in whole units`() {
+        val now = 1_800_000_000_000L
+        fun label(seconds: Int): String? =
+            ChatFormat.expiryLabel(isoFrom(now + seconds * 1000L), now, cairo)
+
+        assertEquals("بتتمسح بعد ٢ يوم", label(2 * 86_400))
+        assertEquals("بتتمسح بعد ٢٣ ساعة", label(23 * 3_600 + 59 * 60))
+        assertEquals("بتتمسح بعد ٥ دقيقة", label(5 * 60))
+        assertEquals("بتتمسح بعد أقل من دقيقة", label(30))
+        // Its instant has passed, or it never had one: nothing to count down.
+        assertNull(label(-1))
+        assertNull(ChatFormat.expiryLabel(null, now, cairo))
+        assertNull(ChatFormat.expiryLabel("not a time", now, cairo))
     }
 
     @Test

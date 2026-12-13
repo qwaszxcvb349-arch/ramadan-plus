@@ -667,6 +667,14 @@ data class Message(
      * ignores the sender, which is why this is read here rather than by guessing at the body.
      */
     val system: MessageSystem? = null,
+    /**
+     * When this message disappears, frozen at the moment it was sent, or null if it stays.
+     *
+     * The group's timer is what a new message takes; a message already sent keeps its own instant,
+     * so changing the group's timer never resurrects or kills anything. A countdown reads this and
+     * never the group's current setting.
+     */
+    val expiresAt: String? = null,
 ) {
     companion object {
         fun read(json: JsonValue): Message {
@@ -689,6 +697,7 @@ data class Message(
                 deletedAt = json.string("deleted_at"),
                 mentions = readMentions(json),
                 system = if ((json.string("type") ?: "text") == "system") MessageSystem.read(json) else null,
+                expiresAt = json.string("expires_at"),
             )
         }
 

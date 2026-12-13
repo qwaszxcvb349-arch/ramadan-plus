@@ -77,7 +77,11 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
         // A sender whose account is gone leaves a tombstone: the row keeps its seq and its place,
         // the body is null and there is no name. The real service does this with a left join, so the
         // fake does it here too - a message that vanished would make the thread lie about itself.
-        val newestFirst = stored.messages.sortedByDescending { it.seq }.map { it.tombstoned(backend.users) }
+        // A message past its own `expires_at` is not returned at all: no tombstone, no text.
+        val newestFirst = stored.messages
+            .filterNot { backend.isExpired(it) }
+            .sortedByDescending { it.seq }
+            .map { it.tombstoned(backend.users) }
         val page = newestFirst.filter { before == null || it.seq < before }.take(limit.coerceIn(1, ChatApi.MAX_PAGE_SIZE))
         val oldestOnPage = page.lastOrNull()?.seq
         val hasMore = oldestOnPage != null && newestFirst.any { it.seq < oldestOnPage }
@@ -131,6 +135,11 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
             state = "sent",
             createdAt = backend.now(),
             deletedAt = null,
+            // The timer in force now, frozen onto this message. A group with no timer stamps null.
+            expiresAt = stored.groupId
+                ?.let { backend.groupsById[it]?.group?.disappearingSeconds }
+                ?.takeIf { it > 0 }
+                ?.let { backend.isoTimePlus(it) },
         )
         stored.messages += message
         backend.messageByClientId[key] = message
@@ -193,6 +202,7 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
         val q = query.trim()
         if (q.length < 2) return@synchronized DataResult.Success(Page(emptyList(), nextCursor = null))
         val hits = stored.messages
+            .filter { !backend.isExpired(it) }
             .filter { it.deletedAt == null && it.body?.contains(q, ignoreCase = true) == true }
             .sortedByDescending { it.seq }
             .take(limit.coerceIn(1, ChatApi.MAX_PAGE_SIZE))

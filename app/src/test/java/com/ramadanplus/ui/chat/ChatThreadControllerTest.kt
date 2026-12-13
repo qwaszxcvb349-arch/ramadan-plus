@@ -12,6 +12,7 @@ import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,6 +114,42 @@ class ChatThreadControllerTest {
         val state = owner.load()
         assertTrue("the owner may still post", state.canPost)
         assertNull(state.composerLockLine)
+    }
+
+    /**
+     * The timer is frozen onto the message when it is sent. Moving the group's timer afterwards
+     * neither kills a message already sent nor brings back one that has gone.
+     */
+    @Test
+    fun `a message in a group with a timer carries its own expiry and disappears`() = runBlocking {
+        backend.signInAs(ahmed.id)
+        val group = (backend.groups.create("عيلة") as DataResult.Success).value
+        backend.signInAs(sara.id)
+        (backend.groups.join(group.joinCode!!) as DataResult.Success)
+        val groupConversation = (backend.groups.groupConversation(group.id) as DataResult.Success).value
+        conversationId = groupConversation.id
+
+        backend.signInAs(ahmed.id)
+        backend.groups.setDisappearing(group.id, 86_400)
+        val model = ChatThreadController(
+            api = chat,
+            conversationId = conversationId,
+            myUserId = ahmed.id,
+            zone = cairo,
+            newClientId = { clientIds.removeFirst() },
+            clock = { now },
+        )
+        model.load()
+        model.updateDraft("السلام عليكم")
+        val sent = model.send()
+        assertEquals(1, sent.bubbles.size)
+        assertNotNull("the message counts down", sent.bubbles.single().expiryLabel)
+
+        // Twenty-five hours later the message is gone from the thread, and the timer is still on.
+        now += 25 * 60 * 60 * 1000L
+        val later = model.load()
+        assertTrue("an expired message is not returned", later.bubbles.isEmpty())
+        assertEquals(86_400, backend.groupsById.getValue(group.id).group.disappearingSeconds)
     }
 
     @Test

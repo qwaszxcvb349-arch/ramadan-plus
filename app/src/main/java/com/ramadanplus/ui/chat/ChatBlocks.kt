@@ -118,6 +118,14 @@ fun BubbleFooter(bubble: ChatBubble, onRetry: (String) -> Unit) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        bubble.expiryLabel?.let { label ->
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("chat_expiry_${bubble.key}"),
+            )
+        }
         when (bubble.state) {
             // A sent message says nothing until the other side's phone has actually read it: the
             // only evidence this app has is their `message.read` event, and inventing a second

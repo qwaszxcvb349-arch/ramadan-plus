@@ -753,6 +753,7 @@ class ChatThreadController(
             reactions = reactions,
             mentions = bubbleMentions(mentions),
             systemLine = if (type == "system") ChatFormat.systemLine(system) else null,
+            expiryLabel = ChatFormat.expiryLabel(expiresAt, clock(), zone),
         )
     }
 

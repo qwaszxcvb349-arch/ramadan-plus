@@ -4,6 +4,7 @@ import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.MessageSystem
+import com.ramadanplus.ui.worship.arabicDigits
 import com.ramadanplus.data.model.Message
 import java.text.ParseException
 import java.text.SimpleDateFormat
@@ -201,6 +202,32 @@ object ChatFormat {
      * A name is wrapped in a directional isolate: it can be Latin while the sentence around it is
      * Arabic, and without the isolate the sentence flips around it.
      */
+    /**
+     * How long a disappearing message has left, or null when it stays or its instant has passed.
+     *
+     * It reads the message's own `expires_at` and never the group's current timer: a message sent
+     * under a 24-hour timer keeps its own instant even after the group moves to 90 days. Rounding is
+     * downward and by whole units, so "بعد ١ يوم" is never shown for twenty-three hours.
+     */
+    fun expiryLabel(expiresAt: String?, nowMillis: Long, zone: TimeZone): String? {
+        val left = ChatFormat.secondsLeft(expiresAt, nowMillis) ?: return null
+        if (left <= 0) return null
+        val text = when {
+            left >= 86_400 -> arabicDigits(left / 86_400) + " يوم"
+            left >= 3_600 -> arabicDigits(left / 3_600) + " ساعة"
+            left >= 60 -> arabicDigits(left / 60) + " دقيقة"
+            else -> "أقل من دقيقة"
+        }
+        return "بتتمسح بعد " + text
+    }
+
+    /** Whole seconds between now and an ISO instant, or null when the instant cannot be read. */
+    fun secondsLeft(expiresAt: String?, nowMillis: Long): Long? {
+        if (expiresAt.isNullOrBlank()) return null
+        val at = parseIso(expiresAt) ?: return null
+        return (at - nowMillis) / 1000L
+    }
+
     /** One line, cut at a word boundary, so a row never grows to three lines of history. */
     fun shorten(text: String, limit: Int = 80): String {
         val flat = text.replace('\n', ' ').trim()
