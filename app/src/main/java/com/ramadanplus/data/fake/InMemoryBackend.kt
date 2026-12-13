@@ -201,12 +201,23 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
         return if (request.from == viewer) "outgoing_pending" else "incoming_pending"
     }
 
+    /**
+     * A fresh join code.
+     *
+     * The sequence term is what makes two calls in a row differ: the rest of the formula is built
+     * from the id counter, which a rotation does not advance, so rotating a code used to hand back
+     * the same one. The real service generates a random code; the fake only has to be different
+     * each time and stable while nobody rotates it.
+     */
     internal fun newFriendCode(): String {
         val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val sequence = ++codeSequence
         val builder = StringBuilder("RM")
-        repeat(4) { builder.append(alphabet[(idCounter * 7 + it * 13 + 5) % alphabet.length]) }
+        repeat(4) { builder.append(alphabet[((idCounter + sequence) * 7 + it * 13 + 5) % alphabet.length]) }
         return builder.toString()
     }
+
+    private var codeSequence = 0
 
     internal fun newOpaqueToken(prefix: String): String = prefix + "_" + nextId("tok").substringAfter('_')
 
