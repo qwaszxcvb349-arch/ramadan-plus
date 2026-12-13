@@ -219,6 +219,17 @@ data class ChatThreadUiState(
      * second copy of that rule here is a copy that can disagree.
      */
     val canPost: Boolean = true,
+    /**
+     * The live pins on this conversation, newest first, as the conversation body carried them.
+     *
+     * A pin whose message disappeared or was deleted is not here: the banner draws a message, and a
+     * pin with no message is not something to draw.
+     */
+    val pins: List<com.ramadanplus.data.model.PinnedMessage> = emptyList(),
+    /** Whether this person may pin here: anyone in a direct chat, an owner or admin in a group. */
+    val canPin: Boolean = false,
+    /** A pin or unpin is in flight, so the controls wait rather than fire twice. */
+    val pinBusy: Boolean = false,
 ) {
 
     /**
@@ -237,6 +248,9 @@ data class ChatThreadUiState(
 
     /** An empty field is not a message, so the button stays off rather than sending nothing. */
     val canSend: Boolean get() = draft.isNotEmpty() && !sending && canPost
+
+    /** The pin the banner shows: the newest live one, or null when nothing is pinned. */
+    val topPin: com.ramadanplus.data.model.PinnedMessage? get() = pins.firstOrNull()
 
     /** The line under a locked composer, or null when this person may post. */
     val composerLockLine: String? get() = if (canPost) null else ChatFormat.COMPOSER_LOCKED

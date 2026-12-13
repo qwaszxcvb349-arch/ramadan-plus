@@ -218,6 +218,17 @@ class ChatThreadViewModel(
         viewModelScope.launch { _state.value = active.react(messageId, emoji) }
     }
 
+    /** Pins a message to the conversation's banner, or takes the pin down. */
+    fun pin(messageId: String) {
+        val active = controller ?: return
+        viewModelScope.launch { _state.value = active.pin(messageId) }
+    }
+
+    fun unpin(messageId: String) {
+        val active = controller ?: return
+        viewModelScope.launch { _state.value = active.unpin(messageId) }
+    }
+
     /** Deletes one of my own messages from the thread, for both sides. */
     fun delete(messageId: String) {
         val active = controller ?: return

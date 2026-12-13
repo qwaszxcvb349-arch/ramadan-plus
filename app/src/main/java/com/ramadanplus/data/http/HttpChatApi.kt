@@ -7,12 +7,14 @@ import com.ramadanplus.data.json.jsonArray
 import com.ramadanplus.data.json.jsonLong
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.array
+import com.ramadanplus.data.json.jsonNumber
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
 import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
+import com.ramadanplus.data.model.PinnedMessage
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.net.ApiClient
 
@@ -177,6 +179,54 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
     override suspend fun deleteMessage(messageId: String): DataResult<Unit> {
         badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
         return client.delete("/messages/$messageId")
+    }
+
+    override suspend fun pins(conversationId: String): DataResult<List<PinnedMessage>> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        return client.get("/conversations/$conversationId/pins") { json ->
+            json.array("items").mapNotNull { PinnedMessage.read(it) }
+        }
+    }
+
+    override suspend fun pin(
+        conversationId: String,
+        messageId: String,
+        durationSeconds: Int?,
+    ): DataResult<PinnedMessage> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
+        val body = buildMap<String, JsonValue> {
+            put("message_id", jsonString(messageId))
+            // Omitted means the server's own default of seven days; sending a number we invented
+            // would silently choose a different lifetime.
+            durationSeconds?.let { put("duration_seconds", jsonNumber(it)) }
+        }
+        return client.post("/conversations/$conversationId/pins", JsonValue.Obj(body)) { json ->
+            PinnedMessage.read(json) ?: PinnedMessage(
+                message = Message(
+                    id = messageId,
+                    conversationId = conversationId,
+                    seq = 0,
+                    senderId = "",
+                    senderName = "",
+                    type = "text",
+                    body = null,
+                    replyToMessageId = null,
+                    state = "sent",
+                    createdAt = "",
+                    deletedAt = null,
+                ),
+                pinnedAt = json.string("pinned_at"),
+                expiresAt = json.string("expires_at"),
+                pinnedBy = null,
+            )
+        }
+    }
+
+    override suspend fun unpin(conversationId: String, messageId: String): DataResult<Unit> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
+        return client.delete("/conversations/$conversationId/pins/$messageId")
     }
 
     override suspend fun setReaction(messageId: String, emoji: String): DataResult<List<MessageReaction>> {

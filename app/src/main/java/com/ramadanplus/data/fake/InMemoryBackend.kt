@@ -17,6 +17,7 @@ import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupPermissions
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.PinnedMessage
 import com.ramadanplus.data.model.PointsTransaction
 import com.ramadanplus.data.model.PublicUser
 import com.ramadanplus.data.model.User
@@ -65,6 +66,9 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     internal val groupsById = LinkedHashMap<String, StoredGroup>()
     internal val invites = LinkedHashMap<String, StoredInvite>()
     internal val joinRequests = LinkedHashMap<String, StoredJoinRequest>()
+
+    /** Pins, keyed by conversation and message: pinning the same message again replaces its pin. */
+    internal val pins = LinkedHashMap<String, StoredPin>()
     internal val challenges = LinkedHashMap<String, StoredChallenge>()
     internal val khatmas = LinkedHashMap<String, StoredKhatma>()
     internal val reminders = LinkedHashMap<String, StoredReminder>()
@@ -301,7 +305,34 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
             lastMessage = stored.messages.lastOrNull { !isExpired(it) },
             createdAt = stored.createdAt,
             groupPermissions = stored.groupId?.let { groupPermissions(it, viewer) },
+            pins = livePins(stored.id),
         )
+    }
+
+    /**
+     * The live pins on one conversation, newest first.
+     *
+     * A pin drops out when its own instant has passed, when its message was deleted, or when the
+     * message itself has disappeared: the banner never draws an empty card.
+     */
+    internal fun livePins(conversationId: String): List<PinnedMessage> {
+        val stored = conversations[conversationId] ?: return emptyList()
+        val now = now()
+        return pins.values
+            .filter { it.conversationId == conversationId }
+            .filter { it.expiresAt == null || it.expiresAt!! > now }
+            .sortedByDescending { it.pinnedAt }
+            .mapNotNull { pin ->
+                val message = stored.messages.firstOrNull { it.id == pin.messageId }
+                    ?: return@mapNotNull null
+                if (message.deletedAt != null || isExpired(message)) return@mapNotNull null
+                PinnedMessage(
+                    message = message,
+                    pinnedAt = pin.pinnedAt,
+                    expiresAt = pin.expiresAt,
+                    pinnedBy = users[pin.pinnedBy]?.displayName,
+                )
+            }
     }
 
     /**
@@ -384,6 +415,15 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
      * A rejected person may ask again, so the key is the request id and the same person can hold
      * more than one row over time: only the pending one counts.
      */
+    /** One pin: which message, when it was pinned, when it lapses, and by whom. */
+    internal class StoredPin(
+        val conversationId: String,
+        val messageId: String,
+        val pinnedBy: String,
+        var pinnedAt: String,
+        var expiresAt: String?,
+    )
+
     internal class StoredJoinRequest(
         val id: String,
         val groupId: String,

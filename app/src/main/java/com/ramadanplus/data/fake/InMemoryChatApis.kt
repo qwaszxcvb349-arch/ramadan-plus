@@ -6,6 +6,8 @@ import com.ramadanplus.data.api.GiftsApi
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.GiftOffer
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.AdminRights
+import com.ramadanplus.data.model.PinnedMessage
 import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.MessageMedia
@@ -260,6 +262,87 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
         stored.messages[index] = message.copy(reactions = updated)
         DataResult.Success(Unit)
     }
+
+    override suspend fun pins(conversationId: String): DataResult<List<PinnedMessage>> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.conversations[conversationId]
+                ?: return@synchronized notFound("conversation")
+            if (me !in stored.memberIds) return@synchronized notFound("conversation")
+            DataResult.Success(backend.livePins(conversationId))
+        }
+
+    /** Who may pin here: any member of a direct chat, and in a group only the owner or an admin. */
+    private fun mayPin(stored: InMemoryBackend.StoredConversation, userId: String): Boolean {
+        val groupId = stored.groupId ?: return true
+        val group = backend.groupsById[groupId] ?: return false
+        val member = group.members.firstOrNull { it.userId == userId } ?: return false
+        return when (member.role) {
+            "owner" -> true
+            "admin" -> (member.permissions ?: AdminRights.ALL).canEditInfo
+            else -> false
+        }
+    }
+
+    override suspend fun pin(
+        conversationId: String,
+        messageId: String,
+        durationSeconds: Int?,
+    ): DataResult<PinnedMessage> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.conversations[conversationId] ?: return@synchronized notFound("conversation")
+        if (me !in stored.memberIds) return@synchronized notFound("conversation")
+        if (!mayPin(stored, me)) {
+            return@synchronized forbidden("Only the owner or an admin can pin a message in this group.")
+        }
+        val message = stored.messages.firstOrNull { it.id == messageId }
+            ?: return@synchronized notFound("message")
+        if (message.deletedAt != null || backend.isExpired(message)) {
+            return@synchronized notFound("message")
+        }
+        // Only the four lifetimes the server takes, and the server's own default when none is sent.
+        val seconds = durationSeconds ?: 604_800
+        if (seconds !in setOf(0, 86_400, 604_800, 2_592_000)) {
+            return@synchronized validation("that is not one of the four pin lifetimes")
+        }
+        val key = "$conversationId|$messageId"
+        val existing = backend.pins[key]
+        if (existing == null && backend.livePins(conversationId).size >= 4) {
+            // The oldest is never pushed out silently: the screen has to offer an unpin.
+            return@synchronized conflict("A chat can hold 4 pinned messages. Unpin one first.")
+        }
+        val pin = existing ?: InMemoryBackend.StoredPin(
+            conversationId = conversationId,
+            messageId = messageId,
+            pinnedBy = me,
+            pinnedAt = backend.now(),
+            expiresAt = null,
+        )
+        pin.pinnedAt = backend.now()
+        pin.expiresAt = if (seconds == 0) null else backend.isoTimePlus(seconds)
+        backend.pins[key] = pin
+        DataResult.Success(
+            PinnedMessage(
+                message = message,
+                pinnedAt = pin.pinnedAt,
+                expiresAt = pin.expiresAt,
+                pinnedBy = backend.users[me]?.displayName,
+            ),
+        )
+    }
+
+    override suspend fun unpin(conversationId: String, messageId: String): DataResult<Unit> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.conversations[conversationId]
+                ?: return@synchronized notFound("conversation")
+            if (me !in stored.memberIds) return@synchronized notFound("conversation")
+            if (!mayPin(stored, me)) {
+                return@synchronized forbidden("Only the owner or an admin can pin a message in this group.")
+            }
+            backend.pins.remove("$conversationId|$messageId")
+            DataResult.Success(Unit)
+        }
 
     override suspend fun deleteMessage(messageId: String): DataResult<Unit> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()

@@ -64,6 +64,7 @@ import coil.compose.AsyncImage
 import com.ramadanplus.core.design.GoldSoft
 import com.ramadanplus.core.design.InkPrimary
 import com.ramadanplus.core.design.Sizes
+import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
@@ -131,6 +132,8 @@ fun ChatThreadScreen(conversationId: String) {
         recording = recording,
         playingKey = playingKey,
         onPlayVoice = viewModel::playVoice,
+        onPin = viewModel::pin,
+        onUnpin = viewModel::unpin,
     )
 }
 
@@ -165,6 +168,8 @@ fun ChatThreadContent(
     recording: Boolean = false,
     playingKey: String? = null,
     onPlayVoice: (ChatBubble) -> Unit = {},
+    onPin: (String) -> Unit = {},
+    onUnpin: (String) -> Unit = {},
 ) {
     var pendingDelete by remember { mutableStateOf<ChatBubble?>(null) }
     var actionFor by remember { mutableStateOf<ChatBubble?>(null) }
@@ -213,6 +218,18 @@ fun ChatThreadContent(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Space.screen).testTag("chat_typing"),
+            )
+        }
+
+        // The banner sits above the thread and reads the live pins the conversation carried. It
+        // draws the message itself, not a copy of it: an unpinned or expired pin simply is not here.
+        state.topPin?.let { pin ->
+            PinBanner(
+                text = ChatFormat.preview(pin.message),
+                sender = pin.message.senderName,
+                canUnpin = state.canPin && !state.pinBusy,
+                onUnpin = { onUnpin(pin.message.id) },
+                tag = "chat_pin_banner",
             )
         }
 
@@ -349,6 +366,16 @@ fun ChatThreadContent(
                                 },
                                 modifier = Modifier.testTag("chat_action_copy"),
                             ) { Text("نسخ") }
+                        }
+                        if (state.canPin && !bubble.deleted) {
+                            val pinned = state.pins.any { it.message.id == bubble.key }
+                            TextButton(
+                                onClick = {
+                                    if (pinned) onUnpin(bubble.key) else onPin(bubble.key)
+                                    actionFor = null
+                                },
+                                modifier = Modifier.testTag("chat_action_pin"),
+                            ) { Text(if (pinned) "إلغاء التثبيت" else "تثبيت") }
                         }
                         if (bubble.mine && bubble.clientId == null && !bubble.deleted) {
                             TextButton(
@@ -686,6 +713,38 @@ private fun ChatBubbleRow(
                 }
                 BubbleFooter(bubble = bubble, onRetry = onRetry)
             }
+        }
+    }
+}
+
+/** One pinned message, with the control to take it down for whoever may. */
+@Composable
+private fun PinBanner(
+    text: String,
+    sender: String,
+    canUnpin: Boolean,
+    onUnpin: () -> Unit,
+    tag: String,
+) {
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen).testTag(tag)) {
+        Text(
+            text = "مثبتة · " + sender,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = Space.xxs),
+        )
+        if (canUnpin) {
+            TextButton(
+                onClick = onUnpin,
+                modifier = Modifier.testTag("chat_pin_unpin"),
+            ) { Text("إلغاء التثبيت", style = MaterialTheme.typography.labelSmall) }
         }
     }
 }

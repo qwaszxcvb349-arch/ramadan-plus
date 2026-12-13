@@ -214,6 +214,10 @@ class ChatThreadController(
             isGroup = header?.isGroup == true,
             members = membersOf(header),
             canPost = header?.canPost ?: true,
+            pins = header?.pins.orEmpty(),
+            // Pinning is the same right as editing the group's info; in a direct chat both people
+            // may, and the server is the one that decides either way.
+            canPin = header?.let { it.groupPermissions?.canEditInfo ?: true } ?: false,
         )
 
         // Opening a conversation is reading it, so the read position moves to the newest message we
@@ -336,6 +340,49 @@ class ChatThreadController(
             replyToMessageId = replyToMessageId,
             mentions = ChatMentions.stillInBody(body, state.pendingMentions),
         )
+    }
+
+    /**
+     * Pins a message, or replaces its pin with a fresh seven-day one.
+     *
+     * The banner is read back from the server after the call rather than patched here: the pin's
+     * expiry and the server's idea of "live" are the server's to say.
+     */
+    suspend fun pin(messageId: String, durationSeconds: Int? = null): ChatThreadUiState {
+        if (state.pinBusy) return state
+        state = state.copy(pinBusy = true)
+        val result = api.pin(conversationId, messageId, durationSeconds)
+        state = state.copy(pinBusy = false)
+        return when (result) {
+            is DataResult.Success -> refreshPins()
+            is DataResult.Failure -> state.copy(sendError = pinFailureText(result.error))
+        }
+    }
+
+    suspend fun unpin(messageId: String): ChatThreadUiState {
+        if (state.pinBusy) return state
+        state = state.copy(pinBusy = true)
+        val result = api.unpin(conversationId, messageId)
+        state = state.copy(pinBusy = false)
+        return when (result) {
+            is DataResult.Success -> refreshPins()
+            is DataResult.Failure -> state.copy(sendError = pinFailureText(result.error))
+        }
+    }
+
+    private suspend fun refreshPins(): ChatThreadUiState {
+        val header = api.conversation(conversationId)
+        if (header is DataResult.Success) {
+            state = state.copy(pins = header.value.pins, sendError = null)
+        }
+        return state
+    }
+
+    private fun pinFailureText(error: DataError): String = when (error) {
+        is DataError.Conflict -> "المجموعة فيها ٤ مثبتات. شيل واحد الأول."
+        is DataError.Forbidden -> "المالك أو المشرف بس اللي يثبت في المجموعة"
+        is DataError.NotFound -> "الرسالة دي مش موجودة خلاص"
+        else -> ChatFormat.loadErrorLabel(error)
     }
 
     /** Sends a failed bubble again, with the client id it was first given. */

@@ -313,6 +313,33 @@ sealed interface JoinOutcome {
 }
 
 /**
+ * One pinned message, with the pin's own expiry rather than the message's.
+ *
+ * A pin is a separate fact from the message: it can end before the message does, and a message that
+ * disappears takes its pin with it. `expires_at` null means it stays until somebody unpins it.
+ */
+data class PinnedMessage(
+    val message: Message,
+    val pinnedAt: String?,
+    val expiresAt: String?,
+    val pinnedBy: String?,
+) {
+    companion object {
+        /** Null when the row carries no message: a pin with nothing to show is not a pin. */
+        fun read(json: JsonValue): PinnedMessage? {
+            val message = json.nested("message") ?: return null
+            return PinnedMessage(
+                message = Message.read(message),
+                pinnedAt = json.string("pinned_at"),
+                expiresAt = json.string("expires_at"),
+                pinnedBy = json.nested("pinned_by")?.string("display_name")
+                    ?: json.string("pinned_by"),
+            )
+        }
+    }
+}
+
+/**
  * A group conversation's permissions for the caller, from `group_permissions`.
  *
  * The four `can_*` fields are effective and are the ones to read; the `members_can_*` ones are the
@@ -537,8 +564,18 @@ data class Conversation(
      * on a group row and never an empty object; null means there is no group to resolve.
      */
     val groupPermissions: GroupPermissions? = null,
+    /**
+     * The live pins on this conversation, newest first.
+     *
+     * The conversation body carries them so opening a chat fills the banner without a second call.
+     * A pin whose message has disappeared or been deleted is not among them.
+     */
+    val pins: List<PinnedMessage> = emptyList(),
 ) {
     val isGroup: Boolean get() = type == "group"
+
+    /** The pin the banner shows: the newest live one. */
+    val topPin: PinnedMessage? get() = pins.firstOrNull()
 
     /** May this person post here right now. True when there is nothing to ask (a direct chat). */
     val canPost: Boolean get() = groupPermissions?.canSendMessages ?: true
@@ -555,6 +592,7 @@ data class Conversation(
             archived = json.boolean("archived", fallback = false),
             pinned = json.boolean("pinned", fallback = false),
             groupPermissions = json.nested("group_permissions")?.let { GroupPermissions.read(it) },
+            pins = json.array("pins").mapNotNull { PinnedMessage.read(it) },
             members = json.array("members").map { member ->
                 ChatMember(
                     userId = member.string("user_id") ?: member.string("id") ?: "",

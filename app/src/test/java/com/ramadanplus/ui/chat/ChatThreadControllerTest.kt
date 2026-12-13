@@ -152,6 +152,51 @@ class ChatThreadControllerTest {
         assertEquals(86_400, backend.groupsById.getValue(group.id).group.disappearingSeconds)
     }
 
+    /**
+     * The banner reads the live pins the conversation carried. A pin is not a message: its own
+     * expiry decides whether it is live, and pinning the same message again replaces it.
+     */
+    @Test
+    fun `a pinned message shows in the banner and unpinning takes it down`() = runBlocking {
+        setUpConversation()
+        val model = controller()
+        model.load()
+        model.updateDraft("السلام عليكم")
+        val sent = model.send()
+        val messageId = sent.bubbles.single().key
+        assertTrue("nothing is pinned yet", sent.pins.isEmpty())
+        assertTrue("a direct chat's two people may pin", sent.canPin)
+
+        val pinned = model.pin(messageId)
+        assertEquals(1, pinned.pins.size)
+        assertEquals(messageId, pinned.topPin?.message?.id)
+        assertNotNull("the banner has a lifetime to read", pinned.topPin?.expiresAt)
+
+        // Pinning it again replaces the pin rather than adding a second one.
+        assertEquals(1, model.pin(messageId).pins.size)
+
+        val unpinned = model.unpin(messageId)
+        assertTrue("the banner is empty again", unpinned.pins.isEmpty())
+    }
+
+    @Test
+    fun `a fifth pin is refused and the oldest is not pushed out`() = runBlocking {
+        setUpConversation()
+        val model = controller()
+        model.load()
+        val ids = (1..5).map { index ->
+            model.updateDraft("رسالة $index")
+            model.send().bubbles.first().key
+        }
+        ids.take(4).forEach { model.pin(it) }
+        assertEquals(4, model.state.pins.size)
+
+        val refused = model.pin(ids[4])
+        assertEquals("the four stay", 4, refused.pins.size)
+        assertNotNull("and the person is told why", refused.sendError)
+        assertTrue("the newest of the four is still there", refused.pins.any { it.message.id == ids[3] })
+    }
+
     @Test
     fun `an empty conversation is an empty state with the other person's name`() = runBlocking {
         setUpConversation()
