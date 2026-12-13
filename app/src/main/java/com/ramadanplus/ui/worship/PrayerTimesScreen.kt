@@ -853,9 +853,16 @@ private fun scheduleFor(
  * one instant, two zones, two clock strings, and the difference between them is exactly the offset.
  */
 internal fun clockTime(epochMillis: Long, zone: TimeZone = TimeZone.getDefault()): String {
+    // To the nearest minute, the way every printed timetable and the reference app he checks against
+    // do it. The formatter truncates, so Qena's Asr at 14:39:40 printed ١٤:٣٩ while AlAdhan and the
+    // mosque's own sheet print 14:40 - a one-minute disagreement that reads as a wrong time even
+    // when the arithmetic is right. Nothing else moves: the alarm still fires at the exact instant
+    // this instant names, and the countdown still counts real seconds.
+    val minute = 60_000L
+    val rounded = ((epochMillis + minute / 2) / minute) * minute
     val format = SimpleDateFormat("HH:mm", Locale.US)
     format.timeZone = zone
-    return arabicDigits(format.format(Date(epochMillis)))
+    return arabicDigits(format.format(Date(rounded)))
 }
 
 /**

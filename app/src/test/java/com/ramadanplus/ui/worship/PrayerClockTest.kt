@@ -44,6 +44,28 @@ class PrayerClockTest {
         assertEquals("١٤:٥٦", clockTime(schedule.maghrib, utc))
     }
 
+    /**
+     * The clock prints the nearest minute, not the minute it is in.
+     *
+     * The incident: Qena's Asr is 14:39:40, the formatter truncated it to ١٤:٣٩, and both AlAdhan
+     * and the mosque's printed sheet say 14:40. A minute behind is the kind of difference a person
+     * reads as "the app is wrong", so the display rounds and these two instants pin the boundary.
+     */
+    @Test
+    fun theClockRoundsToTheNearestMinute() {
+        val zone = TimeZone.getTimeZone("Africa/Cairo")
+        fun at(hour: Int, minute: Int, second: Int): Long = LocalDate.of(2026, 12, 13)
+            .atTime(hour, minute, second)
+            .atZone(ZoneId.of("Africa/Cairo"))
+            .toInstant()
+            .toEpochMilli()
+
+        assertEquals("١٤:٤٠", clockTime(at(14, 39, 40), zone))
+        assertEquals("١٤:٣٩", clockTime(at(14, 39, 20), zone))
+        assertEquals("١٥:٠٠", clockTime(at(14, 59, 31), zone))
+        assertEquals("١٤:٥٩", clockTime(at(14, 59, 29), zone))
+    }
+
     @Test
     fun aDeviceOnTheCitysClockGetsNoNotice() {
         assertNull(PrayerClock.zoneNotice(cairo, noonCairo))
