@@ -140,9 +140,13 @@ fixture_be_friends() {
   fi
   # No new request: either they are already friends, or an earlier run left one pending. A pending
   # request lives in the addressee's inbox, so it is accepted from there.
+  # The inbox is read leniently and without filtering by sender: these are fixture accounts, the only
+  # requests they ever receive are the fixture's own, and the 13 December run proved that a filter on
+  # `from_user_id` finds nothing while a request sits there pending - the field is not in the answer
+  # the way the model reads it. Accepting any pending request is what makes the second run work.
   pending=$(fixture_request "$API_BASE/friends/requests?direction=incoming" \
     -H "Authorization: Bearer $to_token" \
-    | jq -r --arg u "$from_user" '(.items // [])[] | select(.from_user_id==$u) | .id' 2>/dev/null | head -1)
+    | jq -r '((.items // .requests // .data // [])[] | objects | select((.status // "pending") == "pending") | .id) // empty' 2>/dev/null | head -1)
   if [ -n "$pending" ]; then
     accept=$(fixture_request -X POST "$API_BASE/friends/requests/$pending/accept" \
       -H "Authorization: Bearer $to_token")
