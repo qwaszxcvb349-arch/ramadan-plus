@@ -213,6 +213,7 @@ class ChatThreadController(
             title = header?.let { ChatFormat.title(it) }.orEmpty(),
             isGroup = header?.isGroup == true,
             members = membersOf(header),
+            canPost = header?.canPost ?: true,
         )
 
         // Opening a conversation is reading it, so the read position moves to the newest message we
@@ -326,6 +327,9 @@ class ChatThreadController(
     suspend fun send(replyToMessageId: String? = null): ChatThreadUiState {
         val body = state.draft
         if (body.isEmpty() || state.sending) return state
+        // The composer is disabled when the server says this person may not post, but a send that
+        // still fires - a queued tap, a retry - must not reach the server to be refused either.
+        if (!state.canPost) return state
         return dispatch(
             clientId = newClientId(),
             body = body,

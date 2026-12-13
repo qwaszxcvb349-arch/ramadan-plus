@@ -12,7 +12,9 @@ import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.CreateReport
 import com.ramadanplus.data.model.ReportReceipt
 import com.ramadanplus.data.model.Device
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.GroupPermissions
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.Message
 import com.ramadanplus.data.model.PointsTransaction
@@ -297,6 +299,49 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
             myLastReadSeq = lastRead,
             lastMessage = stored.messages.lastOrNull(),
             createdAt = stored.createdAt,
+            groupPermissions = stored.groupId?.let { groupPermissions(it, viewer) },
+        )
+    }
+
+    /**
+     * The caller's rights on a group conversation, resolved here the way the server resolves them.
+     *
+     * The fake keeps the three layers - the owner, an admin's stored rights, the group's switches -
+     * so a test can prove the app reads the resolved answer rather than re-deriving it.
+     */
+    private fun groupPermissions(groupId: String, viewer: String): GroupPermissions? {
+        val stored = groupsById[groupId] ?: return null
+        val member = stored.members.firstOrNull { it.userId == viewer } ?: return null
+        val group = stored.group
+        // An admin's own row carries their rights; the group's my_permissions belongs to whoever
+        // loaded it last, which is not necessarily this caller.
+        val rights = if (member.role == "owner") AdminRights.ALL else (member.permissions ?: AdminRights.ALL)
+        return GroupPermissions(
+            myRole = member.role,
+            canSendMessages = when (member.role) {
+                "owner" -> true
+                "admin" -> rights?.canSendMessages ?: true
+                else -> group.membersCanSend
+            },
+            canEditInfo = when (member.role) {
+                "owner" -> true
+                "admin" -> rights?.canEditInfo ?: true
+                else -> group.membersCanEditInfo
+            },
+            canAddMembers = when (member.role) {
+                "owner" -> true
+                "admin" -> rights?.canAddMembers ?: true
+                else -> group.membersCanAddMembers
+            },
+            canInviteByLink = when (member.role) {
+                "owner" -> true
+                "admin" -> rights?.canInviteByLink ?: true
+                else -> group.membersCanInviteByLink
+            },
+            membersCanSend = group.membersCanSend,
+            membersCanEditInfo = group.membersCanEditInfo,
+            membersCanAddMembers = group.membersCanAddMembers,
+            membersCanInviteByLink = group.membersCanInviteByLink,
         )
     }
 

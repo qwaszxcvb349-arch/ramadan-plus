@@ -209,6 +209,14 @@ data class ChatThreadUiState(
     val mentionQuery: String? = null,
     /** The members picked for the message being written, still named in the draft. */
     val pendingMentions: List<MessageMention> = emptyList(),
+    /**
+     * False when the server says this person may not post in this group right now.
+     *
+     * It comes from the conversation's own `group_permissions.can_send_messages`, never from the
+     * member's role: the server resolves the owner, the admin's rights and the group switch, and a
+     * second copy of that rule here is a copy that can disagree.
+     */
+    val canPost: Boolean = true,
 ) {
 
     /**
@@ -226,7 +234,10 @@ data class ChatThreadUiState(
 
 
     /** An empty field is not a message, so the button stays off rather than sending nothing. */
-    val canSend: Boolean get() = draft.isNotEmpty() && !sending
+    val canSend: Boolean get() = draft.isNotEmpty() && !sending && canPost
+
+    /** The line under a locked composer, or null when this person may post. */
+    val composerLockLine: String? get() = if (canPost) null else ChatFormat.COMPOSER_LOCKED
 
     /** True only once the server has answered and the answer was an empty conversation. */
     val isEmpty: Boolean get() = !loading && error == null && bubbles.isEmpty()

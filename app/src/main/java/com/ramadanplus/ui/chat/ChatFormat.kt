@@ -80,6 +80,9 @@ object ChatFormat {
     const val ATTACH_VOICE = "تسجيل صوتي"
     const val ATTACH_STICKER = "ملصقات"
     const val RECORD_START = "تسجيل"
+
+    /** Why the composer is closed, in the group's own words. */
+    const val COMPOSER_LOCKED = "المشرفين بس اللي بيبعتوا في المجموعة دي. تقدر تقرا عادي."
     const val RECORD_STOP = "إيقاف"
     const val RECORDING = "جارٍ التسجيل"
     const val VOICE_PLAY = "تشغيل"

@@ -51,6 +51,70 @@ class ChatThreadControllerTest {
         backend.signInAs(ahmed.id)
     }
 
+    /**
+     * The group's own switch, resolved by the server, is what closes the composer: the app reads
+     * `group_permissions.can_send_messages` and never the member's role. A member who may not post
+     * still reads the thread, and a send that fires anyway never reaches the server.
+     */
+    @Test
+    fun `a group that closed posting locks the composer and refuses the send`() = runBlocking {
+        backend.signInAs(ahmed.id)
+        val group = (backend.groups.create("عيلة") as DataResult.Success).value
+        backend.signInAs(sara.id)
+        (backend.groups.join(group.joinCode!!) as DataResult.Success)
+        val groupConversation = (backend.groups.groupConversation(group.id) as DataResult.Success).value
+        conversationId = groupConversation.id
+
+        backend.signInAs(ahmed.id)
+        backend.groups.setMemberSwitches(group.id, membersCanSend = false)
+        backend.signInAs(sara.id)
+
+        val model = ChatThreadController(
+            api = chat,
+            conversationId = conversationId,
+            myUserId = sara.id,
+            zone = cairo,
+            newClientId = { clientIds.removeFirst() },
+            clock = { now },
+        )
+        val loaded = model.load()
+        assertFalse("the server says she may not post here", loaded.canPost)
+        assertEquals("and the composer says why", ChatFormat.COMPOSER_LOCKED, loaded.composerLockLine)
+
+        // A send that fires anyway - a queued tap, a retry - is dropped before the network.
+        model.updateDraft("السلام عليكم")
+        val after = model.send()
+        assertEquals("the words are still in the composer", "السلام عليكم", after.draft)
+        assertTrue("and nothing was added to the thread", after.bubbles.isEmpty())
+        assertFalse("and the send button is off", after.canSend)
+    }
+
+    /** The owner is never limited by the switch: the server resolves that, and the app reads it. */
+    @Test
+    fun `the owner keeps the composer in a group that closed posting`() = runBlocking {
+        backend.signInAs(ahmed.id)
+        val group = (backend.groups.create("عيلة") as DataResult.Success).value
+        backend.signInAs(sara.id)
+        (backend.groups.join(group.joinCode!!) as DataResult.Success)
+        val groupConversation = (backend.groups.groupConversation(group.id) as DataResult.Success).value
+        conversationId = groupConversation.id
+
+        backend.signInAs(ahmed.id)
+        backend.groups.setMemberSwitches(group.id, membersCanSend = false)
+
+        val owner = ChatThreadController(
+            api = chat,
+            conversationId = conversationId,
+            myUserId = ahmed.id,
+            zone = cairo,
+            newClientId = { clientIds.removeFirst() },
+            clock = { now },
+        )
+        val state = owner.load()
+        assertTrue("the owner may still post", state.canPost)
+        assertNull(state.composerLockLine)
+    }
+
     @Test
     fun `an empty conversation is an empty state with the other person's name`() = runBlocking {
         setUpConversation()

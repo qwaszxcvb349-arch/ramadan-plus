@@ -313,6 +313,38 @@ sealed interface JoinOutcome {
 }
 
 /**
+ * A group conversation's permissions for the caller, from `group_permissions`.
+ *
+ * The four `can_*` fields are effective and are the ones to read; the `members_can_*` ones are the
+ * group's raw switches, kept so a screen can explain a lockout without a second call.
+ */
+data class GroupPermissions(
+    val myRole: String,
+    val canSendMessages: Boolean,
+    val canEditInfo: Boolean,
+    val canAddMembers: Boolean,
+    val canInviteByLink: Boolean,
+    val membersCanSend: Boolean,
+    val membersCanEditInfo: Boolean,
+    val membersCanAddMembers: Boolean,
+    val membersCanInviteByLink: Boolean,
+) {
+    companion object {
+        fun read(json: JsonValue): GroupPermissions = GroupPermissions(
+            myRole = json.string("my_role") ?: "member",
+            canSendMessages = json.boolean("can_send_messages", fallback = true),
+            canEditInfo = json.boolean("can_edit_info", fallback = true),
+            canAddMembers = json.boolean("can_add_members", fallback = true),
+            canInviteByLink = json.boolean("can_invite_by_link", fallback = false),
+            membersCanSend = json.boolean("members_can_send", fallback = true),
+            membersCanEditInfo = json.boolean("members_can_edit_info", fallback = true),
+            membersCanAddMembers = json.boolean("members_can_add_members", fallback = true),
+            membersCanInviteByLink = json.boolean("members_can_invite_by_link", fallback = false),
+        )
+    }
+}
+
+/**
  * What a `system` message records, from its `metadata`.
  *
  * Today the spec defines one kind, `member_joined`, written when a join request is approved. A kind
@@ -489,8 +521,19 @@ data class Conversation(
      * body already carries it; the paginated group endpoint is the fuller list.
      */
     val members: List<ChatMember> = emptyList(),
+    /**
+     * The caller's rights on this conversation, or null in a direct chat.
+     *
+     * The server resolves the three layers - owner, an admin's stored rights, the group's switches -
+     * into the `can_*` fields, so the app reads those and never re-derives them. It is never absent
+     * on a group row and never an empty object; null means there is no group to resolve.
+     */
+    val groupPermissions: GroupPermissions? = null,
 ) {
     val isGroup: Boolean get() = type == "group"
+
+    /** May this person post here right now. True when there is nothing to ask (a direct chat). */
+    val canPost: Boolean get() = groupPermissions?.canSendMessages ?: true
 
     companion object {
         fun read(json: JsonValue): Conversation = Conversation(
@@ -503,6 +546,7 @@ data class Conversation(
             muted = json.boolean("muted", fallback = false),
             archived = json.boolean("archived", fallback = false),
             pinned = json.boolean("pinned", fallback = false),
+            groupPermissions = json.nested("group_permissions")?.let { GroupPermissions.read(it) },
             members = json.array("members").map { member ->
                 ChatMember(
                     userId = member.string("user_id") ?: member.string("id") ?: "",

@@ -119,6 +119,33 @@ class ChatFormatTest {
     }
 
     @Test
+    fun `the caller's rights are read off the conversation, and a direct chat has none`() {
+        val groupJson = JsonValue.parse(
+            """
+            {"id":"cnv_9","type":"group","group_id":"grp_1","group":{"id":"grp_1","name":"عيلة"},
+             "unread_count":0,"my_last_read_seq":0,"created_at":"2026-12-13T09:00:00Z",
+             "group_permissions":{"my_role":"member","members_can_send":false,
+               "members_can_edit_info":true,"members_can_add_members":true,
+               "members_can_invite_by_link":false,
+               "can_send_messages":false,"can_edit_info":true,
+               "can_add_members":true,"can_invite_by_link":false}}
+            """.trimIndent(),
+        )
+        val group = Conversation.read(groupJson)
+        assertEquals("member", group.groupPermissions?.myRole)
+        assertFalse("the effective right is what closes the composer", group.canPost)
+
+        val directJson = JsonValue.parse(
+            """
+            {"id":"cnv_1","type":"direct","group_permissions":null,"unread_count":0,
+             "my_last_read_seq":0,"created_at":"2026-12-13T09:00:00Z"}
+            """.trimIndent(),
+        )
+        assertNull("a direct chat has no group to resolve", Conversation.read(directJson).groupPermissions)
+        assertTrue("so there is nothing to lock", Conversation.read(directJson).canPost)
+    }
+
+    @Test
     fun `a system message draws its own line and a kind this build does not know draws nothing`() {
         val joined = MessageSystem(
             kind = "member_joined",

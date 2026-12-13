@@ -712,22 +712,35 @@ private fun Composer(
         if (state.mentionPickerOpen) {
             MentionPicker(state = state, onPick = onPickMention)
         }
+        // Locked by the server, not by this screen: the line says why, and every control that would
+        // send something is off. Reading stays as it was.
+        state.composerLockLine?.let { line ->
+            Text(
+                text = line,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = Space.xs).testTag("chat_composer_locked"),
+            )
+        }
         Row(verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = state.draft,
                 onValueChange = onDraftChange,
                 placeholder = { Text(ChatFormat.DRAFT_HINT) },
                 maxLines = 4,
+                enabled = state.canPost,
                 modifier = Modifier.weight(1f).testTag("chat_draft"),
             )
             Button(
                 onClick = onPickImage,
+                enabled = state.canPost,
                 modifier = Modifier.padding(start = Space.xs).testTag("chat_attach_image"),
             ) {
                 Text("صورة")
             }
             Button(
                 onClick = onRecordToggle,
+                enabled = state.canPost,
                 modifier = Modifier.padding(start = Space.xs).testTag("chat_record"),
             ) {
                 Text(if (recording) ChatFormat.RECORD_STOP else ChatFormat.RECORD_START)
