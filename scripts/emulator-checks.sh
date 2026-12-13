@@ -693,13 +693,16 @@ tap_text "العبادات" || true
 sleep 2
 # The timetable has no chip strip any more, so the library is reached the way a person reaches it:
 # the one line at the end of the timetable.
-tap_text "الأذكار والأدعية والتقويم ›" || true
+# Scrolled, not plain: the line sits at the end of the timetable, below the fold, and the first
+# attempt at this tapped coordinates that were off screen - three pictures of the timetable filed
+# under three adhkar names.
+tap_text_scrolled "الأذكار والأدعية والتقويم ›" || true
 sleep 3
 adb exec-out screencap -p > screenshot-adhkar-sections.png
 {
   echo "--- the section cards and the counts printed on them ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | grep -E 'أذكار|ذكر' | head -8 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | head -16 || true
 } > evidence-adhkar-sections.txt 2>&1 || true
 cat evidence-adhkar-sections.txt || true
 # The screen opens on the sections now, so the reader is one card further in.
