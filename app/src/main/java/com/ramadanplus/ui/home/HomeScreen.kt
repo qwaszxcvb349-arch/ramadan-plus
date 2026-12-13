@@ -696,95 +696,48 @@ private fun HomeTopBar(
  */
 @Composable
 private fun PrayerHero(card: PrayerCard, nowMillis: Long) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(NavySurface, RoundedCornerShape(20.dp))
-            .padding(horizontal = Space.l, vertical = Space.xl)
-            .testTag("home_next_prayer"),
-        verticalArrangement = Arrangement.spacedBy(Space.xs),
-    ) {
-        Text(
-            text = "الصلاة القادمة",
-            style = MaterialTheme.typography.labelMedium,
-            color = CreamSurface.copy(alpha = 0.72f),
+    // The same raised object the timetable draws, from ui/components: one component, so the card and
+    // the timetable cannot show the same prayer in two different shapes.
+    when (card) {
+        is PrayerCard.Next -> com.ramadanplus.ui.components.NextPrayerHero(
+            nameAr = card.time.labelAr,
+            timeAr = card.time.clockAr,
+            lineAr = HomeFormat.countdown(card.time.atEpochMillis - nowMillis),
+            modifier = Modifier.testTag("home_next_prayer"),
+            clockTag = "home_prayer_clock",
         )
-        when (card) {
-            is PrayerCard.Next -> {
-                Text(
-                    text = card.time.labelAr,
-                    style = TypeScale.heroName.asTextStyle(),
-                    color = CreamSurface,
-                )
-                Text(
-                    text = card.time.clockAr,
-                    style = TypeScale.heroNumeral.asTextStyle(),
-                    color = GoldBright,
-                    modifier = Modifier.testTag("home_prayer_clock"),
-                )
-                Text(
-                    text = HomeFormat.countdown(card.time.atEpochMillis - nowMillis),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CreamSurface.copy(alpha = 0.86f),
-                    modifier = Modifier.testTag("home_countdown"),
-                )
-            }
 
-            is PrayerCard.DayDone -> {
-                // The dead state leads with tomorrow's Fajr rather than with the sentence that today
-                // is over: the person still has a next prayer, and it is a time they can plan around.
-                val fajr = card.fajrTomorrow
-                Text(
-                    text = "الفجر",
-                    style = TypeScale.heroName.asTextStyle(),
-                    color = CreamSurface,
-                )
-                Text(
-                    text = fajr?.clockAr ?: "—",
-                    style = TypeScale.heroNumeral.asTextStyle(),
-                    color = GoldBright,
-                    modifier = Modifier.testTag("home_prayer_clock"),
-                )
-                Text(
-                    text = if (fajr != null) {
-                        "غداً · " + HomeFormat.countdown(fajr.atEpochMillis - nowMillis)
-                    } else {
-                        "مواقيت الغد تُحسب عند منتصف الليل"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CreamSurface.copy(alpha = 0.86f),
-                    modifier = Modifier.testTag("home_countdown_tomorrow"),
-                )
-                Text(
-                    text = "انتهت صلوات اليوم",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = CreamSurface.copy(alpha = 0.6f),
-                )
-            }
-
-            PrayerCard.NeedsLocation -> {
-                Text(
-                    text = "المواقيت محتاجة مكانك",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = CreamSurface,
-                )
-                Text(
-                    text = "المواقيت بتتغير من مدينة لمدينة، ومفيش مدينة محددة لسه. افتح العبادات واسمح " +
-                        "بالوصول لموقعك أو اختار مدينتك.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CreamSurface.copy(alpha = 0.86f),
-                )
-            }
-
-            is PrayerCard.NotConnected -> {
-                Text(
-                    text = "مواقيت الصلاة",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = CreamSurface,
-                )
-                NotConnectedText(what = "مواقيت الصلاة")
-            }
+        is PrayerCard.DayDone -> {
+            val fajr = card.fajrTomorrow
+            com.ramadanplus.ui.components.NextPrayerHero(
+                nameAr = "الفجر",
+                timeAr = fajr?.clockAr ?: "—",
+                lineAr = if (fajr != null) {
+                    "غداً · " + HomeFormat.countdown(fajr.atEpochMillis - nowMillis)
+                } else {
+                    "مواقيت الغد تُحسب عند منتصف الليل"
+                },
+                noteAr = "انتهت صلوات اليوم",
+                modifier = Modifier.testTag("home_next_prayer"),
+                clockTag = "home_prayer_clock",
+            )
         }
+
+        PrayerCard.NeedsLocation -> com.ramadanplus.ui.components.NextPrayerHero(
+            nameAr = "المواقيت محتاجة مكانك",
+            timeAr = "—",
+            lineAr = "افتح العبادات واسمح بالوصول لموقعك أو اختار مدينتك.",
+            modifier = Modifier.testTag("home_next_prayer"),
+            clockTag = "home_prayer_clock",
+        )
+
+        is PrayerCard.NotConnected -> com.ramadanplus.ui.components.NextPrayerHero(
+            nameAr = "مواقيت الصلاة",
+            timeAr = "—",
+            lineAr = null,
+            modifier = Modifier.testTag("home_next_prayer"),
+            clockTag = "home_prayer_clock",
+        )
     }
 }
 

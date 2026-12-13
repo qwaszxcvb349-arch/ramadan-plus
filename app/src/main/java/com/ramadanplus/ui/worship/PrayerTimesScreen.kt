@@ -67,6 +67,7 @@ import com.ramadanplus.prayer.PrayerCity
 import com.ramadanplus.prayer.PrayerCityStore
 import com.ramadanplus.prayer.PrayerDay
 import com.ramadanplus.prayer.PrayerNames
+import com.ramadanplus.core.design.Space
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -378,31 +379,22 @@ fun PrayerTimesScreen() {
                 }
             }
         }
-        if (!needsPlace) Card(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = if (next != null) "الصلاة القادمة: ${PrayerNames.arabic(next.name)}" else "انتهت صلوات اليوم",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.testTag("prayer_next"),
-                )
-                if (next != null) {
-                    Text(
-                        text = "${clockTime(next.atMillis)} · يتبقى ${formatCountdown(millisUntil(next.atMillis, now))}",
-                        style = clockStyle(18f),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("prayer_countdown"),
-                    )
-                }
-                if (iqamaNext != null) {
-                    Text(
-                        text = "إقامة ${PrayerNames.arabic(iqamaNext.name)} ${clockTime(iqamaNext.atMillis)} · بعد ${formatCountdown(millisUntil(iqamaNext.atMillis, now))}",
-                        style = clockStyle(16f, FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 4.dp).testTag("prayer_iqama_countdown"),
-                    )
-                }
-            }
+        // The same navy hero the home card draws, from one component: the timetable and the card are
+        // the two places a person reads the next prayer, and they must not look like two products.
+        if (!needsPlace) {
+            com.ramadanplus.ui.components.NextPrayerHero(
+                nameAr = next?.let { PrayerNames.arabic(it.name) } ?: "انتهت صلوات اليوم",
+                timeAr = next?.let { clockTime(it.atMillis) } ?: "—",
+                lineAr = next?.let { "يتبقى ${formatCountdown(millisUntil(it.atMillis, now))}" },
+                secondaryAr = iqamaNext?.let {
+                    "إقامة ${PrayerNames.arabic(it.name)} ${clockTime(it.atMillis)} · بعد ${formatCountdown(millisUntil(it.atMillis, now))}"
+                },
+                modifier = Modifier
+                    .padding(vertical = Space.sm)
+                    .testTag("prayer_next"),
+                tag = "prayer_next_hero",
+                clockTag = "prayer_countdown",
+            )
         }
 
         // The two refusals come before the timetable, not after it. They were at the bottom of the
