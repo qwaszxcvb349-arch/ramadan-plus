@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-only, and only for proof.
+
+  The polling channel asks the server every fifteen minutes, which is exactly what makes it hard to
+  photograph: a test cannot wait a quarter of an hour to see whether a notification arrives. This
+  receiver lets a device run ask for one poll immediately, so the notification, its text and the
+  measured delay can be captured on the device in the same run.
+
+  It is not in the release manifest at all: a debug-only manifest cannot ship, so no build a person
+  installs carries a way to force a poll.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".notifications.PollNowReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.ramadanplus.POLL_NOW" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

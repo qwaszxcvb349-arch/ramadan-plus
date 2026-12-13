@@ -1085,6 +1085,7 @@ register_account() {
   ACCOUNT_B=$(register_account "preview-b-$SESSION_STAMP" "friend-$SESSION_STAMP@example.com" "$FRIEND_NAME")
   TOKEN_A=$(echo "$ACCOUNT_A" | jq -r '.tokens.access_token // empty')
   TOKEN_B=$(echo "$ACCOUNT_B" | jq -r '.tokens.access_token // empty')
+  USER_A=$(echo "$ACCOUNT_A" | jq -r '.user.id // empty')
   USER_B=$(echo "$ACCOUNT_B" | jq -r '.user.id // empty')
   echo "account_a=$([ -n "$TOKEN_A" ] && echo yes || echo no) account_b=$([ -n "$TOKEN_B" ] && echo yes || echo no) user_b=$USER_B"
 } > evidence-session-setup.txt 2>&1 || true
@@ -1172,6 +1173,44 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
     fi
     adb shell input keyevent 4 || true
     sleep 2
+  fi
+
+  # --- the polling channel, on the device, with a real gift --------------------------------
+  #
+  # The app asks the server every fifteen minutes, so a device run cannot wait for the schedule.
+  # The debug build carries a receiver that forces one poll (app/src/debug/AndroidManifest.xml);
+  # a build a person installs does not have it. What this proves is the whole path: a gift exists on
+  # the server, one poll runs, and a system notification is in the shade. The delay it measured is
+  # read back from the app's own preferences rather than assumed.
+  if [ -n "${USER_A:-}" ] && [ -n "${TOKEN_B:-}" ]; then
+    {
+      GIFT_ID=$(curl -s -m 20 "$API_BASE/gifts/catalog" -H "Authorization: Bearer $TOKEN_B" \
+        | jq -r '(.items // .gifts // [])[0].id // empty')
+      echo "gift_catalog_id=$GIFT_ID"
+      if [ -n "$GIFT_ID" ]; then
+        SENT=$(curl -s -m 20 -X POST "$API_BASE/gifts" \
+          -H "Authorization: Bearer $TOKEN_B" -H 'Content-Type: application/json' \
+          -d "{\"to_user_id\":\"$USER_A\",\"gift_id\":\"$GIFT_ID\",\"message\":\"هدية تجربة السحب\"}")
+        echo "gift_sent_id=$(echo "$SENT" | jq -r '.id // empty')"
+        echo "gift_created_at=$(echo "$SENT" | jq -r '.created_at // empty')"
+        adb shell am broadcast -a com.ramadanplus.POLL_NOW >/dev/null 2>&1 || true
+        sleep 12
+        echo "--- the notification the poll posted ---"
+        adb shell dumpsys notification --noredact 2>/dev/null \
+          | grep -A 6 "ramadan_plus_push" | head -20 || true
+        echo "--- the delay the poll measured, from the app's own store ---"
+        adb shell run-as com.ramadanplus cat shared_prefs/push_poll.xml 2>/dev/null \
+          | grep -o 'name="last_delay_seconds" value="[0-9]*"' || echo "no delay recorded"
+        adb shell cmd statusbar expand-notifications || true
+        sleep 2
+        adb exec-out screencap -p > screenshot-push-poll-notification.png
+        adb shell cmd statusbar collapse || true
+        adb shell input keyevent 4 || true
+      else
+        echo "--- the gift catalogue came back empty, so no gift was sent ---"
+      fi
+    } > evidence-push-poll.txt 2>&1 || true
+    cat evidence-push-poll.txt || true
   fi
 
   # The identity screen with a session: the avatar picker only exists for a real account.
