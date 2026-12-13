@@ -22,6 +22,10 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +61,7 @@ fun QrScanScreen(
     onClose: () -> Unit,
     onOpenMyCode: () -> Unit,
     onEnterCode: (() -> Unit)? = null,
+    onScannedCode: ((String) -> Unit)? = null,
 ) {
     val colors = communitiesColors()
     val copy = InviteCopy.current()
@@ -78,7 +83,23 @@ fun QrScanScreen(
             )
         },
     ) {
-        CameraPanel(colors = colors, type = type, copy = copy)
+        // §37 Q1: the camera is real now. A code read out of the frame goes to the same place a
+        // typed one goes - onScannedCode if the caller gave one, otherwise the type-it row - so a
+        // scan and a paste cannot end up in two different handlers.
+        var scanNote by remember { mutableStateOf<String?>(null) }
+        CameraPanel(
+            colors = colors,
+            type = type,
+            copy = copy,
+            onCode = { code ->
+                val trimmed = code.trim()
+                if (trimmed.isNotEmpty()) {
+                    if (onScannedCode != null) onScannedCode(trimmed) else onEnterCode?.invoke()
+                }
+            },
+            onUnavailable = { sentence -> scanNote = sentence },
+            note = scanNote,
+        )
 
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = InviteSkin.screenEdge),
@@ -136,7 +157,14 @@ fun QrScanScreen(
  * the camera behind it is not wired in this build.
  */
 @Composable
-private fun CameraPanel(colors: CommunitiesColors, type: CommunitiesType, copy: InviteCopy) {
+private fun CameraPanel(
+    colors: CommunitiesColors,
+    type: CommunitiesType,
+    copy: InviteCopy,
+    onCode: (String) -> Unit,
+    onUnavailable: (String) -> Unit,
+    note: String?,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -145,6 +173,12 @@ private fun CameraPanel(colors: CommunitiesColors, type: CommunitiesType, copy: 
             .testTag("invite_scan_camera"),
         contentAlignment = Alignment.Center,
     ) {
+        // The camera draws underneath, the frame and the scan line over it.
+        QrCameraScanner(
+            onCode = onCode,
+            onUnavailable = onUnavailable,
+            modifier = Modifier.fillMaxSize(),
+        )
         Box(modifier = Modifier.size(InviteSkin.scanFrame)) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val arm = InviteSkin.cornerArm.toPx()
@@ -172,16 +206,20 @@ private fun CameraPanel(colors: CommunitiesColors, type: CommunitiesType, copy: 
                     strokeWidth = InviteSkin.scanLine.toPx(),
                 )
             }
-            Text(
-                text = copy.cameraOff,
+            // The sentence stays only while it is true: a refused permission, or a phone with no
+            // camera. With the camera running it is not drawn at all.
+            if (note != null) {
+                Text(
+                    text = note,
                 style = TextStyle(fontSize = type.secondary),
                 color = Color(0xFFE9EDEF),
                 textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = Space.xl)
-                    .testTag("invite_scan_camera_note"),
-            )
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = Space.xl)
+                        .testTag("invite_scan_camera_note"),
+                )
+            }
         }
     }
 }
