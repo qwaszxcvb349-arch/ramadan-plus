@@ -1244,10 +1244,21 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
         # the app existed is noise. Without this poll the forced one below IS the first one, and it
         # would answer "nothing to show" no matter what the server holds - which is what the
         # evidence file said twice.
-        adb shell am broadcast -a com.ramadanplus.POLL_NOW -p com.ramadanplus >/dev/null 2>&1 || true
-        sleep 10
-        echo "--- the marker poll, before the gift ---"
-        adb shell run-as com.ramadanplus ls shared_prefs 2>/dev/null | head -20 || true
+        # Repeated until it records a marker, because the first attempt can land before the app has
+        # a session: the worker returns early on `!signedIn` and writes nothing, which makes the
+        # gift poll the first one - and the first poll on a fresh install can only answer "nothing
+        # to show". That is exactly how two runs came back empty with a real gift id in the file.
+        for attempt in 1 2 3 4; do
+          adb shell am broadcast -a com.ramadanplus.POLL_NOW -p com.ramadanplus >/dev/null 2>&1 || true
+          sleep 8
+          if adb shell run-as com.ramadanplus cat shared_prefs/push_poll.xml 2>/dev/null | grep -q 'name="last_at"'; then
+            echo "--- the marker poll recorded a marker on attempt $attempt ---"
+            break
+          fi
+          echo "--- marker poll attempt $attempt recorded nothing yet ---"
+        done
+        echo "--- the app's push preferences before the gift ---"
+        adb shell run-as com.ramadanplus cat shared_prefs/push_poll.xml 2>/dev/null || echo "no push_poll.xml"
         SENT=$(curl -s -m 20 -X POST "$API_BASE/gifts" \
           -H "Authorization: Bearer $TOKEN_B" -H 'Content-Type: application/json' \
           -d "{\"to_user_id\":\"$USER_A\",\"gift_id\":\"$GIFT_ID\",\"message\":\"هدية تجربة السحب\"}")
