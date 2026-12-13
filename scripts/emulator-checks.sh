@@ -1366,8 +1366,12 @@ fi
 #
 # The manifest is checked before it is walked: a typo in a step verb or a row that does not start
 # with `launch` would otherwise prove nothing while looking like it did.
-ZONE_BEFORE_WALK=$(adb shell getprop persist.sys.timezone 2>/dev/null | tr -d '\r')
-if python3 scripts/check-verify-manifest.py; then
+# Whether the walk runs at all. A run that must not spend ten minutes on it - a release cut, where
+# the only thing being judged is the app - turns it off here rather than editing the script.
+VERIFY_WALK="${VERIFY_WALK:-1}"
+if [ "$VERIFY_WALK" != "1" ]; then
+  echo "the verification walk is off for this run (VERIFY_WALK=$VERIFY_WALK)"
+elif python3 scripts/check-verify-manifest.py; then
   # HAS_SESSION comes from the session block above: a row that reads the server is skipped rather
   # than failed when this run could not create an account.
   if [ -n "${USER_A:-}" ]; then HAS_SESSION=1; else HAS_SESSION=0; fi
