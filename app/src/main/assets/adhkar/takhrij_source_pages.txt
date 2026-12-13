@@ -2,8 +2,15 @@
 #
 # Book: حصن المسلم من أذكار الكتاب والسنة — د. سعيد بن علي بن وهف القحطاني
 # Section: ٢٧ — أذكار الصباح والمساء
-# Digital copy: المكتبة الشاملة (shamela.ws), book 31307, printed pages 53-67
+# Digital copy: المكتبة الشاملة (shamela.ws), book 31307, pages 53-67 as shamela numbers them
 # Retrieved: 2026-12-10, 23:38-23:40 EET
+#
+# On the numbering, checked against the site on 2026-12-13: shamela's page in the URL runs one
+# BELOW the page number it prints on the page. /book/31307/53 opens on a page headed «ص54», and
+# /book/31307/67 on one headed «ص68». So the numbers in this file, and the `sourcePage` column of
+# adhkar.tsv, are shamela's own page numbers, and this section is printed pages 54-68. The `## page
+# N` headers below are shamela numbers to match that column - not printed page numbers - because the
+# test that checks a reference against its page block keys on the column.
 #
 # These are the book's own footnotes: for each dhikr it prints the hadith
 # collection, the number and, where the compiler added one, a grading note.

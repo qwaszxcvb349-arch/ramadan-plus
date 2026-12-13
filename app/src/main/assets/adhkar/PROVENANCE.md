@@ -18,8 +18,12 @@ strings.
 
 ## The digital copy the text was taken from
 
-- المكتبة الشاملة (al-Maktaba al-Shamila), `https://shamela.ws`, book id **31307**, printed pages
-  **53-67** (`https://shamela.ws/book/31307/{page}`).
+- المكتبة الشاملة (al-Maktaba al-Shamila), `https://shamela.ws`, book id **31307**, shamela page
+  numbers **53-67** (`https://shamela.ws/book/31307/{page}`), which are printed pages **54-68**:
+  shamela's page in the URL runs one below the number it prints on the page, checked against the
+  site on 2026-12-13 (`/book/31307/53` opens a page headed «ص54», `/book/31307/67` one headed
+  «ص68»). The `sourcePage` column and the `## page N` headers use shamela's numbers so the page
+  check in `AdhkarCatalogTest` keys on one numbering.
 - Retrieved **2026-12-10, 23:38-23:40 EET**. Each page was fetched once and the fetched text was
   kept; the adhkar wording in `adhkar.tsv` was extracted from those pages by script, not retyped.
 
