@@ -38,7 +38,9 @@ class AdhkarLibraryScreenTest {
         rule.onNodeWithTag("dua_dua_qadr").assertExists()
         rule.onNodeWithText("اللَّهُمَّ إِنَّكَ عَفُوٌّ كَرِيمٌ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي").assertExists()
 
-        rule.onNodeWithTag("worship_back_to_sections").performScrollTo().performClick()
+        // No performScrollTo: the back line sits above the page content, in a plain column with no
+        // scroll action of its own, so asking it to scroll fails before it ever clicks.
+        rule.onNodeWithTag("worship_back_to_sections").performClick()
         rule.onNodeWithTag("worship_card_worship_hadith").performScrollTo().performClick()
         rule.onNodeWithTag("hadith_screen").assertExists()
         rule.onNodeWithTag("hadith_hadith_ramadan_merit").assertExists()
@@ -73,7 +75,9 @@ class AdhkarLibraryScreenTest {
         rule.onNodeWithTag("worship_card_worship_duas").performScrollTo().performClick()
         rule.onNodeWithTag("favorite_dua_qadr").performClick()
         // Back to the sections grid first: the pages are cards there now, not chips above every page.
-        rule.onNodeWithTag("worship_back_to_sections").performScrollTo().performClick()
+        // No performScrollTo: the back line sits above the page content, in a plain column with no
+        // scroll action of its own, so asking it to scroll fails before it ever clicks.
+        rule.onNodeWithTag("worship_back_to_sections").performClick()
         rule.onNodeWithTag("worship_card_worship_favorites").performScrollTo().performClick()
         rule.onNodeWithTag("favorites_screen").assertExists()
         // The catalogue's own id is `dua_qadr`, and the saved row is tagged from it.
