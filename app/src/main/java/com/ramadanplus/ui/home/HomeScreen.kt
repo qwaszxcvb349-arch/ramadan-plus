@@ -186,7 +186,10 @@ fun HomeScreenContent(
                     )
                 }
 
-                SectionLabel("آية اليوم")
+                // The block under this label is the day's supplication, not a verse, so the label
+                // says so. Calling it «آية اليوم» over a dua is the kind of small lie that makes a
+                // person stop trusting the rest of the screen.
+                SectionLabel("دعاء اليوم")
                 DuaBlock(card = uiState.home.dua)
 
                 SectionLabel("الصداقة")
