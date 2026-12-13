@@ -489,17 +489,18 @@ private fun SearchPanel(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("chat_search_error"),
             )
-            state.needsMoreCharacters -> Text(
-                text = ChatFormat.SEARCH_TOO_SHORT,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("chat_search_too_short"),
+            // A bare "لا نتائج" leaves the person with nothing to do next. Both states are the
+            // app's own card, with the title saying what happened and the second line saying what
+            // to try instead - the same treatment the empty thread already gets.
+            state.needsMoreCharacters -> ChatMessageBlock(
+                title = ChatFormat.SEARCH_TOO_SHORT,
+                body = ChatFormat.SEARCH_TOO_SHORT_HINT,
+                tag = "chat_search_too_short",
             )
-            state.isEmpty -> Text(
-                text = ChatFormat.SEARCH_EMPTY,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("chat_search_empty"),
+            state.isEmpty -> ChatMessageBlock(
+                title = ChatFormat.SEARCH_EMPTY,
+                body = ChatFormat.SEARCH_EMPTY_HINT,
+                tag = "chat_search_empty",
             )
             else -> LazyColumn(
                 modifier = Modifier.fillMaxWidth().testTag("chat_search_hits"),

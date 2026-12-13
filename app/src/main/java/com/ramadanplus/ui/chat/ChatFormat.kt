@@ -103,6 +103,16 @@ object ChatFormat {
     const val SEARCH_HINT = "ابحث في المحادثة"
     const val SEARCH_CLOSE = "إغلاق البحث"
     const val SEARCH_EMPTY = "لا نتائج في هذه المحادثة"
+
+    /**
+     * The line under a search that found nothing, and under one that was too short to run.
+     *
+     * The title alone tells a person what they already know ("no results"). The second line is the
+     * one that stops them thinking the app is broken, so the two live together here and are drawn
+     * as the app's own card rather than as a bare line of text.
+     */
+    const val SEARCH_EMPTY_HINT = "جرّب كلمة أقصر، أو ابحث في محادثة تانية من تاب المحادثات."
+    const val SEARCH_TOO_SHORT_HINT = "البحث بيبدأ من حرفين، عشان ميجيبلكش كل رسالة في المحادثة."
     const val SEARCH_TOO_SHORT = "اكتب حرفين على الأقل"
 
     /** The badge text: Arabic-Indic digits, ٩+ above nine, and nothing at all for zero. */
