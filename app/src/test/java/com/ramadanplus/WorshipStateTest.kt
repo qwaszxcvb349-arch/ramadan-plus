@@ -71,10 +71,19 @@ class WorshipStateTest {
     }
 
     @Test
-    fun theIqamaStandsTheGapAfterTheAdhan() {
-        assertEquals(1_000L + 20 * 60_000L, iqamaMillis(1_000L, 20))
-        assertEquals(1_000L, iqamaMillis(1_000L, 0))
-        assertEquals("an impossible gap is clamped, not multiplied", 1_000L + 60 * 60_000L, iqamaMillis(1_000L, 500))
+    fun theIqamaStandsTheGapAfterThePrintedAdhan() {
+        // The gap is counted from the minute the prayer is PRINTED at, not from the raw instant: the
+        // row reads "الظهر ١١:٤٤ · الإقامة ١١:٥٤", and an iqama built from 11:43:05 would print 11:53
+        // under a prayer printed 11:44. One second past a minute therefore lands on the next minute
+        // before the gap is added.
+        assertEquals(60_000L + 20 * 60_000L, iqamaMillis(1_000L, 20))
+        assertEquals(60_000L, iqamaMillis(1_000L, 0))
+        assertEquals("a base already on the minute does not move", 120_000L, iqamaMillis(120_000L, 0))
+        assertEquals(
+            "an impossible gap is clamped, not multiplied",
+            60_000L + 60 * 60_000L,
+            iqamaMillis(1_000L, 500),
+        )
     }
 
     @Test
