@@ -96,7 +96,7 @@ private data class BottomBarSlot(
  * have to share what five used to have.
  */
 @Composable
-private fun RamadanBottomBar(destinations: List<BottomBarSlot>) {
+private fun RamadanBottomBar(whatsAppSurface: Boolean, destinations: List<BottomBarSlot>) {
     // Seven destinations do not fit across a phone at his font scale, and he asked for all seven
     // rather than a group or shortened labels: so the row scrolls by hand, every slot keeps a
     // comfortable fixed width with its label intact, and the selected one is brought into view when
@@ -109,7 +109,15 @@ private fun RamadanBottomBar(destinations: List<BottomBarSlot>) {
     // The bar's own glass: a gradient between the two papers the app draws on, and one gold hairline
     // at the top edge. Nothing about the layout changes - the row below is the same row, in the same
     // place, at the same size - which is the condition for touching the look while he is reviewing it.
-    GlassBarSurface {
+    val barChrome = if (whatsAppSurface) chatColors().chrome else null
+    val bar: @Composable (@Composable () -> Unit) -> Unit = { content ->
+        if (barChrome != null) {
+            Box(modifier = Modifier.fillMaxWidth().background(barChrome)) { content() }
+        } else {
+            GlassBarSurface { content() }
+        }
+    }
+    bar {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -124,9 +132,9 @@ private fun RamadanBottomBar(destinations: List<BottomBarSlot>) {
                 // The bar keeps the app's own seven-slot, hand-scrolled row - that layout is his, not
                 // the reference's - and takes the reference's sizes and colours.
                 val tint = if (slot.selected) {
-                    ChatSurface.tabActive
+                    if (whatsAppSurface) ChatSurface.tabActive else MaterialTheme.colorScheme.primary
                 } else {
-                    ChatSurface.tabInactive
+                    if (whatsAppSurface) ChatSurface.tabInactive else MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Column(
                     modifier = Modifier
@@ -239,7 +247,19 @@ fun RamadanPlusApp(
             // and reads as a clipped control - which is exactly what the assistant slot looked like
             // in the device screenshots. This draws a pill that fits inside its own slot, so seven
             // destinations can share the bar without any of them being cut.
+            // §11 governs §5: the WhatsApp palette stops at the WhatsApp surfaces. So the bar takes
+            // the reference's green-on-grey while a chat, group or friends screen is the one on
+            // screen, and the app's own colours everywhere else. One bar, following the screen it
+            // sits under, rather than two bars that swap.
+            val whatsAppSurface = currentRoute?.hierarchy?.any { entry ->
+                entry.route == Routes.ChatList ||
+                    entry.route == Routes.Groups ||
+                    entry.route == Routes.Friends ||
+                    entry.route?.startsWith("chats/") == true ||
+                    entry.route?.startsWith("groups/") == true
+            } == true
             RamadanBottomBar(
+                whatsAppSurface = whatsAppSurface,
                 destinations = TopDestination.entries.map { destination ->
                     BottomBarSlot(
                         tag = "tab_${destination.route}",
