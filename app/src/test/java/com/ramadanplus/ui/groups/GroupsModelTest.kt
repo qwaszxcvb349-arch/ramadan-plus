@@ -352,6 +352,20 @@ class GroupsModelTest {
     }
 
     @Test
+    fun `a description over the service cap never leaves the phone`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val probe = ProbeGroupsApi(delegate = groups)
+
+        val detail = GroupDetailModel(probe, scope, group.id)
+        detail.load()
+        detail.saveDescription("ا".repeat(GroupsModel.DESCRIPTION_MAX + 1))
+
+        assertEquals("الوصف أطول من 300 حرف.", detail.notice)
+        assertTrue("no setDescription call: ${probe.calls}", probe.calls.none { it == "setDescription" })
+    }
+
+    @Test
     fun `an emptied field clears the description instead of sending a blank one`() = runBlocking {
         signInAsAhmed()
         val group = groups.create("عيلة", description = "قديم").value()
