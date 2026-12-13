@@ -102,7 +102,6 @@ fun ChatThreadScreen(
     conversationId: String,
     onOpenCalls: () -> Unit = {},
     onOpenContactInfo: () -> Unit = {},
-    onOpenContactInfo: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val viewModel: ChatThreadViewModel = viewModel(
@@ -127,6 +126,19 @@ fun ChatThreadScreen(
                 }
             }
         }
+    }
+    // §32: the "+" opens the attachment sheet, and the sheet's gallery cell is what launches the
+    // picker. The state lives here because the picker does.
+    var attachmentsOpen by remember { mutableStateOf(false) }
+    if (attachmentsOpen) {
+        com.ramadanplus.ui.chat.attachments.AttachmentSheet(
+            onPickGallery = {
+                attachmentsOpen = false
+                pickImage.launch("*/*")
+            },
+            onOpenStickers = { attachmentsOpen = false },
+            onDismiss = { attachmentsOpen = false },
+        )
     }
     ChatThreadContent(
         state = state,
@@ -210,7 +222,6 @@ fun ChatThreadContent(
     var wallpaperSheet by remember { mutableStateOf(false) }
     var headerMenu by remember { mutableStateOf(false) }
     var stickersOpen by remember { mutableStateOf(false) }
-    var attachmentsOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ChatBubble?>(null) }
     var actionFor by remember { mutableStateOf<ChatBubble?>(null) }
     var pendingForwardText by remember { mutableStateOf<String?>(null) }
@@ -424,19 +435,6 @@ fun ChatThreadContent(
 
         if (!state.search.open) {
             // §13: the panel draws nothing unless it was asked for, unlike the old row of buttons.
-            if (attachmentsOpen) {
-                com.ramadanplus.ui.chat.attachments.AttachmentSheet(
-                    onPickGallery = {
-                        attachmentsOpen = false
-                        pickImage.launch("*/*")
-                    },
-                    onOpenStickers = {
-                        attachmentsOpen = false
-                        stickersOpen = true
-                    },
-                    onDismiss = { attachmentsOpen = false },
-                )
-            }
             if (stickersOpen) {
                 StickerSheetPanel(onPick = onPickSticker, onClose = { stickersOpen = false })
             }
