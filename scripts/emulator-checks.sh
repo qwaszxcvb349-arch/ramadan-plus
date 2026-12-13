@@ -381,12 +381,28 @@ shot prayer-cities
 tap_text "قنا" || true
 sleep 3
 shot prayer-qena
+# The owner's first complaint, closed on the device rather than in a unit test: the times the app
+# itself drew for Qena, read back from the screen, against AlAdhan's published times for the same
+# day at the same coordinates with the Egyptian General Authority method. Both sets go into the
+# evidence file and a disagreement fails the run, because a timetable nobody can check is the
+# complaint and not the fix.
+# The timetable is taller than the phone, so no single frame holds all six rows: the top of it is
+# read here, the middle after one swipe, and the six rows only exist across the three frames.
+capture_words > /tmp/prayer-words-top.txt || true
 # Scrolled to its end, so "cut off at the bar" can be told apart from "there is more below".
 adb shell input swipe 540 1700 540 600 300 || true
 sleep 1
+capture_words > /tmp/prayer-words-mid.txt || true
 adb shell input swipe 540 1700 540 600 300 || true
 sleep 2
 shot prayer-times-bottom
+capture_words > /tmp/prayer-words-bottom.txt || true
+DEVICE_DATE=$(adb shell date +%Y-%m-%d 2>/dev/null | tr -d '\r')
+python3 scripts/prayer-authority-check.py \
+  /tmp/prayer-words-top.txt /tmp/prayer-words-mid.txt /tmp/prayer-words-bottom.txt \
+  --date "$DEVICE_DATE" \
+  > evidence-prayer-authority.txt 2>&1 || PRAYER_AUTHORITY_FAILED=1
+cat evidence-prayer-authority.txt || true
 
 # The state a person lands in on Android 14 and up before they switch "Alarms & reminders" on: the
 # permission is refused, the alarm is inexact, and the screen has to say so in words rather than
@@ -1310,8 +1326,16 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
         adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -24
       } > evidence-chat-thread-signed-in.txt 2>&1 || true
       cat evidence-chat-thread-signed-in.txt || true
+      # Both themes: the frame that goes out has to show the shell in dark and in light, and a theme
+      # cannot be judged from a description of it.
+      adb shell cmd uimode night yes || true
+      sleep 3
+      capture_expecting chat-thread-dark "اكتب رسالة"
       adb shell input keyevent 4 || true
       sleep 2
+      capture_expecting chats-dark "$FRIEND_NAME"
+      adb shell cmd uimode night no || true
+      sleep 3
     fi
     adb shell input keyevent 4 || true
     sleep 2
@@ -1458,6 +1482,11 @@ if [ "${VERIFY_RC:-0}" -ne 0 ]; then
   # once the walk is trusted.
   echo "REPORT ONLY: the verification walk did not come back clean; the run continues."
   echo "            see verify-manifest/FAILURES.txt - set VERIFY_ENFORCE=1 to make this a gate."
+fi
+
+if [ "${PRAYER_AUTHORITY_FAILED:-0}" = "1" ]; then
+  echo "FAIL: the prayer times on the device did not match the published timetable; see evidence-prayer-authority.txt"
+  exit 1
 fi
 
 if [ "${INSTALL_OVER_PROVEN:-0}" != "1" ]; then
