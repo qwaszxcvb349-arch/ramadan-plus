@@ -122,14 +122,28 @@ def path_allowed(path: str, policy: dict) -> bool:
     return matches(path, policy.get("paths") or [])
 
 
+PREFIX = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{7}-")
+
+
+def _capture_names(name: str) -> list[str]:
+    """A published picture is <stamp>-<sha>-<capture>.png; match the capture too."""
+    base = os.path.basename(name or "")
+    names = [base]
+    stripped = PREFIX.sub("", base)
+    if stripped != base:
+        names.append(stripped)
+    return names
+
+
 def frame_allowed(name: str, policy: dict) -> bool:
-    return matches(os.path.basename(name or ""), policy.get("frames") or [])
+    patterns = policy.get("frames") or []
+    return any(matches(n, patterns) for n in _capture_names(name))
 
 
 def redact_boxes(name: str, policy: dict) -> list:
     red = policy.get("redact") or {}
     for key, boxes in red.items():
-        if matches(os.path.basename(name or ""), [key]):
+        if any(matches(n, [key]) for n in _capture_names(name)):
             return boxes or []
     return []
 
