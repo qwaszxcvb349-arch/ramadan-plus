@@ -69,6 +69,8 @@ fun ChatListScreen(
     onOpenFriends: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenCommunities: () -> Unit = {},
+    onOpenInvites: () -> Unit = {},
+    onOpenNewContact: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val viewModel: ChatListViewModel = viewModel(factory = ChatListViewModel.Factory(context))
@@ -80,6 +82,8 @@ fun ChatListScreen(
         search = search,
         onOpenNotifications = onOpenNotifications,
         onOpenCommunities = onOpenCommunities,
+        onOpenInvites = onOpenInvites,
+        onOpenNewContact = onOpenNewContact,
         onSearchAll = viewModel::searchAll,
         onSearchMore = viewModel::searchMore,
         onClearSearch = viewModel::clearSearch,
@@ -109,6 +113,8 @@ fun ChatListContent(
     onOpenFriends: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenCommunities: () -> Unit = {},
+    onOpenInvites: () -> Unit = {},
+    onOpenNewContact: () -> Unit = {},
     modifier: Modifier = Modifier,
     archived: ChatListUiState? = null,
     onToggleArchived: () -> Unit = {},
@@ -165,6 +171,22 @@ fun ChatListContent(
                             onOpenCommunities()
                         },
                         modifier = Modifier.testTag("chat_list_communities"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text("دعوة صاحب", style = TextStyle(fontSize = 15.sp)) },
+                        onClick = {
+                            menuOpen = false
+                            onOpenInvites()
+                        },
+                        modifier = Modifier.testTag("chat_list_invites"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text("جهة اتصال جديدة", style = TextStyle(fontSize = 15.sp)) },
+                        onClick = {
+                            menuOpen = false
+                            onOpenNewContact()
+                        },
+                        modifier = Modifier.testTag("chat_list_new_contact"),
                     )
                     DropdownMenuItem(
                         text = { Text("خلفية المحادثة", style = TextStyle(fontSize = 15.sp)) },

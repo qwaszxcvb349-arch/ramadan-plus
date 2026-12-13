@@ -37,6 +37,20 @@ object Routes {
     const val NewCommunity = "communities/new"
     const val CommunityPattern = "communities/{communityId}"
     // §25 / §35 / §38: calls. A call is named by conversation while ringing and by call id after.
+    // §37: invites, the QR code, and adding groups.
+    const val InviteScan = "invite/scan"
+    const val InviteMyCode = "invite/my-code"
+    const val InviteGroupPattern = "invite/group/{groupId}"
+    const val InviteAddGroups = "invite/add-groups"
+
+    fun inviteGroup(groupId: String): String = "invite/group/$groupId"
+
+    // §32 / §36: the attachment sheet's destinations and a conversation's contact info.
+    const val ContactInfoPattern = "chats/{conversationId}/info"
+    const val NewContact = "contacts/new"
+
+    fun contactInfo(conversationId: String): String = "chats/$conversationId/info"
+
     const val Calls = "calls"
     const val NewCall = "calls/new"
     const val CallDetailsPattern = "calls/{callId}"

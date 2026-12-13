@@ -421,6 +421,49 @@ fun RamadanPlusApp(
                     onBack = { navController.popBackStack() },
                 )
             }
+            // §37: invites, my code, and adding groups.
+            composable(Routes.InviteScan) {
+                com.ramadanplus.ui.invite.QrScanScreen(
+                    onClose = { navController.popBackStack() },
+                    onOpenMyCode = {
+                        navController.navigate(Routes.InviteMyCode) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(Routes.InviteMyCode) {
+                com.ramadanplus.ui.invite.MyCodeScreen(onClose = { navController.popBackStack() })
+            }
+            composable(Routes.InviteAddGroups) {
+                com.ramadanplus.ui.invite.AddGroupsScreen(onClose = { navController.popBackStack() })
+            }
+            composable(
+                route = Routes.InviteGroupPattern,
+                arguments = listOf(navArgument("groupId") { type = NavType.StringType }),
+            ) { entry ->
+                com.ramadanplus.ui.invite.InviteMembersScreen(
+                    groupId = entry.arguments?.getString("groupId").orEmpty(),
+                    onClose = { navController.popBackStack() },
+                )
+            }
+            // §32 / §36: a conversation's contact info, and a new contact.
+            composable(
+                route = Routes.ContactInfoPattern,
+                arguments = listOf(navArgument(Routes.Args.ConversationId) { type = NavType.StringType }),
+            ) { entry ->
+                com.ramadanplus.ui.contacts.ContactInfoScreen(
+                    conversationId = entry.arguments?.getString(Routes.Args.ConversationId).orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onOpenChat = { conversationId ->
+                        navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(Routes.NewContact) {
+                com.ramadanplus.ui.contacts.NewContactScreen(
+                    onClose = { navController.popBackStack() },
+                    onOpenFriends = { navController.navigate(Routes.Friends) { launchSingleTop = true } },
+                )
+            }
             composable(Routes.Calls) {
                 com.ramadanplus.ui.calls.CallsTabScreen(
                     onBack = { navController.popBackStack() },
@@ -542,6 +585,12 @@ fun RamadanPlusApp(
                     onOpenCommunities = {
                         navController.navigate(Routes.Communities) { launchSingleTop = true }
                     },
+                    onOpenInvites = {
+                        navController.navigate(Routes.InviteScan) { launchSingleTop = true }
+                    },
+                    onOpenNewContact = {
+                        navController.navigate(Routes.NewContact) { launchSingleTop = true }
+                    },
                 )
             }
             // §19: the in-app notifications screen. Its own route, so closing it returns to whatever
@@ -563,6 +612,9 @@ fun RamadanPlusApp(
                     conversationId = conversationId,
                     onOpenCalls = {
                         navController.navigate(Routes.Calls) { launchSingleTop = true }
+                    },
+                    onOpenContactInfo = {
+                        navController.navigate(Routes.contactInfo(conversationId)) { launchSingleTop = true }
                     },
                 )
             }

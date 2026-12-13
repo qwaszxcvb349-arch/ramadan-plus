@@ -98,7 +98,12 @@ import com.ramadanplus.data.model.ChatMember
  * it must not claim the conversation is encrypted, because in v1 it is not.
  */
 @Composable
-fun ChatThreadScreen(conversationId: String, onOpenCalls: () -> Unit = {}) {
+fun ChatThreadScreen(
+    conversationId: String,
+    onOpenCalls: () -> Unit = {},
+    onOpenContactInfo: () -> Unit = {},
+    onOpenContactInfo: () -> Unit = {},
+) {
     val context = LocalContext.current
     val viewModel: ChatThreadViewModel = viewModel(
         key = "chat_thread_$conversationId",
@@ -138,7 +143,7 @@ fun ChatThreadScreen(conversationId: String, onOpenCalls: () -> Unit = {}) {
         onSearchSubmit = viewModel::submitSearch,
         onPickSticker = { sticker -> viewModel.sendSticker(context, sticker) },
         // §13: a video is a message too, so the picker offers both kinds.
-        onPickImage = { pickImage.launch("*/*") },
+        onPickImage = { attachmentsOpen = true },
         onDelete = viewModel::delete,
         onSendReply = viewModel::sendReply,
         onReact = viewModel::react,
@@ -153,6 +158,7 @@ fun ChatThreadScreen(conversationId: String, onOpenCalls: () -> Unit = {}) {
         onPin = viewModel::pin,
         onUnpin = viewModel::unpin,
         onOpenCalls = onOpenCalls,
+        onOpenContactInfo = onOpenContactInfo,
         onSetStar = viewModel::setStar,
         onReportMessage = viewModel::reportMessage,
     )
@@ -204,6 +210,7 @@ fun ChatThreadContent(
     var wallpaperSheet by remember { mutableStateOf(false) }
     var headerMenu by remember { mutableStateOf(false) }
     var stickersOpen by remember { mutableStateOf(false) }
+    var attachmentsOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ChatBubble?>(null) }
     var actionFor by remember { mutableStateOf<ChatBubble?>(null) }
     var pendingForwardText by remember { mutableStateOf<String?>(null) }
@@ -417,6 +424,19 @@ fun ChatThreadContent(
 
         if (!state.search.open) {
             // §13: the panel draws nothing unless it was asked for, unlike the old row of buttons.
+            if (attachmentsOpen) {
+                com.ramadanplus.ui.chat.attachments.AttachmentSheet(
+                    onPickGallery = {
+                        attachmentsOpen = false
+                        pickImage.launch("*/*")
+                    },
+                    onOpenStickers = {
+                        attachmentsOpen = false
+                        stickersOpen = true
+                    },
+                    onDismiss = { attachmentsOpen = false },
+                )
+            }
             if (stickersOpen) {
                 StickerSheetPanel(onPick = onPickSticker, onClose = { stickersOpen = false })
             }
