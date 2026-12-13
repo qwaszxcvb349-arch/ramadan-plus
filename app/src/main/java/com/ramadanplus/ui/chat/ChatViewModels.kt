@@ -102,6 +102,19 @@ class ChatListViewModel(
         }
     }
 
+    /** The next page of the same search, appended under the conversations already shown. */
+    fun searchMore() {
+        val current = _search.value as? ChatAllSearchUiState.Ready ?: return
+        searchJob?.cancel()
+        // No Loading here: the person is reading the page they have, and blanking it to load more
+        // of the same search is the flicker this screen avoids everywhere else.
+        searchJob = viewModelScope.launch {
+            val myUserId = (accounts.me() as? DataResult.Success)?.value?.user?.id.orEmpty()
+            val answer = searcher.more(current, myUserId)
+            if (isActive) _search.value = answer
+        }
+    }
+
     fun clearSearch() {
         searchJob?.cancel()
         _search.value = ChatAllSearchUiState.Idle

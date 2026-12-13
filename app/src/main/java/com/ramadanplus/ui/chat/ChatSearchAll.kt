@@ -73,11 +73,30 @@ class ChatAllSearchController(
     private val zone: TimeZone = TimeZone.getDefault(),
 ) {
 
-    suspend fun search(query: String, myUserId: String): ChatAllSearchUiState {
+    suspend fun search(query: String, myUserId: String): ChatAllSearchUiState =
+        fetch(query, myUserId, cursor = null, previous = null)
+
+    /**
+     * The next page, appended to what is already on screen.
+     *
+     * The server's page is twenty hits, so without this the screen would show the newest twenty and
+     * stop without saying so - which is the same lie as a search that quietly covers half the chats.
+     */
+    suspend fun more(current: ChatAllSearchUiState.Ready, myUserId: String): ChatAllSearchUiState {
+        val cursor = current.nextCursor ?: return current
+        return fetch(current.query, myUserId, cursor, previous = current)
+    }
+
+    private suspend fun fetch(
+        query: String,
+        myUserId: String,
+        cursor: String?,
+        previous: ChatAllSearchUiState.Ready?,
+    ): ChatAllSearchUiState {
         val q = query.trim()
         if (q.length < ChatSearchAll.MIN_QUERY) return ChatAllSearchUiState.TooShort
 
-        val page = when (val result = api.searchEverywhere(q, ChatSearchAll.PAGE_SIZE)) {
+        val page = when (val result = api.searchEverywhere(q, ChatSearchAll.PAGE_SIZE, cursor)) {
             is DataResult.Success -> result.value
             is DataResult.Failure -> return ChatAllSearchUiState.Failed(result.error)
         }
@@ -97,6 +116,8 @@ class ChatAllSearchController(
                 existing.copy(hits = existing.hits + row)
             }
         }
+        // A later page continues the conversations already on screen rather than starting again.
+        previous?.groups?.forEach { group -> groups.putIfAbsent(group.conversationId, group) }
         return ChatAllSearchUiState.Ready(groups.values.toList(), q, page.nextCursor)
     }
 }

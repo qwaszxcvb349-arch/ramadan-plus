@@ -70,6 +70,7 @@ fun ChatListScreen(
         state = state,
         search = search,
         onSearchAll = viewModel::searchAll,
+        onSearchMore = viewModel::searchMore,
         onClearSearch = viewModel::clearSearch,
         onOpenThread = onOpenThread,
         onRetry = viewModel::refresh,
@@ -90,6 +91,7 @@ fun ChatListContent(
     state: ChatListUiState,
     search: ChatAllSearchUiState = ChatAllSearchUiState.Idle,
     onSearchAll: (String) -> Unit = {},
+    onSearchMore: () -> Unit = {},
     onClearSearch: () -> Unit = {},
     onOpenThread: (conversationId: String) -> Unit,
     onRetry: () -> Unit,
@@ -132,6 +134,7 @@ fun ChatListContent(
             AllSearchResults(
                 state = search,
                 onOpenThread = onOpenThread,
+                onLoadMore = onSearchMore,
                 onClear = {
                     query = ""
                     onClearSearch()
@@ -447,6 +450,7 @@ private fun AllSearchResults(
     state: ChatAllSearchUiState,
     onOpenThread: (String) -> Unit,
     onClear: () -> Unit,
+    onLoadMore: () -> Unit = {},
 ) {
     when (state) {
         is ChatAllSearchUiState.Idle -> Unit
@@ -506,6 +510,14 @@ private fun AllSearchResults(
                         )
                     }
                 }
+            }
+            // A page is twenty hits: without this the screen would show the newest twenty and stop
+            // without saying so.
+            if (state.nextCursor != null) {
+                TextButton(
+                    onClick = onLoadMore,
+                    modifier = Modifier.testTag("chat_all_search_more"),
+                ) { Text("نتائج أكتر") }
             }
         }
     }

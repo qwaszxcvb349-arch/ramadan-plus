@@ -7,6 +7,8 @@ import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -86,6 +88,33 @@ class ChatAllSearchControllerTest {
             as ChatAllSearchUiState.Ready
         assertTrue("and not after she leaves", after.isEmpty)
     }
+
+    @Test
+    fun `a page that is not the last one says there is more, and the next page continues it`() =
+        runBlocking {
+            backend.befriend(ahmed.id, sara.id)
+            val withSara = backend.conversationBetween(ahmed.id, sara.id)!!
+            backend.signInAs(sara.id)
+            // One more hit than a page holds, so the server has a next page to give.
+            repeat(ChatSearchAll.PAGE_SIZE + 1) { index ->
+                chat.send(withSara, "c$index", "ختمة $index", null)
+            }
+
+            backend.signInAs(ahmed.id)
+            val model = ChatAllSearchController(chat, cairo)
+            val first = model.search("ختمة", ahmed.id) as ChatAllSearchUiState.Ready
+            assertEquals("a full page", ChatSearchAll.PAGE_SIZE, first.hitCount)
+            assertNotNull("and it says there is more", first.nextCursor)
+
+            val second = model.more(first, ahmed.id) as ChatAllSearchUiState.Ready
+            assertEquals("the next page continues the same conversation", 1, second.groups.size)
+            assertEquals(
+                "and holds every hit in all",
+                ChatSearchAll.PAGE_SIZE + 1,
+                second.hitCount,
+            )
+            assertNull("with nothing left over", second.nextCursor)
+        }
 
     @Test
     fun `a refused search says why instead of showing nothing`() = runBlocking {
