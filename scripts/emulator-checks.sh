@@ -41,6 +41,52 @@ trap restore_device_zone EXIT
 trap 'restore_device_zone; exit 130' INT
 trap 'restore_device_zone; exit 143' TERM
 
+# --- Photographs that carry their own proof ---------------------------------
+#
+# A filename is assigned by the step, and a step can be wrong: on 13 December a set of fifteen
+# screenshots was named from what each step *meant* to open, and seven of the names were wrong
+# against the pixels. A name is not evidence. So every capture now writes the words that were on
+# the screen at that moment beside the image, and a step that states what it expects gets a
+# mismatch instead of a mislabelled file.
+CAPTURE_MISMATCH=0
+: > evidence-capture-mismatches.txt
+
+# The words currently on the screen, one per line, from the device's own hierarchy.
+capture_words() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null \
+    | tr '<' '\n' \
+    | grep -o 'text="[^"]\+"' \
+    | sed -e 's/^text="//' -e 's/"$//'
+}
+
+# shot NAME: the frame, and the words that were on it, under the same name.
+shot() {
+  local name="$1"
+  adb exec-out screencap -p > "screenshot-$name.png"
+  capture_words > "screen-$name.txt" 2>/dev/null || true
+}
+
+# capture_expecting NAME "word; word; ...": as shot, but the frame is only saved under NAME when
+# every one of those words is on the screen. Otherwise it is saved as MISMATCH-NAME.png and named
+# in evidence-capture-mismatches.txt, so a wrong label cannot travel as evidence again.
+capture_expecting() {
+  local name="$1" wanted="$2" missing="" word
+  capture_words > "/tmp/capture-words.txt" 2>/dev/null || true
+  cp "/tmp/capture-words.txt" "screen-$name.txt" 2>/dev/null || true
+  while IFS= read -r word; do
+    [ -z "$word" ] && continue
+    grep -qF "$word" "screen-$name.txt" 2>/dev/null || missing="$missing \"$word\""
+  done <<< "$(printf '%s' "$wanted" | tr ';' '\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+  if [ -z "$missing" ]; then
+    adb exec-out screencap -p > "screenshot-$name.png"
+  else
+    adb exec-out screencap -p > "MISMATCH-$name.png"
+    CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+    echo "MISMATCH $name: the screen does not show:$missing" | tee -a evidence-capture-mismatches.txt
+  fi
+}
+
 # Tap a control by its Arabic content description, using the device's own view hierarchy. The
 # controls are drawn shapes, so there is no text to tap and image coordinates are not device pixels.
 tap_desc() {
@@ -293,37 +339,37 @@ adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 8
 echo "--- focused window (must be com.ramadanplus) ---"
 adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
-adb exec-out screencap -p > screenshot-home.png
+shot home
 adb shell input swipe 540 1700 540 600 300 || true
 sleep 1
 adb shell input swipe 540 1700 540 600 300 || true
 sleep 2
-adb exec-out screencap -p > screenshot-home-bottom.png
+shot home-bottom
 
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 6
-adb exec-out screencap -p > screenshot-relaunch.png
+shot relaunch
 
 # The Quran tab opens on the three modes, not on a reader: capture that first screen. Test tags are
 # only exposed as resource ids inside the printed page, so the tab is tapped by its Arabic label.
 tap_text "القرآن" || true
 sleep 2
-adb exec-out screencap -p > screenshot-quran-modes.png
+shot quran-modes
 
 # Reading mode is the khatma screen: progress, where he stopped, the surah list and the juz list.
 tap_text "وضع القراءة" || true
 sleep 3
-adb exec-out screencap -p > screenshot-quran-khatma.png
+shot quran-khatma
 tap_text "أجزاء" || true
 sleep 2
-adb exec-out screencap -p > screenshot-quran-juz.png
+shot quran-juz
 
 # The worship tab is the prayer times now: today's five times, the next one counting down, and the
 # city choice. Everything is computed on the device, so none of this needs the network.
 tap_text "العبادات" || true
 sleep 3
-adb exec-out screencap -p > screenshot-prayer-times.png
+shot prayer-times
 # The city choice first, while the control is still on screen. It used to be tapped after the two
 # swipes below, and by then «تغيير» had scrolled out of reach: the tap missed, so did «قنا», and
 # both captures named for the city list and for Qena showed the notifications section instead. The
@@ -331,16 +377,16 @@ adb exec-out screencap -p > screenshot-prayer-times.png
 # anything scrolls.
 tap_text "تغيير" || true
 sleep 2
-adb exec-out screencap -p > screenshot-prayer-cities.png
+shot prayer-cities
 tap_text "قنا" || true
 sleep 3
-adb exec-out screencap -p > screenshot-prayer-qena.png
+shot prayer-qena
 # Scrolled to its end, so "cut off at the bar" can be told apart from "there is more below".
 adb shell input swipe 540 1700 540 600 300 || true
 sleep 1
 adb shell input swipe 540 1700 540 600 300 || true
 sleep 2
-adb exec-out screencap -p > screenshot-prayer-times-bottom.png
+shot prayer-times-bottom
 
 # The state a person lands in on Android 14 and up before they switch "Alarms & reminders" on: the
 # permission is refused, the alarm is inexact, and the screen has to say so in words rather than
@@ -354,7 +400,7 @@ adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 6
 tap_text "العبادات" || true
 sleep 3
-adb exec-out screencap -p > screenshot-prayer-exact-denied.png
+shot prayer-exact-denied
 
 # And the other refusal that silences the adhan completely: notifications off.
 adb shell pm revoke com.ramadanplus android.permission.POST_NOTIFICATIONS || true
@@ -363,7 +409,7 @@ adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 6
 tap_text "العبادات" || true
 sleep 3
-adb exec-out screencap -p > screenshot-prayer-notifications-denied.png
+shot prayer-notifications-denied
 adb shell pm grant com.ramadanplus android.permission.POST_NOTIFICATIONS || true
 adb shell appops set com.ramadanplus SCHEDULE_EXACT_ALARM allow || true
 
@@ -380,7 +426,7 @@ cat evidence-adhan.txt || true
 # when they return to the tab rather than a first-frame placeholder.
 tap_text "الرئيسية" || true
 sleep 3
-adb exec-out screencap -p > screenshot-home-return.png
+shot home-return
 
 # The prayer row under the conditions that break a row: the largest system font Android offers
 # (1.3, which is also the accessibility maximum on API 34), a 360dp-wide screen, and a long city
@@ -393,7 +439,7 @@ adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 6
 tap_text "العبادات" || true
 sleep 3
-adb exec-out screencap -p > screenshot-prayer-large-font.png
+shot prayer-large-font
 tap_text "تغيير" || true
 sleep 2
 adb shell input swipe 540 1700 540 900 300 || true
@@ -402,7 +448,7 @@ adb shell input swipe 540 1700 540 900 300 || true
 sleep 1
 tap_text "الإسماعيلية" || true
 sleep 3
-adb exec-out screencap -p > screenshot-prayer-large-font-long-city.png
+shot prayer-large-font-long-city
 adb shell settings put system font_scale 1.0
 adb shell wm density reset
 adb shell am force-stop com.ramadanplus
@@ -416,26 +462,26 @@ tap_text "القرآن" || true
 sleep 2
 tap_text "وضع الأطفال" || true
 sleep 3
-adb exec-out screencap -p > screenshot-kids-reciter.png
+shot kids-reciter
 tap_text "متابعة" || true
 sleep 3
 tap_text "الفاتحة" || true
 sleep 12
-adb exec-out screencap -p > screenshot-kids-page.png
+shot kids-page
 # Repeat after me on: the log has to show the same ayah played again after a silence, with no tap
 # in between. A picture alone cannot tell a gap from a stuck player.
 tap_text "تلقين" || true
 sleep 3
-adb exec-out screencap -p > screenshot-kids-repeat-after-me.png
+shot kids-repeat-after-me
 sleep 30
-adb exec-out screencap -p > screenshot-kids-repeat-after-me-later.png
+shot kids-repeat-after-me-later
 grep -iE 'repeat after me' logcat.txt | tail -20 > evidence-kids-repeat.txt || true
 cat evidence-kids-repeat.txt || true
 adb shell am force-stop com.ramadanplus
 
 adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 1
 sleep 10
-adb exec-out screencap -p > screenshot-quran-reader.png
+shot quran-reader
 # Row 19.5's second number: scrolling the mushaf. The reader is open on Al-Fatiha above, and the
 # scroll is the one a person makes with a thumb, repeated, so there are enough frames to read.
 measure_frames "mushaf-scroll" || true
@@ -449,7 +495,7 @@ adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei ope
 sleep 10
 tap_desc "تشغيل" || true
 sleep 30
-adb exec-out screencap -p > screenshot-quran-follow-baqarah.png
+shot quran-follow-baqarah
 {
   echo "--- QuranProbe: Al-Baqarah, recitation playing ---"
   adb logcat -d -s QuranProbe:* | tail -60
@@ -460,10 +506,10 @@ adb shell am force-stop com.ramadanplus
 # The audio-only controls: shuffle says which surah it shuffles, and the sleep timer shows the time
 # left once a preset is picked. Both are tapped by their Arabic labels.
 tap_text "خلط" || true
-adb exec-out screencap -p > screenshot-quran-shuffle.png
+shot quran-shuffle
 tap_text "خلط" || true
 tap_text "٥ د" || true
-adb exec-out screencap -p > screenshot-quran-sleep-timer.png
+shot quran-sleep-timer
 
 # Open ayah 2 directly so the playing screenshot is not a gamble on a tap landing on a word.
 # Ayah 1:2 is about 5.6 seconds, so the capture has to happen mid-ayah: a longer sleep catches the
@@ -474,14 +520,14 @@ sleep 6
 # Show the repeat badge on screen rather than assuming it draws: repeat goes to two, the capture is
 # taken, and the control is put back to one afterwards.
 tap_desc "تكرار الآية مرة واحدة" || true
-adb exec-out screencap -p > screenshot-quran-playing.png
+shot quran-playing
 tap_desc "تكرار الآية 2 مرات" || true
 
 # Ayat al-Kursi is long enough to show the progress line part way through with a real total.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei openAyah 255
 sleep 10
-adb exec-out screencap -p > screenshot-quran-progress.png
+shot quran-progress
 
 # Play Al-Baqara from its first ayah and let it run. Ayah 1 lasts about six seconds, so a capture
 # twenty seconds in only shows a later ayah playing if the recitation advanced on its own - the
@@ -492,7 +538,7 @@ adb exec-out screencap -p > screenshot-quran-progress.png
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei openAyah 1
 sleep 20
-adb exec-out screencap -p > screenshot-quran-advance.png
+shot quran-advance
 
 # الآيات أثناء الاستماع: the verse on its own, while the recitation is running. The player belongs to
 # the app rather than to a screen, so backing out of the reader and opening the listening view keeps
@@ -502,7 +548,7 @@ tap_text "رجوع" || true
 sleep 2
 tap_text "الاستماع" || true
 sleep 3
-adb exec-out screencap -p > screenshot-listening.png
+shot listening
 {
   echo "--- the listening screen's own words, read back off the device ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -528,24 +574,24 @@ fi
 echo "--- pausing with a tap at $TAP_X,$TAP_Y ---"
 adb shell input tap "$TAP_X" "$TAP_Y"
 sleep 3
-adb exec-out screencap -p > screenshot-quran-paused.png
+shot quran-paused
 
 # The written mushaf page. Page 3 starts at Al-Baqara 6, so the picture shows a page that is not
 # the start of a surah, with the recitation already marking its way down the page.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 3
 sleep 12
-adb exec-out screencap -p > screenshot-mushaf-page.png
+shot mushaf-page
 # Twenty seconds on, the recitation has moved down the page: a second picture shows the marking on
 # a later ayah, which is the proof that it follows the player across lines.
 sleep 22
-adb exec-out screencap -p > screenshot-mushaf-page-later.png
+shot mushaf-page-later
 
 # Page 2 holds the start of Al-Baqara, so it shows the surah header and basmala slots.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 2
 sleep 12
-adb exec-out screencap -p > screenshot-mushaf-surah-start.png
+shot mushaf-surah-start
 
 # A real word tap on a real page: open page 3 (recitation is on ayah 6), tap a word of ayah 12
 # by its resource id, and the log must show ayah 12 starting.
@@ -562,16 +608,16 @@ if [ -n "$WB" ]; then
 else
   echo "--- no printed_word_2_12 node found ---"
 fi
-adb exec-out screencap -p > screenshot-mushaf-word-tap.png
+shot mushaf-word-tap
 
 # Page 1 (Al-Fatiha, seven short ayahs) plays to its end; after that the next page must open by
 # itself. The log shows the first ayah of page 2 starting, and the picture shows page 2.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 1
 sleep 14
-adb exec-out screencap -p > screenshot-mushaf-page1.png
+shot mushaf-page1
 sleep 85
-adb exec-out screencap -p > screenshot-mushaf-after-page1.png
+shot mushaf-after-page1
 
 # The About credits screen, reached by the tabs and the row, as a person would.
 adb shell am force-stop com.ramadanplus
@@ -583,12 +629,12 @@ SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
 W=${SIZE%x*}; H=${SIZE#*x}
 adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 400
 sleep 2
-adb exec-out screencap -p > screenshot-about-credits.png
+shot about-credits
 
 # Tapping the reciter line opens the picker; capture it too.
 adb shell input tap 540 230
 sleep 4
-adb exec-out screencap -p > screenshot-reciter-picker.png
+shot reciter-picker
 
 # --- The sleep timer and screen-off playback, deliberately ---
 # This is the promise of the audio-only mode, so it gets its own run rather than a countdown picture
@@ -597,11 +643,11 @@ adb exec-out screencap -p > screenshot-reciter-picker.png
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 2 --ei openAyah 255
 sleep 12
-adb exec-out screencap -p > screenshot-sleep-1-playing.png
+shot sleep-1-playing
 
 tap_text "٥ د" || true
 sleep 2
-adb exec-out screencap -p > screenshot-sleep-2-timer-set.png
+shot sleep-2-timer-set
 {
   echo "--- media session while the recitation plays and the timer runs ---"
   adb shell dumpsys media_session | grep -A 12 "com.ramadanplus" | head -40
@@ -637,7 +683,7 @@ adb shell input keyevent KEYCODE_WAKEUP
 sleep 2
 adb shell cmd statusbar expand-notifications || true
 sleep 2
-adb exec-out screencap -p > screenshot-sleep-3-notification.png
+shot sleep-3-notification
 adb shell cmd statusbar collapse || true
 {
   echo "--- the notification the service posted ---"
@@ -651,7 +697,7 @@ sleep 330
   echo "--- media session after the five minutes ---"
   adb shell dumpsys media_session | grep -A 12 "com.ramadanplus" | head -40
 } > evidence-sleep-session-after.txt 2>&1 || true
-adb exec-out screencap -p > screenshot-sleep-4-after-timer.png
+shot sleep-4-after-timer
 
 # The log stays on through the screenshot phase: the deep link and the play tap are part of what
 # these captures are supposed to prove, and a silent player is invisible in a picture.
@@ -725,21 +771,21 @@ cat evidence-fixed-clock.txt || true
 adb shell am force-stop com.ramadanplus || true
 adb shell am start -W -n com.ramadanplus/.MainActivity || true
 sleep 15
-adb exec-out screencap -p > screenshot-fixed-clock-home.png
+shot fixed-clock-home
 tap_text "العبادات" || true
 sleep 3
 # The bug a person actually meets, photographed the way it happens: permission granted, no position
 # yet, so the screen shows the default city and says the location is unavailable. Then a Qena
 # coordinate arrives while the screen is up, and nothing is touched: the city and the times have to
 # change on their own. Two pictures of one screen.
-adb exec-out screencap -p > screenshot-location-before.png
+shot location-before
 # Twice, and after the screen is up: a position that arrives before anything is listening is not
 # kept, which is why the first attempt produced the emulator's own default position instead.
 adb emu geo fix 32.7160 26.1551 >> evidence-fixed-clock.txt 2>&1 || true
 sleep 5
 adb emu geo fix 32.7160 26.1551 >> evidence-fixed-clock.txt 2>&1 || true
 sleep 10
-adb exec-out screencap -p > screenshot-location-after.png
+shot location-after
 {
   echo "--- the position the device holds after the Qena coordinate ---"
   adb shell dumpsys location 2>&1 | grep -iE "last location|gps provider" | head -8
@@ -749,20 +795,20 @@ adb exec-out screencap -p > screenshot-location-after.png
 # while the alarm computed from Qena, eleven minutes apart on the same phone.
 tap_text "الرئيسية" || true
 sleep 4
-adb exec-out screencap -p > screenshot-fixed-clock-home-qena.png
+shot fixed-clock-home-qena
 tap_text "العبادات" || true
 sleep 3
-adb exec-out screencap -p > screenshot-fixed-clock-prayer-qena.png
+shot fixed-clock-prayer-qena
 tap_text "التحديات" || true
 sleep 3
-adb exec-out screencap -p > screenshot-deeds.png
+shot deeds
 # Scrolled to the bottom: the badge shelf sits under the fold, and "it scrolls" is a claim that
 # needs a picture rather than an argument.
 adb shell input swipe 540 1700 540 700 300 || true
 sleep 1
 adb shell input swipe 540 1700 540 700 300 || true
 sleep 2
-adb exec-out screencap -p > screenshot-deeds-bottom.png
+shot deeds-bottom
 
 echo "--- screenshots ---"
 ls -l screenshot-*.png
@@ -791,7 +837,7 @@ sleep 2
 # under three adhkar names.
 tap_text_scrolled "الأذكار والأدعية والتقويم ›" || true
 sleep 3
-adb exec-out screencap -p > screenshot-adhkar-sections.png
+shot adhkar-sections
 {
   echo "--- the section cards and the counts printed on them ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -801,7 +847,7 @@ cat evidence-adhkar-sections.txt || true
 # The screen opens on the sections now, so the reader is one card further in.
 tap_text "أذكار الصباح" || true
 sleep 3
-adb exec-out screencap -p > screenshot-adhkar-morning.png
+shot adhkar-morning
 
 COUNTER_DESC="عدّ سورة الإخلاص والفلق والناس"
 # Prints "x y" when the control is on screen and clear of the bottom row, and nothing otherwise.
@@ -843,7 +889,7 @@ fi
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="عدّ [^"]*"' | head -6 || true
 } > evidence-adhkar.txt 2>&1 || true
 cat evidence-adhkar.txt || true
-adb exec-out screencap -p > screenshot-adhkar-counter.png
+shot adhkar-counter
 
 # The remembrance after the prayer: its own chip, its own counter, and the numbers the progress bar
 # has to add up to - 3 istighfar, the salam, 33 tasbih, 33 tahmid, 34 takbir and the tahlil, 105 taps.
@@ -852,7 +898,7 @@ tap_text "‹ الأقسام" || true
 sleep 2
 tap_text "أذكار بعد الصلاة" || true
 sleep 3
-adb exec-out screencap -p > screenshot-adhkar-after-prayer.png
+shot adhkar-after-prayer
 {
   echo "--- the post-prayer set's own words, read back off the device ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -876,7 +922,7 @@ adb shell am start -W -n com.ramadanplus/.MainActivity
 sleep 5
 tap_text "حسابي" || true
 sleep 2
-adb exec-out screencap -p > screenshot-account-tab.png
+shot account-tab
 # The same screen at its end: the last row must clear the bottom bar.
 adb shell input swipe 540 1700 540 600 300 || true
 sleep 1
@@ -884,7 +930,7 @@ adb shell input swipe 540 1700 540 600 300 || true
 sleep 1
 adb shell input swipe 540 1700 540 600 300 || true
 sleep 2
-adb exec-out screencap -p > screenshot-account-tab-bottom.png
+shot account-tab-bottom
 {
   echo "--- the account tab's own rows, read back off the device ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -900,7 +946,7 @@ adb shell input swipe 540 600 540 1700 300 || true
 sleep 2
 tap_text_scrolled "اسم المستخدم وكود الصديق" || true
 sleep 3
-adb exec-out screencap -p > screenshot-identity.png
+shot identity
 {
   echo "--- the identity screen's own words, read back off the device ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -1064,7 +1110,7 @@ if tap_text_scrolled "حساب بالبريد الإلكتروني"; then
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_email.xml || true
   if tr '<' '\n' < /tmp/ui_email.xml | grep -qF 'text="حساب بالبريد"'; then
-    adb exec-out screencap -p > screenshot-account-email.png
+    shot account-email
     tr '<' '\n' < /tmp/ui_email.xml | grep -o 'text="[^"]\+"' | head -14 > evidence-account-email.txt || true
   else
     echo "--- account-email: the email form is not on screen, no picture taken ---"
@@ -1078,7 +1124,7 @@ fi
 back_to_account_tab || true
 tap_text_scrolled "المساعد" || true
 sleep 3
-adb exec-out screencap -p > screenshot-assistant-no-session.png
+shot assistant-no-session
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -14 > evidence-assistant-no-session.txt || true
 cat evidence-assistant-no-session.txt || true
@@ -1108,7 +1154,7 @@ tap_text "العبادات" || true
 sleep 3
 tap_text_scrolled "الإعدادات" || true
 sleep 3
-adb exec-out screencap -p > screenshot-adhan-settings.png
+shot adhan-settings
 {
   echo "--- the adhan settings as the device draws them ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -1120,13 +1166,13 @@ cat evidence-adhan-settings.txt || true
 # the owner picked first (Maghrib 2012), not whichever row the next line happens to tap.
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -24 > evidence-adhan-picker-fresh.txt || true
-adb exec-out screencap -p > screenshot-adhan-picker-fresh.png
+shot adhan-picker-fresh
 cat evidence-adhan-picker-fresh.txt || true
 
 # Scroll to the sound section and choose the third recording, then photograph the chosen state.
 tap_text_scrolled "أذان من الحرم المكي (٢٠١٣)" || true
 sleep 2
-adb exec-out screencap -p > screenshot-adhan-picker-selected.png
+shot adhan-picker-selected
 
 # The bottom of the section: the audition button and the line that says the file stays on the phone.
 # They sit under the fold on this screen size, and they are the two things a person needs to trust the
@@ -1135,7 +1181,7 @@ adb shell input swipe 540 1600 540 700 300 || true
 sleep 1
 adb shell input swipe 540 1600 540 700 300 || true
 sleep 2
-adb exec-out screencap -p > screenshot-adhan-picker-bottom.png
+shot adhan-picker-bottom
 {
   echo "--- the picker's own rows and the selected one, read back ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -1225,7 +1271,7 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20 \
       > evidence-session-signin.txt || true
-    adb exec-out screencap -p > screenshot-session-signin.png
+    shot session-signin
     adb shell input keyevent 4 || true
     sleep 3
   else
@@ -1234,7 +1280,7 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
 
   # The account tab with a session: the identity line, the signed-in state.
   back_to_account_tab || true
-  adb exec-out screencap -p > screenshot-account-signed-in.png
+  shot account-signed-in
   {
     echo "--- the account tab with a session ---"
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -1245,7 +1291,7 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
   # The chat list with a real conversation in it, and the thread behind it.
   if tap_text_scrolled "المحادثات"; then
     sleep 4
-    adb exec-out screencap -p > screenshot-chats-signed-in.png
+    shot chats-signed-in
     # Row 19.5's third number: the chat. Measured on the list with a real conversation in it, in
     # the signed-in session, because an empty list draws nothing worth timing.
     measure_frames "chat-list" || true
@@ -1257,7 +1303,7 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
     cat evidence-chats-signed-in.txt || true
     if tap_text_scrolled "$FRIEND_NAME"; then
       sleep 4
-      adb exec-out screencap -p > screenshot-chat-thread-signed-in.png
+      capture_expecting chat-thread-signed-in "اكتب رسالة"
       {
         echo "--- the thread with two messages in it ---"
         adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -1331,7 +1377,7 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
           | grep -o 'name="last_delay_seconds" value="[0-9]*"' || echo "no delay recorded"
         adb shell cmd statusbar expand-notifications || true
         sleep 2
-        adb exec-out screencap -p > screenshot-push-poll-notification.png
+        shot push-poll-notification
         adb shell cmd statusbar collapse || true
         adb shell input keyevent 4 || true
       else
@@ -1345,7 +1391,7 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
   back_to_account_tab || true
   if tap_text_scrolled "اسم المستخدم وكود الصديق"; then
     sleep 4
-    adb exec-out screencap -p > screenshot-identity-signed-in.png
+    shot identity-signed-in
     {
       echo "--- the identity screen with a session ---"
       adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -1380,6 +1426,13 @@ else
   VERIFY_RC=1
   echo "the verification manifest is broken; the walk did not run"
 fi
+echo "--- capture labels ---"
+if [ "${CAPTURE_MISMATCH:-0}" -gt 0 ]; then
+  echo "$CAPTURE_MISMATCH screenshot(s) did not match the name the step gave them; see evidence-capture-mismatches.txt"
+else
+  echo "every capture saved under the name its step expected"
+fi
+
 echo "--- verification walk ---"
 cat verify-manifest/summary.txt 2>/dev/null || true
 cat verify-manifest/FAILURES.txt 2>/dev/null || true

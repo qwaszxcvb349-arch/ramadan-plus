@@ -298,6 +298,8 @@ jobs:
           name: emulator-screenshots
           path: |
             screenshot-*.png
+            MISMATCH-*.png
+            screen-*.txt
             evidence-*.txt
             frames-*.txt
             verify-manifest/**
