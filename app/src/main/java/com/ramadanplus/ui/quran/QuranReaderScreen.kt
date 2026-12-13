@@ -129,7 +129,16 @@ fun QuranReaderScreen(
     var followPlayback by remember { mutableStateOf(true) }
     var autoScrolling by remember { mutableStateOf(false) }
     val flow = remember(flowAyahs, state.ayah?.number, state.currentWord) {
-        buildAyahFlow(flowAyahs, state.ayah?.number, state.currentWord)
+        buildAyahFlow(flowAyahs, state.ayah?.number, state.currentWord).also { built ->
+            // PROBE (QuranProbe): counts how often the whole surah is re-laid out. The recitation
+            // writes state four times a second, so this line should not appear more than once per
+            // recited word; if it appears in bursts the reader is paying a full text layout per tick.
+            Log.d(
+                "QuranProbe",
+                "flowRebuild surah=$surahNumber ayah=${state.ayah?.number} word=${state.currentWord} " +
+                    "ayahs=${flowAyahs.size} chars=${built.text.length}",
+            )
+        }
     }
     // The flow is rebuilt every time the recited word moves. Keying the tap detector on it tore the
     // detector down and built it again several times a second, so a tap that landed while it was
@@ -163,21 +172,54 @@ fun QuranReaderScreen(
             if (scrolling && !autoScrolling) followPlayback = false
         }
     }
-    LaunchedEffect(state.ayah?.number, layout) {
+    // The follow runs once per recited ayah, not once per rebuilt layout. The word highlight
+    // rebuilds the flow several times a second, and each rebuild hands back a new TextLayoutResult;
+    // keying the effect on that object restarted the scroll animation before it could arrive, so on
+    // a long surah the text stopped following the recitation and the rest of the surah stayed below
+    // the fold. The newest layout is read through rememberUpdatedState instead, and the key only
+    // says whether a layout exists at all.
+    val latestLayout by rememberUpdatedState(layout)
+    LaunchedEffect(state.ayah?.number, layout != null) {
         val ayahNumber = state.ayah?.number ?: return@LaunchedEffect
-        val measured = layout ?: return@LaunchedEffect
-        if (!followPlayback) return@LaunchedEffect
+        val measured = latestLayout ?: return@LaunchedEffect
+        if (!followPlayback) {
+            Log.d("QuranProbe", "followSkipped ayah=$ayahNumber reason=handScroll")
+            return@LaunchedEffect
+        }
         val start = flow.ranges.firstOrNull { it.third.number == ayahNumber }?.first ?: return@LaunchedEffect
         val line = measured.getLineForOffset(start)
         val top = measured.getLineTop(line)
         val bottom = measured.getLineBottom(line)
         val viewportTop = scrollState.value
         val viewportBottom = viewportTop + scrollState.viewportSize
-        if (top >= viewportTop && bottom <= viewportBottom) return@LaunchedEffect
+        if (top >= viewportTop && bottom <= viewportBottom) {
+            Log.d(
+                "QuranProbe",
+                "followSkipped ayah=$ayahNumber reason=onScreen top=$top bottom=$bottom " +
+                    "viewport=$viewportTop..$viewportBottom",
+            )
+            return@LaunchedEffect
+        }
         val centred = top - (scrollState.viewportSize - (bottom - top)) / 2f
+        Log.d("QuranProbe", "follow ayah=$ayahNumber line=$line target=${centred.toInt()} of max=${scrollState.maxValue}")
         autoScrolling = true
         scrollState.animateScrollTo(centred.toInt().coerceAtLeast(0))
         autoScrolling = false
+        Log.d("QuranProbe", "followArrived ayah=$ayahNumber at=${scrollState.value} of max=${scrollState.maxValue}")
+    }
+    // PROBE (QuranProbe): the decisive number. If scrollMax + viewport is at least the laid-out
+    // height, every ayah of the surah is in the paragraph and reachable by scrolling, so a reader
+    // that "cuts off" is a follow problem, not a truncated text. If it is short of it, the tail of
+    // the surah was never laid out.
+    LaunchedEffect(scrollState.maxValue, layout?.size?.height, layout?.lineCount) {
+        val measured = layout ?: return@LaunchedEffect
+        Log.i(
+            "QuranProbe",
+            "scrollRange surah=$surahNumber lines=${measured.lineCount} heightPx=${measured.size.height} " +
+                "scrollMax=${scrollState.maxValue} viewport=${scrollState.viewportSize} " +
+                "reachable=${scrollState.maxValue + scrollState.viewportSize >= measured.size.height} " +
+                "overflowH=${measured.didOverflowHeight} overflowW=${measured.didOverflowWidth}",
+        )
     }
     LaunchedEffect(repeatCount) { playback.repeatCount = repeatCount }
     LaunchedEffect(speed) { playback.speed = speed }
