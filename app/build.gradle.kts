@@ -52,8 +52,8 @@ android {
         // typed here and were never moved: 0.6 through 0.13 all reported themselves as
         // 0.6.0-preview. scripts/check-version.py reads the built APK back and fails the build when
         // what it says disagrees with that file.
-        versionCode = appVersion.code
-        versionName = appVersion.name
+        versionCode = appVersion.getValue("code").toInt()
+        versionName = appVersion.getValue("name")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("ar")
 
