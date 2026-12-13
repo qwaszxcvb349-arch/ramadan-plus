@@ -4,6 +4,7 @@ import com.ramadanplus.prayer.PrayerCities
 import com.ramadanplus.prayer.PrayerDay
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Calendar
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -64,6 +65,76 @@ class PrayerClockTest {
         assertEquals("١٤:٣٩", clockTime(at(14, 39, 20), zone))
         assertEquals("١٥:٠٠", clockTime(at(14, 59, 31), zone))
         assertEquals("١٤:٥٩", clockTime(at(14, 59, 29), zone))
+    }
+
+    /**
+     * A printed prayer time is never before the prayer begins.
+     *
+     * Rounding up is the only direction that cannot hurt someone: the printed minute is the minute
+     * they can start in, and the error is at most 59 seconds in the safe direction. Sunrise is not a
+     * prayer and keeps the ordinary reading, which is why it is checked separately below.
+     */
+    @Test
+    fun aPrintedPrayerTimeIsNeverBeforeItsInstant() {
+        val zone = TimeZone.getTimeZone("Africa/Cairo")
+        val schedule = PrayerDay.scheduleFor(PrayerCities.byId("qena"), noonCairo)
+        listOf(
+            "الفجر" to schedule.fajr,
+            "الظهر" to schedule.dhuhr,
+            "العصر" to schedule.asr,
+            "المغرب" to schedule.maghrib,
+            "العشاء" to schedule.isha,
+        ).forEach { (name, at) ->
+            val printed = prayerClockTime(at, zone)
+            val printedMillis = printedAt(printed, at, zone)
+            assertTrue("$name prints $printed, which is before its instant $at", printedMillis >= at)
+            assertTrue(
+                "$name prints $printed, which is ${printedMillis - at} ms after $at - more than a minute",
+                printedMillis - at < 60_000L,
+            )
+        }
+    }
+
+    /** Sunrise is not a prayer: it keeps the nearest minute and may print slightly before itself. */
+    @Test
+    fun sunriseKeepsTheOrdinaryReading() {
+        val zone = TimeZone.getTimeZone("Africa/Cairo")
+        val schedule = PrayerDay.scheduleFor(PrayerCities.byId("qena"), noonCairo)
+        val printed = printedAt(clockTime(schedule.sunrise, zone), schedule.sunrise, zone)
+        val gap = printed - schedule.sunrise
+        assertTrue("sunrise prints ${clockTime(schedule.sunrise, zone)}, $gap ms from the instant", gap in -30_000L..30_000L)
+    }
+
+    @Test
+    fun thePrintedPrayerTimeRoundsUpToTheNextMinute() {
+        val zone = TimeZone.getTimeZone("Africa/Cairo")
+        fun at(hour: Int, minute: Int, second: Int): Long = LocalDate.of(2026, 12, 13)
+            .atTime(hour, minute, second)
+            .atZone(ZoneId.of("Africa/Cairo"))
+            .toInstant()
+            .toEpochMilli()
+
+        // Qena's Asr on this date is 14:39:24 - the case that started this: it prints ١٤:٤٠, and the
+        // prayer has not begun a second before that.
+        assertEquals("١٤:٤٠", prayerClockTime(at(14, 39, 24), zone))
+        assertEquals("١٤:٣٩", prayerClockTime(at(14, 39, 0), zone))
+        assertEquals("١٥:٠٠", prayerClockTime(at(14, 59, 59), zone))
+        assertEquals("١١:٤٤", prayerClockTime(at(11, 43, 5), zone))
+    }
+
+    /** A printed clock string read back as the instant it stands for, on the same day. */
+    private fun printedAt(printed: String, day: Long, zone: TimeZone): Long {
+        val latin = printed.map { character ->
+            if (character in '٠'..'٩') '0' + (character - '٠') else character
+        }.joinToString("")
+        val parts = latin.split(":")
+        val calendar = Calendar.getInstance(zone)
+        calendar.timeInMillis = day
+        calendar.set(Calendar.HOUR_OF_DAY, parts[0].toInt())
+        calendar.set(Calendar.MINUTE, parts[1].toInt())
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        return calendar.timeInMillis
     }
 
     @Test

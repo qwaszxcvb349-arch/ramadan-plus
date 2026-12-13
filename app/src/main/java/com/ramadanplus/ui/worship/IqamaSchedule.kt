@@ -62,7 +62,11 @@ data class IqamaOffsets(
 
 /** The moment the iqama stands for a prayer that was called at [prayerMillis]. */
 fun iqamaMillis(prayerMillis: Long, offsetMinutes: Int): Long =
-    prayerMillis + offsetMinutes.coerceIn(IqamaOffsets.MIN_MINUTES, IqamaOffsets.MAX_MINUTES) * 60_000L
+    // From the printed prayer time, not the raw instant: the row shows "الظهر ١١:٤٤ · الإقامة ١١:٥٤",
+    // and an iqama computed from 11:43:05 would print 11:53 beside a prayer printed 11:44. The iqama
+    // therefore moves with the minute the person actually reads.
+    roundUpToMinute(prayerMillis) +
+        offsetMinutes.coerceIn(IqamaOffsets.MIN_MINUTES, IqamaOffsets.MAX_MINUTES) * 60_000L
 
 data class IqamaMoment(val name: PrayerName, val atMillis: Long)
 

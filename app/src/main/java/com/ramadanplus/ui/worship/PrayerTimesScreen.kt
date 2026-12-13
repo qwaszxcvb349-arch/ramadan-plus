@@ -384,7 +384,9 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
         if (!needsPlace) {
             com.ramadanplus.ui.components.NextPrayerHero(
                 nameAr = next?.let { PrayerNames.arabic(it.name) } ?: "انتهت صلوات اليوم",
-                timeAr = next?.let { clockTime(it.atMillis) } ?: "—",
+                timeAr = next?.let {
+                    if (it.name == PrayerName.SUNRISE) clockTime(it.atMillis) else prayerClockTime(it.atMillis)
+                } ?: "—",
                 lineAr = next?.let { "يتبقى ${formatCountdown(millisUntil(it.atMillis, now))}" },
                 secondaryAr = iqamaNext?.let {
                     "إقامة ${PrayerNames.arabic(it.name)} ${clockTime(it.atMillis)} · بعد ${formatCountdown(millisUntil(it.atMillis, now))}"
@@ -429,7 +431,13 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
                 )
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = clockTime(prayer.epochMillis),
+                        // Sunrise is not a prayer: nobody begins worship on it, so it keeps the
+                        // ordinary nearest-minute reading and does not move.
+                        text = if (prayer.name == PrayerName.SUNRISE) {
+                            clockTime(prayer.epochMillis)
+                        } else {
+                            prayerClockTime(prayer.epochMillis)
+                        },
                         style = clockStyle(20f),
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.testTag("prayer_time_${prayer.name.name}"),
@@ -614,7 +622,8 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
             text = "تُحسب المواقيت على الجهاز بلا إنترنت. الطريقة الافتراضية زوايا الهيئة المصرية العامة للمساحة " +
                 "(١٩٫٥ و١٧٫٥ درجة) ويمكنك تغييرها من «طريقة الحساب» فوق. " +
                 "فارق الإقامة تقدير شائع في مساجد مصر ويمكنك تعديله لكل صلاة. " +
-                "التاريخ الهجري بتقويم أم القرى، وقد يخالف إعلان دار الإفتاء يومًا.",
+                "التاريخ الهجري بتقويم أم القرى، وقد يخالف إعلان دار الإفتاء يومًا. " +
+                "المواقيت مقرّبة لأعلى دقيقة احتياطًا: الصلاة تبدأ في الدقيقة المكتوبة أو قبلها بلحظات، ولا تبدأ بعدها.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 16.dp).testTag("prayer_method_note"),
@@ -851,6 +860,23 @@ private fun scheduleFor(
  * The zone is a parameter rather than a hidden default so the rule in [PrayerClock] can be tested:
  * one instant, two zones, two clock strings, and the difference between them is exactly the offset.
  */
+/**
+ * The instant a printed prayer time stands for: the next whole minute at or after it.
+ *
+ * A prayer begins at its instant, so printing the minute it falls in would tell a person the prayer
+ * has begun up to 59 seconds before it has. Rounding up cannot hurt them: they start at or after the
+ * real beginning, and the printed time matches what AlAdhan and a printed mosque sheet say.
+ */
+internal fun roundUpToMinute(epochMillis: Long): Long {
+    val minute = 60_000L
+    val leftover = Math.floorMod(epochMillis, minute)
+    return if (leftover == 0L) epochMillis else epochMillis + (minute - leftover)
+}
+
+/** A prayer's printed time: rounded up, unlike sunrise and the iqama that follow from it. */
+internal fun prayerClockTime(epochMillis: Long, zone: TimeZone = TimeZone.getDefault()): String =
+    clockTime(roundUpToMinute(epochMillis), zone)
+
 internal fun clockTime(epochMillis: Long, zone: TimeZone = TimeZone.getDefault()): String {
     // To the nearest minute, the way every printed timetable and the reference app he checks against
     // do it. The formatter truncates, so Qena's Asr at 14:39:40 printed ١٤:٣٩ while AlAdhan and the
