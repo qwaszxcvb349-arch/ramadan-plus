@@ -564,11 +564,6 @@ class ChatThreadController(
         return sendMediaFile(kind = kind, bytes = bytes, fileName = fileName, durationMs = null)
     }
 
-    private companion object {
-        /** The video containers the picker can hand back on Android. */
-        val VIDEO_SUFFIXES = listOf(".mp4", ".mov", ".3gp", ".webm", ".mkv", ".m4v")
-    }
-
     /** Sends a voice note, with the length its recording actually had. */
     suspend fun sendVoice(bytes: ByteArray, durationMs: Long): ChatThreadUiState =
         sendMediaFile(kind = ChatApi.TYPE_VOICE, bytes = bytes, fileName = "voice.m4a", durationMs = durationMs)
@@ -968,6 +963,9 @@ class ChatThreadController(
     companion object {
         /** How long "جارٍ الكتابة..." stays on screen after a typing event, with no repeat. */
         const val TYPING_WINDOW_MILLIS = 4_000L
+
+        /** The video containers the picker can hand back on Android. */
+        val VIDEO_SUFFIXES = listOf(".mp4", ".mov", ".3gp", ".webm", ".mkv", ".m4v")
 
         /**
          * How many pages of members the @ list reads.
