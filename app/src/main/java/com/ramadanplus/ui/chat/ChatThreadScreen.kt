@@ -818,6 +818,9 @@ private fun ChatBubbleRow(
                         color = colors.onSurfaceVariant,
                     )
                 }
+                // §13: the spec is worked out once for this bubble, with the app's own view-once
+                // ledger, so the 14-day expiry accumulates instead of resetting on every open.
+                val mediaSpec = ChatMediaSpec.of(bubble, ViewOnceLedger.of(context), System.currentTimeMillis())
                 when {
                     bubble.deleted -> Text(
                         text = ChatFormat.DELETED_MESSAGE,
@@ -827,14 +830,9 @@ private fun ChatBubbleRow(
                     )
 
                     // §13: every media kind draws through one bubble - image, sticker, video and
-                    // view-once - so a new kind is a line in the worker's catalogue, not a branch here.
-                    // The ledger is the app's own record of when a view-once row was first seen, so
-                    // the 14-day expiry accumulates across screens and restarts instead of resetting
-                    // every time the thread is opened. Computed once per bubble, not twice.
-                    viewOnceLedger.let { ledger ->
-                        ChatMediaSpec.of(bubble, ledger, System.currentTimeMillis())
-                    } != null -> ChatMediaBubble(
-                        spec = ChatMediaSpec.of(bubble, viewOnceLedger, System.currentTimeMillis())!!,
+                    // view-once - so a new kind is a line in the worker's catalogue, not a branch.
+                    mediaSpec != null -> ChatMediaBubble(
+                        spec = mediaSpec,
                         load = onLoadMedia,
                     )
 
