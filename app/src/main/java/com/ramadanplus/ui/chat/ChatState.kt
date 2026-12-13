@@ -18,7 +18,14 @@ sealed interface ChatListUiState {
     /** The server answered, and the answer was: you have no conversations. */
     data object Empty : ChatListUiState
 
-    data class Ready(val rows: List<ChatRow>) : ChatListUiState
+    /**
+     * The list the server answered with, plus the last thing the person did that it refused.
+     *
+     * [notice] is null when nothing has failed. It exists because a row action that the server
+     * rejects is not a failed *load*: replacing the list with a full-screen error would throw away
+     * the rows the person is looking at, and reloading over the failure would say nothing at all.
+     */
+    data class Ready(val rows: List<ChatRow>, val notice: String? = null) : ChatListUiState
 
     data class Failed(val error: DataError) : ChatListUiState
 }

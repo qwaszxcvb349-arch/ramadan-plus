@@ -31,13 +31,29 @@ class ChatListController(
     var state: ChatListUiState = ChatListUiState.Loading
         private set
 
-    suspend fun load(): ChatListUiState {
+    suspend fun load(notice: String? = null): ChatListUiState {
         state = when (val result = api.conversations()) {
             is DataResult.Success -> {
                 val rows = result.value.items.map { ChatFormat.row(it, zone) }
-                if (rows.isEmpty()) ChatListUiState.Empty else ChatListUiState.Ready(rows)
+                if (rows.isEmpty()) ChatListUiState.Empty else ChatListUiState.Ready(rows, notice)
             }
             is DataResult.Failure -> ChatListUiState.Failed(result.error)
+        }
+        return state
+    }
+
+    /**
+     * The state as it stands, with the failure written on it.
+     *
+     * A refused action leaves the list alone: the rows stay where they are and the reason is drawn
+     * above them. Reloading here instead was the bug - the reload overwrote the failure with the
+     * server's list, so a refused pin looked like a tap that did nothing.
+     */
+    private fun withNotice(message: String): ChatListUiState {
+        state = when (val current = state) {
+            is ChatListUiState.Ready -> current.copy(notice = message)
+            is ChatListUiState.Empty -> ChatListUiState.Ready(emptyList(), message)
+            else -> current
         }
         return state
     }
@@ -58,20 +74,18 @@ class ChatListController(
         archived: Boolean? = null,
         pinned: Boolean? = null,
     ): ChatListUiState {
-        when (val result = api.setSettings(conversationId, muted, archived, pinned)) {
-            is DataResult.Failure -> state = ChatListUiState.Failed(result.error)
-            is DataResult.Success -> Unit
+        return when (val result = api.setSettings(conversationId, muted, archived, pinned)) {
+            is DataResult.Failure -> withNotice(ChatFormat.loadErrorLabel(result.error))
+            is DataResult.Success -> load()
         }
-        return load()
     }
 
     /** Marks a conversation unread again, which the server does by moving the read cursor back one. */
     suspend fun markUnread(conversationId: String): ChatListUiState {
-        when (val result = api.markUnread(conversationId)) {
-            is DataResult.Failure -> state = ChatListUiState.Failed(result.error)
-            is DataResult.Success -> Unit
+        return when (val result = api.markUnread(conversationId)) {
+            is DataResult.Failure -> withNotice(ChatFormat.loadErrorLabel(result.error))
+            is DataResult.Success -> load()
         }
-        return load()
     }
 
     /**
@@ -79,17 +93,25 @@ class ChatListController(
      * sees the thread; the next message that arrives puts it back in the list.
      */
     suspend fun delete(conversationId: String): ChatListUiState {
-        when (val result = api.deleteConversation(conversationId)) {
-            is DataResult.Failure -> state = ChatListUiState.Failed(result.error)
-            is DataResult.Success -> Unit
+        return when (val result = api.deleteConversation(conversationId)) {
+            is DataResult.Failure -> withNotice(ChatFormat.loadErrorLabel(result.error))
+            is DataResult.Success -> load()
         }
-        return load()
     }
 
-    /** The archived section: the same rows, from the list the default one leaves out. */
-    suspend fun loadArchived(): List<ChatRow> = when (val result = api.archivedConversations()) {
-        is DataResult.Success -> result.value.items.map { ChatFormat.row(it, zone) }
-        is DataResult.Failure -> emptyList()
+    /**
+     * The archived section: the same rows, from the list the default one leaves out.
+     *
+     * It answers the same sealed state the list does, so a network failure is drawn as a failure.
+     * The previous version turned every failure into an empty list, which the screen printed as
+     * "مفيش محادثات مؤرشفة" - telling the person their archive was empty when it had not been read.
+     */
+    suspend fun loadArchived(): ChatListUiState = when (val result = api.archivedConversations()) {
+        is DataResult.Success -> {
+            val rows = result.value.items.map { ChatFormat.row(it, zone) }
+            if (rows.isEmpty()) ChatListUiState.Empty else ChatListUiState.Ready(rows)
+        }
+        is DataResult.Failure -> ChatListUiState.Failed(result.error)
     }
 }
 

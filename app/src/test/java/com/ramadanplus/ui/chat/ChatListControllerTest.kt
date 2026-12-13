@@ -5,6 +5,7 @@ import com.ramadanplus.data.fake.InMemoryBackend
 import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +26,37 @@ class ChatListControllerTest {
     private val ahmed = backend.addAccount("أحمد")
     private val sara = backend.addAccount("سارة")
     private val khaled = backend.addAccount("خالد")
+
+    @Test
+    fun `a refused row action keeps the rows and says why`() = runBlocking {
+        backend.befriend(ahmed.id, sara.id)
+        val withSara = backend.conversationBetween(ahmed.id, sara.id)!!
+        backend.signInAs(ahmed.id)
+        chat.send(withSara, "c-1", "السلام عليكم").value()
+
+        val controller = ChatListController(chat, cairo)
+        val before = controller.load() as ChatListUiState.Ready
+        assertNull("nothing has failed yet", before.notice)
+
+        // A conversation that is not this account's is refused by the service, the way a stale row
+        // or a race with another device would be.
+        val after = controller.setSettings("cnv-not-mine", archived = true) as ChatListUiState.Ready
+
+        assertEquals(
+            "the rows must not be thrown away by a refused action",
+            before.rows.map { it.conversationId },
+            after.rows.map { it.conversationId },
+        )
+        assertNotNull("the refusal has to reach the person", after.notice)
+    }
+
+    @Test
+    fun `an unreadable archive is a failure, not an empty archive`() = runBlocking {
+        backend.signOutOfEverything()
+        val state = ChatListController(chat, cairo).loadArchived()
+
+        assertTrue("expected a failure, got $state", state is ChatListUiState.Failed)
+    }
 
     @Test
     fun `no conversations is an empty state, not an error and not a spinner`() = runBlocking {

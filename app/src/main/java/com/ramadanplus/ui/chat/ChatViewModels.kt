@@ -36,9 +36,14 @@ class ChatListViewModel(private val controller: ChatListController) : ViewModel(
         viewModelScope.launch { _state.value = controller.load() }
     }
 
-    /** The archived conversations, read when the person opens that section. */
-    private val _archived = MutableStateFlow<List<ChatRow>?>(null)
-    val archived: StateFlow<List<ChatRow>?> = _archived.asStateFlow()
+    /**
+     * The archived conversations, read when the person opens that section.
+     *
+     * Null means the section is closed. When it is open it holds the same sealed state the list
+     * does, so an unreadable archive is drawn as a failure rather than as an empty one.
+     */
+    private val _archived = MutableStateFlow<ChatListUiState?>(null)
+    val archived: StateFlow<ChatListUiState?> = _archived.asStateFlow()
 
     fun toggleArchived() {
         if (_archived.value != null) {
@@ -48,16 +53,30 @@ class ChatListViewModel(private val controller: ChatListController) : ViewModel(
         viewModelScope.launch { _archived.value = controller.loadArchived() }
     }
 
+    /** Re-reads the archived section after an action that can move a row in or out of it. */
+    private suspend fun refreshArchivedIfOpen() {
+        if (_archived.value != null) _archived.value = controller.loadArchived()
+    }
+
     fun setSettings(conversationId: String, muted: Boolean? = null, archived: Boolean? = null, pinned: Boolean? = null) {
-        viewModelScope.launch { _state.value = controller.setSettings(conversationId, muted, archived, pinned) }
+        viewModelScope.launch {
+            _state.value = controller.setSettings(conversationId, muted, archived, pinned)
+            refreshArchivedIfOpen()
+        }
     }
 
     fun markUnread(conversationId: String) {
-        viewModelScope.launch { _state.value = controller.markUnread(conversationId) }
+        viewModelScope.launch {
+            _state.value = controller.markUnread(conversationId)
+            refreshArchivedIfOpen()
+        }
     }
 
     fun delete(conversationId: String) {
-        viewModelScope.launch { _state.value = controller.delete(conversationId) }
+        viewModelScope.launch {
+            _state.value = controller.delete(conversationId)
+            refreshArchivedIfOpen()
+        }
     }
 
     class Factory(private val context: Context) : ViewModelProvider.Factory {

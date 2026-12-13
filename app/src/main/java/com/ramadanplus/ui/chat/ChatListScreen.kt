@@ -86,7 +86,7 @@ fun ChatListContent(
     onRetry: () -> Unit,
     onOpenFriends: () -> Unit = {},
     modifier: Modifier = Modifier,
-    archived: List<ChatRow>? = null,
+    archived: ChatListUiState? = null,
     onToggleArchived: () -> Unit = {},
     onMute: (String, Boolean) -> Unit = { _, _ -> },
     onArchive: (String, Boolean) -> Unit = { _, _ -> },
@@ -113,18 +113,31 @@ fun ChatListContent(
             ) {
                 Text(if (archived == null) "المؤرشفة" else "إخفاء المؤرشفة")
             }
-            archived?.let { rows ->
+            // The section carries the same sealed state as the list, so a failure to read it says
+            // so instead of printing the empty line: "there are none" is not "we could not ask".
+            archived?.let { section ->
                 Column(modifier = Modifier.testTag("chat_archived_section")) {
-                    if (rows.isEmpty()) {
-                        Text(
+                    when (section) {
+                        ChatListUiState.Loading -> ChatLoadingBlock("chat_archived_loading")
+                        is ChatListUiState.Failed -> Text(
+                            text = ChatFormat.loadErrorLabel(section.error),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("chat_archived_error"),
+                        )
+                        ChatListUiState.Empty -> Text(
                             text = "مفيش محادثات مؤرشفة.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("chat_archived_empty"),
                         )
-                    }
-                    for (row in rows) {
-                        ChatListRow(row = row, onOpenThread = onOpenThread, onLongPress = { actionFor = row })
-                        HairlineRule(modifier = Modifier.padding(horizontal = Space.card), color = CreamLine)
+                        is ChatListUiState.Ready -> for (row in section.rows) {
+                            ChatListRow(row = row, onOpenThread = onOpenThread, onLongPress = { actionFor = row })
+                            HairlineRule(
+                                modifier = Modifier.padding(horizontal = Space.card),
+                                color = CreamLine,
+                            )
+                        }
                     }
                 }
             }
@@ -160,10 +173,23 @@ fun ChatListContent(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // A refused action is written here, above the rows it did not change, and it
+                    // stays until the next successful action or reload replaces the state.
+                    (state as? ChatListUiState.Ready)?.notice?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .padding(start = Space.card, end = Space.card, bottom = Space.xs)
+                                .testTag("chat_list_notice"),
+                        )
+                    }
                 LazyColumn(
                     // The list takes the height that is left. Without the weight it measures as tall
                     // as its content inside a Column and runs under the bottom bar.
-                    modifier = Modifier.fillMaxSize().testTag("chat_list_rows"),
+                    modifier = Modifier.fillMaxSize().weight(1f).testTag("chat_list_rows"),
                 ) {
                     itemsIndexed(state.rows, key = { _, row -> row.conversationId }) { index, row ->
                         ChatListRow(row = row, onOpenThread = onOpenThread, onLongPress = { actionFor = row })
@@ -174,6 +200,7 @@ fun ChatListContent(
                             )
                         }
                     }
+                }
                 }
             }
         }
