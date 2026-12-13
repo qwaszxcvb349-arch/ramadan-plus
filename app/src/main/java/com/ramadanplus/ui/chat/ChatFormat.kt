@@ -311,14 +311,75 @@ object ChatFormat {
         return ranges
     }
 
+    /**
+     * A window of [text] around the first match, with the ranges moved into it.
+     *
+     * A hit inside a long message used to draw the whole message, so the person scrolled a wall of
+     * text to find the word they had searched for. The window is cut at [radius] characters on each
+     * side of the first match and says so with an ellipsis where it cut. A text that already fits
+     * comes back unchanged, because a snippet that adds "…" to a short message is noise.
+     */
+    fun cutAround(
+        text: String,
+        ranges: List<IntRange>,
+        radius: Int = 60,
+    ): Pair<String, List<IntRange>> {
+        val first = ranges.firstOrNull() ?: return text to ranges
+        if (text.length <= radius * 2 + (first.last - first.first)) return text to ranges
+        val start = (first.first - radius).coerceAtLeast(0)
+        val end = (first.last + radius + 1).coerceAtMost(text.length)
+        val cut = text.substring(start, end)
+        val withMarks = buildString {
+            if (start > 0) append('…')
+            append(cut)
+            if (end < text.length) append('…')
+        }
+        val shift = (if (start > 0) 1 else 0) - start
+        val moved = ranges
+            .filter { it.first >= start && it.last < end }
+            .map { (it.first + shift)..(it.last + shift) }
+        return withMarks to moved
+    }
+
+    /**
+     * The server's own snippet, with the match in square brackets, turned back into text and ranges.
+     *
+     * The brackets are the server telling the client where the match is, so they are read rather
+     * than searched for again: a second search here could disagree with the server about a match
+     * the server already made.
+     */
+    fun fromServerSnippet(snippet: String): Pair<String, List<IntRange>> {
+        val text = StringBuilder()
+        val ranges = mutableListOf<IntRange>()
+        var open = -1
+        for (character in snippet) {
+            when (character) {
+                '[' -> open = text.length
+                ']' -> {
+                    if (open >= 0 && text.length > open) ranges += open..(text.length - 1)
+                    open = -1
+                }
+                else -> text.append(character)
+            }
+        }
+        return text.toString() to ranges
+    }
+
     /** One search result, formatted for the list the search bar draws. */
     fun searchHit(
         message: Message,
         myUserId: String,
         query: String,
         zone: TimeZone = TimeZone.getDefault(),
+        snippet: String? = null,
     ): ChatSearchHit {
-        val text = mediaLabel(message.type, message.body).ifEmpty { NO_MESSAGES_YET }
+        val full = mediaLabel(message.type, message.body).ifEmpty { NO_MESSAGES_YET }
+        // The server's snippet when it sent one; otherwise the message itself, cut around the match.
+        val (text, ranges) = if (snippet != null) {
+            fromServerSnippet(snippet)
+        } else {
+            cutAround(full, highlight(full, query))
+        }
         val mine = myUserId.isNotEmpty() && message.senderId == myUserId
         return ChatSearchHit(
             messageId = message.id,
@@ -327,7 +388,7 @@ object ChatFormat {
             mine = mine,
             timeLabel = timeLabel(message.createdAt, zone),
             text = text,
-            ranges = highlight(text, query),
+            ranges = ranges,
         )
     }
 

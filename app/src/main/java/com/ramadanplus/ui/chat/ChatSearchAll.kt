@@ -103,7 +103,7 @@ class ChatAllSearchController(
 
         val groups = LinkedHashMap<String, ChatAllSearchGroup>()
         for (hit in page.items) {
-            val row = ChatFormat.searchHit(hit.message, myUserId, q, zone)
+            val row = ChatFormat.searchHit(hit.message, myUserId, q, zone, snippet = hit.snippet)
             val existing = groups[hit.conversationId]
             groups[hit.conversationId] = if (existing == null) {
                 ChatAllSearchGroup(

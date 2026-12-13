@@ -212,6 +212,40 @@ class ChatFormatTest {
     }
 
     @Test
+    fun `a hit inside a long message draws a window around the match, not the whole message`() {
+        val long = "كلام كتير ".repeat(20) + "الختمة بدأت" + " وكلام بعدها ".repeat(20)
+        val (text, ranges) = ChatFormat.cutAround(long, ChatFormat.highlight(long, "ختمة"))
+
+        assertTrue("the window is much shorter than the message", text.length < long.length)
+        assertTrue("it says where it cut", text.startsWith("…") && text.endsWith("…"))
+        assertEquals("one match survives the cut", 1, ranges.size)
+        assertEquals(
+            "and the range points at the word inside the window",
+            "ختمة",
+            text.substring(ranges.single().first, ranges.single().last + 1),
+        )
+        // A message that already fits is returned untouched: an ellipsis on a short message is noise.
+        val short = "الختمة بدأت"
+        val (same, sameRanges) = ChatFormat.cutAround(short, ChatFormat.highlight(short, "ختمة"))
+        assertEquals(short, same)
+        assertEquals(listOf(2..5), sameRanges)
+    }
+
+    @Test
+    fun `the server's snippet is read rather than searched again`() {
+        val (text, ranges) = ChatFormat.fromServerSnippet("نتكلم عن [الصبر] اليوم")
+        assertEquals("the brackets are gone", "نتكلم عن الصبر اليوم", text)
+        assertEquals(
+            "and the match is where the server put it",
+            "الصبر",
+            text.substring(ranges.single().first, ranges.single().last + 1),
+        )
+        // A snippet with no brackets is just text, and a message with no match has no range.
+        assertEquals("لا شيء", ChatFormat.fromServerSnippet("لا شيء").first)
+        assertTrue(ChatFormat.fromServerSnippet("لا شيء").second.isEmpty())
+    }
+
+    @Test
     fun `a group whose last message is a system line does not read as an empty row`() {
         val system = message(type = "system", body = null).copy(
             system = MessageSystem("member_joined", "usr_2", "سارة", "أحمد"),
