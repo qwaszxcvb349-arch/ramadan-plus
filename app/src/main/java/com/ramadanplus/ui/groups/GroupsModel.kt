@@ -59,6 +59,17 @@ class GroupsListModel(
     var created by mutableStateOf<Group?>(null)
         private set
 
+    /**
+     * A group changed somewhere else: the list row is stale until it is read again.
+     *
+     * The list is the one place that holds every group, so this is where a rename, a new member
+     * count or a group the person was removed from is picked up even when the group screen was
+     * never opened.
+     */
+    fun onGroupUpdate() {
+        refresh()
+    }
+
     fun refresh() {
         scope.launch {
             loading = true
@@ -248,6 +259,16 @@ class GroupDetailModel(
     var left by mutableStateOf(false)
         private set
 
+    /**
+     * True when somebody else took this person out of the group.
+     *
+     * It is not the same fact as [left]: leaving is something they did, being removed is something
+     * that happened to them, and a screen that says "غادرت المجموعة" to someone who was removed is
+     * telling them they made a choice they did not make.
+     */
+    var removed by mutableStateOf(false)
+        private set
+
     /** True once the owner deleted the group: the screen says so and the group is gone. */
     var deleted by mutableStateOf(false)
         private set
@@ -319,6 +340,54 @@ class GroupDetailModel(
                 else -> g.membersCanAddMembers
             }
         } == true
+
+    /**
+     * What a `group.update` event from another phone means for this screen.
+     *
+     * The event carries no rendered text, so nothing is drawn from it: each kind names the part of
+     * the group that changed and that part is read again. A kind this build does not know is
+     * dropped, because the database is the record and the next load has it anyway.
+     *
+     * `member_left` is the one that can be about this person. The model does not know its own user
+     * id, so it does not guess from the payload: it reloads, and a `not_found` answer is the
+     * server saying this account is no longer a member. That is the same answer whether the person
+     * was removed or left on another device, and it is the state the screen has to draw.
+     */
+    fun onGroupUpdate(kind: String, userId: String?) {
+        when (kind) {
+            "renamed" -> load()
+            "member_joined" -> {
+                loadMembers()
+                // The count on the group row moved too, and so did the roster the switch screen reads.
+                load()
+            }
+            "member_left" -> {
+                scope.launch {
+                    when (val result = api.group(groupId)) {
+                        is DataResult.Success -> {
+                            group = result.value
+                            loadMembers()
+                        }
+                        is DataResult.Failure ->
+                            // No longer a member: the group is not readable, so it is not drawn.
+                            if (result.error is DataError.NotFound) removedFromGroup() else showError(result.error)
+                    }
+                }
+            }
+            "challenge_created" -> loadChallenges()
+            "khatma_started" -> loadKhatma()
+            else -> Unit
+        }
+    }
+
+    /** This account is no longer in the group: stop drawing it, and say so. */
+    private fun removedFromGroup() {
+        removed = true
+        members = emptyList()
+        joinRequests = emptyList()
+        joinRequestsLoaded = false
+        clearNotice()
+    }
 
     fun loadJoinRequests() {
         if (!canApproveJoinRequests) return

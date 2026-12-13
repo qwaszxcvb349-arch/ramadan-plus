@@ -600,6 +600,90 @@ class GroupsModelTest {
         assertTrue(detail.members.isEmpty())
     }
 
+    /**
+     * A group changed on another phone. The event carries no text, so each kind names the part that
+     * changed and the screen reads that part again: nothing here is drawn from the event.
+     */
+    @Test
+    fun `a rename on another phone lands without a reload of the screen`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val model = GroupDetailModel(groups, scope, group.id)
+        model.load()
+        assertEquals("عيلة", model.group?.name)
+
+        // Sara renames it from her phone; Ahmed's screen only hears the event.
+        signInAsSara()
+        groups.join(group.joinCode!!).value()
+        signInAsAhmed()
+        backend.groupsById.getValue(group.id).group = backend.groupsById.getValue(group.id).group.copy(name = "العيلة الكبيرة")
+
+        model.onGroupUpdate("renamed", null)
+        assertEquals("العيلة الكبيرة", model.group?.name)
+    }
+
+    @Test
+    fun `a member leaving is picked up and an unknown kind changes nothing`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val sara = signInAsSara()
+        groups.join(group.joinCode!!).value()
+
+        signInAsAhmed()
+        val model = GroupDetailModel(groups, scope, group.id)
+        model.load()
+        assertEquals("two members", 2, model.members.size)
+
+        // Sara leaves on her phone.
+        signInAsSara()
+        groups.leave(group.id).value()
+        signInAsAhmed()
+        model.onGroupUpdate("member_left", sara.id)
+        assertEquals("the roster is read again", 1, model.members.size)
+        assertFalse("and Ahmed is still in it", model.removed)
+
+        // A kind this build does not know draws nothing and changes nothing.
+        model.onGroupUpdate("something_new", null)
+        assertEquals(1, model.members.size)
+        assertFalse(model.removed)
+        assertFalse(model.left)
+    }
+
+    @Test
+    fun `being removed is its own state, not the same as leaving`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val sara = signInAsSara()
+        groups.join(group.joinCode!!).value()
+
+        val member = GroupDetailModel(groups, scope, group.id)
+        member.load()
+        assertEquals("she is a member before the kick", 2, member.members.size)
+
+        // The owner takes her out.
+        signInAsAhmed()
+        groups.kick(group.id, sara.id).value()
+        signInAsSara()
+
+        member.onGroupUpdate("member_left", sara.id)
+        assertTrue("she was removed", member.removed)
+        assertFalse("which is not the same as leaving", member.left)
+        assertTrue("and the group is not drawn", member.members.isEmpty())
+    }
+
+    @Test
+    fun `the group list picks a rename up even when the group screen was never opened`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val list = GroupsListModel(groups, scope)
+        list.refresh()
+        assertEquals("عيلة", list.groups.single().name)
+
+        backend.groupsById.getValue(group.id).group = backend.groupsById.getValue(group.id).group.copy(name = "العيلة الكبيرة")
+        list.onGroupUpdate()
+        assertEquals("العيلة الكبيرة", list.groups.single().name)
+    }
+
     @Test
     fun `the owner sets the disappearing timer and a member cannot`() = runBlocking {
         signInAsAhmed()

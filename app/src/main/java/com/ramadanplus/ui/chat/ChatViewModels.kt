@@ -28,8 +28,24 @@ class ChatListViewModel(private val controller: ChatListController) : ViewModel(
     private val _state = MutableStateFlow(controller.state)
     val state: StateFlow<ChatListUiState> = _state.asStateFlow()
 
+    /**
+     * A group changed on another phone, so the conversation row that carries its name is stale.
+     *
+     * The list is read again rather than patched: the row's title, its members and whether this
+     * account is still in the group all come from the same call.
+     */
+    private val realtime: (ChatEvent) -> Unit = { event ->
+        if (event is ChatEvent.GroupUpdate) refresh()
+    }
+
     init {
+        ChatRealtimeHub.addListener(realtime)
         refresh()
+    }
+
+    override fun onCleared() {
+        ChatRealtimeHub.removeListener(realtime)
+        super.onCleared()
     }
 
     fun refresh() {

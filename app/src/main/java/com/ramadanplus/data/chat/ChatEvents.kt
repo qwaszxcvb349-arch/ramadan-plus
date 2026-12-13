@@ -42,6 +42,19 @@ sealed interface ChatEvent {
      */
     data class Pins(val conversationId: String, val messageId: String, val pinned: Boolean) : ChatEvent
 
+    /**
+     * A group changed: its info, its roster, a challenge or a khatma.
+     *
+     * `kind` is the server's own word for what happened, and [userId] is the person a join or a
+     * leave was about. The payload carries no rendered text, so a kind this build does not know is
+     * dropped rather than drawn: a rename is a reload, not a sentence.
+     */
+    data class GroupUpdate(
+        val groupId: String,
+        val kind: String,
+        val userId: String? = null,
+    ) : ChatEvent
+
     data object Pong : ChatEvent
 
     /** An event this version does not know. Ignored, and named so a test can see it was ignored. */
@@ -68,6 +81,7 @@ object ChatFrames {
             "message.deleted" -> readDeleted(data)
             "typing" -> readTyping(data)
             "conversation.pins" -> readPins(data)
+            "group.update" -> readGroupUpdate(data)
             "pong" -> ChatEvent.Pong
             else -> ChatEvent.Unknown(name)
         }
@@ -96,6 +110,14 @@ object ChatFrames {
         val conversationId = data.string("conversation_id") ?: return null
         val messageId = data.string("message_id") ?: return null
         return ChatEvent.MessageDeleted(conversationId, messageId)
+    }
+
+    private fun readGroupUpdate(data: JsonValue): ChatEvent? {
+        val groupId = data.string("group_id") ?: return null
+        val kind = data.string("kind") ?: return null
+        // `user_id` for a leave, `user.user_id` for a join: both are the person the event is about.
+        val userId = data.string("user_id") ?: data.nested("user")?.string("user_id")
+        return ChatEvent.GroupUpdate(groupId, kind, userId)
     }
 
     private fun readPins(data: JsonValue): ChatEvent? {

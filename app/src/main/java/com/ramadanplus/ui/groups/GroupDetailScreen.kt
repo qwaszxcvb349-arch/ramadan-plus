@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,8 @@ import com.ramadanplus.data.model.JoinRequest
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.ui.nav.AppDeps
+import com.ramadanplus.data.chat.ChatEvent
+import com.ramadanplus.ui.chat.ChatRealtimeHub
 
 /**
  * One group: who is in it, its join code, the way into its chat, and the way out.
@@ -72,6 +75,18 @@ fun GroupDetailScreen(
 
     LaunchedEffect(model) { model.load() }
 
+    // A group changed on another phone. The event names the part that changed and the model reads
+    // that part again; nothing is drawn from the event itself.
+    DisposableEffect(model) {
+        val listener: (ChatEvent) -> Unit = { event ->
+            if (event is ChatEvent.GroupUpdate && event.groupId == groupId) {
+                model.onGroupUpdate(event.kind, event.userId)
+            }
+        }
+        ChatRealtimeHub.addListener(listener)
+        onDispose { ChatRealtimeHub.removeListener(listener) }
+    }
+
     val group = model.group
 
     Column(
@@ -89,6 +104,7 @@ fun GroupDetailScreen(
         ) { Text("رجوع للمجموعات") }
 
         when {
+            model.removed -> RemovedFromGroup()
             model.left -> LeftTheGroup()
 
             model.deleted -> DeletedTheGroup()
@@ -766,6 +782,30 @@ private fun Notice(text: String?, isError: Boolean, modifier: Modifier = Modifie
         color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
         modifier = modifier.testTag("group_detail_notice"),
     )
+}
+
+/**
+ * The card for a person somebody else removed.
+ *
+ * It never says "you left": they did not. The way out of the screen is the back control at the top,
+ * which is already there, and re-joining is by the code, as it is for anyone outside the group.
+ */
+@Composable
+private fun RemovedFromGroup() {
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.screen)) {
+        Text(
+            text = "مش بقيت عضو في المجموعة دي.",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("group_removed"),
+        )
+        Text(
+            text = "حد شالك منها. مش هتشوف رسايلها ولا أعضائها، وتقدر ترجع تنضم لو حد باعتلك الكود.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xs),
+        )
+    }
 }
 
 @Composable
