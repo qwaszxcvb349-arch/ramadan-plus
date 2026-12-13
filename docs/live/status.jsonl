@@ -9,3 +9,5 @@
 {"ts": "2026-12-13T14:27:43Z", "state": "running", "event": "compiled", "ar": "قناة المكالمات اتضافت: ramadan_plus_calls برنة عالية، وإثباتها من الجهاز", "commit": "23f4499"}
 {"ts": "2026-12-13T14:30:04Z", "state": "running", "event": "compiled", "ar": "الوسائط: حدث فتح رسالة العرض مرة واحدة وربط الليجر — بستنى تشغيل الجهاز", "commit": "421b2cb"}
 {"ts": "2026-12-13T14:47:15Z", "state": "running", "event": "device_run", "ar": "تشغيل الجهاز شغال على b7e5655 — الاختبارات واللقطات لسه", "commit": "b7e5655"}
+{"ts": "2026-12-13T14:47:26Z", "state": "running", "event": "build", "ar": "إصلاح استيرادين بعد فشل CI — ببني 0a3245e", "commit": "0a3245e"}
+{"ts": "2026-12-13T14:47:28Z", "state": "running", "event": "build", "ar": "إصلاح استيرادين بعد فشل CI — ببني 0a3245e", "commit": "0a3245e"}
