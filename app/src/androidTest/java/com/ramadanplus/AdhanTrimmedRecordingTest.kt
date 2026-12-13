@@ -40,8 +40,13 @@ class AdhanTrimmedRecordingTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
 
-    /** The trimmed length, from docs/ADHAN_AUDIO_MEASUREMENTS.md. Generous by 1.5s either way. */
-    private val trimmedMillis = 114_400L
+    /**
+     * The trimmed length, from docs/ADHAN_AUDIO_MEASUREMENTS.md: 291.0s became 176.6s after 114.4s
+     * of noise was cut from the front. The first version of this test asserted the length that was
+     * REMOVED and failed on a device for a recording that was correct - the number to hold is what
+     * is left. Generous by 1.5s either way.
+     */
+    private val trimmedMillis = 176_600L
     private val toleranceMillis = 1_500L
 
     private fun waitFor(timeoutMs: Long, condition: () -> Boolean): Boolean {
@@ -88,7 +93,8 @@ class AdhanTrimmedRecordingTest {
         asset.release()
         assertTrue(
             "the shipped recording is the trimmed one: duration ${duration}ms, expected " +
-                "$trimmedMillis ± $toleranceMillis (the untrimmed original was 291000ms)",
+                "$trimmedMillis ± $toleranceMillis (the untrimmed original was 291000ms, and the " +
+                "114.4s of noise in front of the call is what was cut)",
             duration in (trimmedMillis - toleranceMillis)..(trimmedMillis + toleranceMillis),
         )
 
