@@ -38,6 +38,52 @@ class ChatListController(
         }
         return state
     }
+
+    /**
+     * Mutes, archives or pins a conversation, then reads the list back.
+     *
+     * The marker a person sees comes from the server's row on the next load, never from a local flag
+     * flipped here: mute survives a restart, and a flag in memory would not.
+     */
+    suspend fun setSettings(
+        conversationId: String,
+        muted: Boolean? = null,
+        archived: Boolean? = null,
+        pinned: Boolean? = null,
+    ): ChatListUiState {
+        when (val result = api.setSettings(conversationId, muted, archived, pinned)) {
+            is DataResult.Failure -> state = ChatListUiState.Failed(result.error)
+            is DataResult.Success -> Unit
+        }
+        return load()
+    }
+
+    /** Marks a conversation unread again, which the server does by moving the read cursor back one. */
+    suspend fun markUnread(conversationId: String): ChatListUiState {
+        when (val result = api.markUnread(conversationId)) {
+            is DataResult.Failure -> state = ChatListUiState.Failed(result.error)
+            is DataResult.Success -> Unit
+        }
+        return load()
+    }
+
+    /**
+     * Removes the conversation for this account only. The messages stay and the other person still
+     * sees the thread; the next message that arrives puts it back in the list.
+     */
+    suspend fun delete(conversationId: String): ChatListUiState {
+        when (val result = api.deleteConversation(conversationId)) {
+            is DataResult.Failure -> state = ChatListUiState.Failed(result.error)
+            is DataResult.Success -> Unit
+        }
+        return load()
+    }
+
+    /** The archived section: the same rows, from the list the default one leaves out. */
+    suspend fun loadArchived(): List<ChatRow> = when (val result = api.archivedConversations()) {
+        is DataResult.Success -> result.value.items.map { ChatFormat.row(it, zone) }
+        is DataResult.Failure -> emptyList()
+    }
 }
 
 /**

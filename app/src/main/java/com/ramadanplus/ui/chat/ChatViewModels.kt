@@ -35,6 +35,30 @@ class ChatListViewModel(private val controller: ChatListController) : ViewModel(
         viewModelScope.launch { _state.value = controller.load() }
     }
 
+    /** The archived conversations, read when the person opens that section. */
+    private val _archived = MutableStateFlow<List<ChatRow>?>(null)
+    val archived: StateFlow<List<ChatRow>?> = _archived.asStateFlow()
+
+    fun toggleArchived() {
+        if (_archived.value != null) {
+            _archived.value = null
+            return
+        }
+        viewModelScope.launch { _archived.value = controller.loadArchived() }
+    }
+
+    fun setSettings(conversationId: String, muted: Boolean? = null, archived: Boolean? = null, pinned: Boolean? = null) {
+        viewModelScope.launch { _state.value = controller.setSettings(conversationId, muted, archived, pinned) }
+    }
+
+    fun markUnread(conversationId: String) {
+        viewModelScope.launch { _state.value = controller.markUnread(conversationId) }
+    }
+
+    fun delete(conversationId: String) {
+        viewModelScope.launch { _state.value = controller.delete(conversationId) }
+    }
+
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =

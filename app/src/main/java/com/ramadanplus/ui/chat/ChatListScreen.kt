@@ -2,6 +2,13 @@ package com.ramadanplus.ui.chat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,11 +62,19 @@ fun ChatListScreen(
     val context = LocalContext.current
     val viewModel: ChatListViewModel = viewModel(factory = ChatListViewModel.Factory(context))
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val archived by viewModel.archived.collectAsStateWithLifecycle()
     ChatListContent(
         state = state,
         onOpenThread = onOpenThread,
         onRetry = viewModel::refresh,
         onOpenFriends = onOpenFriends,
+        archived = archived,
+        onToggleArchived = viewModel::toggleArchived,
+        onMute = { id, on -> viewModel.setSettings(id, muted = on) },
+        onArchive = { id, on -> viewModel.setSettings(id, archived = on) },
+        onPin = { id, on -> viewModel.setSettings(id, pinned = on) },
+        onMarkUnread = viewModel::markUnread,
+        onDelete = viewModel::delete,
     )
 }
 
@@ -71,7 +86,16 @@ fun ChatListContent(
     onRetry: () -> Unit,
     onOpenFriends: () -> Unit = {},
     modifier: Modifier = Modifier,
+    archived: List<ChatRow>? = null,
+    onToggleArchived: () -> Unit = {},
+    onMute: (String, Boolean) -> Unit = { _, _ -> },
+    onArchive: (String, Boolean) -> Unit = { _, _ -> },
+    onPin: (String, Boolean) -> Unit = { _, _ -> },
+    onMarkUnread: (String) -> Unit = {},
+    onDelete: (String) -> Unit = {},
 ) {
+    var actionFor by remember { mutableStateOf<ChatRow?>(null) }
+    var pendingDelete by remember { mutableStateOf<ChatRow?>(null) }
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = Space.screen).testTag("screen_chat_list"),
         verticalArrangement = Arrangement.spacedBy(Space.section),
@@ -81,6 +105,30 @@ fun ChatListContent(
             subtitle = ChatFormat.LIST_SUBTITLE,
             modifier = Modifier.padding(top = Space.screen),
         )
+
+        if (state is ChatListUiState.Ready) {
+            TextButton(
+                onClick = onToggleArchived,
+                modifier = Modifier.testTag("chat_archived_toggle"),
+            ) {
+                Text(if (archived == null) "المؤرشفة" else "إخفاء المؤرشفة")
+            }
+            archived?.let { rows ->
+                Column(modifier = Modifier.testTag("chat_archived_section")) {
+                    if (rows.isEmpty()) {
+                        Text(
+                            text = "مفيش محادثات مؤرشفة.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    for (row in rows) {
+                        ChatListRow(row = row, onOpenThread = onOpenThread, onLongPress = { actionFor = row })
+                        HairlineRule(modifier = Modifier.padding(horizontal = Space.card), color = CreamLine)
+                    }
+                }
+            }
+        }
 
         when (state) {
             ChatListUiState.Loading -> ChatLoadingBlock("chat_list_loading")
@@ -118,7 +166,7 @@ fun ChatListContent(
                     modifier = Modifier.fillMaxSize().testTag("chat_list_rows"),
                 ) {
                     itemsIndexed(state.rows, key = { _, row -> row.conversationId }) { index, row ->
-                        ChatListRow(row = row, onOpenThread = onOpenThread)
+                        ChatListRow(row = row, onOpenThread = onOpenThread, onLongPress = { actionFor = row })
                         if (index != state.rows.lastIndex) {
                             HairlineRule(
                                 modifier = Modifier.padding(horizontal = Space.card),
@@ -128,6 +176,64 @@ fun ChatListContent(
                     }
                 }
             }
+        }
+        actionFor?.let { row ->
+            AlertDialog(
+                onDismissRequest = { actionFor = null },
+                title = { Text(row.title) },
+                text = {
+                    Column {
+                        TextButton(
+                            onClick = { onMute(row.conversationId, !row.muted); actionFor = null },
+                            modifier = Modifier.testTag("chat_row_action_mute"),
+                        ) { Text(if (row.muted) "إلغاء الكتم" else "كتم") }
+                        TextButton(
+                            onClick = { onPin(row.conversationId, !row.pinned); actionFor = null },
+                            modifier = Modifier.testTag("chat_row_action_pin"),
+                        ) { Text(if (row.pinned) "إلغاء التثبيت" else "تثبيت") }
+                        TextButton(
+                            onClick = { onArchive(row.conversationId, !row.archived); actionFor = null },
+                            modifier = Modifier.testTag("chat_row_action_archive"),
+                        ) { Text(if (row.archived) "إلغاء الأرشفة" else "أرشفة") }
+                        TextButton(
+                            onClick = { onMarkUnread(row.conversationId); actionFor = null },
+                            modifier = Modifier.testTag("chat_row_action_unread"),
+                        ) { Text("تعليم كغير مقروء") }
+                        TextButton(
+                            onClick = { pendingDelete = row; actionFor = null },
+                            modifier = Modifier.testTag("chat_row_action_delete"),
+                        ) { Text("حذف المحادثة", color = MaterialTheme.colorScheme.error) }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(
+                        onClick = { actionFor = null },
+                        modifier = Modifier.testTag("chat_row_action_cancel"),
+                    ) { Text("إغلاق") }
+                },
+            )
+        }
+        pendingDelete?.let { row ->
+            AlertDialog(
+                onDismissRequest = { pendingDelete = null },
+                title = { Text("تحذف المحادثة؟") },
+                text = {
+                    Text("هتختفي من عندك بس. الرسائل بتفضل، والطرف التاني لسه شايف المحادثة، وأول رسالة جديدة ترجّعها.")
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = { onDelete(row.conversationId); pendingDelete = null },
+                        modifier = Modifier.testTag("chat_row_delete_confirm"),
+                    ) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { pendingDelete = null },
+                        modifier = Modifier.testTag("chat_row_delete_cancel"),
+                    ) { Text("إلغاء") }
+                },
+            )
         }
     }
 }
@@ -140,12 +246,20 @@ fun ChatListContent(
  * disc. The disc is gold with a dark initial, not a tinted panel, because that is the one accent the
  * approved design uses for people.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatListRow(row: ChatRow, onOpenThread: (String) -> Unit) {
+private fun ChatListRow(
+    row: ChatRow,
+    onOpenThread: (String) -> Unit,
+    onLongPress: (() -> Unit)? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onOpenThread(row.conversationId) }
+            .combinedClickable(
+                onClick = { onOpenThread(row.conversationId) },
+                onLongClick = onLongPress,
+            )
             .padding(horizontal = Space.card, vertical = Space.rowVertical)
             .testTag("chat_row_${row.conversationId}"),
         verticalAlignment = Alignment.Top,
@@ -160,6 +274,22 @@ private fun ChatListRow(row: ChatRow, onOpenThread: (String) -> Unit) {
         }
         Column(modifier = Modifier.weight(1f).padding(start = Space.m, end = Space.s)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (row.pinned) {
+                    Text(
+                        text = "مثبتة",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = Space.xs).testTag("chat_row_pinned_${row.conversationId}"),
+                    )
+                }
+                if (row.muted) {
+                    Text(
+                        text = "مكتومة",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = Space.xs).testTag("chat_row_muted_${row.conversationId}"),
+                    )
+                }
                 val kindLabel = ChatFormat.rowKindLabel(row.isGroup)
                 if (kindLabel != null) {
                     Text(

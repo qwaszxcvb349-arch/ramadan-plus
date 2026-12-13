@@ -261,6 +261,9 @@ object ChatFormat {
         // Only a direct conversation has one person to draw. A group's picture lives on the group,
         // not on the conversation payload, so a group row keeps its initials until that is wired.
         avatarUrl = conversation.peer?.avatarUrl,
+        muted = conversation.muted,
+        archived = conversation.archived,
+        pinned = conversation.pinned,
     )
 
     /**
