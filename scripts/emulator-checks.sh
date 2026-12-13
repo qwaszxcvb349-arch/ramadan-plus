@@ -255,9 +255,14 @@ curl -s -o /dev/null -w 'audio.qurancdn.com %{http_code} %{content_type} %{size_
 echo "--- player and audio state from the device log ---"
 grep -iE 'RamadanPlayback|MediaPlayer|ExoPlayer|AudioTrack|AudioFlinger|AudioSystem|qurancdn|NuPlayer' logcat.txt | tail -150 || true
 
+# A failing test is a finding, not a reason to lose the run. The screenshots, the prayer-times
+# evidence, the playback log and the call-channel check are the other half of what a run is for, and
+# twice now one narrow assertion has thrown them away. So the tests' verdict is recorded and the run
+# carries on; the script still exits non-zero at the end, so the job stays red and nobody mistakes a
+# red run for a green one.
 if [ "$TEST_EXIT" -ne 0 ]; then
-  echo "instrumented tests failed with exit $TEST_EXIT; not taking screenshots of a broken build"
-  exit "$TEST_EXIT"
+  echo "instrumented tests failed with exit $TEST_EXIT; the frames and evidence below are still taken"
+fi
 fi
 
 # The install-over proof, across builds rather than within one.
@@ -1513,3 +1518,9 @@ if [ "${INSTALL_OVER_PROVEN:-0}" != "1" ]; then
   exit 1
 fi
 echo "install-over: this build updates the published preview and keeps the app's data"
+
+# The tests' own verdict, last: every frame above was taken, and the job is still red if they failed.
+if [ "${TEST_EXIT:-0}" -ne 0 ]; then
+  echo "FAIL: instrumented tests failed with exit $TEST_EXIT; see the test report and the frames above"
+  exit "$TEST_EXIT"
+fi

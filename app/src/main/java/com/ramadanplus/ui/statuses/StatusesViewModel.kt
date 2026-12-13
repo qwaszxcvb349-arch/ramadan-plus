@@ -357,7 +357,9 @@ class StatusesViewModel(
         ServerMessages.arabicFor(error)?.let { return it }
         return when (error) {
             is DataError.RateLimited -> "نشرت حالات كتير في وقت قصير. جرّب بعد شوية."
-            is DataError.Validation -> "السيرفر رفض الحالة: ${error.reason}"
+            // §34: the reason is a wire code and stays Latin; isolating it keeps the Arabic
+            // sentence around it from reordering.
+            is DataError.Validation -> "السيرفر رفض الحالة: \u2066" + error.reason + "\u2069"
             is DataError.Unauthorized, is DataError.TokenExpired -> "محتاج تسجّل دخول تاني."
             is DataError.NotFound -> "الحالة دي مش موجودة خلاص."
             else -> null

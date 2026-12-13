@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.api.ServerStatus
 import com.ramadanplus.ui.nav.AppDeps
 
@@ -146,7 +147,7 @@ fun MyStatusScreen(onBack: () -> Unit) {
         }
 
         if (status != null) {
-            MyStatusCard(status)
+            MyStatusCard(status = status, media = media)
             StatRow(seen = status.seenCount)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -215,7 +216,7 @@ fun MyStatusScreen(onBack: () -> Unit) {
 
 /** §٢٤ V1: the status itself on one of the app's colours, with the line that says when it goes. */
 @Composable
-private fun MyStatusCard(status: ServerStatus) {
+private fun MyStatusCard(status: ServerStatus, media: MediaApi) {
     val backgrounds = statusBackgrounds()
     val colour = backgrounds[Math.floorMod(status.id.hashCode(), backgrounds.size)]
     val now = remember(status.id) { System.currentTimeMillis() }
@@ -227,14 +228,36 @@ private fun MyStatusCard(status: ServerStatus) {
                 .padding(horizontal = 20.dp, vertical = 28.dp)
                 .testTag("my_status_card"),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
-            Text(
-                text = status.body ?: "صورة",
-                color = Color.White,
-                fontSize = StatusesSkin.myStatusText,
-                lineHeight = StatusesSkin.myStatusLine,
-                textAlign = TextAlign.Center,
-            )
+            // A picture status shows its picture. Before this it showed the word «صورة» and the
+            // file the server had already named in `media_url` was never fetched.
+            val mediaUrl = status.mediaUrl
+            if (!mediaUrl.isNullOrBlank()) {
+                StatusPicture(
+                    url = mediaUrl,
+                    media = media,
+                    contentDescription = "صورة حالتك",
+                    modifier = Modifier.fillMaxWidth().testTag("my_status_picture"),
+                )
+            }
+            val body = status.body
+            if (!body.isNullOrBlank()) {
+                Text(
+                    text = body,
+                    color = Color.White,
+                    fontSize = StatusesSkin.myStatusText,
+                    lineHeight = StatusesSkin.myStatusLine,
+                    textAlign = TextAlign.Center,
+                )
+            } else if (mediaUrl.isNullOrBlank()) {
+                Text(
+                    text = "الحالة دي مش فيها نص ولا صورة.",
+                    color = Color.White,
+                    fontSize = StatusesSkin.caption,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
         Text(
             text = StatusesFormat.publishedLine(status.createdAt, status.expiresAt, now),

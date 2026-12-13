@@ -303,7 +303,10 @@ class CallsViewModel(
             error is DataError.RateLimited -> "مكالمات كتير في وقت قصير. جرّب بعد شوية."
             error is DataError.Unauthorized || error is DataError.TokenExpired -> "محتاج تسجّل دخول تاني."
             error is DataError.Transport -> "مفيش اتصال بالسيرفر دلوقتي."
-            error is DataError.Server -> "السيرفر رد بخطأ (${error.statusCode}). جرّب تاني."
+            // §34b: a number in an Arabic sentence is Arabic-Indic, and it is isolated so the
+            // parenthesis cannot jump to the wrong end of the line in a right-to-left paragraph.
+            error is DataError.Server ->
+                "السيرفر رد بخطأ (\u2066" + CallsFormat.arabic(error.statusCode) + "\u2069). جرّب تاني."
             error is DataError.Malformed -> "رد السيرفر مش مفهوم."
             else -> "المكالمة مش متاحة دلوقتي."
         }

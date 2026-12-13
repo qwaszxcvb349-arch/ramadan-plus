@@ -142,9 +142,10 @@ fun StatusComposerScreen(
                     horizontalArrangement = Arrangement.spacedBy(Space.s),
                 ) {
                     GlassCircle(
-                        text = "جهات الاتصال",
+                        text = "جهات",
                         tag = "status_composer_contacts",
                         size = StatusesSkin.contactsButton,
+                        enabled = false,
                         onClick = {},
                     )
                     Box(
@@ -164,7 +165,7 @@ fun StatusComposerScreen(
                 }
             }
             Text(
-                text = "الجمهور بيتحدد من إعدادات حسابك؛ شيت الجمهور مش مرسوم في المرجع.",
+                text = "الجمهور بيتحدد من إعدادات حسابك؛ اختيار ناس معيّنين لسه مش مبني، فزرار «جهات» خامل.",
                 color = Color.White.copy(alpha = 0.55f),
                 fontSize = StatusesSkin.myHint,
             )

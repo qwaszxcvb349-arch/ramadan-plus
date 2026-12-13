@@ -171,6 +171,7 @@ fun CallDetailsScreen(
                     icon = Icons.Outlined.Call,
                     label = "اتصال تاني",
                     tag = "call_details_call",
+                    enabled = call.peerUserId != null,
                     onClick = {
                         val peer = call.peerUserId
                         if (peer != null) model.callPerson(peer, call.peerName, false)
@@ -180,6 +181,7 @@ fun CallDetailsScreen(
                     icon = Icons.Outlined.Videocam,
                     label = "فيديو",
                     tag = "call_details_video",
+                    enabled = call.peerUserId != null,
                     onClick = {
                         val peer = call.peerUserId
                         if (peer != null) model.callPerson(peer, call.peerName, true)
@@ -190,6 +192,20 @@ fun CallDetailsScreen(
                     label = "رسالة",
                     tag = "call_details_message",
                     onClick = { onOpenThread(call.conversationId) },
+                )
+            }
+
+            // A call the server sent without a peer id cannot be rung again from here: `POST /calls`
+            // names a conversation and the ring is resolved from the other person. Rather than two
+            // buttons that take a tap and do nothing, they are dimmed and this line says why.
+            if (call.peerUserId == null) {
+                Text(
+                    text = "المكالمة دي جاية من غير معرّف للطرف التاني، فمش ممكن أعيد الاتصال من هنا؛ " +
+                        "«رسالة» بتفتح المحادثة.",
+                    fontSize = CallsSkin.rowLine,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().testTag("call_details_peer_note"),
                 )
             }
 
@@ -245,29 +261,46 @@ fun CallDetailsScreen(
     }
 }
 
-/** One of §٣٨ D3's three actions: a circle and a word. */
+/** One of §٣٨ D3's three actions: a circle and a word.
+ *
+ * [enabled] is false when the call carries no peer id: the action has nothing to ring, so it is drawn
+ * dimmed and takes no tap instead of swallowing one.
+ */
 @Composable
-private fun DetailsAction(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
+private fun DetailsAction(
+    icon: ImageVector,
+    label: String,
+    tag: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
                 .size(CallsSkin.actionCircle)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), CircleShape)
-                .clickable(onClick = onClick)
+                .background(
+                    MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.14f else 0.06f),
+                    CircleShape,
+                )
+                .clickable(enabled = enabled, onClick = onClick)
                 .testTag(tag),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                contentDescription = if (enabled) null else "$label، مش متاح",
+                tint = MaterialTheme.colorScheme.primary.copy(
+                    alpha = if (enabled) 1f else CallsSkin.inertAlpha,
+                ),
                 modifier = Modifier.size(CallsSkin.controlGlyph),
             )
         }
         Text(
             text = label,
             fontSize = CallsSkin.rowLine,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                alpha = if (enabled) 1f else CallsSkin.inertAlpha,
+            ),
         )
     }
 }

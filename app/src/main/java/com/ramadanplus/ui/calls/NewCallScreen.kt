@@ -166,12 +166,13 @@ fun NewCallScreen(
             }
         }
 
-        // §٣٥ C2: the search field.
+        // §٣٥ C2: the search field. It searches the two fields the screen actually filters on -
+        // the display name and the username - so it does not promise a phone number it cannot match.
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            label = { Text("ابحث عن اسم أو رقم") },
+            label = { Text("ابحث بالاسم أو اسم المستخدم") },
             modifier = Modifier.fillMaxWidth().testTag("new_call_search"),
         )
 
@@ -186,6 +187,7 @@ fun NewCallScreen(
                     icon = Icons.Outlined.PersonAdd,
                     label = "جهة اتصال جديدة",
                     tag = "new_call_new_contact",
+                    enabled = false,
                     onClick = { },
                 )
                 Box(
@@ -202,6 +204,15 @@ fun NewCallScreen(
                 )
             }
         }
+
+        // The reference's first card row has no screen behind it in this build (§36's new-contact
+        // screen is not started), so it is drawn inert and the line below says why.
+        Text(
+            text = "«جهة اتصال جديدة» مش مبني لسه؛ الشاشة دي بتختار من أصحابك بس.",
+            fontSize = CallsSkin.rowLine,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("new_call_new_contact_note"),
+        )
 
         state.message?.let { message ->
             Text(
@@ -312,19 +323,24 @@ private fun ModeChip(label: String, selected: Boolean, tag: String, onClick: () 
     }
 }
 
-/** One row of the §٣٥ C3 card. */
+/** One row of the §٣٥ C3 card.
+ *
+ * [enabled] is false for a row whose screen does not exist yet: it takes no tap and is drawn dimmed,
+ * with its reason in one line under the card.
+ */
 @Composable
 private fun ActionRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     tag: String,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(CallsSkin.cardRowHeight)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = Space.m)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
@@ -333,13 +349,17 @@ private fun ActionRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.primary.copy(
+                alpha = if (enabled) 1f else CallsSkin.inertAlpha,
+            ),
             modifier = Modifier.size(CallsSkin.infoGlyph),
         )
         Text(
             text = label,
             fontSize = CallsSkin.rowName,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = MaterialTheme.colorScheme.onBackground.copy(
+                alpha = if (enabled) 1f else CallsSkin.inertAlpha,
+            ),
         )
     }
 }

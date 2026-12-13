@@ -66,6 +66,15 @@ object MediaStrings {
         MediaLanguage.English -> "Couldn't load, tap to retry"
     }
 
+    /**
+     * M10 with nothing to open: the message arrived sealed and the server sent no file with it, so
+     * the row says that instead of offering a tap that could only fail.
+     */
+    fun sealedNoFile(language: MediaLanguage): String = when (language) {
+        MediaLanguage.Arabic -> "الملف لسه مجاش من السيرفر"
+        MediaLanguage.English -> "the file hasn't arrived from the server"
+    }
+
     /** A refusal the server will repeat: there is nothing to retry, so the row does not offer one. */
     fun unavailable(language: MediaLanguage): String = when (language) {
         MediaLanguage.Arabic -> "الملف مش متاح"

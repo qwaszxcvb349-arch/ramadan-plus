@@ -20,10 +20,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Card
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -107,14 +103,19 @@ fun CallsTabScreen(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    onClick = { },
-                    modifier = Modifier.testTag("calls_search"),
+                // §٢٥ C4 draws search in this bar. The server has no search over calls and there is
+                // no screen behind it, so the glyph is drawn inert instead of swallowing a tap, and
+                // the line under the link row says why.
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("calls_search"),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Search,
-                        contentDescription = "بحث",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        contentDescription = "بحث في المكالمات، مش متاح",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = CallsSkin.inertAlpha),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -164,14 +165,15 @@ fun CallsTabScreen(
         }
 
         // §٢٥ C2: a row with a link affordance and a hairline under it, not a filled button.
+        //
+        // No endpoint creates a call link, so the row is drawn inert: no tap target, a dimmed glyph
+        // and word, and the reason in one line under it. A row that takes a tap and answers nothing
+        // reads as a broken app rather than as a feature that is not built.
         Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(CallsSkin.linkRowHeight)
-                    .clickable {
-                        // No endpoint creates a call link. Saying so beats a row that looks live.
-                    }
                     .testTag("calls_create_link"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.m),
@@ -187,14 +189,14 @@ fun CallsTabScreen(
                     Icon(
                         imageVector = Icons.Outlined.Link,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = CallsSkin.inertAlpha),
                         modifier = Modifier.size(20.dp),
                     )
                 }
                 Text(
                     text = "إنشاء رابط مكالمة",
                     fontSize = CallsSkin.rowName,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = CallsSkin.inertAlpha),
                 )
             }
             Box(
@@ -202,6 +204,12 @@ fun CallsTabScreen(
                     .fillMaxWidth()
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            Text(
+                text = "البحث في المكالمات وإنشاء رابط مكالمة لسه مش مبنيين.",
+                fontSize = CallsSkin.rowLine,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Space.xs).testTag("calls_inert_note"),
             )
         }
 

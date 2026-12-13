@@ -260,6 +260,7 @@ fun InCallScreen(
                         label = "رسالة",
                         on = false,
                         tag = "call_control_message",
+                        enabled = false,
                         onClick = { },
                     )
                     CallControl(
@@ -267,6 +268,7 @@ fun InCallScreen(
                         label = "المزيد",
                         on = false,
                         tag = "call_control_more",
+                        enabled = false,
                         onClick = { },
                     )
                     BigButton(
@@ -281,9 +283,12 @@ fun InCallScreen(
         }
 
         if (call != null && !call.isOver) {
-            // The one quiet line: what this screen can and cannot promise.
+            // The one quiet line: what this screen can and cannot promise. The three toggles above
+            // change their own dress and nothing else, because the call's audio is not wired to
+            // them on this build; saying so is the only honest thing to draw next to them.
             Text(
-                text = "الحالة اللي فوق جاية من إشارات السيرفر؛ الصوت والفيديو مش متأكدين في النسخة دي.",
+                text = "الحالة اللي فوق جاية من إشارات السيرفر. الصوت والفيديو مش متوصلين في النسخة دي، " +
+                    "فـ«مكبر الصوت» و«فيديو» و«كتم» بيغيّروا شكلهم بس، و«رسالة» و«المزيد» مش مبنيين لسه.",
                 fontSize = CallsSkin.rowLine,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -293,7 +298,12 @@ fun InCallScreen(
     }
 }
 
-/** One round control from §٢٥ E3, with its word under it. */
+/** One round control from §٢٥ E3, with its word under it.
+ *
+ * [enabled] is false for the two controls the reference draws and this build has no route for
+ * (رسالة, المزيد). An inert control is drawn dimmed and takes no tap: a circle that looks live and
+ * answers nothing is worse than a dimmed one with the reason in the note line below.
+ */
 @Composable
 private fun CallControl(
     icon: ImageVector,
@@ -301,30 +311,31 @@ private fun CallControl(
     on: Boolean,
     tag: String,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
                 .size(CallsSkin.controlCircle)
                 .background(
-                    if (on) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                    } else {
-                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+                    when {
+                        !enabled -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.05f)
+                        on -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                        else -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
                     },
                     CircleShape,
                 )
-                .clickable(onClick = onClick)
+                .clickable(enabled = enabled, onClick = onClick)
                 .testTag(tag),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
-                tint = if (on) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onBackground
+                contentDescription = if (enabled) null else "$label، مش متاح",
+                tint = when {
+                    !enabled -> MaterialTheme.colorScheme.onBackground.copy(alpha = CallsSkin.inertAlpha)
+                    on -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onBackground
                 },
                 modifier = Modifier.size(CallsSkin.controlGlyph),
             )
@@ -332,7 +343,9 @@ private fun CallControl(
         Text(
             text = label,
             fontSize = CallsSkin.rowLine,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                alpha = if (enabled) 1f else CallsSkin.inertAlpha,
+            ),
         )
     }
 }

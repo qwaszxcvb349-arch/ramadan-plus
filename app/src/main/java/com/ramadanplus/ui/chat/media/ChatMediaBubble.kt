@@ -73,6 +73,14 @@ fun ChatMediaBubble(
         if (spec.viewOnce && !spec.mine) store.openedAt(spec.key) else null
     }
     val phase = if (openedNow || recordedOpen != null) ViewOncePhase.Opened else spec.phase
+    // M11: written before the file is shown, so closing the conversation and coming back cannot
+    // offer it a second time.
+    val openOnce: () -> Unit = {
+        store.markOpened(spec.key, System.currentTimeMillis())
+        openedNow = true
+        onOpened(spec.key)
+        viewing = true
+    }
 
     when {
         spec.isSticker -> StickerBubble(spec = spec, load = load, language = language, modifier = modifier)
@@ -89,14 +97,10 @@ fun ChatMediaBubble(
             spec = spec,
             language = language,
             modifier = modifier,
-            onOpen = {
-                // M11: written before the file is shown, so closing the conversation and coming
-                // back cannot offer it a second time.
-                store.markOpened(spec.key, System.currentTimeMillis())
-                openedNow = true
-                onOpened(spec.key)
-                viewing = true
-            },
+            // M10's one open is only offered when there is a file to open. A sealed row the server
+            // sent without a url has nothing behind the tap, and a tap that opens a window which
+            // can only say "not available" is worse than a row that says it is not here yet.
+            onOpen = if (spec.canOpenNow) openOnce else null,
         )
 
         else -> OpenedViewOnceRow(spec = spec, phase = phase, language = language, modifier = modifier)
@@ -466,7 +470,7 @@ private fun SealedViewOnceBubble(
     spec: ChatMediaSpec,
     language: MediaLanguage,
     modifier: Modifier,
-    onOpen: () -> Unit,
+    onOpen: (() -> Unit)?,
 ) {
     val colors = chatColors()
 
@@ -477,7 +481,7 @@ private fun SealedViewOnceBubble(
                 .widthIn(max = maxBubble)
                 .clip(mediaBubbleShape(spec.mine))
                 .background(colors.incoming)
-                .clickable(onClick = onOpen)
+                .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
                 .testTag("chat_view_once_sealed_${spec.key}"),
         ) {
             SealedMediaPlaceholder(kind = spec.kind)
@@ -507,6 +511,16 @@ private fun SealedViewOnceBubble(
                         onPicture = false,
                         modifier = Modifier.padding(top = 2.dp),
                     )
+                    if (onOpen == null) {
+                        Text(
+                            text = MediaStrings.sealedNoFile(language),
+                            style = TextStyle(fontSize = MediaGeometry.metaSize),
+                            color = colors.secondaryText,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .testTag("chat_view_once_no_file_${spec.key}"),
+                        )
+                    }
                 }
                 Spacer(Modifier.size(MediaGeometry.controlGap))
                 OnceBadge(sealed = true, language = language)

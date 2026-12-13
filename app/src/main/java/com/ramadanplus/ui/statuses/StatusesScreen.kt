@@ -487,21 +487,48 @@ private fun StatusViewer(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
+            val mediaUrl = status?.mediaUrl
             val body = status?.body
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            // A picture status is the picture. This block used to draw a card with the word «صورة»
+            // in it and never fetch the file the server had already named in `media_url`.
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Space.s),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = body ?: "صورة",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 36.dp)
-                        .testTag("status_viewer_text"),
-                )
+                if (!mediaUrl.isNullOrBlank()) {
+                    StatusPicture(
+                        url = mediaUrl,
+                        media = media,
+                        modifier = Modifier.fillMaxWidth().testTag("status_viewer_picture"),
+                    )
+                }
+                if (!body.isNullOrBlank()) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = body,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 36.dp)
+                                .testTag("status_viewer_text"),
+                        )
+                    }
+                }
+                if (mediaUrl.isNullOrBlank() && body.isNullOrBlank()) {
+                    // Nothing to draw: the server sent a row with neither a text nor a picture.
+                    Text(
+                        text = "الحالة دي مش فيها نص ولا صورة.",
+                        fontSize = StatusesSkin.viewerTime,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("status_viewer_empty"),
+                    )
+                }
             }
         }
 
@@ -514,9 +541,9 @@ private fun StatusViewer(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        // §٢٣ U11 draws a 44dp reply field and a 44dp heart. U12 says the field does not send yet,
-        // so it is not an editable box that silently fails: it says, in place, that the reply path
-        // is not wired to the chat yet. The heart is drawn in its colour and does nothing.
+        // §٢٣ U11 draws a 44dp reply field and a 44dp heart. Neither is wired: there is no reply
+        // route into the chat and no reaction on a status on the server, so the field says so in
+        // place and the heart is drawn dimmed rather than in its live colour with no handler.
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -532,7 +559,7 @@ private fun StatusViewer(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
-                    text = "رد · لسه مش موصول بالمحادثة",
+                    text = "الرد والإعجاب لسه مش موصولين بالمحادثة",
                     fontSize = StatusesSkin.viewerTime,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -540,11 +567,15 @@ private fun StatusViewer(
             Box(
                 modifier = Modifier
                     .size(StatusesSkin.heartButton)
-                    .background(StatusesSkin.heart, CircleShape)
+                    .background(StatusesSkin.heart.copy(alpha = 0.38f), CircleShape)
                     .testTag("status_viewer_heart"),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "♥", color = Color.White, fontSize = StatusesSkin.viewerName)
+                Text(
+                    text = "♥",
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = StatusesSkin.viewerName,
+                )
             }
         }
 

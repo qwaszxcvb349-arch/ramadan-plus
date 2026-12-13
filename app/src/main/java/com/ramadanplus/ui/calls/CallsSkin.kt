@@ -12,6 +12,14 @@ import androidx.compose.ui.unit.sp
  */
 internal object CallsSkin {
 
+    /**
+     * How far a control that is drawn but not built is dimmed.
+     *
+     * One value for every such control, so "this is not available" reads the same on every call
+     * screen instead of three slightly different greys.
+     */
+    const val inertAlpha = 0.38f
+
     // §٢٥ C1–C4: the calls tab.
     val segmentHeight = 34.dp
     val segmentText = 13.sp
