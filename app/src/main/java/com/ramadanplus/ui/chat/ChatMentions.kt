@@ -123,7 +123,7 @@ object ChatMentions {
         val byOrder = tokens.size == mentions.size
         val spans = mutableListOf<MentionSpan>()
         for ((position, mention) in mentions.withIndex()) {
-            var index = tokens.indexOfFirst { candidate ->
+            var index = tokens.indices.indexOfFirst { candidate ->
                 !used[candidate] && fold(tokenName(body, tokens[candidate])) == fold(mention.name)
             }
             if (index < 0 && byOrder && !used[position]) index = position
