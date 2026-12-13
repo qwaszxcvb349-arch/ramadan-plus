@@ -8,6 +8,11 @@
 # file, run as a single command, keeps its own state.
 set -uo pipefail
 
+# How many of the frame measurements below went over their tripwire. Counted rather than failed on
+# the spot, so every capture after the first bad scroll is still taken and uploaded: the run that
+# says a screen stuttered is the run whose pictures show which screen.
+FRAME_OVER=0
+
 # Tap a control by its Arabic content description, using the device's own view hierarchy. The
 # controls are drawn shapes, so there is no text to tap and image coordinates are not device pixels.
 tap_desc() {
@@ -61,6 +66,38 @@ tap_text_scrolled() {
   done
   echo "--- no control matching $1 on screen after scrolling ---"
   return 1
+}
+
+# Frame timing: what the screen actually drew while it scrolled, read from the device's own frame
+# timeline instead of from a stopwatch around a tap.
+#
+# `dumpsys gfxinfo reset` clears the buffer, the scroll runs, and `framestats` is read back and
+# parsed by scripts/frame-stats.py. The judgement lives in the parser, and this function says which
+# of its four answers came back instead of printing a number that came from nowhere: inside the
+# tripwire, over it, nothing recorded, or too few frames to judge. The tripwire is deliberately
+# loose - this is an emulator drawing with swiftshader, so its numbers are several times a phone's,
+# and what is worth failing on is a screen that stopped drawing, not a slow one.
+measure_frames() {
+  FRAME_NAME="$1"
+  adb shell dumpsys gfxinfo com.ramadanplus reset >/dev/null 2>&1 || true
+  sleep 1
+  for _ in 1 2 3 4 5 6 7 8; do
+    adb shell input swipe 540 1650 540 700 140 || true
+  done
+  sleep 1
+  adb shell dumpsys gfxinfo com.ramadanplus framestats > "frames-$FRAME_NAME.txt" 2>&1 || true
+  echo "--- frame timing: $FRAME_NAME ---"
+  python3 scripts/frame-stats.py "frames-$FRAME_NAME.txt" "frames-$FRAME_NAME-summary.txt"
+  FRAME_RC=$?
+  cat "frames-$FRAME_NAME-summary.txt" 2>/dev/null || true
+  case "$FRAME_RC" in
+    0) echo "frame timing $FRAME_NAME: inside the tripwire" ;;
+    1) FRAME_OVER=$((FRAME_OVER + 1)); echo "frame timing $FRAME_NAME: OVER THE TRIPWIRE, see frames-$FRAME_NAME-summary.txt" ;;
+    2) echo "frame timing $FRAME_NAME: the device recorded no frames; nothing to judge" ;;
+    3) echo "frame timing $FRAME_NAME: too few frames to judge; the summary says how many" ;;
+    *) echo "frame timing $FRAME_NAME: the parser itself failed with $FRAME_RC" ;;
+  esac
+  return 0
 }
 
 # The emulator's own launcher can ANR under a headless run and its dialog lands on top of the
@@ -371,6 +408,9 @@ adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --es openSurah 1
 sleep 10
 adb exec-out screencap -p > screenshot-quran-reader.png
+# Row 19.5's second number: scrolling the mushaf. The reader is open on Al-Fatiha above, and the
+# scroll is the one a person makes with a thumb, repeated, so there are enough frames to read.
+measure_frames "mushaf-scroll" || true
 
 # The audio-only controls: shuffle says which surah it shuffles, and the sleep timer shows the time
 # left once a preset is picked. Both are tapped by their Arabic labels.
@@ -1161,6 +1201,9 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
   if tap_text_scrolled "المحادثات"; then
     sleep 4
     adb exec-out screencap -p > screenshot-chats-signed-in.png
+    # Row 19.5's third number: the chat. Measured on the list with a real conversation in it, in
+    # the signed-in session, because an empty list draws nothing worth timing.
+    measure_frames "chat-list" || true
     {
       echo "--- the chat list with a session ---"
       adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -1243,6 +1286,14 @@ fi
 # The last word, and a gate: a build that cannot be installed over the published one must not pass
 # as green. It runs here rather than at the check itself so every screenshot above is still taken
 # and uploaded - the run that says NOT PROVEN is the run whose pictures show what happened.
+# Row 19.5's two scrolls. The numbers are in the log and in frames-*.txt either way; this fails
+# the run only when a screen stopped drawing while it scrolled, which is a defect and not a slow
+# emulator.
+if [ "${FRAME_OVER:-0}" -gt 0 ]; then
+  echo "FAIL: $FRAME_OVER frame measurement(s) went over the tripwire; see frames-*-summary.txt"
+  exit 1
+fi
+
 if [ "${INSTALL_OVER_PROVEN:-0}" != "1" ]; then
   echo "FAIL: this build could not be installed over the published preview; see evidence-install-over.txt"
   exit 1

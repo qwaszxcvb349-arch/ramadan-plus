@@ -278,6 +278,7 @@ jobs:
           path: |
             screenshot-*.png
             evidence-*.txt
+            frames-*.txt
             logcat.txt
           if-no-files-found: warn
 
