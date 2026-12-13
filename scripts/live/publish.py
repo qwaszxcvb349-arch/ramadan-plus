@@ -261,10 +261,23 @@ def cmd_code(args: argparse.Namespace) -> int:
         return 2
 
     pol = policy_mod.load(".")
-    if args.branch and not policy_mod.branch_allowed(args.branch, pol):
-        policy_mod.record_filter(".", 0, 1, f"فرع مش على القائمة: {args.branch}")
-        print(f"dropped: branch {args.branch} is not on the allowlist", file=sys.stderr)
+    # Provenance is required: a line without a branch it can name is dropped.
+    branch = args.branch or ""
+    if not branch:
+        try:
+            branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"],
+                                             text=True, stderr=subprocess.DEVNULL).strip()
+        except Exception:
+            branch = ""
+    if not branch or branch == "HEAD":
+        policy_mod.record_filter(".", 0, 1, "سطر كود من غير فرع معروف")
+        print("dropped: no branch given and none could be read from git (pass --branch)", file=sys.stderr)
         return 0
+    if not policy_mod.branch_allowed(branch, pol):
+        policy_mod.record_filter(".", 0, 1, f"فرع مش على القائمة: {branch}")
+        print(f"dropped: branch {branch} is not on the allowlist", file=sys.stderr)
+        return 0
+    args.branch = branch
     if args.file and not policy_mod.path_allowed(args.file, pol):
         policy_mod.record_filter(".", 0, 1, f"مسار مش على القائمة: {args.file}")
         print(f"dropped: path {args.file} is not on the allowlist", file=sys.stderr)

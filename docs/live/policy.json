@@ -5,13 +5,14 @@
     "nav/screens",
     "nav/contract",
     "self-heal",
+    "work/*",
     "stream/*",
     "device/*",
     "feat/*",
     "base/*",
     "batch/*",
     "capture/*",
-    "adhkar/wired"
+    "adhkar/*"
   ],
   "paths": [
     "app/src/main/**",
