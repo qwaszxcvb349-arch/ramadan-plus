@@ -186,9 +186,39 @@ object AppDeps {
     fun calls(context: Context): com.ramadanplus.ui.calls.CallsGateway {
         wiredCalls?.let { return it }
         return synchronized(this) {
-            wiredCalls ?: com.ramadanplus.ui.calls.HttpCallsGateway(data(context).calls)
-                .also { wiredCalls = it }
+            wiredCalls ?: run {
+                val app = context.applicationContext
+                // The socket starts with the first calls surface, not at process start: nothing in
+                // the app's start-up path is mine to edit, and a socket with no listener would be a
+                // thread and a radio for nothing. The consequence is stated rather than hidden -
+                // a ring can only arrive once something has touched calls in this process, and the
+                // real fix for that is FCM, which this build does not have for call events yet.
+                val realtime = com.ramadanplus.data.calls.CallRealtime(
+                    callUrl = { socketUrl(app, "/ws") },
+                    relayUrl = { socketUrl(app, "/relay/ws") },
+                ).also { it.start() }
+                com.ramadanplus.ui.calls.HttpCallsGateway(data(app).calls, realtime)
+                    .also { wiredCalls = it }
+            }
         }
+    }
+
+    /**
+     * `wss://host/v1/ws?token=…`, and the same with `/relay/ws` for the relay's own frames.
+     *
+     * The token rides in the query because that is the only place this service reads it. Null while
+     * there is no session: the loop asks every attempt and exits rather than opening a socket it
+     * cannot authorise, and it is asked again on the next reconnect so a refreshed token is picked
+     * up instead of a dead one being pinned for the life of the process.
+     */
+    private fun socketUrl(context: Context, path: String): String? {
+        val token = runCatching { session(context).tokens.read()?.accessToken }.getOrNull()
+            ?: return null
+        val base = BASE_URL
+            .replaceFirst("https://", "wss://")
+            .replaceFirst("http://", "ws://")
+            .trimEnd('/')
+        return base + path + "?token=" + java.net.URLEncoder.encode(token, "UTF-8")
     }
 
     /**
