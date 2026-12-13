@@ -227,7 +227,7 @@ fun CallsTabScreen(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             Text(
-                text = "البحث في المكالمات وإنشاء رابط مكالمة لسه مش مبنيين.",
+                text = "البحث في المكالمات وإنشاء رابط مكالمة لم يُبنَ بعد.",
                 fontSize = CallsSkin.rowLine,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Space.xs).testTag("calls_inert_note"),
