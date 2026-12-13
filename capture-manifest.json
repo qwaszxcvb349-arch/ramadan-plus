@@ -1,0 +1,75 @@
+{
+  "note": "اللقطات اللي على حساب العرض: الحساب والجهات والرسائل والمجموعة والحالة والمكالمة كلها متخترعة بالكامل عن طريق سكربت الفحص (scripts/capture-fixture.sh)، ومفيش فيها بريد أو رقم أو اسم حقيقي.",
+  "account": {
+    "email": "demo@ramadan.plus",
+    "display_name": "حساب التجربة",
+    "phone": null,
+    "group": "مجموعة التجربة"
+  },
+  "files": {
+    "screenshot-chats-signed-in.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-chats-dark.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-chat-thread-signed-in.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-chat-thread-dark.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-chat-appearance-sheet.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-chat-attachment-sheet.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-group-info.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-group-members.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-status-viewer.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-status-list.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-calls.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-call-details.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-new-call.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-contact-info.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-invite-members.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    },
+    "screenshot-invite-qr.png": {
+      "synthetic": true,
+      "account": "demo@ramadan.plus"
+    }
+  }
+}

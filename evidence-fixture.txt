@@ -1,0 +1,12 @@
+--- the capture fixture on https://ramadan-plus-backend.hmoo-al-king.workers.dev/v1 ---
+rate limited, waiting 40s
+demo_account=yes demo_user=yes
+first_contact=نور تجربة signed_in=yes
+friends request returned no id: {"error":{"code":"conflict","message":"A friend request is already pending."}}
+conversation=no
+friends request returned no id: {"error":{"code":"conflict","message":"A friend request is already pending."}}
+contact=سامي تجربة signed_in=yes
+friends request returned no id: {"error":{"code":"conflict","message":"A friend request is already pending."}}
+contact=هدى تجربة signed_in=yes
+rate limited, waiting 45s
+rate limited, waiting 45s
