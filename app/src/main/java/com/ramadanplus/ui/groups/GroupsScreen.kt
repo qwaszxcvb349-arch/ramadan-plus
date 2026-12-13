@@ -1,5 +1,7 @@
 package com.ramadanplus.ui.groups
 
+import com.ramadanplus.core.design.Space
+import androidx.compose.material3.MaterialTheme
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
