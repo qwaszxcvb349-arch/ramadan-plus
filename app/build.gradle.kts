@@ -29,8 +29,12 @@ android {
         applicationId = "com.ramadanplus"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6.0-preview"
+        // These two move with the release label, together, or a person opening settings reads a
+        // number that disagrees with the link he was sent. 0.13 shipped as 0.6.0-preview/6 and that
+        // was a real wrong thing to look at; from here the release label is the app's version name
+        // and the version code only ever goes up, because Android refuses to install a lower one.
+        versionCode = 7
+        versionName = "0.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("ar")
 
