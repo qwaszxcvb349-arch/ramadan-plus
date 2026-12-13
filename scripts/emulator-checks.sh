@@ -1239,6 +1239,15 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
         | jq -r '(.items // .gifts // [])[0].id // empty')
       echo "gift_catalog_id=$GIFT_ID"
       if [ -n "$GIFT_ID" ]; then
+        # A poll before the gift, on purpose. The first poll on a fresh install only records a
+        # marker and announces nothing, because telling somebody about gifts that arrived before
+        # the app existed is noise. Without this poll the forced one below IS the first one, and it
+        # would answer "nothing to show" no matter what the server holds - which is what the
+        # evidence file said twice.
+        adb shell am broadcast -a com.ramadanplus.POLL_NOW -p com.ramadanplus >/dev/null 2>&1 || true
+        sleep 10
+        echo "--- the marker poll, before the gift ---"
+        adb shell run-as com.ramadanplus ls shared_prefs 2>/dev/null | head -20 || true
         SENT=$(curl -s -m 20 -X POST "$API_BASE/gifts" \
           -H "Authorization: Bearer $TOKEN_B" -H 'Content-Type: application/json' \
           -d "{\"to_user_id\":\"$USER_A\",\"gift_id\":\"$GIFT_ID\",\"message\":\"هدية تجربة السحب\"}")
@@ -1252,6 +1261,13 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
         echo "--- the notification the poll posted ---"
         adb shell dumpsys notification --noredact 2>/dev/null \
           | grep -A 6 "ramadan_plus_push" | head -20 || true
+        echo "--- every push preference the app wrote ---"
+        for prefs in shared_prefs/push_poll.xml shared_prefs/push_seen.xml; do
+          echo "[$prefs]"
+          adb shell run-as com.ramadanplus cat "$prefs" 2>/dev/null | head -30 || true
+        done
+        echo "--- what the app itself said about the poll ---"
+        adb logcat -d -s PushPollWorker:* PushNotifier:* PollNowReceiver:* 2>/dev/null | tail -30 || true
         echo "--- the delay the poll measured, from the app's own store ---"
         adb shell run-as com.ramadanplus cat shared_prefs/push_poll.xml 2>/dev/null \
           | grep -o 'name="last_delay_seconds" value="[0-9]*"' || echo "no delay recorded"
