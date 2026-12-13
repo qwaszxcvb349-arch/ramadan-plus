@@ -12,7 +12,9 @@ import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.chat.ChatEvent
 import com.ramadanplus.ui.nav.AppDeps
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -73,19 +75,35 @@ class ChatListViewModel(
     private val _search = MutableStateFlow<ChatAllSearchUiState>(ChatAllSearchUiState.Idle)
     val search: StateFlow<ChatAllSearchUiState> = _search.asStateFlow()
 
+    /** The search in flight, so a new keystroke cancels the one it replaced. */
+    private var searchJob: Job? = null
+
+    /**
+     * Searches every conversation for what has been typed so far.
+     *
+     * The box calls this on every keystroke, and the search is twenty round trips: without the
+     * cancel, the answer to "خ" can land after the answer to "ختمة" and replace it, which shows
+     * results for a query the person has already finished typing. The loading state goes up before
+     * the first call so a slow connection reads as working rather than as frozen.
+     */
     fun searchAll(query: String) {
-        if (query.trim().length < ChatSearchAll.MIN_QUERY) {
+        val trimmed = query.trim()
+        searchJob?.cancel()
+        if (trimmed.length < ChatSearchAll.MIN_QUERY) {
             _search.value = ChatAllSearchUiState.TooShort
             return
         }
-        viewModelScope.launch {
+        searchJob = viewModelScope.launch {
             _search.value = ChatAllSearchUiState.Loading
             val myUserId = (accounts.me() as? DataResult.Success)?.value?.user?.id.orEmpty()
-            _search.value = searcher.search(query, myUserId)
+            val answer = searcher.search(trimmed, myUserId)
+            // A cancelled search may still come back with an answer; it must not replace a newer one.
+            if (isActive) _search.value = answer
         }
     }
 
     fun clearSearch() {
+        searchJob?.cancel()
         _search.value = ChatAllSearchUiState.Idle
     }
 
