@@ -68,6 +68,9 @@ class GroupsModelTest {
         override suspend fun join(joinCode: String): DataResult<Group> =
             answer("join") { delegate!!.join(joinCode) }
 
+        override suspend fun resetInviteCode(groupId: String): DataResult<com.ramadanplus.data.model.JoinCodeReset> =
+            answer("resetInviteCode") { delegate!!.resetInviteCode(groupId) }
+
         override suspend fun members(groupId: String, cursor: String?): DataResult<Page<GroupMember>> =
             answer("members") { delegate!!.members(groupId, cursor) }
 
@@ -359,6 +362,45 @@ class GroupsModelTest {
 
         assertNull(detail.group?.description)
         assertEquals("وصف المجموعة اتشال.", detail.notice)
+    }
+
+    @Test
+    fun `rotating the join code kills the old one and the new one still joins`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val oldCode = group.joinCode!!
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        detail.resetJoinCode()
+
+        val newCode = detail.group?.joinCode
+        assertNotNull("a rotated group has to keep a code", newCode)
+        assertTrue("the code has to actually change", newCode != oldCode)
+        assertEquals("الكود القديم بقى مش شغّال. الكود الجديد جاهز.", detail.notice)
+        assertFalse(detail.resetBusy)
+
+        // Somebody holding the old code is turned away; the new one is the way in.
+        signInAsSara()
+        assertTrue(groups.join(oldCode) is DataResult.Failure)
+        assertEquals(group.id, groups.join(newCode!!).value().id)
+    }
+
+    @Test
+    fun `a plain member cannot rotate the code and is told why`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        val before = detail.group?.joinCode
+        detail.resetJoinCode()
+
+        assertEquals("مالكش صلاحية تغيير كود الانضمام", detail.notice)
+        assertEquals(before, detail.group?.joinCode)
     }
 
     @Test

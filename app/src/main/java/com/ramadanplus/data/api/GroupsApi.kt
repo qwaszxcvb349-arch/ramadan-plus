@@ -8,6 +8,7 @@ import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupStanding
 import com.ramadanplus.data.model.GroupRoleChange
+import com.ramadanplus.data.model.JoinCodeReset
 import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.Page
 
@@ -29,6 +30,14 @@ interface GroupsApi {
 
     /** `GET /groups/{id}`: members only. A non-member gets `not_found`. */
     suspend fun group(groupId: String): DataResult<Group>
+
+    /**
+     * `POST /groups/{id}/invites/reset`: rotates the join code and answers the new one.
+     *
+     * Owner or admin only, and the old code stops working the moment this returns. Proven on the
+     * deployed service; a plain member gets `forbidden` and a stranger `not_found`.
+     */
+    suspend fun resetInviteCode(groupId: String): DataResult<JoinCodeReset>
 
     /** `POST /groups/join`: `conflict` when already a member. */
     suspend fun join(joinCode: String): DataResult<Group>

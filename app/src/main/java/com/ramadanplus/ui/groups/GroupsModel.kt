@@ -266,6 +266,32 @@ class GroupDetailModel(
     var avatarBusy by mutableStateOf(false)
         private set
 
+    /** True while the join code is being rotated, so the button does not fire twice. */
+    var resetBusy by mutableStateOf(false)
+        private set
+
+    /**
+     * Rotates the group's join code. The old code stops working the moment the service answers, so
+     * the screen confirms first and the notice says what happened afterwards.
+     */
+    fun resetJoinCode() {
+        if (!canManage) {
+            showMessage("مالكش صلاحية تغيير كود الانضمام", isError = true)
+            return
+        }
+        scope.launch {
+            resetBusy = true
+            when (val result = api.resetInviteCode(groupId)) {
+                is DataResult.Success -> {
+                    group = group?.copy(joinCode = result.value.joinCode)
+                    showMessage("الكود القديم بقى مش شغّال. الكود الجديد جاهز.", isError = false)
+                }
+                is DataResult.Failure -> showMessage(resetCodeFailureText(result.error), isError = true)
+            }
+            resetBusy = false
+        }
+    }
+
     /** True while a description change is in flight, so the button does not fire twice. */
     var descriptionBusy by mutableStateOf(false)
         private set
@@ -734,6 +760,12 @@ class GroupDetailModel(
         fun leaveFailureText(error: DataError): String = when (error) {
             is DataError.Forbidden, is DataError.Conflict ->
                 "مينفعش تغادر مجموعة أنت مالكها: انقل الملكية أو احذفها الأول"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun resetCodeFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "المالك أو المشرف هو اللي يغيّر كود الانضمام"
+            is DataError.NotFound -> "المجموعة مش موجودة أصلاً"
             else -> GroupsFormat.errorText(error)
         }
 

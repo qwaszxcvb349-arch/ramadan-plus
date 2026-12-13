@@ -14,6 +14,7 @@ import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupRoleChange
 import com.ramadanplus.data.model.GroupStanding
+import com.ramadanplus.data.model.JoinCodeReset
 import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.json.jsonNumber
@@ -49,6 +50,11 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         return client.post("/groups/join", jsonObject("join_code" to jsonString(code))) { json ->
             Group.read(json)
         }
+    }
+
+    override suspend fun resetInviteCode(groupId: String): DataResult<JoinCodeReset> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.post("/groups/$groupId/invites/reset", null) { json -> JoinCodeReset.read(json) }
     }
 
     override suspend fun members(groupId: String, cursor: String?): DataResult<Page<GroupMember>> {

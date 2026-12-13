@@ -199,6 +199,42 @@ fun GroupDetailScreen(
                         modifier = Modifier.padding(top = Space.stack),
                     )
                 }
+                // Rotating the code is the one action here that hurts somebody else: whoever is
+                // holding the old one is turned away the moment it returns. So it asks first, and
+                // the wording says exactly that rather than "change the code".
+                if (!joinCode.isNullOrBlank() && model.canManage) {
+                    var confirmingReset by remember { mutableStateOf(false) }
+                    if (confirmingReset) {
+                        Text(
+                            text = "لو غيّرت الكود، اللي معاه القديم مش هيعرف ينضم تاني. مفيش رجوع للكود القديم.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = Space.xs).testTag("group_reset_code_warning"),
+                        )
+                        Row(
+                            modifier = Modifier.padding(top = Space.xs),
+                            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+                        ) {
+                            Button(
+                                onClick = {
+                                    model.resetJoinCode()
+                                    confirmingReset = false
+                                },
+                                enabled = !model.resetBusy,
+                                modifier = Modifier.testTag("group_reset_code_confirm"),
+                            ) { Text("أيوه، غيّره") }
+                            TextButton(
+                                onClick = { confirmingReset = false },
+                                modifier = Modifier.testTag("group_reset_code_cancel"),
+                            ) { Text("إلغاء") }
+                        }
+                    } else {
+                        TextButton(
+                            onClick = { confirmingReset = true },
+                            modifier = Modifier.padding(top = Space.xs).testTag("group_reset_code"),
+                        ) { Text("غيّر كود الانضمام") }
+                    }
+                }
 
                 val conversationId = group.conversationId
                 if (!conversationId.isNullOrBlank()) {
