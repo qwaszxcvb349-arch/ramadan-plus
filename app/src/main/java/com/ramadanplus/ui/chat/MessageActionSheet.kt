@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ramadanplus.core.design.Space
+import com.ramadanplus.ui.chat.media.MediaActionRules
+import com.ramadanplus.ui.chat.media.MediaAction
+import com.ramadanplus.ui.chat.media.ChatMediaSpec
 
 /**
  * §17: what a long press on a message opens.
@@ -119,7 +122,11 @@ fun MessageActionSheet(
                         tint = chat.primaryText,
                     ) { onReply(bubble) }
                     Divider(glass)
-                    if (bubble.body.isNotBlank()) {
+                    // §13 M15: a view-once message offers no forward and no copy at all, and the rule
+                    // lives in MediaActionRules rather than here. The sheet asks it instead of
+                    // deciding for itself, which is why it is asked once, above the rows.
+                    val allowed = mediaActions(bubble)
+                    if (bubble.body.isNotBlank() && MediaAction.Forward in allowed) {
                         MenuRow(
                             label = "تحويل",
                             icon = Icons.Outlined.Forward,
@@ -127,6 +134,8 @@ fun MessageActionSheet(
                             tint = chat.primaryText,
                         ) { onForward(bubble) }
                         Divider(glass)
+                    }
+                    if (bubble.body.isNotBlank() && MediaAction.Copy in allowed) {
                         MenuRow(
                             label = "نسخ",
                             icon = Icons.Outlined.ContentCopy,
@@ -220,6 +229,23 @@ fun MessageActionSheet(
             )
         }
     }
+}
+
+/**
+ * What this message may do, asked of the media package rather than decided here.
+ *
+ * A message that carries no media is not a media message, so every action is allowed and the sheet
+ * behaves as it always has; a view-once message gets the package's own list, which has no forward,
+ * no save and no copy in it.
+ */
+private fun mediaActions(bubble: ChatBubble): Set<MediaAction> {
+    val spec = ChatMediaSpec.of(
+        bubble = bubble,
+        ledger = null,
+        nowMillis = System.currentTimeMillis(),
+        server = bubble.viewOnce,
+    ) ?: return MediaAction.entries.toSet()
+    return MediaActionRules.forMessage(spec).toSet()
 }
 
 /** The reason codes the report endpoint takes, in the words a person reads. */
