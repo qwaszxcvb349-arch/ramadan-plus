@@ -93,28 +93,6 @@ fun UnreadBadge(label: String, conversationId: String) {
     }
 }
 
-/**
- * A bubble's shape: a rounded rectangle with the corner nearest its sender squared off.
- *
- * A chat is the one place the app's card is the wrong shape, so the bubble is its own silhouette.
- * The colours still come from the theme, which is what keeps it in the app.
- */
-fun bubbleShape(mine: Boolean): RoundedCornerShape = if (mine) {
-    RoundedCornerShape(
-        topStart = ChatSurface.bubbleRadius,
-        topEnd = ChatSurface.bubbleRadius,
-        bottomStart = ChatSurface.bubbleRadius,
-        bottomEnd = ChatSurface.bubbleTailRadius,
-    )
-} else {
-    RoundedCornerShape(
-        topStart = ChatSurface.bubbleRadius,
-        topEnd = ChatSurface.bubbleRadius,
-        bottomStart = ChatSurface.bubbleTailRadius,
-        bottomEnd = ChatSurface.bubbleRadius,
-    )
-}
-
 /** One row of a bubble's footer: the time, and whatever the state of the message is. */
 @Composable
 fun BubbleFooter(bubble: ChatBubble, onRetry: (String) -> Unit) {

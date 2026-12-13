@@ -1,54 +1,221 @@
 package com.ramadanplus.ui.chat
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ramadanplus.core.design.Space
 
 /**
- * The numbers the chat surface is drawn with, in one place.
+ * The chat surface: the numbers and the colours a conversation is drawn with.
  *
- * The chat is the one part of this app that is not its own card: a conversation has its own
- * geometry - a bubble radius, a squared corner, a composer - and those numbers used to be scattered
- * as literals in three files. They live here so a screen cannot choose its own, and so the values a
- * designer states can be replaced in one edit rather than hunted through the UI.
- *
- * Every value below that is still the app's own is marked [TODAY]; the ones a reference states are
- * marked with their source once they arrive. Nothing here is a guess dressed as a specification:
- * a value that has no source says so.
+ * Every value here comes from `docs/WHATSAPP_IOS_SKIN.md` and names the section it came from, so a
+ * number can be argued with instead of hunted. Where the doc has no value, the field says so in its
+ * own comment and the value is the app's previous one - a choice, labelled as one, not a
+ * specification.
  */
 object ChatSurface {
 
-    /** [TODAY] the radius every bubble corner carries, from the shape the app shipped with. */
-    val bubbleRadius: Dp = 18.dp
+    // ---- bubbles (doc §3) ---------------------------------------------------
 
-    /**
-     * [TODAY] the squared corner's radius: the corner nearest the sender is drawn nearly square so a
-     * run of messages reads as one column. This is the "tail" the reference draws as a triangle; the
-     * app has never drawn a triangle and does not claim to.
-     */
-    val bubbleTailRadius: Dp = 6.dp
+    /** §3: the radius of every corner except the sender's, which is squared. Measured 14.6dp. */
+    val bubbleRadius: Dp = 15.dp
 
-    /** [TODAY] the gap between the field and the controls beside it. */
-    val composerGap: Dp = Space.xs
+    /** §3: the tail triangle is 9 wide by 13 tall and closes on the squared corner. */
+    val tailWidth: Dp = 9.dp
+    val tailHeight: Dp = 13.dp
+
+    /** §3: a bubble is at most 80% of the conversation's width. */
+    val bubbleMaxWidthFraction: Float = 0.80f
+
+    /** §3: 8 above and below, 12 right and left. */
+    val bubblePadV: Dp = 8.dp
+    val bubblePadH: Dp = 12.dp
+
+    /** §3: 2 between two bubbles from one person, 8 between two people. */
+    val gapSameSender: Dp = 2.dp
+    val gapOtherSender: Dp = 8.dp
+
+    /** §3: the bubble sits 8 from the screen edge, narrower than the app's 16. */
+    val bubbleEdge: Dp = 8.dp
+
+    /** §3 + tokens: text 17 on a 23 line at weight 400; the time 11, secondary colour. */
+    val bubbleTextSize = 17.sp
+    val bubbleLineHeight = 23.sp
+    val bubbleTimeSize = 11.sp
+
+    // ---- composer (doc §16, measured off the iPhone render) -----------------
+
+    /** §16: the "+" circle is 30, the pill 33 tall with a 17 radius. */
+    val composerPlus: Dp = 30.dp
+    val composerPillHeight: Dp = 33.dp
+    val composerPillRadius: Dp = 17.dp
+
+    /** §16: the mic circle is 36. The camera is 30 with a 9 radius and is not drawn here (below). */
+    val composerMic: Dp = 36.dp
+
+    /** §16: the gaps between the parts are 4, 7 and 9. */
+    val composerGapPlus: Dp = 4.dp
+    val composerGapCamera: Dp = 7.dp
+    val composerGapMic: Dp = 9.dp
+
+    /** tokens: the field's border by day. */
+    val composerFieldBorderLight = Color(0xFFE9EDEF)
+
+    /** §8: the composer pads by the app's own small step. */
+    val composerPadding: Dp = Space.sm
+
+    // ---- header (doc §4), for the pass that skins it ------------------------
+
+    val headerHeight: Dp = 56.dp
+    val headerGlassCircle: Dp = 38.dp
+    val headerAvatar: Dp = 45.dp
 }
+
+/**
+ * The chat's own colours, by theme.
+ *
+ * The chat is not drawn on the app's cream: WhatsApp has its own wall paper and its own two bubble
+ * colours, and the doc gives both palettes by role. They live here rather than in the app palette
+ * because they belong to this one surface, and because the theme picker will replace them.
+ */
+data class ChatColors(
+    val wallpaper: Color,
+    val incoming: Color,
+    val outgoing: Color,
+    val primaryText: Color,
+    val secondaryText: Color,
+    val tertiaryText: Color,
+    val tickRead: Color,
+    val tickDelivered: Color,
+    val action: Color,
+    val chrome: Color,
+)
+
+/** §1 light, §2 dark. */
+@Composable
+fun chatColors(night: Boolean = isSystemInDarkTheme()): ChatColors = if (night) {
+    ChatColors(
+        wallpaper = Color(0xFF0B141A),
+        incoming = Color(0xFF202C33),
+        outgoing = Color(0xFF005C4B),
+        primaryText = Color(0xFFE9EDEF),
+        secondaryText = Color(0xFF8696A0),
+        tertiaryText = Color(0xFF8696A0),
+        tickRead = Color(0xFF53BDEB),
+        tickDelivered = Color(0xFF8696A0),
+        action = Color(0xFF25D366),
+        chrome = Color(0xFF202C33),
+    )
+} else {
+    ChatColors(
+        wallpaper = Color(0xFFECE5DD),
+        incoming = Color(0xFFFFFFFF),
+        outgoing = Color(0xFFD9FDD3),
+        primaryText = Color(0xFF111B21),
+        secondaryText = Color(0xFF667781),
+        tertiaryText = Color(0xFF8696A0),
+        tickRead = Color(0xFF53BDEB),
+        tickDelivered = Color(0xFF8696A0),
+        action = Color(0xFF25D366),
+        chrome = Color(0xFFFFFFFF),
+    )
+}
+
+/**
+ * A bubble's silhouette: a rounded rectangle with the corner nearest its sender squared, and the
+ * tail triangle closing on that corner.
+ *
+ * The tail is drawn as part of the same outline rather than as a separate composable, so it takes
+ * the bubble's own colour and cannot drift from it, and it costs one path either way.
+ */
+class ChatBubbleShape(private val mine: Boolean) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val radius = with(density) { ChatSurface.bubbleRadius.toPx() }
+        val tailWidth = with(density) { ChatSurface.tailWidth.toPx() }
+        val tailHeight = with(density) { ChatSurface.tailHeight.toPx() }
+        // The sender's corner: bottom-end for my own message, bottom-start for theirs. End and start
+        // follow the layout direction, so this mirrors with the text.
+        val squareEnd = mine
+        val body = Path().apply {
+            addRoundRect(
+                androidx.compose.ui.geometry.RoundRect(
+                    left = 0f,
+                    top = 0f,
+                    right = size.width,
+                    bottom = size.height,
+                    topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(radius),
+                    topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(radius),
+                    bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                        if (squareEnd == (layoutDirection == LayoutDirection.Rtl)) radius else 0f,
+                    ),
+                    bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                        if (squareEnd == (layoutDirection == LayoutDirection.Ltr)) radius else 0f,
+                    ),
+                ),
+            )
+        }
+        val tail = Path().apply {
+            val atEnd = squareEnd == (layoutDirection == LayoutDirection.Rtl)
+            val x = if (atEnd) 0f else size.width
+            val direction = if (atEnd) -1f else 1f
+            moveTo(x, size.height - tailHeight)
+            lineTo(x + direction * tailWidth, size.height)
+            lineTo(x, size.height)
+            close()
+        }
+        body.addPath(tail)
+        return Outline.Generic(body)
+    }
+}
+
+/** The shape a bubble with this sender draws with. */
+fun bubbleShape(mine: Boolean): Shape = ChatBubbleShape(mine = mine)
 
 /**
  * The line under a conversation where a message is written.
  *
- * It is the whole composer: the field, the picture button, the recorder and the send button. It was
- * inline in [ChatThreadScreen] and is pulled out here so the layout a reference describes can be
- * built in one place, against [ChatSurface], without touching the thread that uses it.
+ * The doc's composer, from §16: a "+" circle, a gap, one pill holding the field, then the mic when
+ * there is nothing to send and the send button when there is. Two deliberate differences, both
+ * stated rather than hidden:
+ *
+ *  - There is no separate camera button. This app takes pictures from the gallery, not from a
+ *    camera, so a camera circle would be a control that opens the wrong thing. The "+" carries the
+ *    picture action and keeps its tag.
+ *  - The pill is one field, so the sticker button the doc draws inside it has no counterpart yet.
  */
 @Composable
 fun ChatComposerRow(
@@ -59,35 +226,100 @@ fun ChatComposerRow(
     onRecordToggle: () -> Unit,
     recording: Boolean,
 ) {
-    Row(verticalAlignment = Alignment.Bottom) {
-        OutlinedTextField(
-            value = state.draft,
-            onValueChange = onDraftChange,
-            placeholder = { Text(ChatFormat.DRAFT_HINT) },
-            maxLines = 4,
+    val colors = chatColors()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ChatSurface.composerPadding, vertical = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircleControl(
+            diameter = ChatSurface.composerPlus,
+            fill = colors.chrome,
             enabled = state.canPost,
-            modifier = Modifier.weight(1f).testTag("chat_draft"),
-        )
-        Button(
             onClick = onPickImage,
-            enabled = state.canPost,
-            modifier = Modifier.padding(start = ChatSurface.composerGap).testTag("chat_attach_image"),
+            tag = "chat_attach_image",
         ) {
-            Text("صورة")
+            Text("+", style = TextStyle(fontSize = 20.sp), color = colors.secondaryText)
         }
-        Button(
-            onClick = onRecordToggle,
-            enabled = state.canPost,
-            modifier = Modifier.padding(start = ChatSurface.composerGap).testTag("chat_record"),
+        Spacer(Modifier.width(ChatSurface.composerGapPlus))
+        Surface(
+            color = colors.chrome,
+            shape = RoundedCornerShape(ChatSurface.composerPillRadius),
+            border = if (isSystemInDarkTheme()) null else BorderStroke(Space.hairline, ChatSurface.composerFieldBorderLight),
+            modifier = Modifier.weight(1f).height(ChatSurface.composerPillHeight),
         ) {
-            Text(if (recording) ChatFormat.RECORD_STOP else ChatFormat.RECORD_START)
+            Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(horizontal = ChatSurface.bubblePadH)) {
+                if (state.draft.isEmpty()) {
+                    Text(
+                        text = ChatFormat.DRAFT_HINT,
+                        style = TextStyle(fontSize = ChatSurface.bubbleTextSize),
+                        color = colors.tertiaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = state.draft,
+                    onValueChange = onDraftChange,
+                    enabled = state.canPost,
+                    textStyle = TextStyle(
+                        fontSize = ChatSurface.bubbleTextSize,
+                        lineHeight = ChatSurface.bubbleLineHeight,
+                        color = colors.primaryText,
+                    ),
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp).testTag("chat_draft"),
+                )
+            }
         }
-        Button(
-            onClick = onSend,
-            enabled = state.canSend,
-            modifier = Modifier.padding(start = ChatSurface.composerGap).testTag("chat_send"),
-        ) {
-            Text(ChatFormat.SEND)
+        Spacer(Modifier.width(ChatSurface.composerGapMic))
+        if (state.draft.isNotBlank()) {
+            CircleControl(
+                diameter = ChatSurface.composerMic,
+                fill = colors.action,
+                enabled = state.canSend,
+                onClick = onSend,
+                tag = "chat_send",
+            ) {
+                Text("➤", style = TextStyle(fontSize = 16.sp), color = Color.White)
+            }
+        } else {
+            CircleControl(
+                diameter = ChatSurface.composerMic,
+                fill = colors.action,
+                enabled = state.canPost,
+                onClick = onRecordToggle,
+                tag = "chat_record",
+            ) {
+                Text(
+                    text = if (recording) "■" else "🎙",
+                    style = TextStyle(fontSize = 16.sp),
+                    color = Color.White,
+                )
+            }
         }
+    }
+}
+
+/** A round control of one size, used by the composer for the "+", the mic and the send. */
+@Composable
+private fun CircleControl(
+    diameter: Dp,
+    fill: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(diameter)
+            .background(color = if (enabled) fill else fill.copy(alpha = 0.5f), shape = CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .testTag(tag),
+    ) {
+        content()
     }
 }

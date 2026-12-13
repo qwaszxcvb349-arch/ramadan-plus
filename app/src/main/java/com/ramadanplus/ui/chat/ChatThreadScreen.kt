@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -265,21 +268,37 @@ fun ChatThreadContent(
             else -> LazyColumn(
                 // Newest first in the state, drawn from the bottom up, so the message a person
                 // just sent or received is the one at the composer and no scroll is needed.
-                modifier = Modifier.fillMaxWidth().weight(1f).testTag("chat_bubbles"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(chatColors().wallpaper)
+                    .testTag("chat_bubbles"),
                 state = rememberLazyListState(),
                 reverseLayout = true,
-                contentPadding = PaddingValues(horizontal = Space.screen, vertical = Space.xs),
-                verticalArrangement = Arrangement.spacedBy(Space.xs),
+                contentPadding = PaddingValues(
+                    horizontal = ChatSurface.bubbleEdge,
+                    vertical = Space.xs,
+                ),
+                verticalArrangement = Arrangement.spacedBy(ChatSurface.gapSameSender),
             ) {
-                items(state.bubbles, key = { it.key }) { bubble ->
-                    ChatBubbleRow(
-                        bubble = bubble,
-                        onRetry = onRetry,
-                        onLoadMedia = onLoadMedia,
-                        playing = playingKey == bubble.key,
-                        onPlayVoice = onPlayVoice,
-                        onDeleteRequest = { bubble -> actionFor = bubble },
-                    )
+                itemsIndexed(state.bubbles, key = { _, bubble -> bubble.key }) { index, bubble ->
+                    // The doc's two gaps: 2 inside one person's run, 8 when the sender changes.
+                    val previous = state.bubbles.getOrNull(index - 1)
+                    val extra = if (previous != null && previous.senderName != bubble.senderName) {
+                        ChatSurface.gapOtherSender - ChatSurface.gapSameSender
+                    } else {
+                        0.dp
+                    }
+                    Column(modifier = Modifier.padding(top = extra)) {
+                        ChatBubbleRow(
+                            bubble = bubble,
+                            onRetry = onRetry,
+                            onLoadMedia = onLoadMedia,
+                            playing = playingKey == bubble.key,
+                            onPlayVoice = onPlayVoice,
+                            onDeleteRequest = { bubble -> actionFor = bubble },
+                        )
+                    }
                 }
             }
         }
@@ -584,6 +603,14 @@ private fun QuotedLine(sender: String, text: String, mine: Boolean, modifier: Mo
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/**
+ * §3: a bubble is at most 80% of the conversation's width. Read from the window rather than fixed,
+ * because the doc's number is a fraction and a fixed dp would be right on one phone only.
+ */
+@Composable
+private fun bubbleMaxWidth(): Dp =
+    (LocalConfiguration.current.screenWidthDp * ChatSurface.bubbleMaxWidthFraction).dp
+
 @Composable
 private fun ChatBubbleRow(
     bubble: ChatBubble,
@@ -611,15 +638,17 @@ private fun ChatBubbleRow(
     if (bubble.isSystem) return
 
     val colors = MaterialTheme.colorScheme
+    // The chat's own two bubble colours, from the skin's palette, not the app's card colours: a
+    // conversation is the one surface that is not a card.
+    val chat = chatColors()
     val container = when {
         bubble.state == ChatBubbleState.Failed -> colors.errorContainer
-        bubble.mine -> colors.secondaryContainer
-        else -> colors.surface
+        bubble.mine -> chat.outgoing
+        else -> chat.incoming
     }
     val content = when {
         bubble.state == ChatBubbleState.Failed -> colors.onErrorContainer
-        bubble.mine -> colors.onSecondaryContainer
-        else -> colors.onSurface
+        else -> chat.primaryText
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -645,7 +674,7 @@ private fun ChatBubbleRow(
                 BorderStroke(Space.hairline, colors.outline)
             },
             modifier = Modifier
-                .widthIn(max = 320.dp)
+                .widthIn(max = bubbleMaxWidth())
                 .testTag("chat_bubble_${bubble.key}")
                 .combinedClickable(
                     enabled = bubble.mine && bubble.clientId == null && !bubble.deleted,
@@ -653,7 +682,12 @@ private fun ChatBubbleRow(
                     onLongClick = { onDeleteRequest(bubble) },
                 ),
         ) {
-            Column(modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs)) {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = ChatSurface.bubblePadH,
+                    vertical = ChatSurface.bubblePadV,
+                ),
+            ) {
                 if (bubble.hasQuote) {
                     QuotedLine(
                         sender = bubble.quotedSender ?: "",
