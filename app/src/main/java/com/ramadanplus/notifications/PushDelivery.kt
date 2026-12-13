@@ -13,6 +13,15 @@ package com.ramadanplus.notifications
  */
 enum class PushChannel(val key: String, val labelAr: String) {
     None("none", "بدون قناة"),
+
+    /**
+     * The app asks the server every fifteen minutes and says so when something is waiting.
+     *
+     * It is the channel that needs no credential from anyone: no project, no key, no second app. Its
+     * ceiling is the delay - a gift can arrive up to a quarter of an hour late - and that ceiling is
+     * stated to the person rather than hidden.
+     */
+    Polling("poll", "سحب دوري"),
     Fcm("fcm", "إشعارات جوجل"),
     Ntfy("ntfy", "ntfy"),
 
@@ -52,6 +61,9 @@ sealed interface PushRegistration {
 
     /** No channel, so nothing was sent and nothing was claimed. */
     data object NoChannel : PushRegistration
+
+    /** A channel the server does not have to be told about, such as polling: there is no address. */
+    data class NotNeeded(val reasonAr: String) : PushRegistration
     data class Failed(val reasonAr: String) : PushRegistration
 }
 
