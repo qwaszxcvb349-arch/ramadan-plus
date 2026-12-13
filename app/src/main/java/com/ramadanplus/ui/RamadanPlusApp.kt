@@ -35,6 +35,7 @@ import com.ramadanplus.core.model.TopDestination
 import com.ramadanplus.ui.assistant.AssistantScreen
 import com.ramadanplus.ui.duas.DuaScreen
 import com.ramadanplus.ui.chat.ChatListScreen
+import com.ramadanplus.ui.chat.ChatSurface
 import com.ramadanplus.ui.chat.ChatThreadScreen
 import com.ramadanplus.ui.chat.ChatWithUserScreen
 import com.ramadanplus.ui.extras.ExtrasRoutes
@@ -117,10 +118,13 @@ private fun RamadanBottomBar(destinations: List<BottomBarSlot>) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             destinations.forEach { slot ->
+                // §5: the active slot is the accent green, everything else the grey the doc names.
+                // The bar keeps the app's own seven-slot, hand-scrolled row - that layout is his, not
+                // the reference's - and takes the reference's sizes and colours.
                 val tint = if (slot.selected) {
-                    MaterialTheme.colorScheme.primary
+                    ChatSurface.tabActive
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    ChatSurface.tabInactive
                 }
                 Column(
                     modifier = Modifier
@@ -146,11 +150,11 @@ private fun RamadanBottomBar(destinations: List<BottomBarSlot>) {
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(slot.icon, contentDescription = slot.labelAr, tint = tint, modifier = Modifier.size(20.dp))
+                        Icon(slot.icon, contentDescription = slot.labelAr, tint = tint, modifier = Modifier.size(ChatSurface.tabIcon))
                     }
                     Text(
                         text = slot.labelAr,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = TextStyle(fontSize = ChatSurface.tabLabel, fontWeight = FontWeight.Medium),
                         color = tint,
                         maxLines = 1,
                         softWrap = false,

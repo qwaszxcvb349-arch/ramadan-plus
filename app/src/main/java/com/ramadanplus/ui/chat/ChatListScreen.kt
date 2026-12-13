@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -36,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -317,26 +320,39 @@ private fun ChatListRow(
     onOpenThread: (String) -> Unit,
     onLongPress: (() -> Unit)? = null,
 ) {
+    val chat = chatColors()
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(ChatSurface.listRowHeight)
+            .background(chat.chrome)
             .combinedClickable(
                 onClick = { onOpenThread(row.conversationId) },
                 onLongClick = onLongPress,
             )
-            .padding(horizontal = Space.card, vertical = Space.rowVertical)
+            .padding(horizontal = ChatSurface.listRowEdge)
             .testTag("chat_row_${row.conversationId}"),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ChatAvatar(title = row.title, conversationId = row.conversationId, avatarUrl = row.avatarUrl)
+        // §8: the time and the badge sit at the leading edge of the row, and the picture at the
+        // trailing one. In Arabic that puts the time on the right and the picture on the left, which
+        // is what WhatsApp does when the app is mirrored.
+        Column(horizontalAlignment = Alignment.Start, modifier = Modifier.width(ChatSurface.listTimeColumn)) {
+            if (row.timeLabel.isNotEmpty()) {
+                Text(
+                    text = row.timeLabel,
+                    style = TextStyle(fontSize = ChatSurface.metaSize),
+                    color = chat.secondaryText,
+                    maxLines = 1,
+                )
+            }
             row.unreadLabel?.let { label ->
-                Box(modifier = Modifier.padding(top = Space.xs)) {
+                Box(modifier = Modifier.padding(top = Space.xxs)) {
                     UnreadBadge(label = label, conversationId = row.conversationId)
                 }
             }
         }
-        Column(modifier = Modifier.weight(1f).padding(start = Space.m, end = Space.s)) {
+        Column(modifier = Modifier.weight(1f).padding(horizontal = ChatSurface.listRowGap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.pinned) {
                     Text(
@@ -381,13 +397,7 @@ private fun ChatListRow(
                 modifier = Modifier.padding(top = Space.xxs),
             )
         }
-        if (row.timeLabel.isNotEmpty()) {
-            Text(
-                text = row.timeLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        ChatAvatar(title = row.title, conversationId = row.conversationId, avatarUrl = row.avatarUrl)
     }
 }
 
@@ -408,9 +418,9 @@ private fun ChatAvatar(title: String, conversationId: String, avatarUrl: String?
     Box(
         modifier = Modifier
             // A size, not a gap: Sizes.medallion is the 32 the scale already uses for a small disc.
-            .size(Sizes.medallion)
+            .size(ChatSurface.listAvatar)
             .clip(CircleShape)
-            .background(GoldSoft)
+            .background(ChatSurface.listAvatarFill)
             .testTag("chat_avatar_$conversationId"),
         contentAlignment = Alignment.Center,
     ) {

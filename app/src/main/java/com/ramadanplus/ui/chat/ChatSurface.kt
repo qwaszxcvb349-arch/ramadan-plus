@@ -98,6 +98,36 @@ object ChatSurface {
     /** §8: the composer pads by the app's own small step. */
     val composerPadding: Dp = Space.sm
 
+    // ---- the tab bar (doc §5) ----------------------------------------------
+
+    /** §5: icon 24, label 10 at weight 500, active the accent green, everything else grey. */
+    val tabIcon: Dp = 24.dp
+    val tabLabel = 10.sp
+    val tabActive = Color(0xFF25D366)
+    val tabInactive = Color(0xFF8696A0)
+
+    // ---- the conversation list's row (doc §8) ------------------------------
+
+    /** §8: a row is 72 tall, with the picture 48 at 16 from the edge. */
+    val listRowHeight: Dp = 72.dp
+    val listRowEdge: Dp = 16.dp
+    val listAvatar: Dp = 48.dp
+
+    /** §8: 12 between the picture and the text. */
+    val listRowGap: Dp = 12.dp
+
+    /** §8: the time and the badge hold one column at the leading edge. */
+    val listTimeColumn: Dp = 56.dp
+
+    /** §3/§16: the small text - the row's time, a bubble's time. 11. */
+    val metaSize = 11.sp
+
+    /**
+     * [CHOSEN] the disc behind a row's initials. The doc gives no value for it; the renders draw a
+     * grey-blue disc, and this is the mid-tone read off them by eye. Replace when a token arrives.
+     */
+    val listAvatarFill = Color(0xFF7D8B93)
+
     // ---- header (doc §4), for the pass that skins it ------------------------
 
     val headerHeight: Dp = 56.dp
