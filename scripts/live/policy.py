@@ -140,12 +140,22 @@ def frame_allowed(name: str, policy: dict) -> bool:
     return any(matches(n, patterns) for n in _capture_names(name))
 
 
-def redact_boxes(name: str, policy: dict) -> list:
+def redact_boxes(name: str, policy: dict) -> dict:
+    """What must be drawn over this capture: {"boxes": [[x1,y1,x2,y2], ...], "mode": "blur"|"black"}.
+
+    Boxes may be fractions of the image (all four values <= 1) or pixels. A
+    profile that matches but has no boxes means nothing to redact; no profile
+    means nothing to redact either, and the capture allowlist already decided
+    whether it may be published at all.
+    """
     red = policy.get("redact") or {}
-    for key, boxes in red.items():
-        if any(matches(n, [key]) for n in _capture_names(name)):
-            return boxes or []
-    return []
+    for key, spec in red.items():
+        if not any(matches(n, [key]) for n in _capture_names(name)):
+            continue
+        if isinstance(spec, dict):
+            return {"boxes": spec.get("boxes") or [], "mode": spec.get("mode", "black")}
+        return {"boxes": spec or [], "mode": "black"}      # old list form: black boxes
+    return {"boxes": [], "mode": "black"}
 
 
 def line_is_secret(line: str) -> bool:

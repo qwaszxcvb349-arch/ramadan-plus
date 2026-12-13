@@ -36,6 +36,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import sys
 from datetime import datetime, timezone
 
@@ -171,20 +172,81 @@ def write_manifest(frames: list[dict]) -> None:
         fh.write("\n")
 
 
-def redact_image(src: str, dest: str, boxes: list) -> bool:
-    """Black out the given rectangles. Returns False if no image tool is available."""
+def image_size(tool: str, src: str):
+    try:
+        out = subprocess.check_output([tool.replace("magick", "identify").replace("convert", "identify"),
+                                       "-format", "%w %h", src], text=True,
+                                      stderr=subprocess.DEVNULL).split()
+        return int(out[0]), int(out[1])
+    except Exception:
+        return None
+
+
+def redact_image(src: str, dest: str, spec: dict) -> int:
+    """Draw the redaction boxes over a copy of the image.
+
+    Blur mode builds a mask of the boxes, blurs the whole picture once, and
+    composites the blurred copy through the mask - so the boxes land exactly
+    where the policy says and nothing outside them changes. Black mode just draws.
+    Returns the number of boxes drawn, or -1 when it could not be done.
+    """
+    boxes = (spec or {}).get("boxes") or []
+    mode = (spec or {}).get("mode") or "black"
     if not boxes:
         shutil.copyfile(src, dest)
-        return True
+        return 0
     tool = shutil.which("magick") or shutil.which("convert")
     if not tool:
-        return False
-    cmd = [tool, src]
+        return -1
+    size = image_size(tool, src)
+    if not size:
+        return -1
+    w, h = size
+
+    rects = []
     for box in boxes:
-        x1, y1, x2, y2 = [int(v) for v in box]
-        cmd += ["-fill", "black", "-draw", f"rectangle {x1},{y1} {x2},{y2}"]
-    cmd += ["-strip", dest]
-    return subprocess.call(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+        x1, y1, x2, y2 = [float(v) for v in box]
+        if max(x1, y1, x2, y2) <= 1.0:          # fractions of the picture
+            x1, x2 = x1 * w, x2 * w
+            y1, y2 = y1 * h, y2 * h
+        x1, y1, x2, y2 = [max(0, int(round(v))) for v in (x1, y1, x2, y2)]
+        x2, y2 = min(w, x2), min(h, y2)
+        if x2 - x1 > 0 and y2 - y1 > 0:
+            rects.append((x1, y1, x2, y2))
+    if not rects:
+        shutil.copyfile(src, dest)
+        return 0
+
+    if mode != "blur":
+        cmd = [tool, src, "-fill", "black"]
+        for x1, y1, x2, y2 in rects:
+            cmd += ["-draw", f"rectangle {x1},{y1} {x2},{y2}"]
+        cmd += ["-strip", dest]
+        return len(rects) if subprocess.call(cmd, stdout=subprocess.DEVNULL,
+                                             stderr=subprocess.DEVNULL) == 0 else -1
+
+    blurred = tempfile.mktemp(suffix=".png")
+    mask = tempfile.mktemp(suffix=".png")
+    try:
+        if subprocess.call([tool, src, "-blur", "0x20", blurred],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+            return -1
+        draw = [tool, "-size", f"{w}x{h}", "xc:black", "-fill", "white"]
+        for x1, y1, x2, y2 in rects:
+            draw += ["-draw", f"rectangle {x1},{y1} {x2},{y2}"]
+        draw += [mask]
+        if subprocess.call(draw, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+            return -1
+        if subprocess.call([tool, src, blurred, mask, "-composite", "-strip", dest],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+            return -1
+        return len(rects)
+    finally:
+        for t in (blurred, mask):
+            try:
+                os.remove(t)
+            except OSError:
+                pass
 
 
 def cmd_frame(args: argparse.Namespace) -> int:
@@ -193,6 +255,7 @@ def cmd_frame(args: argparse.Namespace) -> int:
     frames = load_manifest()
     added = 0
     dropped = 0
+    boxes_drawn = 0
     for src in args.images:
         if not os.path.exists(src):
             print(f"skip (missing): {src}", file=sys.stderr)
@@ -210,11 +273,13 @@ def cmd_frame(args: argparse.Namespace) -> int:
         stamp = ts.replace("-", "").replace(":", "")
         name = f"{stamp}-{tag}-{os.path.basename(src)}"
         dest = os.path.join(FRAMES_DIR, name)
-        boxes = policy_mod.redact_boxes(name, pol)
-        if not redact_image(src, dest, boxes):
+        spec = policy_mod.redact_boxes(name, pol)
+        drawn = redact_image(src, dest, spec)
+        if drawn < 0:
             dropped += 1
-            print(f"dropped (cannot redact, no image tool): {name}", file=sys.stderr)
+            print(f"dropped (redaction could not be applied): {name}", file=sys.stderr)
             continue
+        boxes_drawn += drawn
         entry = {
             "file": f"frames/{name}",
             "ts": ts,
@@ -246,8 +311,10 @@ def cmd_frame(args: argparse.Namespace) -> int:
         if os.path.isfile(p):
             os.remove(p)
     write_manifest(keep)
-    policy_mod.record_filter(".", added, dropped,
-                             f"لقطات: اتنشر {added} واتشال {dropped}")
+    note = f"لقطات: اتنشر {added} واتشال {dropped}"
+    if boxes_drawn:
+        note += f" · رُسم {boxes_drawn} صندوق تشويش"
+    policy_mod.record_filter(".", added, dropped, note)
     print(f"published {added} frame(s), dropped {dropped}; manifest holds {len(keep)}")
     if not any(f.get("commit") for f in keep):
         print("warning: no frame carries a commit, the page will flag them as بدون إصدار", file=sys.stderr)

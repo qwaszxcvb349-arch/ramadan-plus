@@ -116,12 +116,15 @@ before anything is written:
   dotfile, `*.keystore`, `*.jks`, `*.p12`, `*.pem`, `*.key`,
   `google-services.json`, `GoogleService-Info.plist`, `local.properties`,
   `gradle.properties`, anything named like credentials or secrets, `id_rsa*`.
-- **frames** — only these capture names may be published as pictures. Account,
-  sign-in and chat screens are not on the list: they carry emails, names and
-  codes, so the page publishes the status line for that step and no picture.
-- **redact** — `{ "capture-name": [[x1,y1,x2,y2], …] }` rectangles blacked out
-  before a picture is written. A frame that needs redaction and cannot get it is
-  dropped.
+- **frames** — only these capture names may be published as pictures. Sign-in,
+  OTP, account settings and anything carrying a token are not on the list at all.
+- **redact** — chat, group, status, call, contact, invite/QR and appearance
+  captures ARE published, but only after redaction: `{"capture": {"mode": "blur",
+  "boxes": [[x1,y1,x2,y2], …]}}`, boxes as fractions of the picture, blurred
+  before the file is written. The header, the bubbles' layout, the composer and
+  the tab bar stay visible; avatars, contact names, previews and codes do not.
+  A capture that needs redaction and cannot get it is dropped, and the filter
+  record says how many boxes were drawn.
 - **diffs** — every added line is checked for credential shapes (api keys,
   tokens, `scheme://user:pass@`, long hex/base64, private keys, `password =`…).
   One suspect line drops the whole hunk; the card then says `diff_omitted`.

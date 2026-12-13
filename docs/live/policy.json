@@ -1,85 +1,244 @@
 {
- "note": "What the live page may publish. Anything not listed here is dropped, not published. The repository is public: this file is the gate, and it is checked by scripts/live/policy.py before anything is written. Chat, group, status, calls, invites, attachments, communities and channels are listed because they are the work he asked to watch; session, sign-in, OTP, email, account and identity captures are denied outright and should not be taken by CI at all.",
- "branches": [
-  "main",
-  "nav/screens",
-  "nav/contract",
-  "self-heal",
-  "work/*",
-  "stream/*",
-  "device/*",
-  "feat/*",
-  "base/*",
-  "batch/*",
-  "capture/*",
-  "adhkar/*"
- ],
- "paths": [
-  "app/src/main/**",
-  "app/src/test/**",
-  "app/src/androidTest/**",
-  "core/**",
-  "scripts/**",
-  "docs/*.md"
- ],
- "deny_paths": [
-  "**/.env",
-  "**/.env.*",
-  "**/*.keystore",
-  "**/*.jks",
-  "**/*.p12",
-  "**/*.pfx",
-  "**/*.pem",
-  "**/*.key",
-  "**/*.cer",
-  "**/*.mobileprovision",
-  "**/google-services.json",
-  "**/GoogleService-Info.plist",
-  "**/local.properties",
-  "**/gradle.properties",
-  "**/*credentials*",
-  "**/*secret*",
-  "**/id_rsa*",
-  "**/id_ed25519*",
-  "**/.git-credentials",
-  "**/*.kdbx"
- ],
- "frames": [
-  "screenshot-home*.png",
-  "screenshot-relaunch.png",
-  "screenshot-prayer-*.png",
-  "screenshot-mushaf-*.png",
-  "screenshot-quran-*.png",
-  "screenshot-deeds*.png",
-  "screenshot-adhkar*.png",
-  "screenshot-kids-*.png",
-  "screenshot-adhan-*.png",
-  "screenshot-assistant-no-session.png",
-  "screenshot-about-credits.png",
-  "screenshot-greeting-cards.png",
-  "screenshot-chat*.png",
-  "screenshot-chats*.png",
-  "screenshot-chat-thread*.png",
-  "screenshot-group*.png",
-  "screenshot-status*.png",
-  "screenshot-calls*.png",
-  "screenshot-call*.png",
-  "screenshot-invite*.png",
-  "screenshot-contact*.png",
-  "screenshot-attach*.png",
-  "screenshot-communities*.png",
-  "screenshot-channels*.png"
- ],
- "redact": {},
- "max_dropped_lines": 3,
- "deny_frames": [
-  "screenshot-session-*.png",
-  "screenshot-signin*.png",
-  "screenshot-sign-in*.png",
-  "screenshot-account-*.png",
-  "screenshot-identity*.png",
-  "screenshot-otp*.png",
-  "screenshot-email*.png",
-  "screenshot-push-*.png"
- ]
+  "note": "What the live page may publish. Anything not listed here is dropped. Chat, group, call, status and contact screens are published only redacted: the boxes in \"redact\" are blurred before the picture is written.",
+  "branches": [
+    "main",
+    "nav/screens",
+    "nav/contract",
+    "self-heal",
+    "work/*",
+    "stream/*",
+    "device/*",
+    "feat/*",
+    "base/*",
+    "batch/*",
+    "capture/*",
+    "adhkar/*"
+  ],
+  "paths": [
+    "app/src/main/**",
+    "app/src/test/**",
+    "app/src/androidTest/**",
+    "core/**",
+    "scripts/**",
+    "docs/*.md"
+  ],
+  "deny_paths": [
+    "**/.env",
+    "**/.env.*",
+    "**/*.keystore",
+    "**/*.jks",
+    "**/*.p12",
+    "**/*.pfx",
+    "**/*.pem",
+    "**/*.key",
+    "**/*.cer",
+    "**/*.mobileprovision",
+    "**/google-services.json",
+    "**/GoogleService-Info.plist",
+    "**/local.properties",
+    "**/gradle.properties",
+    "**/*credentials*",
+    "**/*secret*",
+    "**/id_rsa*",
+    "**/id_ed25519*",
+    "**/.git-credentials",
+    "**/*.kdbx"
+  ],
+  "frames": [
+    "screenshot-home*.png",
+    "screenshot-relaunch.png",
+    "screenshot-prayer-*.png",
+    "screenshot-mushaf-*.png",
+    "screenshot-quran-*.png",
+    "screenshot-deeds*.png",
+    "screenshot-adhkar*.png",
+    "screenshot-kids-*.png",
+    "screenshot-adhan-*.png",
+    "screenshot-assistant-no-session.png",
+    "screenshot-about-credits.png",
+    "screenshot-greeting-cards.png",
+    "screenshot-listening.png",
+    "screenshot-reciter-*.png",
+    "screenshot-sleep-*.png",
+    "screenshot-points-history.png",
+    "screenshot-rewards-hub.png",
+    "screenshot-rewards-badges.png",
+    "screenshot-rewards-frames.png",
+    "screenshot-rewards-titles.png",
+    "screenshot-backup.png",
+    "screenshot-chat*.png",
+    "screenshot-group*.png",
+    "screenshot-status*.png",
+    "screenshot-call*.png",
+    "screenshot-appearance*.png",
+    "screenshot-attachment*.png",
+    "screenshot-invit*.png",
+    "screenshot-contact*.png",
+    "screenshot-qr*.png",
+    "screenshot-family-*.png",
+    "screenshot-friends*.png"
+  ],
+  "redact": {
+    "screenshot-chats*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.215,
+          0.98,
+          0.915
+        ]
+      ]
+    },
+    "screenshot-chat-list*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.215,
+          0.98,
+          0.915
+        ]
+      ]
+    },
+    "screenshot-chat-thread*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.14,
+          0.01,
+          0.86,
+          0.072
+        ],
+        [
+          0.02,
+          0.08,
+          0.98,
+          0.785
+        ]
+      ]
+    },
+    "screenshot-chat*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.08,
+          0.98,
+          0.785
+        ]
+      ]
+    },
+    "screenshot-group*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.06,
+          0.98,
+          0.9
+        ]
+      ]
+    },
+    "screenshot-status*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.02,
+          0.98,
+          0.93
+        ]
+      ]
+    },
+    "screenshot-call*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.06,
+          0.98,
+          0.9
+        ]
+      ]
+    },
+    "screenshot-appearance*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.3,
+          0.98,
+          0.95
+        ]
+      ]
+    },
+    "screenshot-attachment*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.3,
+          0.98,
+          0.95
+        ]
+      ]
+    },
+    "screenshot-invit*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.05,
+          0.15,
+          0.95,
+          0.85
+        ]
+      ]
+    },
+    "screenshot-qr*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.05,
+          0.15,
+          0.95,
+          0.85
+        ]
+      ]
+    },
+    "screenshot-contact*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.06,
+          0.98,
+          0.9
+        ]
+      ]
+    },
+    "screenshot-family-*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.06,
+          0.98,
+          0.9
+        ]
+      ]
+    },
+    "screenshot-friends*": {
+      "mode": "blur",
+      "boxes": [
+        [
+          0.02,
+          0.06,
+          0.98,
+          0.9
+        ]
+      ]
+    }
+  },
+  "max_dropped_lines": 3
 }

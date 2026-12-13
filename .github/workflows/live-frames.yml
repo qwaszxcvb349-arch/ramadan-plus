@@ -105,7 +105,10 @@ jobs:
         run: |
           set -euo pipefail
           SHA7="${SHA:0:7}"
-          mapfile -t SHOTS < <(ls -t /tmp/shots/screenshot-*.png 2>/dev/null | head -8 || true)
+          # Take a good slice of the run's captures, not just the newest few: the
+          # publish policy decides what may appear, and the ones it allows are not
+          # always the newest (account screens come last in a run).
+          mapfile -t SHOTS < <(ls -t /tmp/shots/screenshot-*.png 2>/dev/null | head -24 || true)
           if [ "${#SHOTS[@]}" -eq 0 ]; then
             echo "the artifact has no screenshots"
             python3 scripts/live/publish.py log "تشغيل الجهاز على نسخة $SHA7 انتهى بدون لقطات" \
