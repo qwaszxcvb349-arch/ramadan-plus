@@ -13,7 +13,7 @@ import sys
 
 VERBS_WITH_ARG = {"tap", "desc", "wait"}
 VERBS_BARE = {"launch", "swipe_up", "swipe_down", "back"}
-NEEDS = {"two-accounts"}
+NEEDS = {"two-accounts", "session"}
 ROW = re.compile(r"^\d+\.\d+$")
 
 

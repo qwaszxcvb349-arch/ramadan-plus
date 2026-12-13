@@ -27,6 +27,11 @@ OUT="${2:-verify-$(date +%Y%m%d-%H%M%S)}"
 ONLY="${3:-}"
 PKG="${PKG:-com.ramadanplus}"
 
+# What this run can offer a row. A row that needs a second phone or a signed-in device is skipped
+# and said so, rather than run against a phone that cannot prove it.
+HAS_SESSION="${HAS_SESSION:-0}"
+HAS_TWO_ACCOUNTS="${HAS_TWO_ACCOUNTS:-0}"
+
 if [ ! -f "$MANIFEST" ]; then
   echo "no manifest at $MANIFEST" >&2
   exit 1
@@ -96,9 +101,22 @@ run_step() {
   esac
 }
 
+# Which build these rows were verified against. The version name is read off the device, because
+# that is what is actually installed; the commit is the one this run built, which is the closest the
+# runner can get without the app embedding its own commit. A row verified against an old build is
+# the same trap as a verdict read from an old frame, so both are written into every evidence file.
+BUILD_VERSION="unknown"
+if [ "${DRY_RUN:-0}" != "1" ]; then
+  BUILD_VERSION=$(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2)
+  [ -n "$BUILD_VERSION" ] || BUILD_VERSION="unknown"
+fi
+BUILD_COMMIT="${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
+BUILD_REF="${GITHUB_REF_NAME:-local}"
+
 say "manifest: $MANIFEST"
 say "evidence: $OUT"
 say "package:  $PKG"
+say "build:    versionName=$BUILD_VERSION commit=$BUILD_COMMIT ref=$BUILD_REF"
 say ""
 
 while IFS='|' read -r ROW AREA NEEDS STEPS EXPECT; do
@@ -109,9 +127,22 @@ while IFS='|' read -r ROW AREA NEEDS STEPS EXPECT; do
     continue
   fi
 
-  if [ -n "${NEEDS:-}" ]; then
+  SKIP_REASON=""
+  for NEED in $(echo "${NEEDS:-}" | tr ',' ' '); do
+    case "$NEED" in
+      two-accounts)
+        [ "$HAS_TWO_ACCOUNTS" = "1" ] || SKIP_REASON="needs a second phone, and this run has one"
+        ;;
+      session)
+        [ "$HAS_SESSION" = "1" ] || SKIP_REASON="reads the server, and this run has no signed-in account"
+        ;;
+      *) SKIP_REASON="needs '$NEED', which this runner does not know" ;;
+    esac
+    [ -n "$SKIP_REASON" ] && break
+  done
+  if [ -n "$SKIP_REASON" ]; then
     SKIPPED=$((SKIPPED + 1))
-    say "SKIP $ROW ($AREA): needs $NEEDS, and this run has one phone"
+    say "SKIP $ROW ($AREA): $SKIP_REASON"
     continue
   fi
 
@@ -137,6 +168,7 @@ while IFS='|' read -r ROW AREA NEEDS STEPS EXPECT; do
     echo "--- row $ROW ($AREA) ---"
     echo "steps: $STEPS"
     echo "must show: $EXPECT"
+    echo "build: versionName=$BUILD_VERSION commit=$BUILD_COMMIT ref=$BUILD_REF"
     echo "focused window: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || echo unknown)"
     echo "--- every word on the screen ---"
     cat "$OUT/screen-$ROW.txt" 2>/dev/null || true

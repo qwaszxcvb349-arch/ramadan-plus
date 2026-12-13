@@ -1343,7 +1343,10 @@ fi
 # The manifest is checked before it is walked: a typo in a step verb or a row that does not start
 # with `launch` would otherwise prove nothing while looking like it did.
 if python3 scripts/check-verify-manifest.py; then
-  bash scripts/verify-manifest.sh scripts/verify/manifest.tsv verify-manifest || VERIFY_RC=1
+  # HAS_SESSION comes from the session block above: a row that reads the server is skipped rather
+  # than failed when this run could not create an account.
+  if [ -n "${USER_A:-}" ]; then HAS_SESSION=1; else HAS_SESSION=0; fi
+  HAS_SESSION="$HAS_SESSION" bash scripts/verify-manifest.sh scripts/verify/manifest.tsv verify-manifest || VERIFY_RC=1
 else
   VERIFY_RC=1
   echo "the verification manifest is broken; the walk did not run"

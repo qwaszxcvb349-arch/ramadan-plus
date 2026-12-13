@@ -8,9 +8,11 @@
 #   row     the row number in the 313-row review (docs are numbered by that list, not by
 #           PROMPT_CHECKLIST.md, so the two files do not disagree about what "9.1" means)
 #   area    the area the row belongs to, lowercase, one word
-#   needs   empty for a row one phone can prove; otherwise a comma list of what it needs.
-#           The only token understood today is "two-accounts": such a row is reported as
-#           SKIPPED and never faked with a single account.
+#   needs   empty for a row one phone can prove; otherwise a comma list of what it needs:
+#             two-accounts  needs a second person; SKIPPED, never faked with one account
+#             session       reads the server, so it needs a signed-in device. The runner is told
+#                           whether the run has one (HAS_SESSION=1) and SKIPS the row otherwise
+#                           rather than reporting a server screen with no account as a failure.
 #   steps   the walk to the state, separated by "; ". Verbs:
 #             launch              force-stop, cold start, wait for the app
 #             tap:TEXT            tap the control whose text is TEXT (scrolls to find it)
@@ -37,3 +39,13 @@ row|area|needs|steps|expect
 9.7|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:المفضلة|المفضلة
 9.8|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أذكار الصباح; tap:عدّ|عدّ
 9.9|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أذكار الصباح; tap:المصدر والحقوق|المصدر
+8.4|prayer||launch; tap:العبادات; tap:الطريقة|الطريقة; أم القرى
+8.7|prayer||launch; tap:العبادات; tap:الأذان|صوت الأذان; لكل صلاة
+8.9|prayer||launch; tap:العبادات; tap:تنبيهات السحور والإمساك والإفطار|تنبيه السحور
+8.10|prayer||launch; tap:العبادات; tap:تنبيهات السحور والإمساك والإفطار|الإفطار
+8.12|prayer||launch; tap:العبادات; tap:تغيير; tap:قنا|قنا
+12.10|rewards|session|launch; tap:حسابي; tap:المكافآت والنقاط; tap:الأوسمة|الأوسمة
+12.11|rewards|session|launch; tap:حسابي; tap:المكافآت والنقاط; tap:الشهادات|شهادة
+12.12|rewards|session|launch; tap:حسابي; tap:المكافآت والنقاط; tap:الإطارات الشخصية|الإطار
+12.13|rewards|session|launch; tap:حسابي; tap:المكافآت والنقاط; tap:الألقاب|الألقاب
+12.14|rewards|session|launch; tap:حسابي; tap:المكافآت والنقاط; tap:سجل النقاط|سجل النقاط
