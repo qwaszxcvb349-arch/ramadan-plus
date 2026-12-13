@@ -424,6 +424,9 @@ fun RamadanPlusApp(
             if (onChatList) {
                 androidx.compose.material3.FloatingActionButton(
                     onClick = { navController.navigate(Routes.ContactsList) { launchSingleTop = true } },
+                    // A circle, not Material's rounded square: the silhouette is how a new-chat
+                    // control is recognised, and he asked for the button a messaging app draws.
+                    shape = androidx.compose.foundation.shape.CircleShape,
                     containerColor = chatColors().action,
                     contentColor = Color.White,
                     modifier = Modifier.testTag("chat_list_new_chat"),
