@@ -1,3 +1,2 @@
 {"ts": "2026-12-13T13:38:16Z", "state": "idle", "event": "device_run", "ar": "تشغيل الجهاز على نسخة 1bed75d انتهى: 80 لقطة على فرع nav/screens", "commit": "1bed75d", "run": "49111150297"}
 {"ts": "2026-12-13T14:04:10Z", "state": "idle", "event": "note", "ar": "تم تشغيل الشاشة الحيّة. من الآن تُغذّى من docs/live/frames.json و docs/live/status.jsonl", "commit": "fc2da1b"}
-{"ts": "2026-12-13T14:06:50Z", "state": "idle", "event": "device_run", "ar": "تشغيل الجهاز على نسخة 407127d انتهى بدون لقطات", "commit": "407127d", "run": "49117232667"}

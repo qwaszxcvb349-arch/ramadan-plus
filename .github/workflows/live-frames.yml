@@ -48,12 +48,15 @@ jobs:
         run: |
           set -euo pipefail
           R="${{ github.repository }}"
+          EVENT="${{ github.event_name }}"
           RID="${{ github.event.workflow_run.id }}"
-          if [ -n "$RID" ]; then
-            ART=$(gh api "repos/$R/actions/runs/$RID/artifacts" \
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            # Manual run: take the newest screenshots artifact in the repo, whatever run made it.
+            ART=$(gh api "repos/$R/actions/artifacts?per_page=50" \
                   --jq '[.artifacts[] | select(.name=="emulator-screenshots" and .expired==false)][0].id // empty')
           else
-            ART=$(gh api "repos/$R/actions/artifacts?per_page=50" \
+            # Triggered by a ci run: only that run's own screenshots.
+            ART=$(gh api "repos/$R/actions/runs/$RID/artifacts" \
                   --jq '[.artifacts[] | select(.name=="emulator-screenshots" and .expired==false)][0].id // empty')
           fi
           if [ -z "$ART" ]; then
