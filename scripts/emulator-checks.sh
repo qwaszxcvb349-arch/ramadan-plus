@@ -691,7 +691,19 @@ ls -l screenshot-*.png
 # screen is scrolled until it does.
 tap_text "العبادات" || true
 sleep 2
-tap_text "الأذكار" || true
+# The timetable has no chip strip any more, so the library is reached the way a person reaches it:
+# the one line at the end of the timetable.
+tap_text "الأذكار والأدعية والتقويم ›" || true
+sleep 3
+adb exec-out screencap -p > screenshot-adhkar-sections.png
+{
+  echo "--- the section cards and the counts printed on them ---"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | grep -E 'أذكار|ذكر' | head -8 || true
+} > evidence-adhkar-sections.txt 2>&1 || true
+cat evidence-adhkar-sections.txt || true
+# The screen opens on the sections now, so the reader is one card further in.
+tap_text "أذكار الصباح" || true
 sleep 3
 adb exec-out screencap -p > screenshot-adhkar-morning.png
 
@@ -739,6 +751,9 @@ adb exec-out screencap -p > screenshot-adhkar-counter.png
 
 # The remembrance after the prayer: its own chip, its own counter, and the numbers the progress bar
 # has to add up to - 3 istighfar, the salam, 33 tasbih, 33 tahmid, 34 takbir and the tahlil, 105 taps.
+# Back to the sections first: the post-prayer set is a card there now, not a chip above the reader.
+tap_text "‹ الأقسام" || true
+sleep 2
 tap_text "أذكار بعد الصلاة" || true
 sleep 3
 adb exec-out screencap -p > screenshot-adhkar-after-prayer.png
