@@ -37,11 +37,14 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The palette he sent: charcoal surface, cream icons, gold for what has been played. */
-private val BarSurface = Color(0xFF4A4A4A)
-private val BarIcon = Color(0xFFFFF3D6)
-private val BarGold = Color(0xFFC9A227)
-private val BarTrack = Color(0xFF6E6E6E)
-private val BarMuted = Color(0xFF9E9E9E)
+// The bar is a light card on the paper, not a dark slab: the approved design puts the reader on
+// cream and the player in a white card above the navigation, with the gold kept for the played part
+// of the track. The old greys were a slab of their own, which is the one thing the design rules out.
+private val BarSurface = com.ramadanplus.core.design.CreamSurface
+private val BarIcon = com.ramadanplus.core.design.InkPrimary
+private val BarGold = com.ramadanplus.core.design.GoldAccent
+private val BarTrack = com.ramadanplus.core.design.CreamLine
+private val BarMuted = com.ramadanplus.core.design.InkSecondary
 
 /** mm:ss for a position in the current ayah. */
 internal fun formatPosition(millis: Int): String {
@@ -133,7 +136,11 @@ fun PlaybackBar(
         ayahNumber != null -> "$surahName · آية $ayahNumber"
         else -> "$surahName · لم تبدأ التلاوة"
     }
-    Surface(color = BarSurface, modifier = modifier.fillMaxWidth().testTag("playback_bar")) {
+    Surface(
+        color = BarSurface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        modifier = modifier.fillMaxWidth().testTag("playback_bar"),
+    ) {
         // The bar is laid out left to right even though the app is Arabic: the pictures put the
         // position on the left, the total on the right, previous before play before next, repeat on
         // the left and speed on the right. An RTL container mirrors every one of those. The Arabic
