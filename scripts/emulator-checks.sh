@@ -52,6 +52,14 @@ CAPTURE_MISMATCH=0
 : > evidence-capture-mismatches.txt
 
 # The words currently on the screen, one per line, from the device's own hierarchy.
+# record_words NAME: the words on the screen, no picture. For the screens CI must not photograph.
+record_words() {
+  {
+    echo "--- $1 (words only: this screen is never photographed) ---"
+    capture_words
+  } > "screen-$1.txt" 2>&1 || true
+}
+
 capture_words() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null \
@@ -985,7 +993,10 @@ adb shell input swipe 540 600 540 1700 300 || true
 sleep 2
 tap_text_scrolled "اسم المستخدم وكود الصديق" || true
 sleep 3
-shot identity
+# A screen with a session on it is never photographed by CI: a real account's email, a code or an
+# identity line does not belong in an artifact, even a private one. The evidence files below still
+# record what the screen said; the pixels are what is dropped.
+record_words identity
 {
   echo "--- the identity screen's own words, read back off the device ---"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -1149,7 +1160,10 @@ if tap_text_scrolled "حساب بالبريد الإلكتروني"; then
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_email.xml || true
   if tr '<' '\n' < /tmp/ui_email.xml | grep -qF 'text="حساب بالبريد"'; then
-    shot account-email
+# A screen with a session on it is never photographed by CI: a real account's email, a code or an
+# identity line does not belong in an artifact, even a private one. The evidence files below still
+# record what the screen said; the pixels are what is dropped.
+    record_words account-email
     tr '<' '\n' < /tmp/ui_email.xml | grep -o 'text="[^"]\+"' | head -14 > evidence-account-email.txt || true
   else
     echo "--- account-email: the email form is not on screen, no picture taken ---"
@@ -1310,7 +1324,10 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20 \
       > evidence-session-signin.txt || true
-    shot session-signin
+# A screen with a session on it is never photographed by CI: a real account's email, a code or an
+# identity line does not belong in an artifact, even a private one. The evidence files below still
+# record what the screen said; the pixels are what is dropped.
+    record_words session-signin
     adb shell input keyevent 4 || true
     sleep 3
   else
@@ -1319,7 +1336,10 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
 
   # The account tab with a session: the identity line, the signed-in state.
   back_to_account_tab || true
-  shot account-signed-in
+# A screen with a session on it is never photographed by CI: a real account's email, a code or an
+# identity line does not belong in an artifact, even a private one. The evidence files below still
+# record what the screen said; the pixels are what is dropped.
+  record_words account-signed-in
   {
     echo "--- the account tab with a session ---"
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -1454,7 +1474,10 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
   back_to_account_tab || true
   if tap_text_scrolled "اسم المستخدم وكود الصديق"; then
     sleep 4
-    shot identity-signed-in
+# A screen with a session on it is never photographed by CI: a real account's email, a code or an
+# identity line does not belong in an artifact, even a private one. The evidence files below still
+# record what the screen said; the pixels are what is dropped.
+    record_words identity-signed-in
     {
       echo "--- the identity screen with a session ---"
       adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
