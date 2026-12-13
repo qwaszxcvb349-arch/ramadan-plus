@@ -43,8 +43,14 @@ class OnboardingRulesTest {
     fun aNumberIsCompleteOnlyAtItsCountrysLength() {
         assertFalse(PhoneFormat.isComplete(egypt, "104168852"))
         assertTrue(PhoneFormat.isComplete(egypt, "1041688525"))
-        // The same ten digits are one too many for Saudi Arabia.
-        assertFalse(PhoneFormat.isComplete(saudi, "1041688525"))
+    }
+
+    @Test
+    fun aNumberLongerThanTheCountryAllowsIsCutAtItsLength() {
+        // Ten digits typed into a nine-digit field: the field keeps nine, so a paste cannot leave a
+        // number that is one digit too long sitting in the box looking complete.
+        assertEquals(9, PhoneFormat.nationalDigits(saudi, "1041688525").length)
+        assertTrue(PhoneFormat.isComplete(saudi, "1041688525"))
     }
 
     @Test
@@ -77,9 +83,12 @@ class OnboardingRulesTest {
 
     @Test
     fun typingAfterARefusalClearsTheRefusal() {
-        val refused = OtpState(digits = "123456").refused("validation_failed")
+        // A five-digit code that was refused: the person starts correcting it, and the old message
+        // must go as soon as they do. A full six-digit code cannot take another digit at all, which
+        // is the other half of the same rule and is covered above.
+        val refused = OtpState(digits = "12345").refused("validation_failed")
         assertEquals(OnboardingCopy.OTP_WRONG, refused.errorText)
-        assertNull(refused.withTyped('7').errorText)
+        assertNull(refused.withTyped('6').errorText)
     }
 
     @Test
