@@ -687,13 +687,17 @@ private fun SearchPanel(
  */
 @Composable
 private fun QuotedLine(sender: String, text: String, mine: Boolean, modifier: Modifier = Modifier) {
-    val accent = MaterialTheme.colorScheme.primary
+    // §14 X7: the quote is the conversation's own text colour, not the app's gold. In the day theme
+    // it is based on the ink #111B21, because #667781 on the bubble measures 4.19:1 and a quote has
+    // to be read, not guessed at.
+    val chat = chatColors()
+    val accent = if (isSystemInDarkTheme()) chat.primaryText else Color(0xFF111B21)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(bottom = Space.xxs)
             .clip(RoundedCornerShape(Space.xxs))
-            .background(accent.copy(alpha = if (mine) 0.16f else 0.10f))
+            .background(accent.copy(alpha = if (mine) 0.12f else 0.08f))
             .testTag("chat_quote"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
