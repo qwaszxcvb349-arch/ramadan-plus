@@ -359,9 +359,9 @@ class GroupsModelTest {
 
         val detail = GroupDetailModel(probe, scope, group.id)
         detail.load()
-        detail.saveDescription("ا".repeat(GroupsListModel.DESCRIPTION_MAX + 1))
+        detail.saveDescription("ا".repeat(GroupDetailModel.DESCRIPTION_MAX + 1))
 
-        assertEquals("الوصف أطول من 300 حرف.", detail.notice)
+        assertEquals("الوصف أطول من ${GroupDetailModel.DESCRIPTION_MAX} حرف.", detail.notice)
         assertTrue("no setDescription call: ${probe.calls}", probe.calls.none { it == "setDescription" })
     }
 

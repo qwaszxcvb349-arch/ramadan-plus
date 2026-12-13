@@ -167,9 +167,6 @@ class GroupsListModel(
 
     companion object {
 
-        /** The service caps a group description at 300 characters and refuses anything longer. */
-        const val DESCRIPTION_MAX = 300
-
         /** `join` answers `conflict` for a second join and `not_found` for a code that is not one. */
         fun joinFailureText(error: DataError): String = when (error) {
             is DataError.Conflict -> "أنت عضو في المجموعة دي بالفعل"
@@ -314,8 +311,8 @@ class GroupDetailModel(
         }
         // Empty means "remove it", which the contract spells as an empty string.
         val wanted = text.trim()
-        if (wanted.length > GroupsListModel.DESCRIPTION_MAX) {
-            showMessage("الوصف أطول من ${GroupsListModel.DESCRIPTION_MAX} حرف.", isError = true)
+        if (wanted.length > DESCRIPTION_MAX) {
+            showMessage("الوصف أطول من $DESCRIPTION_MAX حرف.", isError = true)
             return
         }
         if (wanted == current.description.orEmpty()) return
@@ -763,6 +760,9 @@ class GroupDetailModel(
     private fun showError(error: DataError) = showMessage(GroupsFormat.errorText(error), isError = true)
 
     companion object {
+
+        /** The service caps a group description at 300 characters and refuses anything longer. */
+        const val DESCRIPTION_MAX = 300
 
         fun leaveFailureText(error: DataError): String = when (error) {
             is DataError.Forbidden, is DataError.Conflict ->
