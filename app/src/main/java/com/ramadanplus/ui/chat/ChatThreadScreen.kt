@@ -184,6 +184,13 @@ fun ChatThreadContent(
     onPin: (String) -> Unit = {},
     onUnpin: (String) -> Unit = {},
 ) {
+    // §18: the wall paper the conversation is drawn on. It is read once from the store and kept in
+    // state, so a choice redraws the thread without a trip through the view model.
+    val context = LocalContext.current
+    val storedWallpaper = rememberChatWallpaper()
+    var wallpaper by remember { mutableStateOf(storedWallpaper) }
+    var wallpaperSheet by remember { mutableStateOf(false) }
+    var headerMenu by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ChatBubble?>(null) }
     var actionFor by remember { mutableStateOf<ChatBubble?>(null) }
     var pendingForwardText by remember { mutableStateOf<String?>(null) }
@@ -706,13 +713,6 @@ private fun ChatBubbleRow(
     }
     if (bubble.isSystem) return
 
-    // §18: the wall paper the conversation is drawn on. It is read once from the store and kept in
-    // state, so a choice redraws the thread without a trip through the view model.
-    val context = LocalContext.current
-    val storedWallpaper = rememberChatWallpaper()
-    var wallpaper by remember { mutableStateOf(storedWallpaper) }
-    var wallpaperSheet by remember { mutableStateOf(false) }
-    var headerMenu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     // The chat's own two bubble colours, from the skin's palette, not the app's card colours: a
     // conversation is the one surface that is not a card.
