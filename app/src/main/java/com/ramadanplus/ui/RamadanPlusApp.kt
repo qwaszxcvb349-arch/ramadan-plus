@@ -3,6 +3,7 @@ package com.ramadanplus.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Face
@@ -425,7 +426,7 @@ fun RamadanPlusApp(
                     modifier = Modifier.testTag("chat_list_new_chat"),
                 ) {
                     Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Outlined.Add,
+                        imageVector = Icons.Outlined.Add,
                         contentDescription = "محادثة جديدة",
                     )
                 }
