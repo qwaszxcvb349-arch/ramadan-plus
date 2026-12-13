@@ -304,7 +304,14 @@ fun RamadanPlusApp(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        // The mode sits on a messaging app's own paper, not on the religious app's cream: the
+        // approved render is white by day and near-black at night, and a chat list on cream does not
+        // read as a chat app. The rows already draw the chat chrome; this is the page behind them.
+        containerColor = if (appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
+            chatColors().wallpaper
+        } else {
+            MaterialTheme.colorScheme.background
+        },
         bottomBar = {
             // A bar of our own rather than NavigationBar.
             //
