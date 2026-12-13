@@ -13,6 +13,8 @@
 #             session       reads the server, so it needs a signed-in device. The runner is told
 #                           whether the run has one (HAS_SESSION=1) and SKIPS the row otherwise
 #                           rather than reporting a server screen with no account as a failure.
+#             manual        a person has to check it. Never passes on a screen: the SKIP line
+#                           carries the note saying what to look at.
 #   steps   the walk to the state, separated by "; ". Verbs:
 #             launch              force-stop, cold start, wait for the app
 #             tap:TEXT            tap the control whose text is TEXT (scrolls to find it)
@@ -20,9 +22,15 @@
 #             swipe_up/swipe_down one scroll
 #             back                the system back key
 #             wait:SECONDS        a deliberate pause for a screen that loads
+#             permission:grant:P  / permission:deny:P   a runtime permission, put back after the row
+#             appops:deny:OP      an app-op switch (SCHEDULE_EXACT_ALARM), put back after the row
+#             zone:AREA           the device time zone, put back after the row
+#             geo:LAT,LON         the emulator's position feed
 #   expect  the text that has to be on the screen at the end, separated by "; ".
 #           All of it must appear. It is read off the device's own view hierarchy, not guessed
 #           from the source.
+#   note    optional sixth field. Required on a row that needs a person: it is printed with the
+#           SKIP line and says exactly what the person has to look at.
 #
 # Every row starts with "launch", so rows never depend on each other's order.
 #
@@ -49,3 +57,7 @@ row|area|needs|steps|expect
 12.12|rewards|session|launch; tap:حسابي; tap:المكافآت والنقاط; tap:الإطارات الشخصية|الإطار
 12.13|rewards|session|launch; tap:حسابي; tap:المكافآت والنقاط; tap:الألقاب|الألقاب
 12.14|rewards|session|launch; tap:حسابي; tap:المكافآت والنقاط; tap:سجل النقاط|سجل النقاط
+8.1|prayer||permission:grant:android.permission.ACCESS_COARSE_LOCATION; geo:26.1551,32.7160; launch; tap:العبادات|قنا
+8.13|prayer||zone:UTC; launch; tap:العبادات|مختلف عن توقيت مصر
+8.14|prayer||appops:deny:SCHEDULE_EXACT_ALARM; launch; tap:العبادات|المنبهات الدقيقة
+8.8|prayer|manual|launch; tap:العبادات|الفجر|The adhan itself: the notification has to appear in the shade and the log has to show the alarm scheduled and then fired. A frame of the prayer screen proves none of that, which is why this row is not a screen row.

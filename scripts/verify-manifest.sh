@@ -19,6 +19,8 @@
 #   PKG=com.ramadanplus     the package under test
 #   DRY_RUN=1               print the plan and touch nothing; no device needed
 #
+# Steps that change the device - permission:, appops:, zone:, geo: - are put back after their row.
+#
 # exit: 0 every row either passed or was skipped for a stated reason; 1 if any row failed.
 set -uo pipefail
 
@@ -32,6 +34,15 @@ PKG="${PKG:-com.ramadanplus}"
 HAS_SESSION="${HAS_SESSION:-0}"
 HAS_TWO_ACCOUNTS="${HAS_TWO_ACCOUNTS:-0}"
 
+# A row may change the device to reach its state - grant a permission, set a time zone, feed a
+# position. Whatever it changes is put back after the row, so one row cannot quietly change what the
+# next one proves. The zone is read once here, before anything runs.
+ORIGINAL_ZONE="Africa/Cairo"
+if [ "${DRY_RUN:-0}" != "1" ]; then
+  ORIGINAL_ZONE=$(adb shell getprop persist.sys.timezone 2>/dev/null | tr -d '\r')
+  [ -n "$ORIGINAL_ZONE" ] || ORIGINAL_ZONE="Africa/Cairo"
+fi
+
 if [ ! -f "$MANIFEST" ]; then
   echo "no manifest at $MANIFEST" >&2
   exit 1
@@ -43,6 +54,7 @@ SUMMARY="$OUT/summary.txt"
 PASSED=0
 FAILED=0
 SKIPPED=0
+FAILED_LINES=""
 
 say() {
   echo "$1" | tee -a "$SUMMARY"
@@ -96,6 +108,39 @@ run_step() {
     swipe_up) adb shell input swipe 540 1650 540 800 250 >/dev/null 2>&1 || true; sleep 1 ;;
     swipe_down) adb shell input swipe 540 800 540 1650 250 >/dev/null 2>&1 || true; sleep 1 ;;
     back) adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 2 ;;
+    permission)
+      # permission:grant:android.permission.X  /  permission:deny:android.permission.X
+      ACTION="${ARGUMENT%%:*}"
+      NAME="${ARGUMENT#*:}"
+      case "$ACTION" in
+        grant) adb shell pm grant "$PKG" "$NAME" >/dev/null 2>&1 || true ;;
+        deny) adb shell pm revoke "$PKG" "$NAME" >/dev/null 2>&1 || true ;;
+        *) echo "  (permission needs grant: or deny: before the name)" >> "$SUMMARY"; STEP_FAILED=1 ;;
+      esac
+      sleep 1
+      ;;
+    appops)
+      # appops:deny:SCHEDULE_EXACT_ALARM - the switch that silences an exact alarm without a
+      # permission dialog, which is the state a phone is in before its owner allows it.
+      ACTION="${ARGUMENT%%:*}"
+      NAME="${ARGUMENT#*:}"
+      adb shell appops set "$PKG" "$NAME" "$ACTION" >/dev/null 2>&1 || true
+      APPOPS_TOUCHED="$NAME"
+      sleep 1
+      ;;
+    zone)
+      adb shell setprop persist.sys.timezone "$ARGUMENT" >/dev/null 2>&1 || true
+      adb shell cmd alarm set-timezone "$ARGUMENT" >/dev/null 2>&1 || true
+      ZONE_TOUCHED=1
+      sleep 2
+      ;;
+    geo)
+      # geo:LAT,LON - the emulator's own position feed. adb takes longitude first.
+      LAT="${ARGUMENT%%,*}"
+      LON="${ARGUMENT#*,}"
+      adb emu geo fix "$LON" "$LAT" >/dev/null 2>&1 || true
+      sleep 2
+      ;;
     wait) sleep "$ARGUMENT" ;;
     *) echo "  (unknown step '$VERB')" >> "$SUMMARY"; STEP_FAILED=1 ;;
   esac
@@ -119,7 +164,7 @@ say "package:  $PKG"
 say "build:    versionName=$BUILD_VERSION commit=$BUILD_COMMIT ref=$BUILD_REF"
 say ""
 
-while IFS='|' read -r ROW AREA NEEDS STEPS EXPECT; do
+while IFS='|' read -r ROW AREA NEEDS STEPS EXPECT NOTE; do
   case "$ROW" in ''|\#*) continue ;; esac
   [ "$ROW" = "row" ] && continue
   ROW=$(echo "$ROW" | tr -d '\r')
@@ -135,6 +180,9 @@ while IFS='|' read -r ROW AREA NEEDS STEPS EXPECT; do
         ;;
       session)
         [ "$HAS_SESSION" = "1" ] || SKIP_REASON="reads the server, and this run has no signed-in account"
+        ;;
+      manual)
+        SKIP_REASON="needs a person to check it: ${NOTE:-no note in the manifest}"
         ;;
       *) SKIP_REASON="needs '$NEED', which this runner does not know" ;;
     esac
@@ -152,6 +200,8 @@ while IFS='|' read -r ROW AREA NEEDS STEPS EXPECT; do
   fi
 
   STEP_FAILED=0
+  ZONE_TOUCHED=0
+  APPOPS_TOUCHED=""
   IFS=';' read -ra STEP_LIST <<< "$STEPS"
   for STEP in "${STEP_LIST[@]}"; do
     STEP_TRIMMED=$(echo "$STEP" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
@@ -174,6 +224,15 @@ while IFS='|' read -r ROW AREA NEEDS STEPS EXPECT; do
     cat "$OUT/screen-$ROW.txt" 2>/dev/null || true
   } > "$OUT/evidence-$ROW.txt" 2>&1 || true
 
+  # Put back whatever this row changed, after the frame and the words have been captured.
+  if [ "${ZONE_TOUCHED:-0}" = "1" ]; then
+    adb shell setprop persist.sys.timezone "$ORIGINAL_ZONE" >/dev/null 2>&1 || true
+    adb shell cmd alarm set-timezone "$ORIGINAL_ZONE" >/dev/null 2>&1 || true
+  fi
+  if [ -n "${APPOPS_TOUCHED:-}" ]; then
+    adb shell appops set "$PKG" "$APPOPS_TOUCHED" allow >/dev/null 2>&1 || true
+  fi
+
   MISSING=""
   IFS=';' read -ra WANTED <<< "$EXPECT"
   for WANT in "${WANTED[@]}"; do
@@ -186,9 +245,13 @@ while IFS='|' read -r ROW AREA NEEDS STEPS EXPECT; do
 
   if [ "$STEP_FAILED" -ne 0 ]; then
     FAILED=$((FAILED + 1))
+    FAILED_LINES="$FAILED_LINES
+$ROW ($AREA): a tap in the walk did not land"
     say "FAIL $ROW ($AREA): a tap in the walk did not land; see evidence-$ROW.txt"
   elif [ -n "$MISSING" ]; then
     FAILED=$((FAILED + 1))
+    FAILED_LINES="$FAILED_LINES
+$ROW ($AREA): not on the screen:$MISSING"
     say "FAIL $ROW ($AREA): not on the screen:$MISSING (see evidence-$ROW.txt)"
   else
     PASSED=$((PASSED + 1))
@@ -198,6 +261,17 @@ done < "$MANIFEST"
 
 say ""
 say "rows: $PASSED passed, $FAILED failed, $SKIPPED skipped"
+
 if [ "$FAILED" -ne 0 ]; then
+  # A failure has to be visible without opening eighteen evidence files: one line per failed row in
+  # its own file, and a banner in the job log.
+  printf '%s\n' "$FAILED_LINES" | sed '/^$/d' > "$OUT/FAILURES.txt"
+  echo ""
+  echo "=============================================================="
+  echo " VERIFICATION FAILURES ($FAILED of $((PASSED + FAILED + SKIPPED)) rows)"
+  cat "$OUT/FAILURES.txt"
+  echo " evidence: $OUT"
+  echo "=============================================================="
   exit 1
 fi
+: > "$OUT/FAILURES.txt"

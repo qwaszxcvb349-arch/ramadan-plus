@@ -1353,6 +1353,7 @@ else
 fi
 echo "--- verification walk ---"
 cat verify-manifest/summary.txt 2>/dev/null || true
+cat verify-manifest/FAILURES.txt 2>/dev/null || true
 
 # The last word, and a gate: a build that cannot be installed over the published one must not pass
 # as green. It runs here rather than at the check itself so every screenshot above is still taken

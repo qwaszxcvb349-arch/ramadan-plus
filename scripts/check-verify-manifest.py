@@ -11,9 +11,9 @@ usage: python3 scripts/check-verify-manifest.py [path]
 import re
 import sys
 
-VERBS_WITH_ARG = {"tap", "desc", "wait"}
+VERBS_WITH_ARG = {"tap", "desc", "wait", "permission", "appops", "zone", "geo"}
 VERBS_BARE = {"launch", "swipe_up", "swipe_down", "back"}
-NEEDS = {"two-accounts", "session"}
+NEEDS = {"two-accounts", "session", "manual"}
 ROW = re.compile(r"^\d+\.\d+$")
 
 
@@ -30,10 +30,11 @@ def main():
             continue
         count += 1
         fields = line.split("|")
-        if len(fields) != 5:
-            problems.append(f"{path}:{number}: expected 5 pipe-separated fields, found {len(fields)}")
+        if len(fields) not in (5, 6):
+            problems.append(f"{path}:{number}: expected 5 or 6 pipe-separated fields, found {len(fields)}")
             continue
-        row, area, needs, steps, expect = (field.strip() for field in fields)
+        row, area, needs, steps, expect = (field.strip() for field in fields[:5])
+        note = fields[5].strip() if len(fields) == 6 else ""
 
         if not ROW.match(row):
             problems.append(f"{path}:{number}: '{row}' is not a row number like 9.1")
@@ -53,8 +54,10 @@ def main():
         if not parsed:
             problems.append(f"{path}:{number}: no steps")
         else:
-            if parsed[0] != "launch":
-                problems.append(f"{path}:{number}: every row starts with 'launch', this starts with '{parsed[0]}'")
+            # A row may set up the device before launching (a permission, a time zone, a position),
+            # but it has to launch: a row that never cold-starts inherits the previous row's screen.
+            if "launch" not in parsed:
+                problems.append(f"{path}:{number}: no 'launch' step, so this row would inherit the previous screen")
             for step in parsed:
                 verb, _, argument = step.partition(":")
                 if verb in VERBS_WITH_ARG:
@@ -66,6 +69,12 @@ def main():
         expectations = [part.strip() for part in expect.split(";") if part.strip()]
         if not expectations:
             problems.append(f"{path}:{number}: row {row} has nothing to check on screen")
+
+        need_tokens = [token.strip() for token in needs.split(",") if token.strip()]
+        if "manual" in need_tokens and not note:
+            problems.append(f"{path}:{number}: row {row} needs a person but has no note saying what to look at")
+        if note and "manual" not in need_tokens:
+            problems.append(f"{path}:{number}: row {row} has a note but is not marked manual")
 
     if problems:
         for problem in problems:
