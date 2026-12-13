@@ -25,6 +25,9 @@ class PushMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         PushTokenStore(this).save(token)
+        // The address the server holds is now dead until it is told the new one. This runs the same
+        // registration the poll runs, immediately, instead of up to a quarter of an hour later.
+        PushRegisterWorker.enqueue(this)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {

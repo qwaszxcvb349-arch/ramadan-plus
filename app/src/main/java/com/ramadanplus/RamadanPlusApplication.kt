@@ -17,5 +17,8 @@ class RamadanPlusApplication : Application() {
         // The polling channel, scheduled once. Enqueueing is idempotent (KEEP), so a process start
         // cannot stack a second chain of work.
         com.ramadanplus.notifications.PushPollScheduler.schedule(this)
+        // And the address: a session that exists gets its push token handed to the server without
+        // waiting for the next poll. Enqueueing is idempotent (REPLACE), so a start cannot stack them.
+        com.ramadanplus.notifications.PushRegisterWorker.enqueue(this)
     }
 }

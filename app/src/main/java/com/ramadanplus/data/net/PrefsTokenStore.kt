@@ -15,7 +15,9 @@ import com.ramadanplus.data.model.Tokens
  */
 class PrefsTokenStore(context: Context) : TokenStore {
 
-    private val prefs = context.applicationContext
+    private val context = context.applicationContext
+
+    private val prefs = this.context
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     override fun read(): Tokens? {
@@ -36,6 +38,11 @@ class PrefsTokenStore(context: Context) : TokenStore {
             .putString(KEY_REFRESH, tokens.refreshToken)
             .putString(KEY_REFRESH_EXPIRES, tokens.refreshExpiresAt)
             .apply()
+        // Every way a session begins - email sign-up, email sign-in, Google, a recovered account, a
+        // guest account, a refreshed token - ends here. This is the one place that can hand the push
+        // address to the server for the account that just signed in, so it is the place that does.
+        // Wrapped because a registration is never worth failing a sign-in over.
+        runCatching { com.ramadanplus.notifications.PushRegisterWorker.enqueue(context) }
     }
 
     override fun clear() {
