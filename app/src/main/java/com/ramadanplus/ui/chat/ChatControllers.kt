@@ -480,7 +480,7 @@ class ChatThreadController(
         val bubble = state.bubbles.firstOrNull { it.key == messageId } ?: return state
         if (!bubble.mine || bubble.clientId != null || bubble.deleted) return state
         return when (val result = api.deleteMessage(messageId)) {
-            is DataResult.Success -> reload()
+            is DataResult.Success -> load()
             is DataResult.Failure -> fail(result.error)
         }
     }

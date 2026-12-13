@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -221,7 +222,7 @@ fun ChatThreadContent(
                         onLoadMedia = onLoadMedia,
                         playing = playingKey == bubble.key,
                         onPlayVoice = onPlayVoice,
-                        onDeleteRequest = onDeleteRequest,
+                        onDeleteRequest = { bubble -> pendingDelete = bubble },
                     )
                 }
             }
