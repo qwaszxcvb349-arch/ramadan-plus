@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -204,7 +205,7 @@ fun ChatThreadContent(
             ChatAvatar(
                 title = state.title.ifBlank { ChatFormat.UNKNOWN_TITLE },
                 conversationId = state.conversationId,
-                avatarUrl = state.avatarUrl,
+                avatarUrl = null,
                 size = ChatSurface.headerAvatar,
             )
             Column(modifier = Modifier.weight(1f).padding(horizontal = ChatSurface.composerGapCamera)) {

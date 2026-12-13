@@ -3,12 +3,27 @@ package com.ramadanplus.ui.chat
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,11 +88,16 @@ fun ChatPicture(
 }
 
 /**
- * A voice note: how long it runs, and one control that plays it.
+ * A voice note, drawn to the doc's §16b row.
  *
- * The length comes from the message's own metadata, so it is drawn before anything is downloaded.
- * The button is drawn by the screen because playing is the screen's business; this only lays it
- * out next to the length.
+ * The row is the bubble: a 46 disc carrying a 12 by 20 mic badge, the wave column with the time and
+ * the length under it, and the play control at the far edge. The lengths come from the message's own
+ * metadata, so they are drawn before anything is downloaded.
+ *
+ * The bars are a level line, not a waveform. This app stores no waveform with a voice note and does
+ * not decode the audio to invent one, so every bar is the same height and the row says so by looking
+ * like a level meter rather than a drawing of somebody's voice. The count, width and gap are the
+ * doc's, so the day a real waveform arrives it drops into the same column.
  */
 @Composable
 fun ChatVoice(
@@ -87,20 +107,93 @@ fun ChatVoice(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = chatColors()
     Row(
-        modifier = modifier.fillMaxWidth().testTag("chat_voice_${bubble.key}"),
+        modifier = modifier
+            .widthIn(max = ChatSurface.voiceWidth)
+            .height(ChatSurface.voiceHeight)
+            .testTag("chat_voice_${bubble.key}"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
-        TextButton(onClick = onToggle, enabled = enabled, modifier = Modifier.testTag("chat_voice_toggle_${bubble.key}")) {
-            Text(if (playing) ChatFormat.VOICE_STOP else ChatFormat.VOICE_PLAY)
+        Box(contentAlignment = Alignment.BottomEnd) {
+            ChatAvatar(
+                title = bubble.senderName.ifBlank { ChatFormat.UNKNOWN_TITLE },
+                conversationId = bubble.key,
+                avatarUrl = null,
+                size = ChatSurface.voiceAvatar,
+            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(ChatSurface.voiceMicBadgeW, ChatSurface.voiceMicBadgeH)
+                    .background(colors.action, RoundedCornerShape(ChatSurface.voiceMicBadgeRadius)),
+            ) {
+                Text("🎙", style = TextStyle(fontSize = 7.sp), color = Color.White)
+            }
         }
-        Text(
-            text = ChatFormat.duration(bubble.durationMs ?: 0L),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = Space.xs),
-        )
+        Spacer(Modifier.width(Space.s))
+        Column(modifier = Modifier.weight(1f)) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(ChatSurface.voiceBarMax),
+            ) {
+                val barW = ChatSurface.voiceBarWidth.toPx()
+                val gap = ChatSurface.voiceBarGap.toPx()
+                val step = barW + gap
+                val level = size.height * 0.22f
+                val barColor = colors.secondaryText
+                for (i in 0 until ChatSurface.voiceBarCount) {
+                    val x = i * step
+                    if (x + barW > size.width) break
+                    drawRect(
+                        color = if (playing && i == 0) colors.action else barColor,
+                        topLeft = Offset(x, (size.height - level) / 2f),
+                        size = Size(barW, level),
+                    )
+                }
+                // The play head: a 12 dot at the start of the wave until the note is played.
+                drawCircle(
+                    color = colors.primaryText,
+                    radius = ChatSurface.voiceDot.toPx() / 2f,
+                    center = Offset(ChatSurface.voiceDot.toPx() / 2f, size.height / 2f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = Space.xxs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = bubble.timeLabel,
+                    style = TextStyle(fontSize = ChatSurface.voiceMetaSize),
+                    color = colors.secondaryText,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = ChatFormat.duration(bubble.durationMs ?: 0L),
+                    style = TextStyle(fontSize = ChatSurface.voiceMetaSize),
+                    color = colors.secondaryText,
+                )
+            }
+        }
+        Spacer(Modifier.width(Space.xs))
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(ChatSurface.voiceTriangle)
+                .clickable(enabled = enabled, onClick = onToggle)
+                .testTag("chat_voice_toggle_${bubble.key}"),
+        ) {
+            Canvas(modifier = Modifier.size(ChatSurface.voiceTriangle)) {
+                val path = Path().apply {
+                    moveTo(size.width * 0.18f, 0f)
+                    lineTo(size.width * 0.92f, size.height / 2f)
+                    lineTo(size.width * 0.18f, size.height)
+                    close()
+                }
+                drawPath(path, color = ChatSurface.voiceTriangleColor)
+            }
+        }
     }
 }
 

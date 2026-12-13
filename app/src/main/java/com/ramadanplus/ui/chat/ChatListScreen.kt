@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -341,7 +342,7 @@ private fun ChatListRow(
             if (row.timeLabel.isNotEmpty()) {
                 Text(
                     text = row.timeLabel,
-                    style = TextStyle(fontSize = ChatSurface.metaSize),
+                    style = TextStyle(fontSize = ChatSurface.listTimeSize),
                     color = chat.secondaryText,
                     maxLines = 1,
                 )
@@ -405,7 +406,8 @@ private fun ChatListRow(
 private fun ChatRowTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleMedium,
+        // §6: a name in the list is 17 at weight 600, whatever the app theme calls its title style.
+        style = TextStyle(fontSize = ChatSurface.listNameSize, fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -103,7 +106,8 @@ fun BubbleFooter(bubble: ChatBubble, onRetry: (String) -> Unit) {
     ) {
         Text(
             text = bubble.timeLabel,
-            style = MaterialTheme.typography.labelSmall,
+            // §6: a bubble's time is 11, not the app's label size.
+            style = TextStyle(fontSize = ChatSurface.bubbleTimeSize),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         bubble.expiryLabel?.let { label ->
@@ -119,10 +123,17 @@ fun BubbleFooter(bubble: ChatBubble, onRetry: (String) -> Unit) {
             // only evidence this app has is their `message.read` event, and inventing a second
             // tick for "delivered" would claim something nobody told us.
             ChatBubbleState.Sent -> if (bubble.mine && bubble.receipt == BubbleReceipt.Read) {
+                // §9: the read mark turns from grey to the tick blue over 200ms rather than
+                // appearing already blue, so a message being read is something you can see happen.
+                val readTick = animateColorAsState(
+                    targetValue = chatColors().tickRead,
+                    animationSpec = tween(ChatSurface.tickMs),
+                    label = "read_tick",
+                )
                 Text(
                     text = ChatFormat.READ,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = TextStyle(fontSize = ChatSurface.bubbleTimeSize),
+                    color = readTick.value,
                     modifier = Modifier.testTag("chat_read_${bubble.key}"),
                 )
             }

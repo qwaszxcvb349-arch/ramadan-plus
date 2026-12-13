@@ -2,13 +2,13 @@ package com.ramadanplus.ui
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Face
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.List
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -177,13 +177,13 @@ private fun RamadanBottomBar(whatsAppSurface: Boolean, destinations: List<Bottom
 }
 
 private fun iconFor(destination: TopDestination): ImageVector = when (destination) {
-    TopDestination.Home -> Icons.Filled.Home
-    TopDestination.Quran -> Icons.Filled.List
-    TopDestination.Worship -> Icons.Filled.Star
-    TopDestination.Challenges -> Icons.Filled.CheckCircle
-    TopDestination.Account -> Icons.Filled.Person
-    TopDestination.Friends -> Icons.Filled.Face
-    TopDestination.Assistant -> Icons.Filled.Favorite
+    TopDestination.Home -> Icons.Outlined.Home
+    TopDestination.Quran -> Icons.Outlined.List
+    TopDestination.Worship -> Icons.Outlined.Star
+    TopDestination.Challenges -> Icons.Outlined.CheckCircle
+    TopDestination.Account -> Icons.Outlined.Person
+    TopDestination.Friends -> Icons.Outlined.Face
+    TopDestination.Assistant -> Icons.Outlined.Favorite
 }
 
 /**

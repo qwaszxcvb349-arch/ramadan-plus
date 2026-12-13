@@ -21,6 +21,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
@@ -139,6 +146,61 @@ object ChatSurface {
 
     /** §4: the line under the name is 12.5 in Arabic. */
     val headerSubtitle = 12.5.sp
+
+    // ---- the type scale (doc §6) -------------------------------------------
+    //
+    // WhatsApp ships no font of its own: it takes the system face at fixed sizes. These are the
+    // sizes, and the chat draws them directly rather than through the app's type roles, because the
+    // app's roles are the religious half's and carry its own scale.
+
+    /** §6: a name in the conversation list, and a screen title: 17 at 600. */
+    val listNameSize = 17.sp
+    /** §6: the row's preview line: 15 at 400. */
+    val listPreviewSize = 15.sp
+    /** §6: the time in the list: 12 at 400. */
+    val listTimeSize = 12.sp
+    /** §6: a group's sender name: 13 at 600. */
+    val senderNameSize = 13.sp
+    /** §6: a section header: 13 at 600. */
+    val sectionHeaderSize = 13.sp
+    /** §6: a system line inside a conversation: 12 at 500. */
+    val systemLineSize = 12.sp
+    /** §6: the composer's placeholder: 16 at 400. */
+    val composerHintSize = 16.sp
+
+    // ---- the voice row (doc §16b) ------------------------------------------
+
+    /** §16b: the bubble is 284 wide and 62 tall, and the row inside fills it. */
+    val voiceWidth: Dp = 284.dp
+    val voiceHeight: Dp = 62.dp
+
+    /** §16b: the sender's disc is 46, with a 12 by 20 mic badge at radius 6 on its corner. */
+    val voiceAvatar: Dp = 46.dp
+    val voiceMicBadgeW: Dp = 12.dp
+    val voiceMicBadgeH: Dp = 20.dp
+    val voiceMicBadgeRadius: Dp = 6.dp
+
+    /** §16b: the wave column is 172 wide, 40 bars of 2 with 2 between, the tallest 28. */
+    val voiceWaveColumn: Dp = 172.dp
+    val voiceBarCount: Int = 40
+    val voiceBarWidth: Dp = 2.dp
+    val voiceBarGap: Dp = 2.dp
+    val voiceBarMax: Dp = 28.dp
+
+    /** §16b: the play head is a 12 dot, and the play triangle is 30 in the doc's own grey. */
+    val voiceDot: Dp = 12.dp
+    val voiceTriangle: Dp = 30.dp
+    val voiceTriangleColor = Color(0xFF7D8B93)
+
+    /** §16b: the time and the length sit under the wave inside the same column, at 11. */
+    val voiceMetaSize = 11.sp
+
+    // ---- motion (doc §9) ---------------------------------------------------
+
+    /** §9: the send button presses to 0.92 of its size. */
+    const val pressScale: Float = 0.92f
+    /** §9: a tick turns from grey to blue over 200ms. */
+    const val tickMs: Int = 200
 }
 
 /**
@@ -358,12 +420,26 @@ private fun CircleControl(
     tag: String,
     content: @Composable () -> Unit,
 ) {
+    // §9: the control presses in to 0.92 and comes back, which is the only motion the composer has.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) ChatSurface.pressScale else 1f,
+        animationSpec = tween(durationMillis = 90),
+        label = "press_scale",
+    )
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(diameter)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .background(color = if (enabled) fill else fill.copy(alpha = 0.5f), shape = CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
             .testTag(tag),
     ) {
         content()
