@@ -270,6 +270,21 @@ fun RamadanPlusApp(
         }
     }
 
+    // The system back button inside the mode. At a WhatsApp top-level screen it leaves the mode and
+    // returns to the religious side rather than closing the app - the one place where back must not
+    // exit, and the thing the navigation map calls out by name.
+    androidx.activity.compose.BackHandler(
+        enabled = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp &&
+            com.ramadanplus.ui.nav.WhatsAppTab.forRoute(currentRoute?.route) != null,
+    ) {
+        appMode = com.ramadanplus.ui.nav.AppMode.Religious
+        com.ramadanplus.ui.nav.AppModeStore.write(appContext, appMode)
+        navController.navigate(religiousRoute) {
+            popUpTo(Routes.ChatList) { inclusive = false }
+            launchSingleTop = true
+        }
+    }
+
     androidx.compose.runtime.LaunchedEffect(currentRoute?.route) {
         val route = currentRoute?.route
         if (appMode == com.ramadanplus.ui.nav.AppMode.Religious && route != null &&
