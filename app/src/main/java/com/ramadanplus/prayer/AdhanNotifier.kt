@@ -35,6 +35,7 @@ object AdhanNotifier {
     private const val TAG = "RamadanAdhan"
 
     fun show(context: Context, name: PrayerName, silent: Boolean = false) {
+        ensureChannels(context)
         val manager = NotificationManagerCompat.from(context)
         ensureChannels(context)
         val notification = build(context, name, silent)
@@ -214,5 +215,12 @@ object AdhanNotifier {
             .setContentIntent(open)
             .apply { if (stop != null) addAction(0, "إيقاف الأذان", stop) }
             .build()
+    }
+
+    /** Whether the channel exists on this device. Always true below Android 8, which has none. */
+    fun channelExists(context: Context, id: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return manager.getNotificationChannel(id) != null
     }
 }

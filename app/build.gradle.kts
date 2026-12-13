@@ -108,6 +108,7 @@ dependencies {
     implementation(project(":core:points"))
     implementation(project(":core:prayer"))
     implementation(project(":core:recitation"))
+    implementation(project(":core:selfheal"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

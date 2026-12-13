@@ -1,6 +1,10 @@
 package com.ramadanplus
 
 import android.content.Intent
+import com.ramadanplus.ui.nav.AppDeps
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
+import com.ramadanplus.selfheal.SelfHealReports
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +17,7 @@ import com.ramadanplus.prayer.AdhanScheduler
 import com.ramadanplus.prayer.MealReminders
 import com.ramadanplus.prayer.QadrReminders
 import com.ramadanplus.prayer.Reminders
+import com.ramadanplus.selfheal.SelfHealRuntime
 import com.ramadanplus.ui.RamadanPlusApp
 import com.ramadanplus.ui.chat.ChatRealtimeService
 import com.ramadanplus.ui.nav.AppDeps
@@ -31,6 +36,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // First, so a crash during the rest of startup is recorded rather than lost: the handler
+        // writes the incident to disk before the process dies, and the repair runs on the next start.
+        SelfHealRuntime.install(this)
         // The alarm chain is rebuilt every time the app starts: a missed alarm, a reboot or a
         // cleared data store would otherwise silence the adhan with nothing on screen to say so.
         AdhanScheduler.scheduleNext(this)
@@ -58,6 +66,14 @@ class MainActivity : ComponentActivity() {
         // foreground service, so a message that arrives with the app closed still reaches a
         // notification instead of waiting for the next time a screen is opened.
         runCatching { startForegroundService(Intent(this, ChatRealtimeService::class.java)) }
+        // The incidents this phone could not repair go to the server once per start, off the main
+        // thread and silently: a phone with no connection is the normal case here, not an error the
+        // person should ever be shown.
+        lifecycleScope.launch {
+            runCatching {
+                SelfHealReports.drainOnStart(this@MainActivity, AppDeps.data(this@MainActivity).selfHeal)
+            }
+        }
         enableEdgeToEdge()
         setContent {
             RamadanPlusTheme {
