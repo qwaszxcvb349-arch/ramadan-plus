@@ -190,6 +190,14 @@ def cmd_frame(args: argparse.Namespace) -> int:
             ),
             "branch": args.branch or "",
         }
+        # Same capture, same build, same label: it is already there, don't add a second copy.
+        dup = [f for f in frames
+               if f.get("ts") == entry["ts"] and f.get("commit") == entry["commit"]
+               and f.get("label") == entry["label"]]
+        if dup:
+            os.remove(dest)
+            print(f"already published: {entry['label']} ({entry['ts']})")
+            continue
         frames = [f for f in frames if f.get("file") != entry["file"]]
         frames.append(entry)
         added += 1

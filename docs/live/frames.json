@@ -1,17 +1,7 @@
 {
-  "updated": "2026-12-13T14:09:10Z",
+  "updated": "2026-12-13T14:09:34Z",
   "note": "newest frame first",
   "frames": [
-    {
-      "file": "frames/20261213T133802Z-1bed75d-seed-screenshot-identity-signed-in.png",
-      "ts": "2026-12-13T13:38:02Z",
-      "label": "الهوية — مسجّل الدخول",
-      "commit": "1bed75d",
-      "version": "",
-      "run": "49111150297",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
-      "branch": "nav/screens"
-    },
     {
       "file": "frames/20261213T133802Z-1bed75d-screenshot-identity-signed-in.png",
       "ts": "2026-12-13T13:38:02Z",
@@ -26,16 +16,6 @@
       "file": "frames/20261213T133658Z-1bed75d-screenshot-push-poll-notification.png",
       "ts": "2026-12-13T13:36:58Z",
       "label": "إشعار الاستفتاء",
-      "commit": "1bed75d",
-      "version": "",
-      "run": "49111150297",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
-      "branch": "nav/screens"
-    },
-    {
-      "file": "frames/20261213T133612Z-1bed75d-seed-screenshot-chats-signed-in.png",
-      "ts": "2026-12-13T13:36:12Z",
-      "label": "المحادثات — مسجّل الدخول",
       "commit": "1bed75d",
       "version": "",
       "run": "49111150297",
@@ -93,16 +73,6 @@
       "branch": "nav/screens"
     },
     {
-      "file": "frames/20261213T133324Z-1bed75d-seed-screenshot-adhan-picker-fresh.png",
-      "ts": "2026-12-13T13:33:24Z",
-      "label": "اختيار الأذان",
-      "commit": "1bed75d",
-      "version": "",
-      "run": "49111150297",
-      "run_url": "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/49111150297",
-      "branch": "nav/screens"
-    },
-    {
       "file": "frames/20261213T133324Z-1bed75d-screenshot-adhan-picker-fresh.png",
       "ts": "2026-12-13T13:33:24Z",
       "label": "اختيار الأذان",
@@ -113,7 +83,7 @@
       "branch": "nav/screens"
     },
     {
-      "file": "frames/20261213T133144Z-1bed75d-seed-screenshot-assistant-no-session.png",
+      "file": "frames/20261213T133144Z-1bed75d-screenshot-assistant-no-session.png",
       "ts": "2026-12-13T13:31:44Z",
       "label": "المساعد",
       "commit": "1bed75d",
@@ -123,7 +93,7 @@
       "branch": "nav/screens"
     },
     {
-      "file": "frames/20261213T133002Z-1bed75d-seed-screenshot-greeting-cards.png",
+      "file": "frames/20261213T133002Z-1bed75d-screenshot-greeting-cards.png",
       "ts": "2026-12-13T13:30:02Z",
       "label": "بطاقات التهنئة",
       "commit": "1bed75d",
@@ -133,7 +103,7 @@
       "branch": "nav/screens"
     },
     {
-      "file": "frames/20261213T131634Z-1bed75d-seed-screenshot-deeds.png",
+      "file": "frames/20261213T131634Z-1bed75d-screenshot-deeds.png",
       "ts": "2026-12-13T13:16:34Z",
       "label": "الأعمال اليومية",
       "commit": "1bed75d",
@@ -143,7 +113,7 @@
       "branch": "nav/screens"
     },
     {
-      "file": "frames/20261213T130456Z-1bed75d-seed-screenshot-mushaf-page.png",
+      "file": "frames/20261213T130456Z-1bed75d-screenshot-mushaf-page.png",
       "ts": "2026-12-13T13:04:56Z",
       "label": "المصحف — الصفحة",
       "commit": "1bed75d",
@@ -153,7 +123,7 @@
       "branch": "nav/screens"
     },
     {
-      "file": "frames/20261213T130108Z-1bed75d-seed-screenshot-kids-page.png",
+      "file": "frames/20261213T130108Z-1bed75d-screenshot-kids-page.png",
       "ts": "2026-12-13T13:01:08Z",
       "label": "وضع الأطفال",
       "commit": "1bed75d",
@@ -163,7 +133,7 @@
       "branch": "nav/screens"
     },
     {
-      "file": "frames/20261213T125834Z-1bed75d-seed-screenshot-prayer-times.png",
+      "file": "frames/20261213T125834Z-1bed75d-screenshot-prayer-times.png",
       "ts": "2026-12-13T12:58:34Z",
       "label": "مواقيت الصلاة",
       "commit": "1bed75d",
@@ -173,7 +143,7 @@
       "branch": "nav/screens"
     },
     {
-      "file": "frames/20261213T125746Z-1bed75d-seed-screenshot-home.png",
+      "file": "frames/20261213T125746Z-1bed75d-screenshot-home.png",
       "ts": "2026-12-13T12:57:46Z",
       "label": "الشاشة الرئيسية",
       "commit": "1bed75d",
