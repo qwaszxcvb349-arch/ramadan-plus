@@ -508,24 +508,7 @@ private fun ChatListRow(
             .testTag("chat_row_${row.conversationId}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // §8: the time and the badge sit at the leading edge of the row, and the picture at the
-        // trailing one. In Arabic that puts the time on the right and the picture on the left, which
-        // is what WhatsApp does when the app is mirrored.
-        Column(horizontalAlignment = Alignment.Start, modifier = Modifier.width(ChatSurface.listTimeColumn)) {
-            if (row.timeLabel.isNotEmpty()) {
-                Text(
-                    text = row.timeLabel,
-                    style = TextStyle(fontSize = ChatSurface.listTimeSize),
-                    color = chat.secondaryText,
-                    maxLines = 1,
-                )
-            }
-            row.unreadLabel?.let { label ->
-                Box(modifier = Modifier.padding(top = Space.xxs)) {
-                    UnreadBadge(label = label, conversationId = row.conversationId)
-                }
-            }
-        }
+        ChatAvatar(title = row.title, conversationId = row.conversationId, avatarUrl = row.avatarUrl)
         Column(modifier = Modifier.weight(1f).padding(horizontal = ChatSurface.listRowGap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.pinned) {
@@ -571,7 +554,26 @@ private fun ChatListRow(
                 modifier = Modifier.padding(top = Space.xxs),
             )
         }
-        ChatAvatar(title = row.title, conversationId = row.conversationId, avatarUrl = row.avatarUrl)
+
+        // The approved frame puts the picture at the leading edge and the time and badge at the
+        // trailing one: in Arabic the picture is on the right, the name beside it, and the time with
+        // the green count on the left. A device frame of this row drew them the other way round,
+        // which read as a mirrored copy of WhatsApp rather than as WhatsApp.
+        Column(horizontalAlignment = Alignment.Start, modifier = Modifier.width(ChatSurface.listTimeColumn)) {
+            if (row.timeLabel.isNotEmpty()) {
+                Text(
+                    text = row.timeLabel,
+                    style = TextStyle(fontSize = ChatSurface.listTimeSize),
+                    color = chat.secondaryText,
+                    maxLines = 1,
+                )
+            }
+            row.unreadLabel?.let { label ->
+                Box(modifier = Modifier.padding(top = Space.xxs)) {
+                    UnreadBadge(label = label, conversationId = row.conversationId)
+                }
+            }
+        }
     }
 }
 
