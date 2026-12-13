@@ -537,6 +537,17 @@ sleep 6
 # taken, and the control is put back to one afterwards.
 tap_desc "تكرار الآية مرة واحدة" || true
 shot quran-playing
+# The reader's own playback log, in the evidence. The worker's five causes are only closed if the
+# device says so: the start is requested before any network, the player is prepared with a duration
+# a few hundred ms later, a refused focus is asked for once more, and "going idle" appears only when
+# a screen was actually left mid-run.
+adb logcat -c || true
+sleep 12
+{
+  echo "--- RamadanPlayback, the tags the worker named ---"
+  adb logcat -d -s RamadanPlayback 2>/dev/null | tail -40
+} > evidence-playback-log.txt 2>&1 || true
+cat evidence-playback-log.txt || true
 tap_desc "تكرار الآية 2 مرات" || true
 
 # Ayat al-Kursi is long enough to show the progress line part way through with a real total.
