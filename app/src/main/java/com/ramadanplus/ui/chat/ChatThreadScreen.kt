@@ -1,6 +1,12 @@
 package com.ramadanplus.ui.chat
 
 import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,6 +63,21 @@ fun ChatThreadScreen(conversationId: String) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recording by viewModel.recording.collectAsStateWithLifecycle()
     val playingKey by viewModel.playingKey.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    // The one thing the app never had a door for: choosing a picture. The bubble already draws one
+    // and the view model already sends one, so this is the missing entrance, not new capability.
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                }
+                if (bytes != null && bytes.isNotEmpty()) {
+                    viewModel.sendImage(bytes, fileName = "image-" + System.currentTimeMillis() + ".jpg")
+                }
+            }
+        }
+    }
     ChatThreadContent(
         state = state,
         onDraftChange = viewModel::onDraftChange,
@@ -70,6 +91,7 @@ fun ChatThreadScreen(conversationId: String) {
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onSearchSubmit = viewModel::submitSearch,
         onPickSticker = { sticker -> viewModel.sendSticker(context, sticker) },
+        onPickImage = { pickImage.launch("image/*") },
         onRecordToggle = viewModel::toggleRecording,
         recording = recording,
         playingKey = playingKey,
@@ -95,6 +117,7 @@ fun ChatThreadContent(
     onSearchQueryChange: (String) -> Unit = {},
     onSearchSubmit: () -> Unit = {},
     onPickSticker: (String) -> Unit = {},
+    onPickImage: () -> Unit = {},
     onRecordToggle: () -> Unit = {},
     recording: Boolean = false,
     playingKey: String? = null,
@@ -201,6 +224,7 @@ fun ChatThreadContent(
                 state = state,
                 onDraftChange = onDraftChange,
                 onSend = onSend,
+                onPickImage = onPickImage,
                 onRecordToggle = onRecordToggle,
                 recording = recording,
             )
@@ -384,6 +408,7 @@ private fun Composer(
     state: ChatThreadUiState,
     onDraftChange: (String) -> Unit,
     onSend: () -> Unit,
+    onPickImage: () -> Unit,
     onRecordToggle: () -> Unit,
     recording: Boolean,
 ) {
@@ -404,6 +429,12 @@ private fun Composer(
                 maxLines = 4,
                 modifier = Modifier.weight(1f).testTag("chat_draft"),
             )
+            Button(
+                onClick = onPickImage,
+                modifier = Modifier.padding(start = Space.xs).testTag("chat_attach_image"),
+            ) {
+                Text("صورة")
+            }
             Button(
                 onClick = onRecordToggle,
                 modifier = Modifier.padding(start = Space.xs).testTag("chat_record"),
