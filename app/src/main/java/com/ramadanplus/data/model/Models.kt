@@ -399,6 +399,37 @@ data class MessageSystem(
     }
 }
 
+/**
+ * One hit from the search that runs across every conversation.
+ *
+ * The message is the same object the thread draws, so one row model renders both, and the
+ * conversation it came from travels with it. [snippet] is the server's own excerpt with the matched
+ * words in square brackets, so the app never has to guess where the match was.
+ */
+data class SearchHitMessage(
+    val message: Message,
+    val conversationId: String,
+    val conversationType: String,
+    val conversationName: String,
+    val conversationAvatarUrl: String?,
+    val snippet: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): SearchHitMessage? {
+            val conversation = json.nested("conversation") ?: return null
+            val id = conversation.string("id") ?: return null
+            return SearchHitMessage(
+                message = Message.read(json),
+                conversationId = id,
+                conversationType = conversation.string("type") ?: "direct",
+                conversationName = conversation.string("name") ?: "",
+                conversationAvatarUrl = conversation.string("avatar_url"),
+                snippet = json.string("snippet"),
+            )
+        }
+    }
+}
+
 /** One person waiting to be let into a group. */
 data class JoinRequest(
     val id: String,

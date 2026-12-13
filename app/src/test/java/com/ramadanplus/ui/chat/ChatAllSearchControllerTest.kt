@@ -11,12 +11,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Searching across every conversation, not inside one.
+ * Searching across every conversation, in one call.
  *
- * The server searches one conversation at a time, so this is the layer that runs it across the list
- * and groups the answers. What is proved here is what the screen draws: which conversation a hit
- * belongs to, that a conversation with no hits is left out, and that a search which stopped short
- * says so instead of reading as a complete one.
+ * The server does the searching and the filtering: membership is its join, not a check here. What
+ * these tests prove is what the screen draws from that one answer - which conversation each hit
+ * belongs to, that a conversation with no hit is left out, and that a refused search says why
+ * instead of reading as "there is nothing in your chats".
  */
 class ChatAllSearchControllerTest {
 
@@ -38,7 +38,7 @@ class ChatAllSearchControllerTest {
     }
 
     @Test
-    fun `hits are grouped under the conversation they are in`() = runBlocking {
+    fun `one call returns hits grouped under the conversation they are in`() = runBlocking {
         backend.befriend(ahmed.id, sara.id)
         backend.befriend(ahmed.id, khaled.id)
         val withSara = backend.conversationBetween(ahmed.id, sara.id)!!
@@ -55,16 +55,13 @@ class ChatAllSearchControllerTest {
             as ChatAllSearchUiState.Ready
 
         assertEquals("two conversations have a hit", 2, state.groups.size)
-        assertEquals("one hit in each of the two", 2, state.hitCount)
-        assertFalse("nothing was skipped", state.truncated)
+        assertEquals("two hits in all", 2, state.hitCount)
         val saraGroup = state.groups.first { it.conversationId == withSara }
         assertEquals("سارة", saraGroup.title)
+        assertFalse(saraGroup.isGroup)
         assertEquals("الختمة بدأت", saraGroup.hits.single().text)
-        assertEquals(
-            "the match is marked where it is",
-            listOf(2..5),
-            saraGroup.hits.single().ranges,
-        )
+        // The match is marked where it actually is: "الختمة" holds "ختمة" from index 2 to 5.
+        assertEquals(listOf(2..5), saraGroup.hits.single().ranges)
         assertTrue(
             "a conversation with no hit is not in the list",
             state.groups.none { it.conversationId == withKhaled && it.hits.isEmpty() },
@@ -72,39 +69,36 @@ class ChatAllSearchControllerTest {
     }
 
     @Test
-    fun `a search that stops at the limit says how far it got`() = runBlocking {
-        // One more conversation than the limit, each with a hit, so the search has to stop.
-        val friends = (1..ChatSearchAll.MAX_CONVERSATIONS + 1).map { index ->
-            backend.addAccount("صديق $index").also { backend.befriend(ahmed.id, it.id) }
-        }
-        friends.forEachIndexed { index, friend ->
-            val conversation = backend.conversationBetween(ahmed.id, friend.id)!!
-            backend.signInAs(friend.id)
-            chat.send(conversation, "m$index", "ختمة $index", null)
-        }
-
+    fun `a conversation the person left cannot appear in the results`() = runBlocking {
         backend.signInAs(ahmed.id)
-        val state = ChatAllSearchController(chat, cairo).search("ختمة", ahmed.id)
-            as ChatAllSearchUiState.Ready
+        val group = (backend.groups.create("عيلة") as DataResult.Success).value
+        backend.signInAs(sara.id)
+        (backend.groups.join(group.joinCode!!) as DataResult.Success)
+        val groupConversation = (backend.groups.groupConversation(group.id) as DataResult.Success).value
+        chat.send(groupConversation.id, "c1", "الختمة بدأت", null)
 
-        assertEquals("it searched the limit", ChatSearchAll.MAX_CONVERSATIONS, state.searched)
-        assertEquals("and knows how many there were", friends.size, state.total)
-        assertTrue("so it says it stopped short", state.truncated)
-        assertEquals(ChatSearchAll.MAX_CONVERSATIONS, state.groups.size)
+        val before = ChatAllSearchController(chat, cairo).search("ختمة", sara.id)
+            as ChatAllSearchUiState.Ready
+        assertEquals("she finds it while she is a member", 1, before.hitCount)
+
+        backend.groups.leave(group.id)
+        val after = ChatAllSearchController(chat, cairo).search("ختمة", sara.id)
+            as ChatAllSearchUiState.Ready
+        assertTrue("and not after she leaves", after.isEmpty)
     }
 
     @Test
-    fun `a search where every call is refused says why instead of showing nothing`() = runBlocking {
+    fun `a refused search says why instead of showing nothing`() = runBlocking {
         backend.befriend(ahmed.id, sara.id)
         backend.conversationBetween(ahmed.id, sara.id)
         backend.signInAs(ahmed.id)
 
         val failing = object : com.ramadanplus.data.api.ChatApi by chat {
-            override suspend fun search(
-                conversationId: String,
+            override suspend fun searchEverywhere(
                 query: String,
                 limit: Int,
-            ): DataResult<com.ramadanplus.data.model.Page<com.ramadanplus.data.model.Message>> =
+                cursor: String?,
+            ): DataResult<com.ramadanplus.data.model.Page<com.ramadanplus.data.model.SearchHitMessage>> =
                 DataResult.Failure(DataError.Transport("no route"))
         }
         val state = ChatAllSearchController(failing, cairo).search("ختمة", ahmed.id)

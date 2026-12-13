@@ -8,6 +8,7 @@ import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.PinnedMessage
+import com.ramadanplus.data.model.SearchHitMessage
 
 /**
  * RAMADAN CHAT: conversations and messages.
@@ -94,6 +95,22 @@ interface ChatApi {
         query: String,
         limit: Int = DEFAULT_PAGE_SIZE,
     ): DataResult<Page<Message>>
+
+    /**
+     * `GET /search/messages`: every conversation in one call, newest hit first.
+     *
+     * Membership is the server's filter rather than a post-check, so a conversation this person
+     * left or was removed from cannot appear, and an expired or deleted message is not a hit. A
+     * query under two characters answers an empty page rather than an error, so the client checks
+     * the length only to avoid a pointless call, not to handle a refusal.
+     */
+    suspend fun searchEverywhere(
+        query: String,
+        limit: Int = 20,
+        cursor: String? = null,
+    ): DataResult<Page<SearchHitMessage>> {
+        return DataResult.Failure(DataError.Validation("searching every conversation is not available"))
+    }
 
     /**
      * `POST /conversations/{id}/delivered`: the ids this device now holds. It is the sender's

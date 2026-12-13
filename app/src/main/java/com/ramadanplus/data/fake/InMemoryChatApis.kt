@@ -8,6 +8,7 @@ import com.ramadanplus.data.model.GiftOffer
 import com.ramadanplus.data.model.Message
 import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.PinnedMessage
+import com.ramadanplus.data.model.SearchHitMessage
 import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.MessageMedia
@@ -209,6 +210,64 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
             .sortedByDescending { it.seq }
             .take(limit.coerceIn(1, ChatApi.MAX_PAGE_SIZE))
         DataResult.Success(Page(hits, nextCursor = null))
+    }
+
+    /**
+     * `GET /search/messages` in the fake: every conversation this person is in, newest hit first.
+     *
+     * Membership is the filter here too - a conversation they left or were removed from is not in
+     * their `conversations` map, so it cannot be searched - and an expired or deleted message is
+     * skipped, because the real query skips it.
+     */
+    override suspend fun searchEverywhere(
+        query: String,
+        limit: Int,
+        cursor: String?,
+    ): DataResult<Page<SearchHitMessage>> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val q = query.trim()
+        if (q.length < 2) return@synchronized DataResult.Success(Page(emptyList(), nextCursor = null))
+        val before = cursor?.removePrefix(CURSOR_PREFIX)?.toLongOrNull()
+        if (cursor != null && before == null) return@synchronized validation("that cursor is not valid")
+
+        val hits = backend.conversations.values
+            .filter { me in it.memberIds }
+            .flatMap { stored ->
+                stored.messages
+                    .filter { !backend.isExpired(it) }
+                    .filter { it.deletedAt == null && it.body?.contains(q, ignoreCase = true) == true }
+                    .map { message -> stored to message }
+            }
+            .sortedByDescending { (_, message) -> message.seq }
+            .filter { (_, message) -> before == null || message.seq < before }
+
+        val page = hits.take(limit.coerceIn(1, 50))
+        val items = page.map { (stored, message) ->
+            val body = message.body.orEmpty()
+            val at = body.indexOf(q, ignoreCase = true)
+            // The server brackets the match in its snippet; the fake does the same so the row that
+            // draws it is exercised against the shape it will really get.
+            val snippet = if (at < 0) body else {
+                body.substring(0, at) + "[" + body.substring(at, at + q.length) + "]" +
+                    body.substring(at + q.length)
+            }
+            SearchHitMessage(
+                message = message,
+                conversationId = stored.id,
+                conversationType = stored.type,
+                conversationName = if (stored.type == "group") {
+                    stored.groupId?.let { backend.groupsById[it]?.group?.name }.orEmpty()
+                } else {
+                    stored.memberIds.firstOrNull { it != me }
+                        ?.let { backend.users[it]?.displayName }.orEmpty()
+                },
+                conversationAvatarUrl = null,
+                snippet = snippet,
+            )
+        }
+        DataResult.Success(
+            Page(items, nextCursor = if (hits.size > page.size) CURSOR_PREFIX + page.last().second.seq else null),
+        )
     }
 
     override suspend fun markDelivered(

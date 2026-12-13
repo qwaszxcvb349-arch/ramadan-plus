@@ -6,23 +6,22 @@ import com.ramadanplus.data.api.ChatApi
 import java.util.TimeZone
 
 /**
- * Search across the person's conversations, not inside one.
+ * Search across every conversation the person is in, in one call.
  *
- * The server searches one conversation at a time (`GET /conversations/{id}/search`), so this runs
- * that route across the list and groups what comes back under each conversation. That is a request
- * per conversation, which is why it stops: past [MAX_CONVERSATIONS] it would be a hundred calls for
- * a search box, so it covers the first [MAX_CONVERSATIONS] chats and says so rather than pretending
- * it searched everything.
+ * `GET /search/messages` does the searching and does the filtering: membership is the server's join
+ * rather than a check here, so a conversation this person left or was removed from cannot appear,
+ * and an expired or deleted message is not a hit. That is why there is no limit to disclose and no
+ * "searched 20 of 34" line: one query covers everything, and the only page is the server's.
  *
- * When the server grows a route that searches every conversation in one query, [MAX_CONVERSATIONS]
- * stops meaning anything and only this file changes.
+ * The screen still groups the hits by conversation, because each hit carries the conversation it
+ * came from, and a list of messages with no idea where they live is a list you cannot act on.
  */
 object ChatSearchAll {
-    /** How many conversations one search covers. One place, so the UI can say it and the code can use it. */
-    const val MAX_CONVERSATIONS: Int = 20
-
-    /** The shortest query worth sending: the server answers nothing below two characters. */
+    /** The shortest query worth sending. The server answers an empty list below two characters. */
     const val MIN_QUERY: Int = 2
+
+    /** One page of hits. The server takes up to fifty; this is what one screen asks for. */
+    const val PAGE_SIZE: Int = 20
 }
 
 /** What the search box on the conversation list is showing. */
@@ -39,17 +38,14 @@ sealed interface ChatAllSearchUiState {
     /**
      * What came back.
      *
-     * [searched] and [total] are both counted from the person's own list, so [truncated] means the
-     * search stopped short and the screen can say which. A conversation with no hits is not in
-     * [groups]: an empty heading is a row that says nothing.
+     * [groups] holds only conversations with a hit: an empty heading is a row that says nothing.
+     * [nextCursor] is the server's, and null means this is all of them.
      */
     data class Ready(
         val groups: List<ChatAllSearchGroup>,
-        val searched: Int,
-        val total: Int,
         val query: String,
+        val nextCursor: String? = null,
     ) : ChatAllSearchUiState {
-        val truncated: Boolean get() = searched < total
         val isEmpty: Boolean get() = groups.isEmpty()
         val hitCount: Int get() = groups.sumOf { it.hits.size }
     }
@@ -66,12 +62,11 @@ data class ChatAllSearchGroup(
 )
 
 /**
- * Runs the per-conversation search across the list.
+ * Runs the one search and groups what comes back.
  *
- * A conversation whose search fails is left out rather than failing the whole search: one refused
- * call should not cost the person the hits from the other nineteen. If every call fails the search
- * is [ChatAllSearchUiState.Failed], because then there is nothing to show and the reason is the
- * only useful thing left.
+ * The hits are already newest first across every conversation, so the order of [groups] is the
+ * order of their newest hit: the conversation with the most recent match is the one the person
+ * most likely meant.
  */
 class ChatAllSearchController(
     private val api: ChatApi,
@@ -82,50 +77,26 @@ class ChatAllSearchController(
         val q = query.trim()
         if (q.length < ChatSearchAll.MIN_QUERY) return ChatAllSearchUiState.TooShort
 
-        val conversations = when (val result = api.conversations()) {
-            is DataResult.Success -> result.value.items
+        val page = when (val result = api.searchEverywhere(q, ChatSearchAll.PAGE_SIZE)) {
+            is DataResult.Success -> result.value
             is DataResult.Failure -> return ChatAllSearchUiState.Failed(result.error)
         }
-        if (conversations.isEmpty()) {
-            return ChatAllSearchUiState.Ready(emptyList(), searched = 0, total = 0, query = q)
-        }
 
-        val covered = conversations.take(ChatSearchAll.MAX_CONVERSATIONS)
-        val groups = mutableListOf<ChatAllSearchGroup>()
-        var failures = 0
-        var firstFailure: DataError? = null
-
-        for (conversation in covered) {
-            when (val result = api.search(conversation.id, q)) {
-                is DataResult.Success -> {
-                    val hits = result.value.items
-                        .map { message -> ChatFormat.searchHit(message, myUserId, q, zone) }
-                    if (hits.isNotEmpty()) {
-                        groups += ChatAllSearchGroup(
-                            conversationId = conversation.id,
-                            title = ChatFormat.title(conversation),
-                            isGroup = conversation.isGroup,
-                            hits = hits,
-                        )
-                    }
-                }
-                is DataResult.Failure -> {
-                    failures += 1
-                    if (firstFailure == null) firstFailure = result.error
-                }
+        val groups = LinkedHashMap<String, ChatAllSearchGroup>()
+        for (hit in page.items) {
+            val row = ChatFormat.searchHit(hit.message, myUserId, q, zone)
+            val existing = groups[hit.conversationId]
+            groups[hit.conversationId] = if (existing == null) {
+                ChatAllSearchGroup(
+                    conversationId = hit.conversationId,
+                    title = hit.conversationName.ifBlank { ChatFormat.UNKNOWN_TITLE },
+                    isGroup = hit.conversationType == "group",
+                    hits = listOf(row),
+                )
+            } else {
+                existing.copy(hits = existing.hits + row)
             }
         }
-
-        // Every call refused: the honest answer is the reason, not an empty result that reads as
-        // "there is nothing in your chats".
-        if (failures == covered.size && firstFailure != null) {
-            return ChatAllSearchUiState.Failed(firstFailure)
-        }
-        return ChatAllSearchUiState.Ready(
-            groups = groups,
-            searched = covered.size,
-            total = conversations.size,
-            query = q,
-        )
+        return ChatAllSearchUiState.Ready(groups.values.toList(), q, page.nextCursor)
     }
 }

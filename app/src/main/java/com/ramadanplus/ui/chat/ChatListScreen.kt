@@ -115,9 +115,8 @@ fun ChatListContent(
             modifier = Modifier.padding(top = Space.screen),
         )
 
-        // Searching every conversation, from the list. It covers the first
-        // ChatSearchAll.MAX_CONVERSATIONS chats and says so when there are more, because a search
-        // that quietly stops short is worse than one that admits where it stopped.
+        // Searching every conversation, from the list. The server searches all of them in one call
+        // and does the membership filtering itself, so there is no limit to disclose here.
         var query by remember { mutableStateOf("") }
         OutlinedTextField(
             value = query,
@@ -483,15 +482,6 @@ private fun AllSearchResults(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("chat_all_search_count"),
-                )
-            }
-            if (state.truncated) {
-                Text(
-                    text = "اتبحث في " + ArabicText.digits(state.searched) + " محادثة من أصل " +
-                        ArabicText.digits(state.total) + ".",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("chat_all_search_truncated"),
                 )
             }
             state.groups.forEach { group ->
