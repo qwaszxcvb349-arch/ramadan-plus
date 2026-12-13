@@ -317,7 +317,7 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     )
 
     internal class StoredGroup(
-        val group: Group,
+        var group: Group,
         val members: MutableList<GroupMember>,
         var joinCode: String,
     )

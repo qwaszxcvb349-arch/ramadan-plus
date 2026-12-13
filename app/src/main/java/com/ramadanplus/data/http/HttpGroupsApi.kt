@@ -7,6 +7,7 @@ import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.jsonArray
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupKhatma
@@ -115,10 +116,29 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         return client.delete("/groups/$groupId/members/$userId")
     }
 
+    override suspend fun setMemberSwitches(
+        groupId: String,
+        membersCanSend: Boolean?,
+        membersCanEditInfo: Boolean?,
+        membersCanAddMembers: Boolean?,
+        membersCanInviteByLink: Boolean?,
+    ): DataResult<Group> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        val fields = buildMap<String, JsonValue> {
+            membersCanSend?.let { put("members_can_send", JsonValue.Bool(it)) }
+            membersCanEditInfo?.let { put("members_can_edit_info", JsonValue.Bool(it)) }
+            membersCanAddMembers?.let { put("members_can_add_members", JsonValue.Bool(it)) }
+            membersCanInviteByLink?.let { put("members_can_invite_by_link", JsonValue.Bool(it)) }
+        }
+        if (fields.isEmpty()) return DataResult.Failure(DataError.Validation("no switch to change"))
+        return client.patch("/groups/$groupId", JsonValue.Obj(fields)) { json -> Group.read(json) }
+    }
+
     override suspend fun setMemberRole(
         groupId: String,
         userId: String,
         role: String,
+        permissions: AdminRights?,
     ): DataResult<GroupRoleChange> {
         badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
         badPathId(userId, "user id")?.let { return DataResult.Failure(it) }
@@ -129,7 +149,21 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         }
         return client.patch(
             "/groups/$groupId/members/$userId",
-            jsonObject("role" to jsonString(wanted)),
+            if (permissions == null) {
+                jsonObject("role" to jsonString(wanted))
+            } else {
+                jsonObject(
+                    "role" to jsonString(wanted),
+                    "permissions" to JsonValue.Obj(
+                        mapOf(
+                            "can_send_messages" to JsonValue.Bool(permissions.canSendMessages),
+                            "can_edit_info" to JsonValue.Bool(permissions.canEditInfo),
+                            "can_add_members" to JsonValue.Bool(permissions.canAddMembers),
+                            "can_invite_by_link" to JsonValue.Bool(permissions.canInviteByLink),
+                        ),
+                    ),
+                )
+            },
         ) { json -> GroupRoleChange.read(json) }
     }
 

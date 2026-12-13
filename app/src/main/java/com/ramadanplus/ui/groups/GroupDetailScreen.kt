@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.ScreenHeading
 import com.ramadanplus.core.design.SectionHeading
 import com.ramadanplus.core.design.Space
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupMember
@@ -243,6 +245,8 @@ fun GroupDetailScreen(
                         ) { Text("غيّر كود الانضمام") }
                     }
                 }
+
+                GroupPermissions(model)
 
                 val conversationId = group.conversationId
                 if (!conversationId.isNullOrBlank()) {
@@ -731,6 +735,136 @@ private fun DeletedTheGroup() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Space.xs),
+        )
+    }
+}
+
+/**
+ * The four member switches, and the owner's rights over each admin.
+ *
+ * A section of this screen rather than a screen of its own: every group setting in this app is a
+ * section here (members, board, challenges, khatma, reminders), and four switches do not deserve
+ * the only separate route of its kind. Only the owner, or an admin holding can_edit_info, gets
+ * working switches; everyone else sees the same four, read only.
+ */
+@Composable
+private fun GroupPermissions(model: GroupDetailModel) {
+    val group = model.group ?: return
+    SectionHeading("صلاحيات المجموعة", modifier = Modifier.padding(top = Space.section))
+    val locked = !model.canChangeSwitches || model.switchesBusy
+    SwitchRow(
+        title = "الأعضاء يبعتوا رسايل",
+        subtitle = "لما يتقفل، المشرفين بس اللي يبعتوا في المجموعة",
+        checked = group.membersCanSend,
+        enabled = !locked,
+        tag = "group_switch_send",
+        onChange = { model.setMemberSwitch(send = it) },
+    )
+    SwitchRow(
+        title = "الأعضاء يعدّلوا معلومات المجموعة",
+        subtitle = "الاسم والوصف والصورة",
+        checked = group.membersCanEditInfo,
+        enabled = !locked,
+        tag = "group_switch_edit_info",
+        onChange = { model.setMemberSwitch(editInfo = it) },
+    )
+    SwitchRow(
+        title = "الأعضاء يضيفوا أعضاء",
+        subtitle = "دعوة الأصدقاء للمجموعة",
+        checked = group.membersCanAddMembers,
+        enabled = !locked,
+        tag = "group_switch_add_members",
+        onChange = { model.setMemberSwitch(addMembers = it) },
+    )
+    SwitchRow(
+        title = "الأعضاء يستخدموا رابط الدعوة",
+        subtitle = "تغيير كود الانضمام ومشاركته",
+        checked = group.membersCanInviteByLink,
+        enabled = !locked,
+        tag = "group_switch_invite_by_link",
+        onChange = { model.setMemberSwitch(inviteByLink = it) },
+    )
+
+    val admins = model.members.filter { it.role == "admin" }
+    if (model.isOwner && admins.isNotEmpty()) {
+        SectionHeading("صلاحيات المشرفين", modifier = Modifier.padding(top = Space.section))
+        for (admin in admins) {
+            val rights = admin.permissions ?: AdminRights.ALL
+            Text(
+                text = admin.displayName,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = Space.stack).testTag("group_admin_${admin.userId}"),
+            )
+            SwitchRow(
+                title = "يبعت رسايل",
+                subtitle = "",
+                checked = rights.canSendMessages,
+                enabled = !model.switchesBusy,
+                tag = "group_admin_send_${admin.userId}",
+                onChange = { model.setAdminRights(admin, rights.copy(canSendMessages = it)) },
+            )
+            SwitchRow(
+                title = "يعدّل معلومات المجموعة",
+                subtitle = "",
+                checked = rights.canEditInfo,
+                enabled = !model.switchesBusy,
+                tag = "group_admin_edit_info_${admin.userId}",
+                onChange = { model.setAdminRights(admin, rights.copy(canEditInfo = it)) },
+            )
+            SwitchRow(
+                title = "يضيف أعضاء",
+                subtitle = "",
+                checked = rights.canAddMembers,
+                enabled = !model.switchesBusy,
+                tag = "group_admin_add_members_${admin.userId}",
+                onChange = { model.setAdminRights(admin, rights.copy(canAddMembers = it)) },
+            )
+            SwitchRow(
+                title = "يستخدم رابط الدعوة",
+                subtitle = "",
+                checked = rights.canInviteByLink,
+                enabled = !model.switchesBusy,
+                tag = "group_admin_invite_by_link_${admin.userId}",
+                onChange = { model.setAdminRights(admin, rights.copy(canInviteByLink = it)) },
+            )
+        }
+    }
+}
+
+/** One switch with its two lines, the shape the notification settings already use. */
+@Composable
+private fun SwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean,
+    tag: String,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            modifier = Modifier.testTag(tag),
         )
     }
 }

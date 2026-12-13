@@ -275,6 +275,31 @@ data class FriendsSharePayload(
 
 // --- groups --------------------------------------------------------------------------------
 
+/**
+ * The four rights an admin can hold in a group.
+ *
+ * Null on a plain member and on the owner: the owner is never listed and always has all four, and a
+ * member has none of them. A first promotion with no rights named grants all four, which is exactly
+ * what an admin could do before this existed.
+ */
+data class AdminRights(
+    val canSendMessages: Boolean = true,
+    val canEditInfo: Boolean = true,
+    val canAddMembers: Boolean = true,
+    val canInviteByLink: Boolean = true,
+) {
+    companion object {
+        val ALL = AdminRights()
+
+        fun read(json: JsonValue): AdminRights = AdminRights(
+            canSendMessages = json.boolean("can_send_messages", fallback = true),
+            canEditInfo = json.boolean("can_edit_info", fallback = true),
+            canAddMembers = json.boolean("can_add_members", fallback = true),
+            canInviteByLink = json.boolean("can_invite_by_link", fallback = true),
+        )
+    }
+}
+
 data class Group(
     val id: String,
     val name: String,
@@ -287,6 +312,13 @@ data class Group(
     val conversationId: String?,
     val lastMessageAt: String?,
     val createdAt: String?,
+    /** What a plain member may do, four switches the owner or an admin sets. */
+    val membersCanSend: Boolean = true,
+    val membersCanEditInfo: Boolean = true,
+    val membersCanAddMembers: Boolean = true,
+    val membersCanInviteByLink: Boolean = false,
+    /** The caller's own four rights, so a composer does not have to infer them from the role. */
+    val myPermissions: AdminRights? = null,
 ) {
     companion object {
         fun read(json: JsonValue): Group = Group(
@@ -298,6 +330,11 @@ data class Group(
             memberCount = json.int("member_count"),
             myRole = json.string("my_role") ?: "member",
             joinCode = json.string("join_code"),
+            membersCanSend = json.boolean("members_can_send", fallback = true),
+            membersCanEditInfo = json.boolean("members_can_edit_info", fallback = true),
+            membersCanAddMembers = json.boolean("members_can_add_members", fallback = true),
+            membersCanInviteByLink = json.boolean("members_can_invite_by_link", fallback = false),
+            myPermissions = json.nested("my_permissions")?.let { AdminRights.read(it) },
             conversationId = json.string("conversation_id"),
             lastMessageAt = json.string("last_message_at"),
             createdAt = json.string("created_at"),
@@ -330,6 +367,8 @@ data class GroupMember(
     val role: String,
     val joinedAt: String?,
     val points: Int,
+    /** An admin's four rights. Null for the owner and for a plain member. */
+    val permissions: AdminRights? = null,
 ) {
     companion object {
         fun read(json: JsonValue): GroupMember = GroupMember(
@@ -338,6 +377,7 @@ data class GroupMember(
             avatarUrl = json.string("avatar_url"),
             role = json.string("role") ?: "member",
             joinedAt = json.string("joined_at"),
+            permissions = json.nested("permissions")?.let { AdminRights.read(it) },
             points = json.int("points"),
         )
     }

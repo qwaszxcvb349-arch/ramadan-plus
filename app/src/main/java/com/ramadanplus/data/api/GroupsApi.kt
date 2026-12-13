@@ -1,6 +1,7 @@
 package com.ramadanplus.data.api
 
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupKhatma
@@ -58,6 +59,21 @@ interface GroupsApi {
      */
     suspend fun setDescription(groupId: String, description: String?): DataResult<Group>
 
+    /**
+     * `PATCH /groups/{id}` with whichever of the four member switches changed.
+     *
+     * Only the switch being changed is sent. Owner or admin only, and a plain member is refused
+     * even when members_can_edit_info is on, because otherwise a member could grant themselves the
+     * power. Answers the whole group back, so the screen reads the server's values, not its own.
+     */
+    suspend fun setMemberSwitches(
+        groupId: String,
+        membersCanSend: Boolean? = null,
+        membersCanEditInfo: Boolean? = null,
+        membersCanAddMembers: Boolean? = null,
+        membersCanInviteByLink: Boolean? = null,
+    ): DataResult<Group>
+
     /** `PATCH /groups/{id}` with `avatar_media_id`, or null to remove the group's picture. */
     suspend fun setAvatar(groupId: String, mediaId: String?): DataResult<Group>
 
@@ -75,8 +91,18 @@ interface GroupsApi {
     /** `DELETE /groups/{id}/members/{user_id}`: kick. `forbidden` when the target owns the group. */
     suspend fun kick(groupId: String, userId: String): DataResult<Unit>
 
-    /** `PATCH /groups/{id}/members/{user_id}` with `admin` or `member`. Owner only. */
-    suspend fun setMemberRole(groupId: String, userId: String, role: String): DataResult<GroupRoleChange>
+    /**
+     * `PATCH /groups/{id}/members/{user_id}` with `admin` or `member`. Owner only.
+     *
+     * [permissions] is read only when promoting. Null means "no rights named", which grants all
+     * four, the way a promotion worked before rights existed.
+     */
+    suspend fun setMemberRole(
+        groupId: String,
+        userId: String,
+        role: String,
+        permissions: AdminRights? = null,
+    ): DataResult<GroupRoleChange>
 
     /** `POST /groups/{id}/leave`. */
     suspend fun leave(groupId: String): DataResult<Unit>

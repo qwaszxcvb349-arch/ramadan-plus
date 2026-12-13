@@ -12,6 +12,7 @@ import com.ramadanplus.data.model.Message
 import com.ramadanplus.data.model.FriendsSharePayload
 import com.ramadanplus.data.model.ReportTargetType
 import com.ramadanplus.data.model.FriendRequest
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.JoinCodeReset
 import com.ramadanplus.data.model.GroupChallenge
@@ -428,10 +429,40 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
         DataResult.Success(Unit)
     }
 
+    override suspend fun setMemberSwitches(
+        groupId: String,
+        membersCanSend: Boolean?,
+        membersCanEditInfo: Boolean?,
+        membersCanAddMembers: Boolean?,
+        membersCanInviteByLink: Boolean?,
+    ): DataResult<Group> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+        val mine = stored.members.firstOrNull { it.userId == me }
+            ?: return@synchronized notFound("group")
+        // A member may not grant themselves the power, even with edit-info on.
+        if (mine.role != "owner" && mine.role != "admin") {
+            return@synchronized forbidden("only the owner or an admin can change this group's permissions")
+        }
+        if (membersCanSend == null && membersCanEditInfo == null &&
+            membersCanAddMembers == null && membersCanInviteByLink == null
+        ) {
+            return@synchronized validation("no switch to change")
+        }
+        stored.group = stored.group.copy(
+            membersCanSend = membersCanSend ?: stored.group.membersCanSend,
+            membersCanEditInfo = membersCanEditInfo ?: stored.group.membersCanEditInfo,
+            membersCanAddMembers = membersCanAddMembers ?: stored.group.membersCanAddMembers,
+            membersCanInviteByLink = membersCanInviteByLink ?: stored.group.membersCanInviteByLink,
+        )
+        DataResult.Success(view(stored, me))
+    }
+
     override suspend fun setMemberRole(
         groupId: String,
         userId: String,
         role: String,
+        permissions: AdminRights?,
     ): DataResult<GroupRoleChange> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()
         val wanted = role.trim().lowercase(Locale.US)
@@ -447,7 +478,12 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
         if (stored.members[index].role == "owner") {
             return@synchronized forbidden("the owner's role cannot be changed")
         }
-        stored.members[index] = stored.members[index].copy(role = wanted)
+        // Rights are read only when promoting, and a promotion with none named grants all four.
+        val rights = when (wanted) {
+            "admin" -> permissions ?: AdminRights.ALL
+            else -> null
+        }
+        stored.members[index] = stored.members[index].copy(role = wanted, permissions = rights)
         DataResult.Success(GroupRoleChange(userId, wanted))
     }
 

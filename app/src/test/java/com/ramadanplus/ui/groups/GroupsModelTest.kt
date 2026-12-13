@@ -92,8 +92,25 @@ class GroupsModelTest {
         override suspend fun kick(groupId: String, userId: String): DataResult<Unit> =
             answer("kick") { delegate!!.kick(groupId, userId) }
 
-        override suspend fun setMemberRole(groupId: String, userId: String, role: String): DataResult<GroupRoleChange> =
-            answer("setMemberRole") { delegate!!.setMemberRole(groupId, userId, role) }
+        override suspend fun setMemberSwitches(
+            groupId: String,
+            membersCanSend: Boolean?,
+            membersCanEditInfo: Boolean?,
+            membersCanAddMembers: Boolean?,
+            membersCanInviteByLink: Boolean?,
+        ): DataResult<Group> = answer("setMemberSwitches") {
+            delegate!!.setMemberSwitches(
+                groupId, membersCanSend, membersCanEditInfo, membersCanAddMembers, membersCanInviteByLink,
+            )
+        }
+
+        override suspend fun setMemberRole(
+            groupId: String,
+            userId: String,
+            role: String,
+            permissions: com.ramadanplus.data.model.AdminRights?,
+        ): DataResult<GroupRoleChange> =
+            answer("setMemberRole") { delegate!!.setMemberRole(groupId, userId, role, permissions) }
 
         override suspend fun leave(groupId: String): DataResult<Unit> =
             answer("leave") { delegate!!.leave(groupId) }
@@ -436,6 +453,69 @@ class GroupsModelTest {
 
         assertEquals("مالكش صلاحية تغيير كود الانضمام", detail.notice)
         assertEquals(before, detail.group?.joinCode)
+    }
+
+    @Test
+    fun `the owner closes a member switch and the group reads it back`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        assertTrue("sending is on by default", detail.group?.membersCanSend == true)
+
+        detail.setMemberSwitch(send = false)
+
+        assertEquals(false, detail.group?.membersCanSend)
+        // Only the switch that changed is sent, so the others keep the server's values.
+        assertEquals(true, detail.group?.membersCanEditInfo)
+        assertFalse(detail.switchesBusy)
+    }
+
+    @Test
+    fun `a plain member cannot move a switch and the group does not change`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).value()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        assertFalse("a member must not be offered the switches", detail.canChangeSwitches)
+        detail.setMemberSwitch(send = false)
+
+        assertEquals("مالكش صلاحية تغيير صلاحيات المجموعة", detail.notice)
+        assertEquals(true, detail.group?.membersCanSend)
+    }
+
+    @Test
+    fun `the owner takes a right away from an admin and the roster says so`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        val code = group.joinCode!!
+        signInAsSara()
+        groups.join(code).value()
+        signInAsAhmed()
+
+        val detail = GroupDetailModel(groups, scope, group.id)
+        detail.load()
+        val sara = detail.members.first { it.role == "member" }
+        detail.setRole(sara, "admin")
+        val promoted = detail.members.first { it.userId == sara.userId }
+        assertEquals(
+            "a promotion with no rights named grants all four",
+            true,
+            promoted.permissions?.canAddMembers,
+        )
+
+        detail.setAdminRights(
+            promoted,
+            (promoted.permissions ?: com.ramadanplus.data.model.AdminRights.ALL).copy(canAddMembers = false),
+        )
+
+        val after = detail.members.first { it.userId == sara.userId }
+        assertEquals(false, after.permissions?.canAddMembers)
+        assertEquals(true, after.permissions?.canSendMessages)
     }
 
     @Test

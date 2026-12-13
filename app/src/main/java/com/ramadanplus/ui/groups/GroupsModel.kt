@@ -12,6 +12,7 @@ import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.model.Group
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupKhatma
+import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupStanding
@@ -265,6 +266,60 @@ class GroupDetailModel(
     /** True while a group picture is uploading, so the buttons do not fire twice. */
     var avatarBusy by mutableStateOf(false)
         private set
+
+    /**
+     * The switches are the owner's, or an admin's who holds can_edit_info.
+     *
+     * A plain member never gets them, even when members_can_edit_info is on: the server refuses
+     * that with a 403 of its own, and a control that can only fail is not drawn.
+     */
+    val canChangeSwitches: Boolean
+        get() = group?.let { it.myRole == "owner" || (it.myRole == "admin" && (it.myPermissions?.canEditInfo ?: true)) } == true
+
+    /** True while a switch is being written, so a second tap cannot race the first. */
+    var switchesBusy by mutableStateOf(false)
+        private set
+
+    /** Writes one member switch. The screen reads the group back from the server's answer. */
+    fun setMemberSwitch(
+        send: Boolean? = null,
+        editInfo: Boolean? = null,
+        addMembers: Boolean? = null,
+        inviteByLink: Boolean? = null,
+    ) {
+        if (!canChangeSwitches) {
+            showMessage("مالكش صلاحية تغيير صلاحيات المجموعة", isError = true)
+            return
+        }
+        scope.launch {
+            switchesBusy = true
+            when (val result = api.setMemberSwitches(groupId, send, editInfo, addMembers, inviteByLink)) {
+                is DataResult.Success -> group = result.value
+                is DataResult.Failure -> showMessage(switchesFailureText(result.error), isError = true)
+            }
+            switchesBusy = false
+        }
+    }
+
+    /** The owner gives one admin their four rights, or takes them away. */
+    fun setAdminRights(member: GroupMember, rights: AdminRights) {
+        if (!isOwner) {
+            showMessage("المالك بس هو اللي بيحدد صلاحيات المشرفين", isError = true)
+            return
+        }
+        scope.launch {
+            switchesBusy = true
+            when (val result = api.setMemberRole(groupId, member.userId, "admin", rights)) {
+                is DataResult.Success -> {
+                    members = GroupsFormat.sortMembers(
+                        members.map { if (it.userId == member.userId) it.copy(permissions = rights) else it },
+                    )
+                }
+                is DataResult.Failure -> showMessage(switchesFailureText(result.error), isError = true)
+            }
+            switchesBusy = false
+        }
+    }
 
     /** True while the join code is being rotated, so the button does not fire twice. */
     var resetBusy by mutableStateOf(false)
@@ -767,6 +822,13 @@ class GroupDetailModel(
         fun leaveFailureText(error: DataError): String = when (error) {
             is DataError.Forbidden, is DataError.Conflict ->
                 "مينفعش تغادر مجموعة أنت مالكها: انقل الملكية أو احذفها الأول"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun switchesFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "المالك أو المشرف هو اللي يغيّر صلاحيات المجموعة"
+            is DataError.NotFound -> "المجموعة مش موجودة أصلاً"
+            is DataError.Validation -> "الخدمة ما قبلتش الصلاحية بالشكل ده"
             else -> GroupsFormat.errorText(error)
         }
 
