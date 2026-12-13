@@ -263,7 +263,6 @@ grep -iE 'RamadanPlayback|MediaPlayer|ExoPlayer|AudioTrack|AudioFlinger|AudioSys
 if [ "$TEST_EXIT" -ne 0 ]; then
   echo "instrumented tests failed with exit $TEST_EXIT; the frames and evidence below are still taken"
 fi
-fi
 
 # The install-over proof, across builds rather than within one.
 #
