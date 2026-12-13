@@ -19,7 +19,8 @@ import com.ramadanplus.data.net.BackendConfig
 import com.ramadanplus.data.net.PrefsTokenStore
 import com.ramadanplus.data.net.TokenStore
 import com.ramadanplus.data.net.UrlConnectionTransport
-import com.ramadanplus.notifications.NoChannelPushDelivery
+import com.ramadanplus.notifications.FcmPushDelivery
+import com.ramadanplus.notifications.PushTokenStore
 import com.ramadanplus.notifications.PushDelivery
 import com.ramadanplus.ui.quran.AssetMushafPages
 import com.ramadanplus.ui.quran.QuranMarksStore
@@ -45,7 +46,21 @@ object AppDeps {
      * real channel is wired, this is the line that changes, and every screen that reads it starts
      * telling the truth about push without being edited.
      */
-    val push: PushDelivery = NoChannelPushDelivery()
+    private var wiredPush: PushDelivery? = null
+
+    /**
+     * The push channel this build has.
+     *
+     * It is [FcmPushDelivery], whose channel is Fcm only once this phone holds a token - so a build
+     * with the SDK in it and no token yet still tells every screen the truth, and the screens need
+     * no edit when the token arrives.
+     */
+    fun push(context: Context): PushDelivery {
+        wiredPush?.let { return it }
+        return synchronized(this) {
+            wiredPush ?: FcmPushDelivery(PushTokenStore(context)).also { wiredPush = it }
+        }
+    }
 
     /**
      * The deployed service. Configuration, not a literal scattered through the client: every path

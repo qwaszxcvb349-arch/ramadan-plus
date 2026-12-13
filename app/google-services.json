@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "489033911014",
+    "project_id": "ramadan-plus-c79d6"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:489033911014:android:4fc44d42ee39b3e65a4927",
+        "android_client_info": {
+          "package_name": "com.ramadanplus"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdFwaj1-ro3FP3RnmozIPEYCHlsmvsCgA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

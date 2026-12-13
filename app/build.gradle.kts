@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.services)
 }
 
 // One preview key, every build.
@@ -32,6 +33,16 @@ android {
         versionName = "0.6.0-preview"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("ar")
+
+        // The payload signing key. Empty unless CI injects it from its secret store, which is why it
+        // is a build value and not a file in this repository: a key in the repo is a key everyone can
+        // read. With no key the FCM path still works, because Google authenticates the sender; the
+        // ntfy path refuses every payload until one exists. See docs/PUSH_REGISTRATION_CONTRACT.md.
+        buildConfigField(
+            "String",
+            "PUSH_SIGNING_SECRET",
+            "\"" + (System.getenv("RAMADAN_PUSH_SIGNING_SECRET") ?: "") + "\"",
+        )
     }
 
     signingConfigs {
@@ -60,7 +71,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
@@ -83,6 +97,12 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
+
+    // FCM: the only channel that reliably wakes this app while it is closed. The project is
+    // ramadan-plus-c79d6 on his own account; the BoM keeps the SDK versions compatible, and the
+    // service-account key that sends never comes near this app.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     // Pictures that come from the server, decoded and cached. One library, Apache 2.0: it draws the
     // peer's avatar in a chat row, and the initials badge underneath stays the fallback when there

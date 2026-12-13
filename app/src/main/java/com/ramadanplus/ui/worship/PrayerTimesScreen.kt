@@ -609,7 +609,7 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
             }
         }
 
-        NotificationKindsCard(channel = AppDeps.push.channel)
+        NotificationKindsCard(channel = AppDeps.push(LocalContext.current).channel)
 
         MealRemindersCard(
             today = today,

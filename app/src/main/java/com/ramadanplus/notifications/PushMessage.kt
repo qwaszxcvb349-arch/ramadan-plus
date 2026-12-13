@@ -1,5 +1,6 @@
 package com.ramadanplus.notifications
 
+import com.ramadanplus.BuildConfig
 import com.ramadanplus.data.json.Json
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.long
@@ -70,6 +71,15 @@ object PushSigning {
         }
     }
 
+    /**
+     * The signing key this build was given, or an empty string.
+     *
+     * It is injected at build time from CI's secret store rather than committed, because a key in the
+     * repository is a key everyone can read. With no key the FCM path still works (Google
+     * authenticates the sender) and the ntfy path refuses every payload.
+     */
+    fun secretFromBuild(): String = BuildConfig.PUSH_SIGNING_SECRET
+
     fun sign(secret: String, message: PushMessage): String = hmacHex(secret, canonical(message))
 
     /**
@@ -133,11 +143,18 @@ class PushIntake(
         if (!channel.configured) {
             return PushOutcome.Drop("مفيش قناة إشعارات متصلة، فمفيش رسالة ممكن توصل أصلًا.")
         }
+        // With no signing key the payload is still checked for shape and for the person's switch, but
+        // the signature cannot be verified. That is only defensible where the channel itself
+        // authenticates the sender: FCM accepts a send only from a credential of this project. On
+        // ntfy the topic is the password, so an unsigned payload there is refused outright.
+        if (secret.isBlank() && channel == PushChannel.Ntfy) {
+            return PushOutcome.Drop("قناة ntfy محتاجة توقيع، ومفيش مفتاح توقيع في البناء ده.")
+        }
         return when (val parsed = parsePushMessage(payload)) {
             is PushParse.Rejected -> PushOutcome.Drop(parsed.reasonAr)
             is PushParse.Ok -> {
                 val message = parsed.message
-                if (!PushSigning.verify(secret, message)) {
+                if (secret.isNotBlank() && !PushSigning.verify(secret, message)) {
                     PushOutcome.Drop("توقيع الرسالة مش مطابق، فالرسالة اترمت.")
                 } else if (!settings.isOn(message.kind)) {
                     PushOutcome.Drop("نوع \"" + message.kind.labelAr + "\" مقفول من إعدادات الإشعارات.")
