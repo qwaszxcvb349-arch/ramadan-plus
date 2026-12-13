@@ -77,6 +77,7 @@ fun ChatThreadScreen(conversationId: String) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recording by viewModel.recording.collectAsStateWithLifecycle()
     val playingKey by viewModel.playingKey.collectAsStateWithLifecycle()
+    val forwardTargets by viewModel.forwardTargets.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     // The one thing the app never had a door for: choosing a picture. The bubble already draws one
     // and the view model already sends one, so this is the missing entrance, not new capability.
@@ -109,6 +110,10 @@ fun ChatThreadScreen(conversationId: String) {
         onDelete = viewModel::delete,
         onSendReply = viewModel::sendReply,
         onReact = viewModel::react,
+        forwardTargets = forwardTargets,
+        onLoadForwardTargets = viewModel::loadForwardTargets,
+        onForward = viewModel::forward,
+        onCancelForward = viewModel::cancelForward,
         onRecordToggle = viewModel::toggleRecording,
         recording = recording,
         playingKey = playingKey,
@@ -138,6 +143,10 @@ fun ChatThreadContent(
     onDelete: (String) -> Unit = {},
     onSendReply: (String) -> Unit = {},
     onReact: (String, String) -> Unit = { _, _ -> },
+    forwardTargets: List<ForwardTarget>? = null,
+    onLoadForwardTargets: () -> Unit = {},
+    onForward: (String, String) -> Unit = { _, _ -> },
+    onCancelForward: () -> Unit = {},
     onRecordToggle: () -> Unit = {},
     recording: Boolean = false,
     playingKey: String? = null,
@@ -145,6 +154,7 @@ fun ChatThreadContent(
 ) {
     var pendingDelete by remember { mutableStateOf<ChatBubble?>(null) }
     var actionFor by remember { mutableStateOf<ChatBubble?>(null) }
+    var pendingForwardText by remember { mutableStateOf<String?>(null) }
     var replyingTo by remember { mutableStateOf<ChatBubble?>(null) }
     val clipboard = LocalClipboardManager.current
     Column(
@@ -311,6 +321,14 @@ fun ChatThreadContent(
                         if (bubble.body.isNotBlank()) {
                             TextButton(
                                 onClick = {
+                                    pendingForwardText = bubble.body
+                                    onLoadForwardTargets()
+                                    actionFor = null
+                                },
+                                modifier = Modifier.testTag("chat_action_forward"),
+                            ) { Text("تحويل") }
+                            TextButton(
+                                onClick = {
                                     clipboard.setText(AnnotatedString(bubble.body))
                                     actionFor = null
                                 },
@@ -334,6 +352,42 @@ fun ChatThreadContent(
                         onClick = { actionFor = null },
                         modifier = Modifier.testTag("chat_action_cancel"),
                     ) { Text("إغلاق") }
+                },
+            )
+        }
+        forwardTargets?.let { targets ->
+            AlertDialog(
+                onDismissRequest = onCancelForward,
+                title = { Text("تحويل إلى") },
+                text = {
+                    Column {
+                        if (targets.isEmpty()) {
+                            Text(
+                                text = "مفيش محادثة تانية تتحول لها لسه.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.testTag("chat_forward_empty"),
+                            )
+                        }
+                        for (target in targets) {
+                            TextButton(
+                                onClick = {
+                                    onForward(pendingForwardText ?: "", target.conversationId)
+                                    pendingForwardText = null
+                                },
+                                modifier = Modifier.testTag("chat_forward_to_" + target.conversationId),
+                            ) { Text(target.title) }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            pendingForwardText = null
+                            onCancelForward()
+                        },
+                        modifier = Modifier.testTag("chat_forward_cancel"),
+                    ) { Text("إلغاء") }
                 },
             )
         }

@@ -52,6 +52,9 @@ class ChatListViewModel(private val controller: ChatListController) : ViewModel(
  * While this view model is alive it is the screen the notification path knows about: a message in
  * the conversation being read does not buzz, because it is already on screen.
  */
+/** One place a message can be forwarded to. */
+data class ForwardTarget(val conversationId: String, val title: String)
+
 class ChatThreadViewModel(
     private val chat: ChatApi,
     private val accounts: AccountsApi,
@@ -117,6 +120,45 @@ class ChatThreadViewModel(
 
     fun onDraftChange(text: String) {
         _state.value = controller?.updateDraft(text) ?: _state.value
+    }
+
+    /**
+     * Where a forward can go: every conversation except this one.
+     *
+     * Read fresh when the person asks, because a conversation created a minute ago should be in the
+     * list and a cached one would not be.
+     */
+    private val _forwardTargets = MutableStateFlow<List<ForwardTarget>?>(null)
+    val forwardTargets: StateFlow<List<ForwardTarget>?> = _forwardTargets.asStateFlow()
+
+    fun loadForwardTargets() {
+        viewModelScope.launch {
+            _forwardTargets.value = when (val result = chat.conversations()) {
+                is DataResult.Success -> result.value.items
+                    .filter { it.id != conversationId }
+                    .map { conversation ->
+                        ForwardTarget(
+                            conversationId = conversation.id,
+                            title = conversation.peer?.displayName
+                                ?: conversation.groupName
+                                ?: "محادثة",
+                        )
+                    }
+                is DataResult.Failure -> emptyList()
+            }
+        }
+    }
+
+    fun cancelForward() {
+        _forwardTargets.value = null
+    }
+
+    /** Sends a message's text into another conversation, as a forward. */
+    fun forward(body: String, targetConversationId: String) {
+        viewModelScope.launch {
+            chat.send(targetConversationId, java.util.UUID.randomUUID().toString(), body)
+            _forwardTargets.value = null
+        }
     }
 
     /** Puts an emoji on a message, or takes mine off when it is already there. */
