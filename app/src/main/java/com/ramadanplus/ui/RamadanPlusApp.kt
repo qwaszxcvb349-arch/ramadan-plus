@@ -30,6 +30,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.ramadanplus.core.design.GlassBarSurface
 import com.ramadanplus.core.model.TopDestination
 import com.ramadanplus.ui.assistant.AssistantScreen
 import com.ramadanplus.ui.duas.DuaScreen
@@ -70,7 +71,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -103,7 +103,10 @@ private fun RamadanBottomBar(destinations: List<BottomBarSlot>) {
     // العبادات centred after home was opened from elsewhere - is exactly what that rules out.
     val scroll = rememberScrollState()
     val slotWidth = 76.dp
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    // The bar's own glass: a gradient between the two papers the app draws on, and one gold hairline
+    // at the top edge. Nothing about the layout changes - the row below is the same row, in the same
+    // place, at the same size - which is the condition for touching the look while he is reviewing it.
+    GlassBarSurface {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -169,8 +172,9 @@ private fun iconFor(destination: TopDestination): ImageVector = when (destinatio
 }
 
 /**
- * Navigation shell: five top-level destinations behind a bottom bar. The Water Glass treatment
- * of the bar and the 3D ornaments are design work for the next step, not faked here.
+ * Navigation shell: five top-level destinations behind a bottom bar. The Water Glass treatment of
+ * the bar is drawn by [GlassBarSurface]; the 3D ornaments are still design work for a later step and
+ * are not faked here.
  *
  * The assistant button that used to float here is gone until Phase 14 gives it something to do:
  * a button that does nothing when tapped is a placeholder, and it also sat on top of the

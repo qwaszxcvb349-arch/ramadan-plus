@@ -82,3 +82,20 @@ object RamadanPalette {
     val PlayerBarTrack: Int = 0xFF6E6E6E.toInt()
     val PlayerBarMuted: Int = 0xFF9E9E9E.toInt()
 }
+
+/**
+ * The two papers the bottom bar's glass moves between, and the gold that catches its top edge.
+ *
+ * They are here as plain integers so the pair can be measured without a device: [GlassBarTest]
+ * holds the bar's label colours to 4.5:1 against both ends, which is the only way a surface
+ * treatment can be checked before somebody looks at it.
+ *
+ * The light scheme's surface and background are exactly these two papers - the white card and the
+ * cream page - so the gradient never invents a third tone. The dark scheme asks the theme for its
+ * own navy pair instead; the composable reads the theme, this object records the light pair.
+ */
+object GlassBarStops {
+    val lightTop: Int get() = RamadanPalette.CreamSurface
+    val lightBottom: Int get() = RamadanPalette.CreamBackground
+    val rim: Int get() = RamadanPalette.GoldSoft
+}
