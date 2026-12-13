@@ -44,13 +44,20 @@ class StatusesScreenTest {
     fun theScreenOpensAndSaysWhatHappenedInsteadOfShowingAnEmptyList() {
         openStatuses()
 
-        // One of these two must be on screen once loading ends: the trays, or the reason there are
-        // none. An empty screen with neither is the failure this test exists to catch.
+        // Once loading ends the screen must say something: the trays, my own row, an empty line, or
+        // the reason it could not read them. The first version of this assertion only accepted the
+        // trays or the failure, so a phone with a session and no statuses - which draws the empty
+        // line - failed the test while the screen was behaving exactly as designed. Four states, not
+        // two, because four is how many the screen actually has.
         rule.waitUntil(timeoutMillis = 25_000) {
             val settled = rule.onAllNodesWithTag("statuses_loading").fetchSemanticsNodes().isEmpty()
-            val answered = rule.onAllNodesWithTag("statuses_failed").fetchSemanticsNodes().isNotEmpty() ||
-                rule.onAllNodesWithTag("status_tray_mine").fetchSemanticsNodes().isNotEmpty()
-            settled && answered
+            fun shown(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+            settled && (
+                shown("statuses_failed") ||
+                    shown("status_tray_mine") ||
+                    shown("statuses_empty") ||
+                    shown("statuses_message")
+                )
         }
     }
 
