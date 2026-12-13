@@ -301,9 +301,15 @@ internal fun arabicFigures(number: Int): String = number.toString().map { digit 
 internal fun friendDetailAr(friend: PublicUser): String =
     "المستوى ${arabicFigures(friend.level)} · ${arabicFigures(friend.badgesCount)} أوسمة"
 
-/** The handle to show, or the display name when the account has no username. */
+/**
+ * The handle to show, or null when the account has no username.
+ *
+ * Wrapped in a left-to-right isolate, the way the join code is. Without it the "@" is a neutral
+ * character in a right-to-left paragraph, so the bidi algorithm moves it to the far end and the
+ * handle reads "sara_q@" on the screen while the data says "@sara_q".
+ */
 internal fun friendHandleAr(friend: PublicUser): String? =
-    friend.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
+    friend.username?.takeIf { it.isNotBlank() }?.let { "\u2066@$it\u2069" }
 
 /** A person on a request, which the contract may leave out when the account is gone. */
 internal fun requestNameAr(request: FriendRequest): String =
