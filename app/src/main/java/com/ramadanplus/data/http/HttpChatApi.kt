@@ -5,6 +5,7 @@ import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
 import com.ramadanplus.data.json.jsonArray
 import com.ramadanplus.data.json.jsonLong
+import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.model.Conversation
