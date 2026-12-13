@@ -1382,6 +1382,36 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
   } > evidence-account-signed-in.txt 2>&1 || true
   cat evidence-account-signed-in.txt || true
 
+  # The mode, photographed from the door he has to find: the «واتساب» slot in the bottom bar.
+  # Tapped by its test tag, because a label-based tap cannot reach a slot whose label is what the
+  # layout is being judged on.
+  if tap_tag "tab_whatsapp"; then
+    sleep 3
+    capture_expecting mode-chats "التحديثات"
+    for tab in wa_tab_updates wa_tab_calls wa_tab_contacts wa_tab_you; do
+      if tap_tag "$tab"; then
+        sleep 3
+        shot "mode-$tab"
+      else
+        echo "MISMATCH mode-$tab: the messaging bar has no $tab slot" >> evidence-capture-mismatches.txt
+        CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+      fi
+    done
+    # Back to the chats tab, then out through the exit control, which must land on the religious side.
+    tap_tag "wa_tab_chats" || true
+    sleep 2
+    if tap_tag "wa_exit"; then
+      sleep 3
+      capture_expecting mode-exit "الرئيسية"
+    else
+      echo "MISMATCH mode-exit: the messaging bar has no exit slot" >> evidence-capture-mismatches.txt
+      CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+    fi
+  else
+    echo "MISMATCH mode-chats: the bottom bar has no واتساب slot on screen" >> evidence-capture-mismatches.txt
+    CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+  fi
+
   # The chat list with a real conversation in it, and the thread behind it.
   if tap_text_scrolled "المحادثات"; then
     sleep 4

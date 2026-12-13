@@ -103,15 +103,16 @@ private data class BottomBarSlot(
  */
 @Composable
 private fun RamadanBottomBar(whatsAppSurface: Boolean, destinations: List<BottomBarSlot>) {
-    // Seven destinations do not fit across a phone at his font scale, and he asked for all seven
-    // rather than a group or shortened labels: so the row scrolls by hand, every slot keeps a
-    // comfortable fixed width with its label intact, and the selected one is brought into view when
-    // a screen is opened from anywhere else.
-    // The row keeps the position the person left it in. It does not scroll itself to the selected
-    // slot: he asked for a bar you scroll by hand, and a bar that jumps under the thumb - showing
-    // العبادات centred after home was opened from elsewhere - is exactly what that rules out.
-    val scroll = rememberScrollState()
-    val slotWidth = 76.dp
+    // Every slot shares the width equally, and nothing sits outside the screen.
+    //
+    // The row used to be a hand-scrolled list of fixed 76dp slots. On a 393dp phone seven of those
+    // are 532dp, so the sixth destination was half off the edge and the seventh - the «واتساب» door
+    // into the messaging mode - was entirely off it. Ahmed measured that on a real frame: five icons,
+    // a clipped sliver, and no way into the mode at all. A bar whose last slot cannot be reached is
+    // not a bar with a scrolling quirk; it is a destination that does not exist.
+    //
+    // Equal weights instead: each slot gets 1/n of the row, the label shrinks to fit one line, and
+    // the whole bar is on screen at every width.
     // The bar's own glass: a gradient between the two papers the app draws on, and one gold hairline
     // at the top edge. Nothing about the layout changes - the row below is the same row, in the same
     // place, at the same size - which is the condition for touching the look while he is reviewing it.
@@ -127,7 +128,6 @@ private fun RamadanBottomBar(whatsAppSurface: Boolean, destinations: List<Bottom
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(scroll)
                 .navigationBarsPadding()
                 .padding(horizontal = 2.dp, vertical = 6.dp)
                 .testTag("bottom_bar"),
@@ -144,7 +144,7 @@ private fun RamadanBottomBar(whatsAppSurface: Boolean, destinations: List<Bottom
                 }
                 Column(
                     modifier = Modifier
-                        .width(slotWidth)
+                        .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = slot.onClick)
                         .padding(vertical = 4.dp)
@@ -174,6 +174,7 @@ private fun RamadanBottomBar(whatsAppSurface: Boolean, destinations: List<Bottom
                         color = tint,
                         maxLines = 1,
                         softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
             }
