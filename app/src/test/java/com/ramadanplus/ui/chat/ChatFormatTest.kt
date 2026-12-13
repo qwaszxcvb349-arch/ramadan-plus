@@ -189,6 +189,24 @@ class ChatFormatTest {
     }
 
     @Test
+    fun `a group whose last message is a system line does not read as an empty row`() {
+        val system = message(type = "system", body = null).copy(
+            system = MessageSystem("member_joined", "usr_2", "سارة", "أحمد"),
+        )
+        assertEquals(
+            "\u2066سارة\u2069 بقى عضو في المجموعة بموافقة \u2066أحمد\u2069",
+            ChatFormat.preview(system),
+        )
+        // A kind this build does not know has no line to shorten, so the row keeps its old answer
+        // rather than inventing one.
+        val unknown = system.copy(system = MessageSystem("member_left", "usr_2", "سارة", null))
+        assertEquals(ChatFormat.NO_MESSAGES_YET, ChatFormat.preview(unknown))
+        // And the shortening is at a word boundary, never mid-word.
+        assertEquals("أ ب ج…", ChatFormat.shorten("أ ب ج د", limit = 5))
+        assertEquals("قصير", ChatFormat.shorten("قصير"))
+    }
+
+    @Test
     fun `a row takes the group name for a group and the other person for a direct chat`() {
         assertEquals("سارة", ChatFormat.title(conversation()))
         assertEquals("أسرة أحمد", ChatFormat.title(conversation(type = "group", groupName = "أسرة أحمد")))

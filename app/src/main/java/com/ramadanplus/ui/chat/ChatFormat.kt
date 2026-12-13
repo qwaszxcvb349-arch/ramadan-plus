@@ -155,6 +155,11 @@ object ChatFormat {
     fun preview(message: Message?): String {
         if (message == null) return NO_MESSAGES_YET
         if (message.deletedAt != null) return DELETED_MESSAGE
+        // A system line has no body, so the row would read as a group with nothing in it. It gets
+        // the same sentence the thread draws, shortened: a list row has one line to say it in.
+        if (message.type == "system") {
+            return systemLine(message.system)?.let { shorten(it) } ?: NO_MESSAGES_YET
+        }
         val flat = message.body?.trim().orEmpty().replace('\n', ' ')
         return when (message.type) {
             "gift" -> GIFT_MESSAGE
@@ -196,6 +201,14 @@ object ChatFormat {
      * A name is wrapped in a directional isolate: it can be Latin while the sentence around it is
      * Arabic, and without the isolate the sentence flips around it.
      */
+    /** One line, cut at a word boundary, so a row never grows to three lines of history. */
+    fun shorten(text: String, limit: Int = 80): String {
+        val flat = text.replace('\n', ' ').trim()
+        if (flat.length <= limit) return flat
+        val cut = flat.take(limit).substringBeforeLast(' ')
+        return (if (cut.isEmpty()) flat.take(limit) else cut) + "…"
+    }
+
     fun systemLine(system: MessageSystem?): String? {
         val kind = system?.kind.orEmpty()
         if (kind != "member_joined") return null
