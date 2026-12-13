@@ -35,7 +35,16 @@ class ChatListViewModel(private val controller: ChatListController) : ViewModel(
      * account is still in the group all come from the same call.
      */
     private val realtime: (ChatEvent) -> Unit = { event ->
-        if (event is ChatEvent.GroupUpdate) refresh()
+        when (event) {
+            // A message, a deletion or a read arrives for a row this list is already drawing: the
+            // row is patched rather than the list reloaded, so nothing flickers and nothing is lost.
+            is ChatEvent.NewMessage,
+            is ChatEvent.MessageDeleted,
+            is ChatEvent.ReadReceipt,
+            -> viewModelScope.launch { _state.value = controller.onEvent(event) }
+            is ChatEvent.GroupUpdate -> refresh()
+            else -> Unit
+        }
     }
 
     init {

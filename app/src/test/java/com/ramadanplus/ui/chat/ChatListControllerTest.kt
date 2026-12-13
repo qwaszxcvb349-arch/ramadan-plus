@@ -1,6 +1,7 @@
 package com.ramadanplus.ui.chat
 
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.chat.ChatEvent
 import com.ramadanplus.data.fake.InMemoryBackend
 import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
@@ -26,6 +27,64 @@ class ChatListControllerTest {
     private val ahmed = backend.addAccount("أحمد")
     private val sara = backend.addAccount("سارة")
     private val khaled = backend.addAccount("خالد")
+
+    /**
+     * The list is the first thing a person looks at, so a message that arrives while it is open has
+     * to move it. The row is patched, not the list reloaded.
+     */
+    @Test
+    fun `a new message patches its row and moves it to the top`() = runBlocking {
+        backend.befriend(ahmed.id, sara.id)
+        backend.befriend(ahmed.id, khaled.id)
+        val withSara = backend.conversationBetween(ahmed.id, sara.id)!!
+        val withKhaled = backend.conversationBetween(ahmed.id, khaled.id)!!
+
+        backend.signInAs(ahmed.id)
+        chat.send(withSara, "client-1", "رسالة قديمة", null)
+        val model = ChatListController(chat, cairo)
+        val loaded = model.load()
+        val rows = (loaded as ChatListUiState.Ready).rows
+        assertEquals(2, rows.size)
+
+        // Sara writes; the event reaches the list.
+        backend.signInAs(sara.id)
+        val fromSara = (chat.send(withSara, "client-2", "وصلت؟", null) as DataResult.Success).value
+        backend.signInAs(ahmed.id)
+
+        val after = model.onEvent(ChatEvent.NewMessage(fromSara)) as ChatListUiState.Ready
+        assertEquals("the row moves to the top", withSara, after.rows.first().conversationId)
+        assertEquals("وصلت؟", after.rows.first().preview)
+        assertEquals("and it carries the server's unread count", 1, after.rows.first().unreadCount)
+        assertEquals("the other row is untouched", withKhaled, after.rows.last().conversationId)
+    }
+
+    @Test
+    fun `a deletion re-reads just that row and a read receipt changes nothing`() = runBlocking {
+        backend.befriend(ahmed.id, sara.id)
+        val conversation = backend.conversationBetween(ahmed.id, sara.id)!!
+        backend.signInAs(sara.id)
+        val message = (chat.send(conversation, "client-1", "هتتشال", null) as DataResult.Success).value
+
+        backend.signInAs(ahmed.id)
+        val model = ChatListController(chat, cairo)
+        val loaded = model.load() as ChatListUiState.Ready
+        assertEquals("هتتشال", loaded.rows.single().preview)
+
+        // Sara deletes it on her phone.
+        backend.signInAs(sara.id)
+        chat.deleteMessage(message.id)
+        backend.signInAs(ahmed.id)
+
+        val afterDelete = model.onEvent(ChatEvent.MessageDeleted(conversation, message.id))
+            as ChatListUiState.Ready
+        assertTrue("the preview is no longer the deleted text", afterDelete.rows.single().preview != "هتتشال")
+
+        // A read receipt is not a row fact: the badge is this person's unread, not their reading.
+        val before = afterDelete.rows
+        val afterRead = model.onEvent(ChatEvent.ReadReceipt(conversation, sara.id, 1))
+            as ChatListUiState.Ready
+        assertEquals("the rows are untouched", before, afterRead.rows)
+    }
 
     @Test
     fun `a refused row action keeps the rows and says why`() = runBlocking {

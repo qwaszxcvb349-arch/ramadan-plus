@@ -43,6 +43,74 @@ class ChatListController(
     }
 
     /**
+     * A pushed event, applied to the one row it changes.
+     *
+     * The list is the first thing a person looks at, so a message arriving while it is open has to
+     * move it. Patching one row is the right shape: reloading the whole list on every message is a
+     * round trip per message and a flicker of the rows that did not change.
+     *
+     * What the event can carry is patched at once - the preview, the hour, whether the message was
+     * deleted, and the row's place. What it cannot carry is the unread count, which is the server's
+     * arithmetic, so that one conversation is read back rather than counted here. A conversation
+     * the list does not have at all is the one case that reloads the list: a row needs a title, and
+     * inventing one from a message is not possible.
+     */
+    suspend fun onEvent(event: ChatEvent): ChatListUiState {
+        val rows = (state as? ChatListUiState.Ready)?.rows ?: return state
+        when (event) {
+            is ChatEvent.NewMessage -> {
+                val id = event.message.conversationId
+                if (rows.none { it.conversationId == id }) return load()
+                patch(id) { row ->
+                    row.copy(
+                        preview = ChatFormat.preview(event.message),
+                        timeLabel = ChatFormat.timeLabel(event.message.createdAt, zone),
+                        lastMessageDeleted = event.message.deletedAt != null,
+                    )
+                }
+                readBack(id)
+            }
+            is ChatEvent.MessageDeleted -> {
+                if (rows.none { it.conversationId == event.conversationId }) return state
+                // Which message was the row's preview is not on the row, so the row is read again
+                // rather than guessed at from the id that went away.
+                readBack(event.conversationId)
+            }
+            // A read receipt moves a tick inside the thread and nothing on the row: the badge is
+            // this person's unread, not the other side's reading. Drawing something here would be
+            // inventing an effect, so the rows are left exactly as they are.
+            else -> Unit
+        }
+        return state
+    }
+
+    /** Applies a change to one row and moves it to the top of the unpinned block. */
+    private fun patch(conversationId: String, change: (ChatRow) -> ChatRow) {
+        val ready = state as? ChatListUiState.Ready ?: return
+        val touched = ready.rows.firstOrNull { it.conversationId == conversationId } ?: return
+        val changed = change(touched)
+        val rest = ready.rows.filterNot { it.conversationId == conversationId }
+        // Pinned rows stay above the rest, as the server orders them; among the rest, the row that
+        // just moved is the newest activity.
+        val (pinned, unpinned) = rest.partition { it.pinned }
+        val rows = if (changed.pinned) pinned + changed + unpinned else pinned + listOf(changed) + unpinned
+        state = ready.copy(rows = rows)
+    }
+
+    /** Reads one conversation back and corrects its row: the count and the flags are the server's. */
+    private suspend fun readBack(conversationId: String) {
+        when (val result = api.conversation(conversationId)) {
+            is DataResult.Success -> {
+                val fresh = ChatFormat.row(result.value, zone)
+                patch(conversationId) { fresh }
+            }
+            // The patched row stays as it is: a failed refresh must not blank a row that is right
+            // about everything except the badge.
+            is DataResult.Failure -> Unit
+        }
+    }
+
+    /**
      * The state as it stands, with the failure written on it.
      *
      * A refused action leaves the list alone: the rows stay where they are and the reason is drawn
