@@ -100,9 +100,19 @@ fun UnreadBadge(label: String, conversationId: String) {
  * The colours still come from the theme, which is what keeps it in the app.
  */
 fun bubbleShape(mine: Boolean): RoundedCornerShape = if (mine) {
-    RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 6.dp)
+    RoundedCornerShape(
+        topStart = ChatSurface.bubbleRadius,
+        topEnd = ChatSurface.bubbleRadius,
+        bottomStart = ChatSurface.bubbleRadius,
+        bottomEnd = ChatSurface.bubbleTailRadius,
+    )
 } else {
-    RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 6.dp, bottomEnd = 18.dp)
+    RoundedCornerShape(
+        topStart = ChatSurface.bubbleRadius,
+        topEnd = ChatSurface.bubbleRadius,
+        bottomStart = ChatSurface.bubbleTailRadius,
+        bottomEnd = ChatSurface.bubbleRadius,
+    )
 }
 
 /** One row of a bubble's footer: the time, and whatever the state of the message is. */

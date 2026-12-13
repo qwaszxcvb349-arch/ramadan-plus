@@ -782,37 +782,14 @@ private fun Composer(
                 modifier = Modifier.padding(bottom = Space.xs).testTag("chat_composer_locked"),
             )
         }
-        Row(verticalAlignment = Alignment.Bottom) {
-            OutlinedTextField(
-                value = state.draft,
-                onValueChange = onDraftChange,
-                placeholder = { Text(ChatFormat.DRAFT_HINT) },
-                maxLines = 4,
-                enabled = state.canPost,
-                modifier = Modifier.weight(1f).testTag("chat_draft"),
-            )
-            Button(
-                onClick = onPickImage,
-                enabled = state.canPost,
-                modifier = Modifier.padding(start = Space.xs).testTag("chat_attach_image"),
-            ) {
-                Text("صورة")
-            }
-            Button(
-                onClick = onRecordToggle,
-                enabled = state.canPost,
-                modifier = Modifier.padding(start = Space.xs).testTag("chat_record"),
-            ) {
-                Text(if (recording) ChatFormat.RECORD_STOP else ChatFormat.RECORD_START)
-            }
-            Button(
-                onClick = onSend,
-                enabled = state.canSend,
-                modifier = Modifier.padding(start = Space.xs).testTag("chat_send"),
-            ) {
-                Text(ChatFormat.SEND)
-            }
-        }
+        ChatComposerRow(
+            state = state,
+            onDraftChange = onDraftChange,
+            onSend = onSend,
+            onPickImage = onPickImage,
+            onRecordToggle = onRecordToggle,
+            recording = recording,
+        )
         if (recording) {
             Text(
                 text = ChatFormat.RECORDING,
