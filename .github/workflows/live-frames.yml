@@ -105,7 +105,21 @@ jobs:
         run: |
           set -euo pipefail
           SHA7="${SHA:0:7}"
-          mapfile -t SHOTS < <(ls -t /tmp/shots/screenshot-*.png 2>/dev/null | head -8 || true)
+          # No frame goes public carrying a real person's identifier. Each capture writes the words
+          # that were on the screen beside the image, so the words are what is checked: an email or a
+          # phone number in them means the frame is dropped and named, not published.
+          mkdir -p /tmp/ok
+          for png in /tmp/shots/screenshot-*.png; do
+            [ -e "$png" ] || continue
+            base="$(basename "$png" .png)"
+            txt="/tmp/shots/screen-${base#screenshot-}.txt"
+            if [ -f "$txt" ] && python3 -c "import sys,os;sys.path.insert(0,'scripts/live');import redact;sys.exit(0 if redact.screen_has_identifier(open(sys.argv[1],encoding='utf-8',errors='replace').read()) else 1)" "$txt"; then
+              echo "dropped $base: the screen carries an email or a phone number"
+              continue
+            fi
+            cp "$png" /tmp/ok/
+          done
+          mapfile -t SHOTS < <(ls -t /tmp/ok/screenshot-*.png 2>/dev/null | head -8 || true)
           if [ "${#SHOTS[@]}" -eq 0 ]; then
             echo "the artifact has no screenshots"
             python3 scripts/live/publish.py log "تشغيل الجهاز على نسخة $SHA7 انتهى بدون لقطات" \

@@ -17,6 +17,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys as _sys
+_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import redact
 import sys
 import urllib.error
 import urllib.request
@@ -113,6 +116,10 @@ def main() -> int:
 
     files = sorted(files, key=lambda f: (f.get("additions", 0) + f.get("deletions", 0)), reverse=True)
     for f in files[:args.max_files]:
+        # A secret path is never published, not even its name with the diff stripped: the name of a
+        # keystore in a public feed is an invitation. The count is reported instead.
+        if redact.is_sensitive_path(f.get("filename", "")):
+            continue
         kind, verb = KIND_AR.get(f.get("status", ""), ("edited", "عدّل"))
         name = os.path.basename(f.get("filename", ""))
         entry = {
@@ -129,7 +136,7 @@ def main() -> int:
             entry["ar"] = f"{verb} {os.path.basename(f['previous_filename'])} إلى {name}"
         patch = f.get("patch") or ""
         if patch:
-            entry["diff"] = "\n".join(patch.splitlines()[:args.patch_lines])
+            entry["diff"] = redact.redact_patch("\n".join(patch.splitlines()[:args.patch_lines]))
         new.append(entry)
 
     if len(files) > args.max_files:
