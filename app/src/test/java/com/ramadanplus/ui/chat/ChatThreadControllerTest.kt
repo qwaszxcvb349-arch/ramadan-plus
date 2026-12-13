@@ -6,6 +6,7 @@ import com.ramadanplus.data.api.ChatApi
 import com.ramadanplus.data.fake.InMemoryBackend
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.Page
 import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
@@ -236,10 +237,11 @@ class ChatThreadControllerTest {
             clientId: String,
             body: String,
             replyToMessageId: String?,
+            mentions: List<MessageMention>,
         ): DataResult<Message> {
             clientIdsSeen += clientId
             if (failSends) return DataResult.Failure(DataError.Transport("offline"))
-            val answer = delegate.send(conversationId, clientId, body, replyToMessageId)
+            val answer = delegate.send(conversationId, clientId, body, replyToMessageId, mentions)
             if (loseTheAnswer && answer is DataResult.Success) {
                 return DataResult.Failure(DataError.Transport("answer lost"))
             }
