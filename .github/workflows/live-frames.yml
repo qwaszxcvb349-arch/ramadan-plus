@@ -16,6 +16,11 @@ on:
     workflows: ["ci"]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ci run id to publish screenshots from (blank = newest emulator-screenshots artifact in the repo)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -49,14 +54,18 @@ jobs:
           set -euo pipefail
           R="${{ github.repository }}"
           EVENT="${{ github.event_name }}"
-          RID="${{ github.event.workflow_run.id }}"
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            # Manual run: take the newest screenshots artifact in the repo, whatever run made it.
-            ART=$(gh api "repos/$R/actions/artifacts?per_page=50" \
+          # Which ci run to read: a run id typed by hand, else the run that triggered us.
+          RID="${{ github.event.inputs.run_id }}"
+          if [ -z "$RID" ] && [ "$EVENT" != "workflow_dispatch" ]; then
+            RID="${{ github.event.workflow_run.id }}"
+          fi
+          if [ -n "$RID" ]; then
+            # That run's own screenshots.
+            ART=$(gh api "repos/$R/actions/runs/$RID/artifacts" \
                   --jq '[.artifacts[] | select(.name=="emulator-screenshots" and .expired==false)][0].id // empty')
           else
-            # Triggered by a ci run: only that run's own screenshots.
-            ART=$(gh api "repos/$R/actions/runs/$RID/artifacts" \
+            # No run named: the newest screenshots artifact in the repo, whatever run made it.
+            ART=$(gh api "repos/$R/actions/artifacts?per_page=50" \
                   --jq '[.artifacts[] | select(.name=="emulator-screenshots" and .expired==false)][0].id // empty')
           fi
           if [ -z "$ART" ]; then
