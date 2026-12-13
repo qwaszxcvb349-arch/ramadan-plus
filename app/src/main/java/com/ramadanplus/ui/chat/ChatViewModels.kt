@@ -311,6 +311,18 @@ class ChatThreadViewModel(
         viewModelScope.launch { _state.value = active.react(messageId, emoji) }
     }
 
+    /** Stars a message, or takes the star off. Private to this account. */
+    fun setStar(messageId: String, starred: Boolean) {
+        val active = controller ?: return
+        viewModelScope.launch { _state.value = active.setStar(messageId, starred) }
+    }
+
+    /** Reports someone else's message. The reason is one of the server's own codes. */
+    fun reportMessage(messageId: String, targetUserId: String, reason: String) {
+        val active = controller ?: return
+        viewModelScope.launch { _state.value = active.reportMessage(messageId, targetUserId, reason) }
+    }
+
     /** Pins a message to the conversation's banner, or takes the pin down. */
     fun pin(messageId: String) {
         val active = controller ?: return

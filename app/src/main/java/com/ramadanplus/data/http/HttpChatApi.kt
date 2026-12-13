@@ -260,6 +260,44 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
         }
     }
 
+    override suspend fun setStar(messageId: String, starred: Boolean): DataResult<Unit> {
+        badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
+        return if (starred) {
+            client.put("/messages/$messageId/star", jsonObject()) { Unit }
+        } else {
+            // A 404 here is "it was not starred", which is the state the caller asked for.
+            when (val result = client.delete("/messages/$messageId/star")) {
+                is DataResult.Success -> result
+                is DataResult.Failure -> {
+                    // 404 arrives either as NotFound or as Server(404); both mean "not starred".
+                    val error = result.error
+                    val notFound = error is DataError.NotFound ||
+                        (error is DataError.Server && error.statusCode == 404)
+                    if (notFound) DataResult.Success(Unit) else result
+                }
+            }
+        }
+    }
+
+    override suspend fun report(
+        targetUserId: String,
+        targetType: String,
+        targetId: String,
+        reason: String,
+        note: String?,
+    ): DataResult<Boolean> {
+        val fields = mutableListOf<Pair<String, JsonValue?>>(
+            "target_user_id" to jsonString(targetUserId),
+            "target_type" to jsonString(targetType),
+            "target_id" to jsonString(targetId),
+            "reason" to jsonString(reason),
+        )
+        if (!note.isNullOrBlank()) fields.add("note" to jsonString(note))
+        return client.post("/reports", jsonObject(*fields.toTypedArray())) { json ->
+            json.boolean("duplicate") == true
+        }
+    }
+
     override suspend fun clearReaction(messageId: String): DataResult<Unit> {
         badPathId(messageId, "message id")?.let { return DataResult.Failure(it) }
         return client.delete("/messages/$messageId/reactions")

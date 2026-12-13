@@ -21,6 +21,14 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Forward
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Reply
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Report
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,8 +72,11 @@ fun MessageActionSheet(
     onPin: (ChatBubble) -> Unit,
     onUnpin: (ChatBubble) -> Unit,
     onDelete: (ChatBubble) -> Unit,
+    onStar: (ChatBubble) -> Unit = {},
+    onReport: (ChatBubble, String) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
 ) {
+    var reportOpen by remember { mutableStateOf(false) }
     val chat = chatColors()
     val night = androidx.compose.foundation.isSystemInDarkTheme()
     val glass = if (night) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.78f)
@@ -124,6 +135,17 @@ fun MessageActionSheet(
                         ) { onCopy(bubble) }
                         Divider(glass)
                     }
+                    // §22: the star. Private to this account, so it is drawn from the message's
+                    // own `starred` and never from anything shared.
+                    if (!bubble.deleted) {
+                        MenuRow(
+                            label = if (bubble.starred) "إزالة النجمة" else "التمييز بنجمة",
+                            icon = if (bubble.starred) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                            tag = "chat_action_star",
+                            tint = chat.primaryText,
+                        ) { onStar(bubble) }
+                        Divider(glass)
+                    }
                     if (canPin && !bubble.deleted) {
                         MenuRow(
                             label = if (pinned) "إلغاء التثبيت" else "تثبيت",
@@ -131,6 +153,17 @@ fun MessageActionSheet(
                             tag = "chat_action_pin",
                             tint = chat.primaryText,
                         ) { if (pinned) onUnpin(bubble) else onPin(bubble) }
+                        Divider(glass)
+                    }
+                    // §17 P5: reporting is for someone else's message only. Reporting your own is
+                    // not a thing a person does, and the row is absent rather than disabled.
+                    if (!bubble.mine && !bubble.deleted) {
+                        MenuRow(
+                            label = "إبلاغ",
+                            icon = Icons.Outlined.Report,
+                            tag = "chat_action_report",
+                            tint = chat.primaryText,
+                        ) { reportOpen = true }
                         Divider(glass)
                     }
                     if (bubble.mine && bubble.clientId == null && !bubble.deleted) {
@@ -155,8 +188,46 @@ fun MessageActionSheet(
                 Spacer(Modifier.weight(1f))
             }
         }
+        if (reportOpen) {
+            // The server takes a reason code. Three of its own codes, named in Arabic, so the
+            // report says something rather than filing an empty one.
+            AlertDialog(
+                onDismissRequest = { reportOpen = false },
+                title = { Text("إبلاغ عن الرسالة") },
+                text = {
+                    Column {
+                        for ((code, label) in REPORT_REASONS) {
+                            Text(
+                                text = label,
+                                style = TextStyle(fontSize = 17.sp),
+                                color = chat.primaryText,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        reportOpen = false
+                                        onReport(bubble, code)
+                                    }
+                                    .padding(vertical = Space.s)
+                                    .testTag("chat_report_$code"),
+                            )
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    Text("إلغاء", modifier = Modifier.clickable { reportOpen = false }.testTag("chat_report_cancel"))
+                },
+            )
+        }
     }
 }
+
+/** The reason codes the report endpoint takes, in the words a person reads. */
+val REPORT_REASONS = listOf(
+    "spam" to "إزعاج أو دعاية",
+    "abuse" to "إساءة أو تهديد",
+    "other" to "سبب تاني",
+)
 
 /** §17: the pressed message, at its own size and colour, above the dimming. */
 @Composable

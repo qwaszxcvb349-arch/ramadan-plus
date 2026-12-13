@@ -715,6 +715,11 @@ data class Message(
     val replyToMessageId: String?,
     /** The reactions on this message, as the server counts them. Empty when nobody reacted. */
     val reactions: List<MessageReaction> = emptyList(),
+    /**
+     * Whether this account starred it. A star is private: the same message reads false for everyone
+     * else, so this is never drawn from a shared field and never shown to the other side.
+     */
+    val starred: Boolean = false,
     val state: String,
     val createdAt: String,
     val deletedAt: String?,
@@ -761,6 +766,7 @@ data class Message(
                 durationMs = json.nested("metadata")?.long("duration_ms")?.takeIf { it > 0 },
                 replyToMessageId = json.string("reply_to_message_id"),
                 reactions = json.array("reactions").map { MessageReaction.read(it) },
+                starred = json.boolean("starred") == true,
                 state = json.string("state") ?: "sent",
                 createdAt = json.string("created_at") ?: "",
                 deletedAt = json.string("deleted_at"),

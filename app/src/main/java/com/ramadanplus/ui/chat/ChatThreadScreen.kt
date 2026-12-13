@@ -147,6 +147,8 @@ fun ChatThreadScreen(conversationId: String) {
         onPlayVoice = viewModel::playVoice,
         onPin = viewModel::pin,
         onUnpin = viewModel::unpin,
+        onSetStar = viewModel::setStar,
+        onReportMessage = viewModel::reportMessage,
     )
 }
 
@@ -183,6 +185,8 @@ fun ChatThreadContent(
     onPlayVoice: (ChatBubble) -> Unit = {},
     onPin: (String) -> Unit = {},
     onUnpin: (String) -> Unit = {},
+    onSetStar: (String, Boolean) -> Unit = { _, _ -> },
+    onReportMessage: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
     // §18: the wall paper the conversation is drawn on. It is read once from the store and kept in
     // state, so a choice redraws the thread without a trip through the view model.
@@ -487,6 +491,14 @@ fun ChatThreadContent(
                 },
                 onDelete = { target ->
                     pendingDelete = target
+                    actionFor = null
+                },
+                onStar = { target ->
+                    onSetStar(target.key, !target.starred)
+                    actionFor = null
+                },
+                onReport = { target, reason ->
+                    onReportMessage(target.key, target.senderId, reason)
                     actionFor = null
                 },
                 onDismiss = { actionFor = null },

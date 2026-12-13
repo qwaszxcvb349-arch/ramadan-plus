@@ -160,6 +160,26 @@ interface ChatApi {
     suspend fun setReaction(messageId: String, emoji: String): DataResult<List<MessageReaction>> =
         DataResult.Failure(DataError.NotConfigured("PUT /messages/{id}/reactions"))
 
+    /**
+     * `PUT /messages/{id}/star`: stars it for this account only. `DELETE` unstars it, and a `404`
+     * there means it was not starred, which is the state the caller wanted - not an error.
+     */
+    suspend fun setStar(messageId: String, starred: Boolean): DataResult<Unit> =
+        DataResult.Failure(DataError.NotConfigured("PUT /messages/{id}/star"))
+
+    /**
+     * `POST /reports`: files a report about a message or a person. `201` the first time, `200` with
+     * `duplicate:true` when the same report already exists, and both are success.
+     */
+    suspend fun report(
+        targetUserId: String,
+        targetType: String,
+        targetId: String,
+        reason: String,
+        note: String? = null,
+    ): DataResult<Boolean> =
+        DataResult.Failure(DataError.NotConfigured("POST /reports"))
+
     /** `DELETE /messages/{id}/reactions`: takes this account's reaction off. */
     suspend fun clearReaction(messageId: String): DataResult<Unit> =
         DataResult.Failure(DataError.NotConfigured("DELETE /messages/{id}/reactions"))

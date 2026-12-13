@@ -812,6 +812,26 @@ class ChatThreadController(
      * One reaction per person per message: the server replaces a second one rather than stacking it,
      * so the screen reads the thread back instead of guessing what the row should say.
      */
+    /**
+     * Stars or unstars one message. A star is private, so nothing here redraws the other side: the
+     * server answers for this account only, and the thread is reloaded so the row shows the state
+     * the server kept rather than the state this screen hoped for.
+     */
+    suspend fun setStar(messageId: String, starred: Boolean): ChatThreadUiState {
+        return when (val result = api.setStar(messageId, starred)) {
+            is DataResult.Success -> load()
+            is DataResult.Failure -> fail(result.error)
+        }
+    }
+
+    /** Files a report about a message. A duplicate answer is success: the report exists either way. */
+    suspend fun reportMessage(messageId: String, targetUserId: String, reason: String): ChatThreadUiState {
+        return when (val result = api.report(targetUserId, "message", messageId, reason)) {
+            is DataResult.Success -> state.copy(sendError = null)
+            is DataResult.Failure -> fail(result.error)
+        }
+    }
+
     suspend fun react(messageId: String, emoji: String): ChatThreadUiState {
         val bubble = state.bubbles.firstOrNull { it.key == messageId } ?: return state
         val mine = bubble.reactions.firstOrNull { it.mine && it.emoji == emoji }
@@ -888,6 +908,8 @@ class ChatThreadController(
             // Only a message the server has stored has a seq to compare with a read position, and
             // only a receipt the other phone caused can say it was read.
             receipt = if (mine && peerReadSeq > 0 && seq <= peerReadSeq) BubbleReceipt.Read else BubbleReceipt.Sent,
+            starred = starred,
+            senderId = senderId,
             replyToMessageId = replyToMessageId,
             reactions = reactions,
             mentions = bubbleMentions(mentions),
