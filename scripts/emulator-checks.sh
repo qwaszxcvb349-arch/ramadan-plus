@@ -131,6 +131,30 @@ tap_text() {
 # helper for the menu row: the row was there, but the helper's fallback swipe closed the menu it was
 # trying to tap into, and the run recorded "the list menu has no المظهر row" about a row that exists.
 # A menu row is found where it is or not at all.
+# Tapping a control by its Compose test tag: the tag is what the screen names its control, and a
+# label-based tap cannot reach a control that draws a glyph instead of a word.
+tap_tag() {
+  local tag="$1" attempt b
+  for attempt in 1 2 3; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_tag.xml || true
+    b=$(tr '<' '\n' < /tmp/ui_tag.xml | grep -F "resource-id=\"$tag\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+    if [ -z "$b" ]; then
+      # Compose only publishes its test tags as resource ids when the tree asks for them; the text of
+      # the node is the fallback, and the tag itself is often drawn as the content description.
+      b=$(tr '<' '\n' < /tmp/ui_tag.xml | grep -F "content-desc=\"$tag\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+    fi
+    if [ -n "$b" ]; then
+      set -- $(echo "$b" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+      adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+      sleep 1
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 tap_popup_text() {
   local label="$1" attempt b
   for attempt in 1 2 3; do
@@ -1396,6 +1420,32 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
         adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -24
       } > evidence-chat-thread-signed-in.txt 2>&1 || true
       cat evidence-chat-thread-signed-in.txt || true
+      # The composer in the three states Ahmed asked to see, each named for its state so the live
+      # page label says what the picture is: idle with the panel closed, the sticker panel open, and
+      # recording. The idle one is captured first and on its own, because "nothing sits above the
+      # input row" is a claim about a picture with nothing else in it.
+      capture_expecting chat-thread-idle "اكتب رسالة"
+      if tap_tag "chat_attach_sticker"; then
+        sleep 2
+        capture_expecting chat-sticker-panel "chat_sticker"
+        adb shell input keyevent 4 || true
+        sleep 1
+      else
+        echo "MISMATCH chat-sticker-panel: the composer has no sticker trigger" >> evidence-capture-mismatches.txt
+        CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+      fi
+      # Recording needs the microphone permission and an input device the emulator has: the tap is
+      # made, and the frame is only kept when the screen really shows the recording state.
+      adb shell pm grant com.ramadanplus android.permission.RECORD_AUDIO || true
+      if tap_tag "chat_record"; then
+        sleep 3
+        capture_expecting chat-thread-recording "chat_recording"
+        adb shell input keyevent 4 || true
+        sleep 1
+      else
+        echo "MISMATCH chat-thread-recording: the mic control could not be tapped" >> evidence-capture-mismatches.txt
+        CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+      fi
       # Both themes: the frame that goes out has to show the shell in dark and in light, and a theme
       # cannot be judged from a description of it.
       adb shell cmd uimode night yes || true
