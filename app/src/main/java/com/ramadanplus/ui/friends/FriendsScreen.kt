@@ -1,5 +1,8 @@
 package com.ramadanplus.ui.friends
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,6 +60,12 @@ fun FriendsScreen(
     onOpenChat: (conversationId: String) -> Unit,
     onOpenProfile: (userId: String) -> Unit,
     onOpenStatuses: () -> Unit = {},
+    /**
+     * The way out. It is nullable because this screen is also a bottom-bar destination, where there
+     * is nothing to go back to; the navigation graph passes it when the screen is opened from
+     * somewhere that has one. Found in docs/NAVIGATION_MAP.md: the screen had no exit control at all.
+     */
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val model: FriendsViewModel = viewModel(factory = FriendsViewModel.Factory(context))
@@ -80,6 +89,19 @@ fun FriendsScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
+        if (onBack != null) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onBack)
+                        .padding(horizontal = Space.s, vertical = Space.xs)
+                        .testTag("friends_back"),
+                ) {
+                    Text("‹ رجوع", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
         item {
             ScreenHeading(
                 title = "الأصدقاء",

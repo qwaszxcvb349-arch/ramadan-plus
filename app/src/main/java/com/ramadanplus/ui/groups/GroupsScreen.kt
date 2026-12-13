@@ -75,7 +75,15 @@ import com.ramadanplus.ui.nav.AppDeps
  * no groups" and that would be false.
  */
 @Composable
-fun GroupsScreen(onOpenGroup: (groupId: String) -> Unit) {
+fun GroupsScreen(
+    onOpenGroup: (groupId: String) -> Unit,
+    /**
+     * The way out, passed by the navigation graph. The screen had no exit control at all - it could
+     * not draw one, because it took no callback for it - which docs/NAVIGATION_MAP.md listed as a
+     * dead end. Null keeps it usable as a surface with nothing above it.
+     */
+    onBack: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val data = remember(context) { AppDeps.data(context) }
@@ -104,6 +112,7 @@ fun GroupsScreen(onOpenGroup: (groupId: String) -> Unit) {
                 model = model,
                 media = media,
                 onOpenGroup = onOpenGroup,
+                onBack = onBack,
                 onCreate = {
                     model.clearNotice()
                     model.loadFriends()
@@ -175,6 +184,7 @@ private fun GroupsListBody(
     onOpenGroup: (groupId: String) -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     val colors = groupsColors()
     val created = model.created
@@ -187,6 +197,17 @@ private fun GroupsListBody(
             .padding(horizontal = GroupsSkin.screenEdge)
             .testTag("screen_groups"),
     ) {
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = Space.s, vertical = Space.xs)
+                    .testTag("groups_back"),
+            ) {
+                Text("‹ رجوع", style = MaterialTheme.typography.labelLarge)
+            }
+        }
         // §4/§6: a list screen opens on its name at 34/700. The reference shrinks it as the list
         // scrolls; this build keeps one size, because the shrink is motion and the numbers here are
         // the ones the doc measured.

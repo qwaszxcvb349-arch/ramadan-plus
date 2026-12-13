@@ -460,6 +460,7 @@ fun RamadanPlusApp(
                         navController.navigate(Routes.userProfile(userId)) { launchSingleTop = true }
                     },
                     onOpenStatuses = { navController.navigate(Routes.Statuses) { launchSingleTop = true } },
+                    onBack = { navController.popBackStack() },
                 )
             }
             // الحالات: a status for a day, read from the server's own endpoints - the tray, the
@@ -658,6 +659,7 @@ fun RamadanPlusApp(
                     onOpenGroup = { groupId ->
                         navController.navigate(Routes.groupDetail(groupId)) { launchSingleTop = true }
                     },
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(
