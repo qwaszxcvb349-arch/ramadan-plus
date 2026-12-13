@@ -3,6 +3,8 @@ package com.ramadanplus.ui.chat
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.json.JsonValue
+import com.ramadanplus.data.model.MessageSystem
 import com.ramadanplus.data.model.PublicUser
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
@@ -114,6 +116,49 @@ class ChatFormatTest {
         assertEquals(ChatFormat.GIFT_MESSAGE, ChatFormat.preview(message(type = "gift", body = null)))
         assertEquals(ChatFormat.NO_MESSAGES_YET, ChatFormat.preview(message(body = "   ")))
         assertEquals(ChatFormat.NO_MESSAGES_YET, ChatFormat.preview(null))
+    }
+
+    @Test
+    fun `a system message draws its own line and a kind this build does not know draws nothing`() {
+        val joined = MessageSystem(
+            kind = "member_joined",
+            userId = "usr_2",
+            userName = "سارة",
+            approvedByName = "أحمد",
+        )
+        assertEquals(
+            "\u2066سارة\u2069 بقى عضو في المجموعة بموافقة \u2066أحمد\u2069",
+            ChatFormat.systemLine(joined),
+        )
+        // A line with no approver is still a line: the server does not always name one.
+        assertEquals(
+            "\u2066سارة\u2069 بقى عضو في المجموعة",
+            ChatFormat.systemLine(joined.copy(approvedByName = null)),
+        )
+        // A kind from a newer server is left out rather than drawn as a line nobody wrote.
+        assertNull(ChatFormat.systemLine(joined.copy(kind = "member_left")))
+        assertNull(ChatFormat.systemLine(null))
+        // A name that never arrived cannot be guessed at.
+        assertNull(ChatFormat.systemLine(joined.copy(userName = "  ")))
+    }
+
+    @Test
+    fun `a system message is read from metadata, not from a sender it does not have`() {
+        val json = JsonValue.parse(
+            """
+            {"id":"msg_9","conversation_id":"cnv_1","seq":12,"type":"system","body":null,
+             "sender":null,"state":"sent","created_at":"2026-12-13T09:00:00Z","deleted_at":null,
+             "metadata":{"kind":"member_joined","via":"join_request",
+               "user":{"user_id":"usr_2","display_name":"سارة","avatar_url":null},
+               "approved_by":{"user_id":"usr_1","display_name":"أحمد","avatar_url":null}}}
+            """.trimIndent(),
+        )
+        val message = Message.read(json)
+        assertEquals("", message.senderId)
+        assertNull(message.body)
+        assertEquals("member_joined", message.system?.kind)
+        assertEquals("سارة", message.system?.userName)
+        assertEquals("أحمد", message.system?.approvedByName)
     }
 
     @Test

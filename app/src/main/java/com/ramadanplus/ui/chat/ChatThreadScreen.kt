@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -564,6 +565,23 @@ private fun ChatBubbleRow(
     onPlayVoice: (ChatBubble) -> Unit,
     onDeleteRequest: (ChatBubble) -> Unit,
 ) {
+    // A system message is a line about the group, not somebody talking: no sender, no bubble, and
+    // nothing a person can reply to, react to or delete. One whose kind this build does not know
+    // draws nothing at all.
+    bubble.systemLine?.let { line ->
+        Text(
+            text = line,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+                .padding(vertical = Space.xs)
+                .testTag("chat_system_${bubble.key}"),
+        )
+        return
+    }
+    if (bubble.isSystem) return
+
     val colors = MaterialTheme.colorScheme
     val container = when {
         bubble.state == ChatBubbleState.Failed -> colors.errorContainer

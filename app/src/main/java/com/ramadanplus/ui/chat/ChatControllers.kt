@@ -748,6 +748,7 @@ class ChatThreadController(
             replyToMessageId = replyToMessageId,
             reactions = reactions,
             mentions = bubbleMentions(mentions),
+            systemLine = if (type == "system") ChatFormat.systemLine(system) else null,
         )
     }
 

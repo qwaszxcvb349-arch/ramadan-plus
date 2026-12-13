@@ -3,6 +3,7 @@ package com.ramadanplus.ui.chat
 import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.model.Conversation
+import com.ramadanplus.data.model.MessageSystem
 import com.ramadanplus.data.model.Message
 import java.text.ParseException
 import java.text.SimpleDateFormat
@@ -186,6 +187,25 @@ object ChatFormat {
      * empty bubble would look like a bug to the person receiving it. A body the sender wrote is
      * kept and the label sits in front of it, never replacing it.
      */
+    /**
+     * The line a `system` message draws, or null when this build does not know its kind.
+     *
+     * A name is wrapped in a directional isolate: it can be Latin while the sentence around it is
+     * Arabic, and without the isolate the sentence flips around it.
+     */
+    fun systemLine(system: MessageSystem?): String? {
+        val kind = system?.kind.orEmpty()
+        if (kind != "member_joined") return null
+        val who = system?.userName?.takeIf { it.isNotBlank() } ?: return null
+        val by = system?.approvedByName?.takeIf { it.isNotBlank() }
+        val name = "\u2066" + who + "\u2069"
+        return if (by == null) {
+            "$name بقى عضو في المجموعة"
+        } else {
+            "$name بقى عضو في المجموعة بموافقة " + "\u2066" + by + "\u2069"
+        }
+    }
+
     fun bubbleText(kind: String, body: String?): String {
         val text = body?.trim().orEmpty()
         val label = mediaLabel(kind, null)

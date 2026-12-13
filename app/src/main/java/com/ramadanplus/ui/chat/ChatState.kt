@@ -108,7 +108,17 @@ data class ChatBubble(
     val reactions: List<com.ramadanplus.data.model.MessageReaction> = emptyList(),
     /** The members this message mentions, ready to be marked inside the bubble. */
     val mentions: List<BubbleMention> = emptyList(),
+    /**
+     * The line a `system` message draws, already written out.
+     *
+     * Null on every ordinary message. A system message whose kind this build does not know keeps
+     * null too, and the thread draws nothing for it rather than a line nobody wrote.
+     */
+    val systemLine: String? = null,
 ) {
+
+    /** True when this is a system line: no sender, no bubble, nothing to reply to or delete. */
+    val isSystem: Boolean get() = kind == "system"
 
     /** True when one of those mentions is the reader: the marking says "this one is for you". */
     val mentionsMe: Boolean get() = mentions.any { it.isMe }

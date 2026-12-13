@@ -312,6 +312,34 @@ sealed interface JoinOutcome {
     data class Pending(val requestId: String, val groupId: String, val groupName: String) : JoinOutcome
 }
 
+/**
+ * What a `system` message records, from its `metadata`.
+ *
+ * Today the spec defines one kind, `member_joined`, written when a join request is approved. A kind
+ * this build does not know reads as [kind] with nothing filled in, so the thread can leave it out
+ * rather than print a line it invented.
+ */
+data class MessageSystem(
+    val kind: String,
+    val userId: String?,
+    val userName: String?,
+    val approvedByName: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): MessageSystem {
+            val metadata = json.nested("metadata")
+            val user = metadata?.nested("user")
+            val approver = metadata?.nested("approved_by")
+            return MessageSystem(
+                kind = metadata?.string("kind") ?: "",
+                userId = user?.string("user_id"),
+                userName = user?.string("display_name"),
+                approvedByName = approver?.string("display_name"),
+            )
+        }
+    }
+}
+
 /** One person waiting to be let into a group. */
 data class JoinRequest(
     val id: String,
@@ -579,6 +607,14 @@ data class Message(
      * by the build before the switch are already stored that way.
      */
     val mentions: List<MessageMention> = emptyList(),
+    /**
+     * The facts behind a `system` message, when this is one.
+     *
+     * A system message carries no sender and no body: the server writes what happened into
+     * `metadata` and leaves the sender block null. The thread draws the line from these facts and
+     * ignores the sender, which is why this is read here rather than by guessing at the body.
+     */
+    val system: MessageSystem? = null,
 ) {
     companion object {
         fun read(json: JsonValue): Message {
@@ -600,6 +636,7 @@ data class Message(
                 createdAt = json.string("created_at") ?: "",
                 deletedAt = json.string("deleted_at"),
                 mentions = readMentions(json),
+                system = if ((json.string("type") ?: "text") == "system") MessageSystem.read(json) else null,
             )
         }
 
