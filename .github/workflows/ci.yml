@@ -159,6 +159,19 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+      # The instrumentation APK, built here so the device job never runs Gradle again.
+      #
+      # Three device runs died inside Gradle with the same NullPointerException while the build job
+      # on the same commit was green. The device job was compiling everything a second time, so the
+      # second compilation is the thing to remove: it uploads the APK and the test APK from here, and
+      # the device job only installs and runs them.
+      - name: Upload the instrumentation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ramadan-plus-androidtest-apk
+          path: app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+
       - name: Upload unit test report
         if: always()
         uses: actions/upload-artifact@v4
@@ -277,6 +290,33 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+
+      # The two APKs the build job produced, installed here rather than rebuilt. This is the one
+      # structural change that removes the whole class of failure: one Gradle invocation per commit,
+      # and the app under test is byte-identical to the app that was built.
+      - name: Download the app and test APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: ramadan-plus-debug-apk
+          path: /tmp/apk
+
+      - name: Download the instrumentation APK
+        uses: actions/download-artifact@v4
+        with:
+          name: ramadan-plus-androidtest-apk
+          path: /tmp/testapk
+
+      - name: Point the checks at the downloaded APKs
+        run: |
+          set -euo pipefail
+          APP_APK=$(ls /tmp/apk/*.apk | head -1)
+          TEST_APK=$(ls /tmp/testapk/*.apk | head -1)
+          echo "app apk: $APP_APK"
+          echo "test apk: $TEST_APK"
+          {
+            echo "APP_APK=$APP_APK"
+            echo "TEST_APK=$TEST_APK"
+          } >> "$GITHUB_ENV"
 
       - name: Instrumented tests and screenshots
         uses: ReactiveCircus/android-emulator-runner@v2

@@ -304,9 +304,40 @@ LOGCAT_PID=$!
 # wall-clock limit and the capture steps below still run. 124 is `timeout`'s own exit code and is
 # named as such, so a run that hit it is not mistaken for a test that failed on an assertion.
 TEST_LIMIT_SECONDS=2400
-timeout --signal=INT --kill-after=120 "$TEST_LIMIT_SECONDS" \
-  ./gradlew :app:connectedDebugAndroidTest --stacktrace
-TEST_EXIT=$?
+if [ -n "${TEST_APK:-}" ] && [ -n "${APP_APK:-}" ]; then
+  # No Gradle here at all: the build job built both APKs and uploaded them, this job installs them
+  # and runs the instrumentation. That is one Gradle invocation per commit instead of two, and the
+  # app under test is byte-identical to the app that was built.
+  {
+    echo "--- installing the APKs the build job produced ---"
+    echo "app=$APP_APK"
+    echo "test=$TEST_APK"
+    adb install -r -t "$APP_APK" || true
+    adb install -r -t "$TEST_APK" || true
+  } > evidence-apk-install.txt 2>&1 || true
+  cat evidence-apk-install.txt || true
+  # The test package's own name, read from the device rather than assumed: it is the application id
+  # with ".test" on the end unless someone changed it, and reading it costs one command.
+  TEST_PKG=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/package://' \
+    | grep -E '^com\.ramadanplus.*\.test$' | head -1)
+  echo "test package: ${TEST_PKG:-not found}" | tee -a evidence-apk-install.txt
+  if [ -n "$TEST_PKG" ]; then
+    timeout --signal=INT --kill-after=120 "$TEST_LIMIT_SECONDS" \
+      adb shell am instrument -w -r "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" \
+      > instrumented-tests.txt 2>&1
+    TEST_EXIT=$?
+    tail -40 instrumented-tests.txt || true
+  else
+    echo "the instrumentation package was not installed; the tests did not run" \
+      | tee evidence-test-not-run.txt
+    TEST_EXIT=1
+  fi
+  tail -40 instrumented-tests.txt || true
+else
+  timeout --signal=INT --kill-after=120 "$TEST_LIMIT_SECONDS" \
+    ./gradlew :app:connectedDebugAndroidTest --stacktrace
+  TEST_EXIT=$?
+fi
 if [ "$TEST_EXIT" -eq 124 ]; then
   echo "TESTS TIMED OUT after ${TEST_LIMIT_SECONDS}s: a test did not return. The capture steps below still run." \
     | tee evidence-test-timeout.txt
@@ -399,7 +430,11 @@ fi
 # Put the build under test back on the device. The attempt above can leave the published preview
 # installed, and a screenshot of the wrong build reads exactly like a bug in this one.
 adb uninstall com.ramadanplus > /dev/null 2>&1 || true
-./gradlew :app:installDebug --stacktrace
+if [ -n "${APP_APK:-}" ]; then
+  adb install -r -t "$APP_APK" || true
+else
+  ./gradlew :app:installDebug --stacktrace
+fi
 
 # The emulator grants nothing by default. The notification controls are part of what this run has to
 # prove, so the permission is granted the way a person grants it on first launch.
