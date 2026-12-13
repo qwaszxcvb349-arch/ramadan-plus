@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ramadanplus.core.design.Space
+import com.ramadanplus.ui.chat.theme.rememberChatCustomisation
+import com.ramadanplus.ui.chat.theme.themed
 import com.ramadanplus.ui.chat.media.StickerSheetTrigger
 
 /**
@@ -229,9 +231,9 @@ data class ChatColors(
     val chrome: Color,
 )
 
-/** §1 light, §2 dark. */
+/** §1 light, §2 dark, before §14's customisation is applied. */
 @Composable
-fun chatColors(night: Boolean = isSystemInDarkTheme()): ChatColors = if (night) {
+internal fun existingChatColors(night: Boolean = isSystemInDarkTheme()): ChatColors = if (night) {
     ChatColors(
         wallpaper = Color(0xFF0B141A),
         incoming = Color(0xFF202C33),
@@ -258,6 +260,15 @@ fun chatColors(night: Boolean = isSystemInDarkTheme()): ChatColors = if (night) 
         chrome = Color(0xFFFFFFFF),
     )
 }
+
+/**
+ * The chat's colours with §14's customisation applied: the accent the person chose, and the bubble
+ * fill that follows from it. With the default accent and the WhatsApp bubble style this returns
+ * exactly what [existingChatColors] returns, so nothing changes until somebody chooses.
+ */
+@Composable
+fun chatColors(night: Boolean = isSystemInDarkTheme()): ChatColors =
+    existingChatColors(night).themed(rememberChatCustomisation(), night)
 
 /**
  * A bubble's silhouette: a rounded rectangle with the corner nearest its sender squared, and the
@@ -317,7 +328,9 @@ class ChatBubbleShape(private val mine: Boolean) : Shape {
 }
 
 /** The shape a bubble with this sender draws with. */
-fun bubbleShape(mine: Boolean): Shape = ChatBubbleShape(mine = mine)
+fun bubbleShape(mine: Boolean): Shape =
+    // §14: the shape the person chose, defaulting to this surface's own 15dp WhatsApp shape.
+    com.ramadanplus.ui.chat.theme.chatBubbleShape(mine, rememberChatCustomisation().bubble)
 
 /**
  * The line under a conversation where a message is written.

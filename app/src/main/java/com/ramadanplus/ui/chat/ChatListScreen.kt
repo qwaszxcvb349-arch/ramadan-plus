@@ -134,6 +134,7 @@ fun ChatListContent(
         // from here, so neither needs a control of its own on a screen that has no room for one.
         var menuOpen by remember { mutableStateOf(false) }
         var wallpaperOpen by remember { mutableStateOf(false) }
+        var appearanceOpen by remember { mutableStateOf(false) }
         val storedWallpaper = rememberChatWallpaper()
         var wallpaper by remember { mutableStateOf(storedWallpaper) }
         Row(
@@ -173,6 +174,14 @@ fun ChatListContent(
                         modifier = Modifier.testTag("chat_list_communities"),
                     )
                     DropdownMenuItem(
+                        text = { Text("المظهر", style = TextStyle(fontSize = 15.sp)) },
+                        onClick = {
+                            menuOpen = false
+                            appearanceOpen = true
+                        },
+                        modifier = Modifier.testTag("chat_list_appearance"),
+                    )
+                    DropdownMenuItem(
                         text = { Text("دعوة صاحب", style = TextStyle(fontSize = 15.sp)) },
                         onClick = {
                             menuOpen = false
@@ -200,6 +209,15 @@ fun ChatListContent(
             }
         }
         val listContext = LocalContext.current
+        if (appearanceOpen) {
+            com.ramadanplus.ui.chat.theme.ChatAppearanceSheet(
+                onDismiss = { appearanceOpen = false },
+                onOpenWallpaper = {
+                    appearanceOpen = false
+                    wallpaperOpen = true
+                },
+            )
+        }
         if (wallpaperOpen) {
             ChatWallpaperSheet(
                 current = wallpaper,
