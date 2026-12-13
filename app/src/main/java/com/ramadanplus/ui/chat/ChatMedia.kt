@@ -154,7 +154,7 @@ fun ChatVoice(
                 }
                 // The play head: a 12 dot at the start of the wave until the note is played.
                 drawCircle(
-                    color = colors.primaryText,
+                    color = colors.action,
                     radius = ChatSurface.voiceDot.toPx() / 2f,
                     center = Offset(ChatSurface.voiceDot.toPx() / 2f, size.height / 2f),
                 )
@@ -191,7 +191,7 @@ fun ChatVoice(
                     lineTo(size.width * 0.18f, size.height)
                     close()
                 }
-                drawPath(path, color = ChatSurface.voiceTriangleColor)
+                drawPath(path, color = colors.action)
             }
         }
     }

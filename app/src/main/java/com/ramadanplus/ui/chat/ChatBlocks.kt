@@ -83,7 +83,7 @@ fun ChatMessageBlock(
 @Composable
 fun UnreadBadge(label: String, conversationId: String) {
     Surface(
-        color = MaterialTheme.colorScheme.primary,
+        color = chatColors().action,
         contentColor = MaterialTheme.colorScheme.onPrimary,
         shape = RoundedCornerShape(percent = 50),
         modifier = Modifier.testTag("chat_unread_$conversationId"),

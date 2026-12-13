@@ -134,7 +134,7 @@ private fun RamadanBottomBar(whatsAppSurface: Boolean, destinations: List<Bottom
                 // The bar keeps the app's own seven-slot, hand-scrolled row - that layout is his, not
                 // the reference's - and takes the reference's sizes and colours.
                 val tint = if (slot.selected) {
-                    if (whatsAppSurface) ChatSurface.tabActive else MaterialTheme.colorScheme.primary
+                    if (whatsAppSurface) chatColors().action else MaterialTheme.colorScheme.primary
                 } else {
                     if (whatsAppSurface) ChatSurface.tabInactive else MaterialTheme.colorScheme.onSurfaceVariant
                 }
