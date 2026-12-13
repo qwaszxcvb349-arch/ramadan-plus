@@ -65,6 +65,30 @@ class ChatListControllerTest {
             mentions: List<MessageMention>,
         ): DataResult<Message> = unsupported()
 
+        // Every abstract member of ChatApi has to be here, not just the ones these cases drive: a
+        // stub missing one does not implement the interface, and the compiler reports that against
+        // the class, which reads like a problem with the class rather than a missing method.
+        override suspend fun sendMedia(
+            conversationId: String,
+            clientId: String,
+            type: String,
+            mediaId: String,
+            body: String?,
+            replyToMessageId: String?,
+            durationMs: Long?,
+        ): DataResult<Message> = unsupported()
+
+        override suspend fun search(
+            conversationId: String,
+            query: String,
+            limit: Int,
+        ): DataResult<Page<Message>> = unsupported()
+
+        override suspend fun markDelivered(
+            conversationId: String,
+            messageIds: List<String>,
+        ): DataResult<Unit> = unsupported()
+
         override suspend fun deleteMessage(messageId: String): DataResult<Unit> = unsupported()
 
         private fun <T> unsupported(): DataResult<T> = DataResult.Failure(DataError.NotConfigured("test"))
