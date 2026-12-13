@@ -40,7 +40,7 @@ interface GroupsApi {
     suspend fun rename(groupId: String, name: String): DataResult<Group>
 
     /**
-     * `PATCH /groups/{id}` with a new description, or null to clear it.
+     * `PATCH /groups/{id}` with a new description; an empty string clears it, and null is refused.
      *
      * The same route the name uses, with the same `description` key the create call already posts.
      * Whether the deployed service reads that key on an update is not yet confirmed in its contract,

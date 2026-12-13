@@ -283,15 +283,16 @@ class GroupDetailModel(
             showMessage("مالكش صلاحية تغيير وصف المجموعة", isError = true)
             return
         }
-        val wanted = text.trim().takeIf { it.isNotEmpty() }
-        if (wanted == current.description) return
+        // Empty means "remove it", which the contract spells as an empty string.
+        val wanted = text.trim()
+        if (wanted == current.description.orEmpty()) return
         scope.launch {
             descriptionBusy = true
             when (val result = api.setDescription(groupId, wanted)) {
                 is DataResult.Success -> {
                     group = result.value
                     showMessage(
-                        if (wanted == null) "وصف المجموعة اتشال." else "وصف المجموعة اتحدّث.",
+                        if (wanted.isEmpty()) "وصف المجموعة اتشال." else "وصف المجموعة اتحدّث.",
                         isError = false,
                     )
                 }

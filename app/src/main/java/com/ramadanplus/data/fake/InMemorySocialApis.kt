@@ -316,6 +316,7 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
             if (member.role != "owner" && member.role != "admin") {
                 return@synchronized forbidden("only an owner or an admin can change the group description")
             }
+            // An empty string clears it, the same way the deployed service reads it.
             val text = description?.trim()?.takeIf { it.isNotEmpty() }
             val updated = InMemoryBackend.StoredGroup(
                 group = stored.group.copy(description = text),

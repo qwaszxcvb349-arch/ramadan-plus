@@ -68,10 +68,10 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
 
     override suspend fun setDescription(groupId: String, description: String?): DataResult<Group> {
         badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
-        val text = description?.trim()?.takeIf { it.isNotEmpty() }
-        val body = JsonValue.Obj(
-            mapOf("description" to (text?.let { JsonValue.Str(it) } ?: JsonValue.Null)),
-        )
+        // The contract clears a description with an empty string, not with null: null on this route
+        // is refused rather than read as "remove it".
+        val text = description?.trim().orEmpty()
+        val body = JsonValue.Obj(mapOf("description" to JsonValue.Str(text)))
         return client.patch("/groups/$groupId", body) { json -> Group.read(json) }
     }
 
