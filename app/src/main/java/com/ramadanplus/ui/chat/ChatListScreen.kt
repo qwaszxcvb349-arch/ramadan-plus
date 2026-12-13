@@ -72,6 +72,7 @@ fun ChatListScreen(
     onOpenCommunities: () -> Unit = {},
     onOpenInvites: () -> Unit = {},
     onOpenNewContact: () -> Unit = {},
+    onOpenContacts: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val viewModel: ChatListViewModel = viewModel(factory = ChatListViewModel.Factory(context))
@@ -85,6 +86,7 @@ fun ChatListScreen(
         onOpenCommunities = onOpenCommunities,
         onOpenInvites = onOpenInvites,
         onOpenNewContact = onOpenNewContact,
+        onOpenContacts = onOpenContacts,
         onSearchAll = viewModel::searchAll,
         onSearchMore = viewModel::searchMore,
         onClearSearch = viewModel::clearSearch,
