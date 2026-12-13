@@ -832,9 +832,9 @@ private fun MentionAvatar(member: ChatMember) {
 /**
  * A message body with its mentions marked.
  *
- * The name a mention was written with is drawn in the theme's accent, and a mention that names the
- * reader also carries a tint behind it, so "this one is for you" is visible without reading the
- * whole message. Both come from the theme, so both themes look right.
+ * A mention is drawn in the theme's accent with the member's current name, and a mention that names
+ * the reader also carries a tint behind it, so "this one is for you" is visible without reading the
+ * whole message. Both colours come from the theme, so both themes look right.
  */
 @Composable
 private fun MentionBody(bubble: ChatBubble, color: Color, modifier: Modifier = Modifier) {
@@ -863,7 +863,9 @@ private fun MentionBody(bubble: ChatBubble, color: Color, modifier: Modifier = M
                         background = if (span.isMe) accent.copy(alpha = 0.16f) else Color.Transparent,
                     ),
                 ) {
-                    append(bubble.body.substring(span.start, span.end))
+                    // The name the server has today, not the one in the text: a member who renamed
+                    // themselves is drawn with their new name even in a message sent before it.
+                    append(span.label)
                 }
                 cursor = span.end
             }

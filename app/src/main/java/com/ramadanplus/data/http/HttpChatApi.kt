@@ -82,32 +82,22 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
                 "type" to jsonString("text"),
                 "body" to jsonString(body),
                 "reply_to_message_id" to jsonString(replyToMessageId),
-                "metadata" to mentionsMetadata(mentions),
+                "mentions" to mentionsField(mentions),
             ),
         ) { json -> Message.read(json) }
     }
 
     /**
-     * The mentions a message carries, in the one place the deployed service keeps them.
+     * The mentions a message carries: member ids, and nothing else.
      *
-     * The service stores a message's `metadata` map and returns it verbatim; it has no first-class
-     * `mentions` field (checked against the live endpoint: a top-level `mentions` array is dropped
-     * silently). Each entry carries the member's id, which is the reference that survives a rename,
-     * and the name that was written into the body, which is what the bubble marks. Null when there
-     * is nothing to mention, so an ordinary message still carries no metadata at all.
+     * The service takes ids, drops any that is not a member of the conversation, keeps the first
+     * twenty and answers with the ones it kept - so the response, not this request, is what the
+     * thread draws. The name is not sent: the server already knows it, and a name sent from here
+     * would be a copy that goes stale the moment that member renames themselves.
      */
-    private fun mentionsMetadata(mentions: List<MessageMention>): JsonValue? {
+    private fun mentionsField(mentions: List<MessageMention>): JsonValue? {
         if (mentions.isEmpty()) return null
-        return jsonObject(
-            "mentions" to jsonArray(
-                mentions.map { mention ->
-                    jsonObject(
-                        "id" to jsonString(mention.userId),
-                        "name" to jsonString(mention.name),
-                    )
-                },
-            ),
-        )
+        return jsonArray(mentions.map { mention -> jsonString(mention.userId) })
     }
 
     override suspend fun sendMedia(

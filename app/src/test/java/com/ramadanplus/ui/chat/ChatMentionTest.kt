@@ -151,9 +151,36 @@ class ChatMentionTest {
 
         assertEquals(2, spans.size)
         assertEquals("@سارة", body.substring(spans[0].start, spans[0].end))
+        assertEquals("@سارة", spans[0].label)
         assertTrue("the reader's own mention is the one marked for them", spans[0].isMe)
         assertEquals("@خالد", body.substring(spans[1].start, spans[1].end))
         assertFalse(spans[1].isMe)
+    }
+
+    @Test
+    fun `a member who renamed is drawn with the name the server has now`() {
+        // The body still says the name that was typed; the server's mention_users says سارة أحمد.
+        val body = "يا @سارة شوفي ده"
+        val spans = ChatMentions.spans(body, listOf(BubbleMention("سارة أحمد", isMe = false)))
+
+        assertEquals(1, spans.size)
+        assertEquals("the span is where the typed name is", "@سارة", body.substring(spans[0].start, spans[0].end))
+        assertEquals("the label is the current name", "@سارة أحمد", spans[0].label)
+    }
+
+    @Test
+    fun `a mention read from the server carries the current name`() {
+        val json = Json.parse(
+            """
+            {"id":"msg-3","conversation_id":"c-1","seq":3,
+             "sender":{"user_id":"u-1","display_name":"أحمد"},
+             "type":"text","body":"يا @سارة","mentions":["u-2"],
+             "mention_users":[{"user_id":"u-2","display_name":"سارة أحمد","avatar_url":null}],
+             "state":"sent","created_at":"2026-12-13T07:00:00Z"}
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf(MessageMention("u-2", "سارة أحمد")), Message.read(json).mentions)
     }
 
     @Test
@@ -193,7 +220,8 @@ class ChatMentionTest {
             {"id":"msg-1","conversation_id":"c-1","seq":1,
              "sender":{"user_id":"u-1","display_name":"أحمد"},
              "type":"text","body":"يا @سارة",
-             "metadata":{"mentions":[{"id":"u-2","name":"سارة"}]},
+             "mentions":["u-2"],
+             "mention_users":[{"user_id":"u-2","display_name":"سارة","avatar_url":null}],
              "state":"sent","created_at":"2026-12-13T07:00:00Z"}
             """.trimIndent(),
         )

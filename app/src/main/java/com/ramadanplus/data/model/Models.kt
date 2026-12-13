@@ -477,10 +477,11 @@ data class Message(
     /**
      * The members this message mentions, by id.
      *
-     * The deployed service has no first-class `mentions` field: the ids travel inside the
-     * message's own `metadata` map, which the server stores and returns verbatim. A top-level
-     * `mentions` array is read as well, so the day the server grows one this is the only place
-     * that changes.
+     * The service sends `mentions` (the ids, in sender order) and `mention_users` (the same people
+     * with the name and picture the server has for them today). The name from `mention_users` is
+     * what a bubble draws, so a member who renames themselves reads correctly in messages sent
+     * before the change. The older `metadata.mentions` carrier is still read, because messages sent
+     * by the build before the switch are already stored that way.
      */
     val mentions: List<MessageMention> = emptyList(),
 ) {
@@ -515,24 +516,25 @@ data class Message(
          * dropped: a mention with no id is not a reference to anybody.
          */
         private fun readMentions(json: JsonValue): List<MessageMention> {
-            val top = json.array("mentions")
-            val inMetadata = json.nested("metadata")?.array("mentions").orEmpty()
-            val items = if (top.isNotEmpty()) top else inMetadata
-            return items.mapNotNull { item ->
-                when (item) {
-                    is JsonValue.Str -> item.value.takeIf { it.isNotEmpty() }?.let { MessageMention(it) }
-                    is JsonValue.Obj -> {
-                        val id = item.string("id") ?: item.string("user_id")
-                        id?.takeIf { it.isNotEmpty() }?.let {
-                            MessageMention(
-                                userId = it,
-                                name = item.string("name") ?: item.string("display_name") ?: "",
-                            )
-                        }
-                    }
-                    else -> null
-                }
+            val users = json.array("mention_users")
+                .mapNotNull { entry -> mentionEntry(entry) }
+            if (users.isNotEmpty()) return users
+            val ids = json.array("mentions").mapNotNull { entry -> mentionEntry(entry) }
+            if (ids.isNotEmpty()) return ids
+            return json.nested("metadata")?.array("mentions").orEmpty().mapNotNull { mentionEntry(it) }
+        }
+
+        /** One entry of any of the carriers: `{user_id, display_name}` or a bare id string. */
+        private fun mentionEntry(entry: JsonValue): MessageMention? {
+            if (entry is JsonValue.Str) {
+                return entry.value.takeIf { it.isNotEmpty() }?.let { MessageMention(it) }
             }
+            val id = entry.string("user_id") ?: entry.string("id")
+            if (id.isNullOrEmpty()) return null
+            return MessageMention(
+                userId = id,
+                name = entry.string("display_name") ?: entry.string("name") ?: "",
+            )
         }
     }
 }

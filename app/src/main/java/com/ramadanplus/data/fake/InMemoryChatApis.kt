@@ -120,7 +120,14 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
             type = "text",
             body = body,
             replyToMessageId = replyToMessageId,
-            mentions = mentions,
+            // The service drops a mention of somebody who is not in the conversation, and answers
+            // with the name it holds rather than the one the sender typed.
+            mentions = mentions
+                .map { it.userId }
+                .filter { it in stored.memberIds && backend.users.containsKey(it) }
+                .distinct()
+                .take(20)
+                .map { MessageMention(it, backend.users.getValue(it).displayName) },
             state = "sent",
             createdAt = backend.now(),
             deletedAt = null,

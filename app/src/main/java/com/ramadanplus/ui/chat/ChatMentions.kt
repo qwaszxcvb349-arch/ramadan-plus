@@ -21,6 +21,8 @@ object ChatMentions {
     /** The character every chat app uses to start a mention. */
     const val MARKER = "@"
 
+    private const val MARKER_CHAR = '@'
+
     /**
      * What is being typed after an @, or null when no mention is open.
      *
@@ -40,7 +42,7 @@ object ChatMentions {
             // A space ends the token: once a name is picked the list closes, and it does not
             // reopen on the name it just inserted.
             if (character.isWhitespace()) return null
-            if (character == MARKER.code.toChar()) {
+            if (character == MARKER_CHAR) {
                 if (index == 0) return index
                 return if (draft[index - 1].isWhitespace()) index else null
             }
@@ -101,33 +103,68 @@ object ChatMentions {
             .distinctBy { it.userId }
 
     /**
-     * Where each mention sits in the body, and whether it names the reader.
+     * Where each mention sits in the body, what to draw there, and whether it names the reader.
      *
-     * Longest name first, so a short name cannot claim part of a longer one. Two members with the
-     * same name both point at the same word, so every occurrence of it is marked and the marking
-     * says "you" when either of them is the reader.
+     * The body holds the name the sender typed; the mention holds the name the server has for that
+     * member today. So the label is the server's name and the span is only the place in the text:
+     * a member who renames themselves is drawn with their new name in a message sent before the
+     * change, which is the whole point of the message carrying an id rather than a name.
+     *
+     * A token is matched to a mention by name first, folded so Arabic's two spellings of the same
+     * letter agree. When nothing matches - a rename, or a body written by another client - the
+     * tokens and the mentions are paired in order, and only when there are exactly as many of each:
+     * otherwise a stray `@word` in a message would be marked as somebody it never named.
      */
     fun spans(body: String, mentions: List<BubbleMention>): List<MentionSpan> {
         if (body.isEmpty() || mentions.isEmpty()) return emptyList()
-        val taken = BooleanArray(body.length)
+        val tokens = tokens(body)
+        if (tokens.isEmpty()) return emptyList()
+        val used = BooleanArray(tokens.size)
+        val byOrder = tokens.size == mentions.size
         val spans = mutableListOf<MentionSpan>()
-        val byName = mentions.filter { it.name.isNotEmpty() }.groupBy { it.name }
-        for ((name, sameName) in byName.entries.sortedByDescending { it.key.length }) {
-            val namesMe = sameName.any { it.isMe }
-            val token = MARKER + name
-            var from = body.indexOf(token)
-            while (from >= 0) {
-                val end = from + token.length
-                if ((from until end).none { taken[it] }) {
-                    for (index in from until end) taken[index] = true
-                    spans += MentionSpan(from, end, namesMe)
-                }
-                from = body.indexOf(token, from + 1)
+        for ((position, mention) in mentions.withIndex()) {
+            var index = tokens.indexOfFirst { candidate ->
+                !used[candidate] && fold(tokenName(body, tokens[candidate])) == fold(mention.name)
             }
+            if (index < 0 && byOrder && !used[position]) index = position
+            if (index < 0) continue
+            used[index] = true
+            val range = tokens[index]
+            spans += MentionSpan(
+                start = range.first,
+                end = range.last + 1,
+                isMe = mention.isMe,
+                label = MARKER + mention.name,
+            )
         }
         return spans.sortedBy { it.start }
     }
+
+    /** Every `@word` in the body, as the range of the @ through the last letter of the word. */
+    private fun tokens(body: String): List<IntRange> {
+        val found = mutableListOf<IntRange>()
+        var index = 0
+        while (index < body.length) {
+            val atWordStart = body[index] == MARKER_CHAR && (index == 0 || body[index - 1].isWhitespace())
+            if (!atWordStart) {
+                index++
+                continue
+            }
+            var end = index + 1
+            while (end < body.length && !body[end].isWhitespace()) end++
+            found += index until end
+            index = end
+        }
+        return found
+    }
+
+    /** The name written after the @ of one token. */
+    private fun tokenName(body: String, range: IntRange): String =
+        body.substring(range.first + 1, range.last + 1)
 }
 
-/** One marked mention inside a body: [start] is the @, [end] is one past the last letter. */
-data class MentionSpan(val start: Int, val end: Int, val isMe: Boolean)
+/**
+ * One marked mention inside a body: [start] is the @, [end] is one past the last letter of the
+ * name as it was typed, and [label] is what to draw there - the member's name today.
+ */
+data class MentionSpan(val start: Int, val end: Int, val isMe: Boolean, val label: String)
