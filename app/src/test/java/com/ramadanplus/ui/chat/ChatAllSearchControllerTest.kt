@@ -76,7 +76,7 @@ class ChatAllSearchControllerTest {
         val group = (backend.groups.create("عيلة") as DataResult.Success).value
         backend.signInAs(sara.id)
         (backend.groups.join(group.joinCode!!) as DataResult.Success)
-        val groupConversation = (backend.groups.groupConversation(group.id) as DataResult.Success).value
+        val groupConversation = (backend.chat.groupConversation(group.id) as DataResult.Success).value
         chat.send(groupConversation.id, "c1", "الختمة بدأت", null)
 
         val before = ChatAllSearchController(chat, cairo).search("ختمة", sara.id)
