@@ -668,11 +668,9 @@ private fun ChatBubbleRow(
             shape = bubbleShape(bubble.mine),
             // Long press is where a person expects the actions on their own message. Today it holds
             // one action - delete for both sides - and the rest of the menu comes with the next step.
-            border = if (bubble.mine || bubble.state == ChatBubbleState.Failed) {
-                null
-            } else {
-                BorderStroke(Space.hairline, colors.outline)
-            },
+            // No stroke in either theme: the doc's bubble is a fill and a tail, and the outline the
+            // incoming bubble used to carry was the app's old card edge surviving on one side only.
+            border = null,
             modifier = Modifier
                 .widthIn(max = bubbleMaxWidth())
                 .testTag("chat_bubble_${bubble.key}")

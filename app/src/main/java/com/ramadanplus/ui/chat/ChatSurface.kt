@@ -167,34 +167,44 @@ class ChatBubbleShape(private val mine: Boolean) : Shape {
         val radius = with(density) { ChatSurface.bubbleRadius.toPx() }
         val tailWidth = with(density) { ChatSurface.tailWidth.toPx() }
         val tailHeight = with(density) { ChatSurface.tailHeight.toPx() }
-        // The sender's corner: bottom-end for my own message, bottom-start for theirs. End and start
-        // follow the layout direction, so this mirrors with the text.
-        val squareEnd = mine
+
+        // The sender's corner is the bottom one nearest the screen edge: my own message sits at the
+        // end of the row, theirs at the start, and end/start follow the layout direction. So the
+        // tail is on the left when I wrote it in Arabic, on the right when they did.
+        val tailOnLeft = if (layoutDirection == LayoutDirection.Rtl) mine else !mine
+        val bodyLeft = if (tailOnLeft) tailWidth else 0f
+        val bodyRight = if (tailOnLeft) size.width else size.width - tailWidth
+
+        // The body keeps a square corner on the tail's side and the full radius everywhere else.
         val body = Path().apply {
             addRoundRect(
                 androidx.compose.ui.geometry.RoundRect(
-                    left = 0f,
+                    left = bodyLeft,
                     top = 0f,
-                    right = size.width,
+                    right = bodyRight,
                     bottom = size.height,
                     topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(radius),
                     topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(radius),
                     bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                        if (squareEnd == (layoutDirection == LayoutDirection.Rtl)) radius else 0f,
+                        if (tailOnLeft) 0f else radius,
                     ),
                     bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                        if (squareEnd == (layoutDirection == LayoutDirection.Ltr)) radius else 0f,
+                        if (tailOnLeft) radius else 0f,
                     ),
                 ),
             )
         }
+
+        // The tail is part of the same path, not a shape beside it: it starts on the body's own
+        // squared corner and fills the strip the body left for it, so the fill is continuous and the
+        // outline closes. Drawn as a sibling it floated outside the bubble, which is what the
+        // device frame of 13 December showed.
         val tail = Path().apply {
-            val atEnd = squareEnd == (layoutDirection == LayoutDirection.Rtl)
-            val x = if (atEnd) 0f else size.width
-            val direction = if (atEnd) -1f else 1f
-            moveTo(x, size.height - tailHeight)
-            lineTo(x + direction * tailWidth, size.height)
-            lineTo(x, size.height)
+            val edge = if (tailOnLeft) bodyLeft else bodyRight
+            val outer = if (tailOnLeft) 0f else size.width
+            moveTo(edge, size.height - tailHeight)
+            lineTo(outer, size.height)
+            lineTo(edge, size.height)
             close()
         }
         body.addPath(tail)
