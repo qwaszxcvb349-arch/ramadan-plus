@@ -58,6 +58,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import java.util.Calendar
 import com.ramadanplus.ui.WorshipPage
+import com.ramadanplus.ui.WorshipPageCard
 
 /**
  * Morning and evening adhkar with a counter on each.
