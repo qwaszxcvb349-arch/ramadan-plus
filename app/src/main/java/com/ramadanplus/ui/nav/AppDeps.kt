@@ -173,6 +173,9 @@ object AppDeps {
         }
     }
 
+    /** The phone-number account routes, on the same client and the same session as everything else. */
+    fun phoneAuth(context: Context): com.ramadanplus.data.api.PhoneAuthApi = data(context).phoneAuth
+
     @Volatile
     private var wiredCalls: com.ramadanplus.ui.calls.CallsGateway? = null
 

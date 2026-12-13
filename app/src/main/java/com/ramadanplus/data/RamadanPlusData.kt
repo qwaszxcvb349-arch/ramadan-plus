@@ -11,6 +11,8 @@ import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.api.PointsApi
 import com.ramadanplus.data.api.QuranApi
 import com.ramadanplus.data.api.NoCallsApi
+import com.ramadanplus.data.api.NoPhoneAuthApi
+import com.ramadanplus.data.api.PhoneAuthApi
 import com.ramadanplus.data.api.SelfHealApi
 import com.ramadanplus.data.fake.InMemoryBackend
 import com.ramadanplus.data.fake.InMemoryQuranApi
@@ -18,6 +20,7 @@ import com.ramadanplus.data.http.HttpAccountsApi
 import com.ramadanplus.data.http.HttpAssistantApi
 import com.ramadanplus.data.http.HttpCallsApi
 import com.ramadanplus.data.http.HttpChatApi
+import com.ramadanplus.data.http.HttpPhoneAuthApi
 import com.ramadanplus.data.http.HttpDevicesApi
 import com.ramadanplus.data.http.HttpFriendsApi
 import com.ramadanplus.data.http.HttpGiftsApi
@@ -66,6 +69,12 @@ class RamadanPlusData(
      * like a quiet week. It rides the same [ApiClient] as the chat when it is wired: see [http].
      */
     val calls: CallsApi = NoCallsApi,
+    /**
+     * The phone-number account routes the onboarding flow needs. Defaulted to the client that
+     * refuses by name, so a build without it says "not configured" on the first tap instead of
+     * showing a spinner for a code nobody sent.
+     */
+    val phoneAuth: PhoneAuthApi = NoPhoneAuthApi,
 ) {
 
     companion object {
@@ -111,6 +120,7 @@ class RamadanPlusData(
                 quran = HttpQuranApi(client),
                 selfHeal = HttpSelfHealApi(client),
                 calls = HttpCallsApi(client),
+                phoneAuth = HttpPhoneAuthApi(client, tokens),
             )
         }
     }
