@@ -1435,6 +1435,17 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
         adb shell input keyevent 4 || true
         sleep 1
       else
+        # Record what the open menu really contains, not just that the row was missing. Two runs have
+        # now reported this row absent while it exists in the source, so the next run's dump is the
+        # evidence that settles whether the popup is in the tree at all.
+        {
+          echo "--- every text node while the list menu is open ---"
+          adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | head -40
+          echo "--- windows ---"
+          adb shell dumpsys window windows 2>/dev/null | grep -E "Window #|mCurrentFocus" | head -12
+        } > evidence-appearance-menu.txt 2>&1 || true
+        cat evidence-appearance-menu.txt || true
         echo "MISMATCH chat-appearance-sheet: the list menu has no المظهر row" >> evidence-capture-mismatches.txt
         CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
       fi
