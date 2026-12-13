@@ -104,6 +104,10 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
 
+    // The polling channel: the app asks the server every fifteen minutes, which is the platform's
+    // floor for periodic work and the ceiling promised to the person.
+    implementation(libs.androidx.work)
+
     // Pictures that come from the server, decoded and cached. One library, Apache 2.0: it draws the
     // peer's avatar in a chat row, and the initials badge underneath stays the fallback when there
     // is no picture or it cannot be fetched.

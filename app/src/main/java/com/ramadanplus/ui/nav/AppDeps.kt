@@ -20,6 +20,8 @@ import com.ramadanplus.data.net.PrefsTokenStore
 import com.ramadanplus.data.net.TokenStore
 import com.ramadanplus.data.net.UrlConnectionTransport
 import com.ramadanplus.notifications.FcmPushDelivery
+import com.ramadanplus.notifications.PollingPushDelivery
+import com.ramadanplus.notifications.PushChannel
 import com.ramadanplus.notifications.PushTokenStore
 import com.ramadanplus.notifications.PushDelivery
 import com.ramadanplus.ui.quran.AssetMushafPages
@@ -58,7 +60,13 @@ object AppDeps {
     fun push(context: Context): PushDelivery {
         wiredPush?.let { return it }
         return synchronized(this) {
-            wiredPush ?: FcmPushDelivery(PushTokenStore(context)).also { wiredPush = it }
+            wiredPush ?: run {
+                val fcm = FcmPushDelivery(PushTokenStore(context))
+                // The instant channel when the phone has a token; otherwise the one that needs no
+                // credential at all, which is honest about its fifteen-minute ceiling.
+                val chosen: PushDelivery = if (fcm.channel == PushChannel.Fcm) fcm else PollingPushDelivery()
+                chosen.also { wiredPush = it }
+            }
         }
     }
 

@@ -49,6 +49,15 @@ fun NotificationKindsCard(channel: PushChannel = PushChannel.None) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (channel == PushChannel.Polling) {
+            // The ceiling, said out loud. The instant channel has no such line because it has no
+            // such delay.
+            Text(
+                text = "الهدايا وتذكيرات المجموعات بتوصل خلال ربع ساعة تقريبًا.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         NotificationKind.entries.forEach { kind ->
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = Space.xs),

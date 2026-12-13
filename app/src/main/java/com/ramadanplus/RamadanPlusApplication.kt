@@ -14,5 +14,8 @@ class RamadanPlusApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         ErrorLog.install(this)
+        // The polling channel, scheduled once. Enqueueing is idempotent (KEEP), so a process start
+        // cannot stack a second chain of work.
+        com.ramadanplus.notifications.PushPollScheduler.schedule(this)
     }
 }

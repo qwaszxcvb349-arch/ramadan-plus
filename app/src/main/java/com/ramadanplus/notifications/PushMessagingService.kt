@@ -40,7 +40,7 @@ class PushMessagingService : FirebaseMessagingService() {
         )
         when (val outcome = intake.accept(payload)) {
             is PushOutcome.Drop -> return
-            is PushOutcome.Show -> show(outcome.message)
+            is PushOutcome.Show -> PushNotifier.showOne(this, outcome.message.title, outcome.message.body, outcome.message.sentAtEpochSeconds.toString())
         }
     }
 
