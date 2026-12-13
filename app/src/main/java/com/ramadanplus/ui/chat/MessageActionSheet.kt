@@ -172,7 +172,7 @@ private fun PressedBubble(bubble: ChatBubble) {
                     bubble.deleted -> ChatFormat.DELETED_MESSAGE
                     bubble.body.isNotBlank() -> bubble.body
                     bubble.isVoice -> ChatFormat.VOICE_MESSAGE
-                    bubble.hasPicture -> ChatFormat.PICTURE
+                    bubble.hasPicture -> ChatFormat.IMAGE_MESSAGE
                     else -> ChatFormat.DELETED_MESSAGE
                 },
                 style = TextStyle(
