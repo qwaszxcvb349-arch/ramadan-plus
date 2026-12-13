@@ -137,6 +137,11 @@ jobs:
       - name: Check the signing certificate
         run: python3 scripts/check-signing.py app/build/outputs/apk/debug/*.apk
 
+      # The version the APK reports about itself, read back from the built file with aapt. This is
+      # the check that would have caught 0.6 through 0.13 all claiming to be 0.6.0-preview.
+      - name: Read the APK's own version back
+        run: python3 scripts/check-version.py app/build/outputs/apk/debug/*.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

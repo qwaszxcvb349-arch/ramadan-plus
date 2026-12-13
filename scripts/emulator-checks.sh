@@ -601,6 +601,14 @@ echo "the app's data was cleared before this capture: nothing on these screens i
 # manifest does not request it. No coordinate is fed yet: the first prayer picture has to be the
 # fresh install that has the permission and no position, which is what a person meets in minute one.
 adb shell pm grant com.ramadanplus android.permission.ACCESS_COARSE_LOCATION >> evidence-fixed-clock.txt 2>&1 || true
+# What the installed package says about itself, read from the phone rather than from the build
+# files: a version that only exists in a git tag is a version the person cannot see.
+{
+  echo "--- the installed package's own version ---"
+  adb shell dumpsys package com.ramadanplus 2>/dev/null | grep -E "versionName|versionCode" | head -4
+} > evidence-version.txt 2>&1 || true
+cat evidence-version.txt || true
+
 # pm clear also resets the notification permission, so the app asks for it on the first launch of
 # this session - and that dialog sat over the screen and swallowed the tab taps, which is how the
 # home frame for the Qena position came back as the timetable with a dialog on it. Granted outright,

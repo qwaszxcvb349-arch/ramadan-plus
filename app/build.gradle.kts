@@ -21,6 +21,25 @@ val previewKeyStore = file(
         ?: "${System.getProperty("user.home")}/.ramadan-preview/ramadan-preview.jks",
 )
 
+// version.properties is the single source of the app's version. A missing or malformed file stops
+// the build rather than producing an APK that lies about what it is.
+val appVersion: Map<String, String> = run {
+    val file = rootProject.file("version.properties")
+    check(file.exists()) { "version.properties is missing; the app's version has one home" }
+    file.readLines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") }
+        .mapNotNull { line ->
+            val index = line.indexOf('=')
+            if (index <= 0) null else line.substring(0, index).trim() to line.substring(index + 1).trim()
+        }
+        .toMap()
+        .also { values ->
+            check(values["code"]?.toIntOrNull() != null) { "version.properties needs a numeric code" }
+            check(!values["name"].isNullOrBlank()) { "version.properties needs a name" }
+        }
+}
+
 android {
     namespace = "com.ramadanplus"
     compileSdk = 35
@@ -29,12 +48,12 @@ android {
         applicationId = "com.ramadanplus"
         minSdk = 24
         targetSdk = 35
-        // These two move with the release label, together, or a person opening settings reads a
-        // number that disagrees with the link he was sent. 0.13 shipped as 0.6.0-preview/6 and that
-        // was a real wrong thing to look at; from here the release label is the app's version name
-        // and the version code only ever goes up, because Android refuses to install a lower one.
-        versionCode = 7
-        versionName = "0.14"
+        // Read from version.properties, which is the one place these numbers live. They used to be
+        // typed here and were never moved: 0.6 through 0.13 all reported themselves as
+        // 0.6.0-preview. scripts/check-version.py reads the built APK back and fails the build when
+        // what it says disagrees with that file.
+        versionCode = appVersion.code
+        versionName = appVersion.name
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("ar")
 
