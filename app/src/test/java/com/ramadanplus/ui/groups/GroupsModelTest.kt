@@ -740,7 +740,14 @@ class GroupsModelTest {
         assertTrue("the owner's switch took", model.group?.joinRequestsEnabled == true)
 
         signInAsSara()
+        // The queue is on, so this ask files a request instead of adding her: in a group that asks
+        // first, the owner answering the request is the only way a member exists at all.
         groups.join(group.joinCode!!).value()
+        signInAsAhmed()
+        model.load()
+        model.approveRequest(model.joinRequests.single())
+
+        signInAsSara()
         val member = GroupDetailModel(groups, scope, group.id)
         member.load()
         assertTrue("a member reads the state", member.group?.joinRequestsEnabled == true)
