@@ -71,5 +71,23 @@ number rose. The frame is there so a person can look.
   showing the alarm scheduled and then fired. The row is skipped with that note rather than passed on
   a screen.
 
-Still deliberately out of the manifest: 12.2-12.8 are award values that need an act actually earned
-against the server, and 12.15/12.16 are structural properties of the code rather than screens.
+## What would put the rest in
+
+Every row of sections 8, 9 and 12 that is not in the manifest, and the one action that would put it
+there. This is the list to hand to whoever runs the verification pass; none of them is blocked on
+code.
+
+| Row | What it needs |
+|---|---|
+| 12.2 | A signed-in run that reads one mushaf page, then سجل النقاط showing the page's entry at ٥ points. |
+| 12.3 | A signed-in run that finishes the morning adhkar session, then the ledger line for it at ١٠. |
+| 12.4 | The same for the evening adhkar. |
+| 12.5 | A signed-in run that checks off the day's deed, then the ledger line at ١٥. |
+| 12.6 | A signed-in run that completes a day of the wird plan, then the ledger line at ٢٠. |
+| 12.7 | A signed-in run that records today's Fajr, then the ledger line at ٢٥. |
+| 12.8 | A khatma finished inside the run - 604 pages - which no single run can do; it needs a second account that already holds a finished khatma, and the ledger read from that account. |
+| 12.15 | A run that reports the same act twice (check the deed off, on, off, on) and a ledger that shows one entry, not two. |
+| 12.16 | Nothing a screen can show: the client cannot write a balance because no call takes an amount, and `PointsApiContractTest` holds that. Proving it on a device would need a tampered build. |
+
+Everything else in those three sections is in the manifest: section 9 in full, section 8 in full with
+8.8 as the manual row, and 12.10-12.14 as session rows.
