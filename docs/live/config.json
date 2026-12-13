@@ -6,8 +6,10 @@
   "paths": {
     "frames": "frames.json",
     "status": "status.jsonl",
-    "code": "code.jsonl"
+    "code": "code.jsonl",
+    "filter": "filter.json"
   },
   "frames_dir": "frames/",
-  "feed_note": "هذه الشاشة تقرأ ما يكتبه البناء في الملفات أعلاه داخل المستودع."
+  "feed_note": "هذه الشاشة تقرأ ما يكتبه البناء في الملفات أعلاه داخل المستودع.",
+  "policy": "policy.json"
 }

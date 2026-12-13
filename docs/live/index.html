@@ -126,6 +126,9 @@
         direction:ltr;background:#0c141c;border:1px solid var(--line);border-radius:7px;padding:3px 8px;color:#9fd2ff}
   footer{margin-top:22px;font-size:11.5px;color:var(--tx3);text-align:center;line-height:1.9}
   footer .links{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-bottom:6px}
+  .filterline{margin:8px 0 0;font-size:11.5px;color:var(--tx3);display:flex;align-items:center;gap:6px;line-height:1.7}
+  .filterline .sh{color:#6f8ba3;font-size:12px;flex:none}
+  .filterline.drop{color:#ffd18a}
   .netwarn{margin:10px 0 0;border:1px solid #5a4318;background:#1a1408;color:#ffd18a;border-radius:12px;padding:9px 12px;font-size:12px;display:none}
   .netwarn.on{display:block}
   .hidden{display:none !important}
@@ -157,6 +160,7 @@
 <div class="wrap">
   <div id="banner" class="banner idle">جارٍ تحميل الحالة…</div>
   <div id="netwarn" class="netwarn">تعذّر جلب تحديث. المعروض قد يكون قديماً.</div>
+  <div id="filterline" class="filterline">جارٍ التحقق من التصفية…</div>
 
   <div class="panes">
     <!-- ============ pane 1: the app's own screens ============ -->
@@ -224,12 +228,12 @@
     project_sub: "الكود والشاشة وهو يُبنى",
     repo: "",
     base: ".",
-    paths: { frames: "frames.json", status: "status.jsonl", code: "code.jsonl" },
+    paths: { frames: "frames.json", status: "status.jsonl", code: "code.jsonl", filter: "filter.json" },
     frames_dir: "frames/"
   };
   var cfgReady = false;
 
-  var state = { frames: [], log: [], code: [], selected: 0, failed: false };
+  var state = { frames: [], log: [], code: [], filter: null, selected: 0, failed: false };
   var mainKey = null, stripKey = null, logKey = null, codeKey = null;
 
   function $(id){ return document.getElementById(id); }
@@ -589,8 +593,32 @@
     $("tabCodeN").textContent = "(" + state.code.length + ")";
   }
 
+  // ---- the filter record: proof that publication was filtered ------------
+  function loadFilter(){
+    return getJSON(CFG.paths.filter).then(function(j){
+      var events = (j && j.events) || [];
+      return events.length ? events[events.length - 1] : null;
+    });
+  }
+  function renderFilter(){
+    var el = $("filterline");
+    var f = state.filter;
+    if (!f){
+      el.className = "filterline";
+      el.innerHTML = "<span class=\"sh\">⛨</span><span>لم يُسجَّل أي نشر بعد، فلم تُسجَّل تصفية بعد.</span>";
+      return;
+    }
+    var ts = parseTs(f.ts);
+    var dropped = +f.dropped || 0, kept = +f.kept || 0;
+    var when = ts ? (hhmm(ts) + " · " + ago(Date.now() - ts.getTime())) : "وقت غير معروف";
+    el.className = "filterline" + (dropped ? " drop" : "");
+    el.innerHTML = "<span class=\"sh\">⛨</span><span>آخر تصفية قبل النشر: " + esc(when) +
+      " — اتنشر " + esc(kept) + (dropped ? " · <b>اتشال " + esc(dropped) + "</b>" : " · مفيش حاجة اتشالت") +
+      (f.note ? " · " + esc(f.note) : "") + "</span>";
+  }
+
   function renderAll(forceMain){
-    renderBanner(); renderMain(forceMain); renderStrip(); renderLog(); renderCode();
+    renderBanner(); renderFilter(); renderMain(forceMain); renderStrip(); renderLog(); renderCode();
   }
 
   // ---- polling ------------------------------------------------------------
@@ -606,13 +634,15 @@
     Promise.all([
       tolerate(loadFrames(), []).catch(function(){ return null; }),
       tolerate(loadStatus(), []).catch(function(){ return null; }),
-      tolerate(loadCode(), []).catch(function(){ return null; })
+      tolerate(loadCode(), []).catch(function(){ return null; }),
+      loadFilter().catch(function(){ return null; })
     ]).then(function(res){
-      var frames = res[0], log = res[1], code = res[2];
+      var frames = res[0], log = res[1], code = res[2], filter = res[3];
       var ok = false;
       if (frames){ state.frames = frames; ok = true; }
       if (log){ state.log = log; ok = true; }
       if (code){ state.code = code; ok = true; }
+      if (filter){ state.filter = filter; ok = true; }
       state.failed = !ok;
 
       if (frames){
@@ -707,14 +737,14 @@
       applyConfig();
       poll();
       setInterval(poll, POLL_MS);
-      setInterval(renderBanner, 20000);
+      setInterval(function(){ renderBanner(); renderFilter(); }, 20000);
     })
     .catch(function(){
       cfgReady = true;
       applyConfig();
       poll();
       setInterval(poll, POLL_MS);
-      setInterval(renderBanner, 20000);
+      setInterval(function(){ renderBanner(); renderFilter(); }, 20000);
     });
 })();
 </script>

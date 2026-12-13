@@ -102,6 +102,35 @@ One JSON object per line, appended:
 
 Capped at 400 lines. The page shows the newest 120.
 
+## What may be published (the policy)
+
+The repository and the page are public, so nothing is published by default.
+`docs/live/policy.json` is the allowlist, enforced by `scripts/live/policy.py`
+before anything is written:
+
+- **branches** — only these branches appear at all (`main`, `nav/screens`,
+  `stream/*`, …). A commit on any other branch is dropped whole.
+- **paths** — only these file paths appear in the code feed (`app/src/main/**`,
+  `app/src/test/**`, `core/**`, `scripts/**`, `docs/*.md`).
+- **deny_paths** — always dropped whatever else says otherwise: `.env` and every
+  dotfile, `*.keystore`, `*.jks`, `*.p12`, `*.pem`, `*.key`,
+  `google-services.json`, `GoogleService-Info.plist`, `local.properties`,
+  `gradle.properties`, anything named like credentials or secrets, `id_rsa*`.
+- **frames** — only these capture names may be published as pictures. Account,
+  sign-in and chat screens are not on the list: they carry emails, names and
+  codes, so the page publishes the status line for that step and no picture.
+- **redact** — `{ "capture-name": [[x1,y1,x2,y2], …] }` rectangles blacked out
+  before a picture is written. A frame that needs redaction and cannot get it is
+  dropped.
+- **diffs** — every added line is checked for credential shapes (api keys,
+  tokens, `scheme://user:pass@`, long hex/base64, private keys, `password =`…).
+  One suspect line drops the whole hunk; the card then says `diff_omitted`.
+
+Anything not on a list is dropped, not published by default. Each run records
+what it did in `docs/live/filter.json`, and the page prints it under the status
+banner: **آخر تصفية قبل النشر: 18:12 — اتنشر 8 · اتشال 3**. That line is there so
+it is visible that filtering ran, including when it dropped nothing.
+
 ## Feeding it
 
 The helper writes all three, and `--push` commits and pushes:

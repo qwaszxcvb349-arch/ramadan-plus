@@ -39,6 +39,9 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import policy as policy_mod
+
 LIVE_DIR = os.path.join("docs", "live")
 FRAMES_DIR = os.path.join(LIVE_DIR, "frames")
 MANIFEST = os.path.join(LIVE_DIR, "frames.json")
@@ -168,13 +171,36 @@ def write_manifest(frames: list[dict]) -> None:
         fh.write("\n")
 
 
+def redact_image(src: str, dest: str, boxes: list) -> bool:
+    """Black out the given rectangles. Returns False if no image tool is available."""
+    if not boxes:
+        shutil.copyfile(src, dest)
+        return True
+    tool = shutil.which("magick") or shutil.which("convert")
+    if not tool:
+        return False
+    cmd = [tool, src]
+    for box in boxes:
+        x1, y1, x2, y2 = [int(v) for v in box]
+        cmd += ["-fill", "black", "-draw", f"rectangle {x1},{y1} {x2},{y2}"]
+    cmd += ["-strip", dest]
+    return subprocess.call(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+
+
 def cmd_frame(args: argparse.Namespace) -> int:
     os.makedirs(FRAMES_DIR, exist_ok=True)
+    pol = policy_mod.load(".")
     frames = load_manifest()
     added = 0
+    dropped = 0
     for src in args.images:
         if not os.path.exists(src):
             print(f"skip (missing): {src}", file=sys.stderr)
+            continue
+        name = os.path.basename(src)
+        if not policy_mod.frame_allowed(name, pol):
+            dropped += 1
+            print(f"dropped (not on the capture allowlist): {name}", file=sys.stderr)
             continue
         ts = norm_ts(args.ts) if args.ts else datetime.fromtimestamp(
             os.path.getmtime(src), timezone.utc
@@ -184,7 +210,11 @@ def cmd_frame(args: argparse.Namespace) -> int:
         stamp = ts.replace("-", "").replace(":", "")
         name = f"{stamp}-{tag}-{os.path.basename(src)}"
         dest = os.path.join(FRAMES_DIR, name)
-        shutil.copyfile(src, dest)
+        boxes = policy_mod.redact_boxes(name, pol)
+        if not redact_image(src, dest, boxes):
+            dropped += 1
+            print(f"dropped (cannot redact, no image tool): {name}", file=sys.stderr)
+            continue
         entry = {
             "file": f"frames/{name}",
             "ts": ts,
@@ -216,7 +246,9 @@ def cmd_frame(args: argparse.Namespace) -> int:
         if os.path.isfile(p):
             os.remove(p)
     write_manifest(keep)
-    print(f"published {added} frame(s); manifest holds {len(keep)}")
+    policy_mod.record_filter(".", added, dropped,
+                             "لقطات: " + (f"اتشال {dropped} مش على القائمة" if dropped else "كله على القائمة"))
+    print(f"published {added} frame(s), dropped {dropped}; manifest holds {len(keep)}")
     if not any(f.get("commit") for f in keep):
         print("warning: no frame carries a commit, the page will flag them as بدون إصدار", file=sys.stderr)
     return 0
@@ -227,6 +259,16 @@ def cmd_code(args: argparse.Namespace) -> int:
     if not args.file and not args.cmd:
         print("need --file or --cmd", file=sys.stderr)
         return 2
+
+    pol = policy_mod.load(".")
+    if args.branch and not policy_mod.branch_allowed(args.branch, pol):
+        policy_mod.record_filter(".", 0, 1, f"فرع مش على القائمة: {args.branch}")
+        print(f"dropped: branch {args.branch} is not on the allowlist", file=sys.stderr)
+        return 0
+    if args.file and not policy_mod.path_allowed(args.file, pol):
+        policy_mod.record_filter(".", 0, 1, f"مسار مش على القائمة: {args.file}")
+        print(f"dropped: path {args.file} is not on the allowlist", file=sys.stderr)
+        return 0
     entry = {
         "ts": norm_ts(args.ts),
         "kind": args.kind,
@@ -251,7 +293,12 @@ def cmd_code(args: argparse.Namespace) -> int:
         with open(args.diff_file, encoding="utf-8", errors="replace") as fh:
             diff = fh.read()
     if diff:
-        entry["diff"] = "\n".join(diff.splitlines()[:40])
+        clean, dropped_lines = policy_mod.scrub_diff(diff, args.file, pol)
+        if clean:
+            entry["diff"] = "\n".join(clean.splitlines()[:40])
+        elif dropped_lines:
+            entry["diff_omitted"] = True
+            print(f"diff dropped: {dropped_lines} suspect line(s) in {args.file}", file=sys.stderr)
 
     rows = []
     if os.path.exists(CODE):
@@ -261,6 +308,8 @@ def cmd_code(args: argparse.Namespace) -> int:
     rows = rows[-MAX_CODE_LINES:]
     with open(CODE, "w", encoding="utf-8") as fh:
         fh.write("\n".join(rows) + "\n")
+    policy_mod.record_filter(".", 1, 1 if entry.get("diff_omitted") else 0,
+                             "كود: " + ("اتشال الفرق" if entry.get("diff_omitted") else "كله على القائمة"))
     print(f"coded: {entry['kind']} {entry.get('file') or entry.get('cmd')}")
     return 0
 

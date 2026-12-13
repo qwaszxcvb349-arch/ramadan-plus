@@ -17,12 +17,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import sys as _sys
-_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import redact
 import sys
 import urllib.error
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import policy as policy_mod
 
 LIVE_DIR = os.path.join("docs", "live")
 CODE = os.path.join(LIVE_DIR, "code.jsonl")
@@ -84,6 +84,21 @@ def main() -> int:
         return 2
 
     sha7 = short(args.sha)
+    pol = policy_mod.load(".")
+
+    branch = args.branch or ""
+    if not branch:
+        try:
+            where = api(f"https://api.github.com/repos/{args.repo}/commits/{args.sha}/branches-where-head", token)
+            if isinstance(where, list) and where:
+                branch = where[0].get("name", "")
+        except urllib.error.HTTPError:
+            branch = ""
+    if not policy_mod.branch_allowed(branch, pol):
+        policy_mod.record_filter(".", 0, 1, f"إيداع على فرع مش على القائمة ({branch or 'فرع غير معروف'})")
+        print(f"dropped: branch '{branch or '(unknown)'}' is not on the publish allowlist", file=sys.stderr)
+        return 0
+
     rows = read_rows()
     if already_recorded(rows, sha7):
         print(f"{sha7} is already in the code feed - nothing to do")
@@ -105,7 +120,6 @@ def main() -> int:
           or commit.get("commit", {}).get("author", {}).get("date") or "")
     subject = subject[:140]
     files = commit.get("files") or []
-    branch = args.branch or ""
 
     new = []
     # The commit itself first, so it reads above the files it touched.
@@ -115,11 +129,8 @@ def main() -> int:
     })
 
     files = sorted(files, key=lambda f: (f.get("additions", 0) + f.get("deletions", 0)), reverse=True)
+    dropped = 0
     for f in files[:args.max_files]:
-        # A secret path is never published, not even its name with the diff stripped: the name of a
-        # keystore in a public feed is an invitation. The count is reported instead.
-        if redact.is_sensitive_path(f.get("filename", "")):
-            continue
         kind, verb = KIND_AR.get(f.get("status", ""), ("edited", "عدّل"))
         name = os.path.basename(f.get("filename", ""))
         entry = {
@@ -134,9 +145,19 @@ def main() -> int:
         }
         if kind == "renamed" and f.get("previous_filename"):
             entry["ar"] = f"{verb} {os.path.basename(f['previous_filename'])} إلى {name}"
+        if not policy_mod.path_allowed(entry["file"], pol):
+            dropped += 1
+            print(f"dropped (path not on the allowlist): {entry['file']}", file=sys.stderr)
+            continue
         patch = f.get("patch") or ""
         if patch:
-            entry["diff"] = redact.redact_patch("\n".join(patch.splitlines()[:args.patch_lines]))
+            clean, secret_lines = policy_mod.scrub_diff(patch, entry["file"], pol)
+            if clean:
+                entry["diff"] = "\n".join(clean.splitlines()[:args.patch_lines])
+            elif secret_lines:
+                entry["diff_omitted"] = True
+                dropped += 1
+                print(f"diff dropped ({secret_lines} suspect line(s)): {entry['file']}", file=sys.stderr)
         new.append(entry)
 
     if len(files) > args.max_files:
@@ -150,7 +171,10 @@ def main() -> int:
     os.makedirs(LIVE_DIR, exist_ok=True)
     with open(CODE, "w", encoding="utf-8") as fh:
         fh.write("\n".join(rows) + "\n")
-    print(f"recorded {sha7}: 1 commit line + {min(len(files), args.max_files)} file line(s)")
+    kept = len(new) - 1
+    policy_mod.record_filter(".", kept + 1, dropped,
+                             f"إيداع {sha7}: " + (f"اتشال {dropped}" if dropped else "كله على القائمة"))
+    print(f"recorded {sha7}: 1 commit line + {kept} file line(s), {dropped} dropped")
     return 0
 
 

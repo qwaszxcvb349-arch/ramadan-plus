@@ -1,0 +1,62 @@
+{
+  "note": "What the live page may publish. Anything not listed here is dropped, not published. The repository is public: this file is the gate, and it is checked by scripts/live/policy.py before anything is written.",
+  "branches": [
+    "main",
+    "nav/screens",
+    "nav/contract",
+    "self-heal",
+    "stream/*",
+    "device/*",
+    "feat/*",
+    "base/*",
+    "batch/*",
+    "capture/*",
+    "adhkar/wired"
+  ],
+  "paths": [
+    "app/src/main/**",
+    "app/src/test/**",
+    "app/src/androidTest/**",
+    "core/**",
+    "scripts/**",
+    "docs/*.md"
+  ],
+  "deny_paths": [
+    "**/.env",
+    "**/.env.*",
+    "**/*.keystore",
+    "**/*.jks",
+    "**/*.p12",
+    "**/*.pfx",
+    "**/*.pem",
+    "**/*.key",
+    "**/*.cer",
+    "**/*.mobileprovision",
+    "**/google-services.json",
+    "**/GoogleService-Info.plist",
+    "**/local.properties",
+    "**/gradle.properties",
+    "**/*credentials*",
+    "**/*secret*",
+    "**/id_rsa*",
+    "**/id_ed25519*",
+    "**/.git-credentials",
+    "**/*.kdbx"
+  ],
+  "frames": [
+    "screenshot-home*.png",
+    "screenshot-relaunch.png",
+    "screenshot-prayer-*.png",
+    "screenshot-mushaf-*.png",
+    "screenshot-quran-*.png",
+    "screenshot-deeds*.png",
+    "screenshot-adhkar*.png",
+    "screenshot-kids-*.png",
+    "screenshot-adhan-*.png",
+    "screenshot-assistant-no-session.png",
+    "screenshot-about-credits.png",
+    "screenshot-greeting-cards.png"
+  ],
+  "redact": {},
+  "max_dropped_lines": 3
+}
