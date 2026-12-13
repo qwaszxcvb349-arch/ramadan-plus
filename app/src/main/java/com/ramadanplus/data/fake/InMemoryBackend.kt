@@ -62,6 +62,7 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     internal val requests = LinkedHashMap<String, StoredRequest>()
     internal val groupsById = LinkedHashMap<String, StoredGroup>()
     internal val invites = LinkedHashMap<String, StoredInvite>()
+    internal val joinRequests = LinkedHashMap<String, StoredJoinRequest>()
     internal val challenges = LinkedHashMap<String, StoredChallenge>()
     internal val khatmas = LinkedHashMap<String, StoredKhatma>()
     internal val reminders = LinkedHashMap<String, StoredReminder>()
@@ -320,6 +321,20 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
         var group: Group,
         val members: MutableList<GroupMember>,
         var joinCode: String,
+    )
+
+    /**
+     * One person waiting to be let into a group.
+     *
+     * A rejected person may ask again, so the key is the request id and the same person can hold
+     * more than one row over time: only the pending one counts.
+     */
+    internal class StoredJoinRequest(
+        val id: String,
+        val groupId: String,
+        val userId: String,
+        var status: String,
+        val createdAt: String,
     )
 
     internal class StoredInvite(

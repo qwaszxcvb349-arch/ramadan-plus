@@ -16,6 +16,8 @@ import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupRoleChange
 import com.ramadanplus.data.model.GroupStanding
 import com.ramadanplus.data.model.JoinCodeReset
+import com.ramadanplus.data.model.JoinOutcome
+import com.ramadanplus.data.model.JoinRequest
 import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.json.jsonNumber
@@ -45,12 +47,42 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         return client.get("/groups/$groupId") { json -> Group.read(json) }
     }
 
-    override suspend fun join(joinCode: String): DataResult<Group> {
+    override suspend fun join(joinCode: String): DataResult<JoinOutcome> {
         val code = joinCode.trim()
         if (code.isEmpty()) return DataResult.Failure(DataError.Validation("a join code is required"))
         return client.post("/groups/join", jsonObject("join_code" to jsonString(code))) { json ->
-            Group.read(json)
+            // The same call answers one of two things, and the body says which: a group means you are
+            // in, `status: pending` means the group files requests and yours is waiting.
+            if (json.string("status") == "pending") {
+                val group = json.nested("group")
+                JoinOutcome.Pending(
+                    requestId = json.requiredString("request_id"),
+                    groupId = group?.string("id") ?: "",
+                    groupName = group?.string("name") ?: "المجموعة",
+                )
+            } else {
+                JoinOutcome.Joined(Group.read(json))
+            }
         }
+    }
+
+    override suspend fun joinRequests(groupId: String): DataResult<List<JoinRequest>> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.get("/groups/$groupId/join-requests") { json ->
+            json.array("items").map { JoinRequest.read(it) }
+        }
+    }
+
+    override suspend fun approveJoinRequest(groupId: String, requestId: String): DataResult<Unit> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        badPathId(requestId, "request id")?.let { return DataResult.Failure(it) }
+        return client.post("/groups/$groupId/join-requests/$requestId/approve", null) { }
+    }
+
+    override suspend fun rejectJoinRequest(groupId: String, requestId: String): DataResult<Unit> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        badPathId(requestId, "request id")?.let { return DataResult.Failure(it) }
+        return client.post("/groups/$groupId/join-requests/$requestId/reject", null) { }
     }
 
     override suspend fun resetInviteCode(groupId: String): DataResult<JoinCodeReset> {

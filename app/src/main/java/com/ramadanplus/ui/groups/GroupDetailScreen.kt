@@ -36,6 +36,7 @@ import com.ramadanplus.core.design.SectionHeading
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.data.model.AdminRights
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.JoinRequest
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.ui.nav.AppDeps
@@ -296,6 +297,8 @@ fun GroupDetailScreen(
                 } else {
                     model.visibleMembers.forEach { member -> MemberRow(member, model) }
                 }
+
+                JoinRequestsSection(model)
 
                 InviteSection(model)
 
@@ -606,6 +609,68 @@ private fun GroupReminders(model: GroupDetailModel) {
                 enabled = !model.busy,
                 modifier = Modifier.padding(top = Space.stack).testTag("group_reminder_create"),
             ) { Text("سجّل التذكير") }
+        }
+    }
+}
+
+/**
+ * Who is waiting to be let in.
+ *
+ * Only someone who may add members sees the section at all, so a member never reads a queue they
+ * cannot answer. The count is in the heading because that is what the person came for.
+ */
+@Composable
+private fun JoinRequestsSection(model: GroupDetailModel) {
+    if (!model.canApproveJoinRequests) return
+    SectionHeading(
+        if (model.joinRequests.isEmpty()) "طلبات الانضمام"
+        else "طلبات الانضمام (${model.joinRequests.size})",
+        modifier = Modifier.padding(top = Space.section),
+    )
+    when {
+        model.requestsBusy && !model.joinRequestsLoaded -> Text(
+            text = "بنجيب الطلبات…",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.stack).testTag("group_requests_loading"),
+        )
+        !model.joinRequestsLoaded && model.joinRequests.isEmpty() -> Text(
+            text = "معرفناش نجيب الطلبات. جرّب تاني.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = Space.stack).testTag("group_requests_unread"),
+        )
+        model.joinRequests.isEmpty() -> Text(
+            text = "مفيش حد مستني.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.stack).testTag("group_requests_none"),
+        )
+        else -> model.joinRequests.forEach { request -> JoinRequestRow(request, model) }
+    }
+}
+
+@Composable
+private fun JoinRequestRow(request: JoinRequest, model: GroupDetailModel) {
+    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
+        Text(
+            text = request.displayName,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("group_request_${request.id}"),
+        )
+        Row(modifier = Modifier.padding(top = Space.stack)) {
+            Button(
+                onClick = { model.approveRequest(request) },
+                enabled = !model.requestsBusy,
+                modifier = Modifier.testTag("group_request_${request.id}_approve"),
+            ) { Text("موافقة") }
+            TextButton(
+                onClick = { model.rejectRequest(request) },
+                enabled = !model.requestsBusy,
+                modifier = Modifier.padding(start = Space.stack)
+                    .testTag("group_request_${request.id}_reject"),
+            ) { Text("رفض") }
         }
     }
 }

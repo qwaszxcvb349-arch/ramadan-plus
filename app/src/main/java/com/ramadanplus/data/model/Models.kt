@@ -300,6 +300,40 @@ data class AdminRights(
     }
 }
 
+/**
+ * What asking to join a group answered.
+ *
+ * A group with join_requests_enabled on files a request instead of adding the person, and the two
+ * are the same call: the answer is what tells them apart. Asking again while a request is waiting
+ * answers the same request id, never a second request.
+ */
+sealed interface JoinOutcome {
+    data class Joined(val group: Group) : JoinOutcome
+    data class Pending(val requestId: String, val groupId: String, val groupName: String) : JoinOutcome
+}
+
+/** One person waiting to be let into a group. */
+data class JoinRequest(
+    val id: String,
+    val userId: String,
+    val displayName: String,
+    val avatarUrl: String?,
+    val createdAt: String?,
+) {
+    companion object {
+        fun read(json: JsonValue): JoinRequest {
+            val user = json.nested("user")
+            return JoinRequest(
+                id = json.requiredString("id"),
+                userId = user?.string("user_id") ?: "",
+                displayName = user?.string("display_name") ?: "مستخدم",
+                avatarUrl = user?.string("avatar_url"),
+                createdAt = json.string("created_at"),
+            )
+        }
+    }
+}
+
 data class Group(
     val id: String,
     val name: String,
@@ -315,6 +349,8 @@ data class Group(
     /** What a plain member may do, four switches the owner or an admin sets. */
     val membersCanSend: Boolean = true,
     val membersCanEditInfo: Boolean = true,
+    /** Whether a join code files a request instead of adding the person. Off unless the owner turns it on. */
+    val joinRequestsEnabled: Boolean = false,
     val membersCanAddMembers: Boolean = true,
     val membersCanInviteByLink: Boolean = false,
     /** The caller's own four rights, so a composer does not have to infer them from the role. */
@@ -332,6 +368,7 @@ data class Group(
             joinCode = json.string("join_code"),
             membersCanSend = json.boolean("members_can_send", fallback = true),
             membersCanEditInfo = json.boolean("members_can_edit_info", fallback = true),
+            joinRequestsEnabled = json.boolean("join_requests_enabled", fallback = false),
             membersCanAddMembers = json.boolean("members_can_add_members", fallback = true),
             membersCanInviteByLink = json.boolean("members_can_invite_by_link", fallback = false),
             myPermissions = json.nested("my_permissions")?.let { AdminRights.read(it) },

@@ -10,6 +10,8 @@ import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.JoinOutcome
+import com.ramadanplus.data.model.JoinRequest
 import com.ramadanplus.data.model.GroupChallenge
 import com.ramadanplus.data.model.GroupKhatma
 import com.ramadanplus.data.model.AdminRights
@@ -139,10 +141,18 @@ class GroupsListModel(
         scope.launch {
             busy = true
             when (val result = api.join(code)) {
-                is DataResult.Success -> {
-                    clearNotice()
-                    refresh()
-                    onJoined(result.value)
+                is DataResult.Success -> when (val outcome = result.value) {
+                    is JoinOutcome.Joined -> {
+                        clearNotice()
+                        refresh()
+                        onJoined(outcome.group)
+                    }
+                    // The group files requests, so nothing was joined: say the request is waiting
+                    // instead of opening a group the person is not in yet.
+                    is JoinOutcome.Pending -> showMessage(
+                        "طلبك وصل. المجموعة دي بتوافق على الطلبات، فهيستنى موافقتهم.",
+                        isError = false,
+                    )
                 }
                 is DataResult.Failure -> showMessage(joinFailureText(result.error), isError = true)
             }
@@ -208,6 +218,17 @@ class GroupDetailModel(
         private set
 
     var members by mutableStateOf<List<GroupMember>>(emptyList())
+        private set
+
+    /** Who is waiting to be let in, oldest first. Empty until [loadJoinRequests] answers. */
+    var joinRequests by mutableStateOf<List<JoinRequest>>(emptyList())
+        private set
+
+    /** True once the queue has been read, so an empty list reads as "nobody" not "not loaded". */
+    var joinRequestsLoaded by mutableStateOf(false)
+        private set
+
+    var requestsBusy by mutableStateOf(false)
         private set
 
     /** What the member search field holds. The roster it leaves is [visibleMembers]. */
@@ -283,6 +304,79 @@ class GroupDetailModel(
                 else -> g.membersCanEditInfo
             }
         } == true
+
+    /**
+     * May this caller see and answer the join queue, by the same rule the server enforces.
+     *
+     * The server resolves the precedence and this only reads it: owner, an admin whose rights say
+     * can_add_members, or a member while the group's members_can_add_members switch is on.
+     */
+    val canApproveJoinRequests: Boolean
+        get() = group?.let { g ->
+            when (g.myRole) {
+                "owner" -> true
+                "admin" -> g.myPermissions?.canAddMembers ?: true
+                else -> g.membersCanAddMembers
+            }
+        } == true
+
+    fun loadJoinRequests() {
+        if (!canApproveJoinRequests) return
+        scope.launch {
+            requestsBusy = true
+            when (val result = api.joinRequests(groupId)) {
+                is DataResult.Success -> {
+                    joinRequests = result.value
+                    joinRequestsLoaded = true
+                }
+                is DataResult.Failure -> {
+                    // A refused read leaves the queue unread, never empty: an empty queue and a
+                    // queue nobody could read are different facts.
+                    joinRequestsLoaded = false
+                    showMessage(requestsFailureText(result.error), isError = true)
+                }
+            }
+            requestsBusy = false
+        }
+    }
+
+    fun approveRequest(request: JoinRequest) =
+        answerRequest(request, refreshGroup = true) { api.approveJoinRequest(groupId, request.id) }
+
+    fun rejectRequest(request: JoinRequest) =
+        answerRequest(request, refreshGroup = false) { api.rejectJoinRequest(groupId, request.id) }
+
+    private fun answerRequest(
+        request: JoinRequest,
+        refreshGroup: Boolean,
+        call: suspend () -> DataResult<Unit>,
+    ) {
+        if (requestsBusy) return
+        scope.launch {
+            requestsBusy = true
+            when (val result = call()) {
+                is DataResult.Success -> {
+                    clearNotice()
+                    // The row goes as soon as the server has answered it, so the same request is
+                    // never answered twice from a stale list.
+                    joinRequests = joinRequests.filterNot { it.id == request.id }
+                    // The member count on the group row moved, so it is read again. `load` is the
+                    // detail screen's own reload; nothing here assumes a second method exists.
+                    if (refreshGroup) load()
+                    loadJoinRequests()
+                }
+                is DataResult.Failure -> showMessage(requestsFailureText(result.error), isError = true)
+            }
+            requestsBusy = false
+        }
+    }
+
+    private fun requestsFailureText(error: DataError): String = when (error) {
+        is DataError.Conflict -> "الطلب ده اترد عليه خلاص، حدّث القايمة"
+        is DataError.Forbidden -> "مالكش صلاحية الموافقة على الطلبات"
+        is DataError.NotFound -> "الطلب مش موجود، يمكن صاحبه سحبه"
+        else -> GroupsFormat.errorText(error)
+    }
 
     /**
      * May this caller rotate the invite code, the same way the server decides it.
@@ -506,6 +600,7 @@ class GroupDetailModel(
                     loadBoard()
                     loadChallenges()
                     loadKhatma()
+                    loadJoinRequests()
                 }
                 is DataResult.Failure -> showError(result.error)
             }

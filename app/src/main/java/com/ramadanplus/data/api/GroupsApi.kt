@@ -10,6 +10,8 @@ import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupStanding
 import com.ramadanplus.data.model.GroupRoleChange
 import com.ramadanplus.data.model.JoinCodeReset
+import com.ramadanplus.data.model.JoinOutcome
+import com.ramadanplus.data.model.JoinRequest
 import com.ramadanplus.data.model.InviteOutcome
 import com.ramadanplus.data.model.Page
 
@@ -40,8 +42,29 @@ interface GroupsApi {
      */
     suspend fun resetInviteCode(groupId: String): DataResult<JoinCodeReset>
 
-    /** `POST /groups/join`: `conflict` when already a member. */
-    suspend fun join(joinCode: String): DataResult<Group>
+    /**
+     * `POST /groups/join`: `conflict` when already a member.
+     *
+     * A group with join requests on answers a pending request instead of adding the person, so the
+     * answer is a [JoinOutcome] rather than a group: the screen has to say "طلبك مستني الموافقة",
+     * not pretend the join happened.
+     */
+    suspend fun join(joinCode: String): DataResult<JoinOutcome>
+
+    /**
+     * `GET /groups/{id}/join-requests`: who is waiting, oldest first.
+     *
+     * Whoever may add members may read it: the owner, an admin with can_add_members, or a member
+     * while members_can_add_members is on. A non-member gets `not_found`, so the route never
+     * confirms a group exists.
+     */
+    suspend fun joinRequests(groupId: String): DataResult<List<JoinRequest>>
+
+    /** `POST /groups/{id}/join-requests/{request_id}/approve`: adds them and writes the system line. */
+    suspend fun approveJoinRequest(groupId: String, requestId: String): DataResult<Unit>
+
+    /** `POST /groups/{id}/join-requests/{request_id}/reject`: nothing is written to the chat. */
+    suspend fun rejectJoinRequest(groupId: String, requestId: String): DataResult<Unit>
 
     /** `GET /groups/{id}/members`. */
     suspend fun members(groupId: String, cursor: String? = null): DataResult<Page<GroupMember>>
