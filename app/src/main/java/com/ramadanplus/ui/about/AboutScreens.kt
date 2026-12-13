@@ -276,6 +276,9 @@ fun AccountScreenContent(
     onOpenRewards: () -> Unit,
     onOpenEmailAccount: () -> Unit,
     onOpenBackup: () -> Unit,
+    /** The accounts flow: welcome, country, phone, code. Defaulted so nothing that builds this
+     *  screen has to know about it; the app's own shell passes the real navigation. */
+    onOpenOnboarding: () -> Unit = {},
     signedInAsEmail: Boolean = false,
     onSignOut: () -> Unit = {},
 ) {
@@ -334,6 +337,10 @@ fun AccountScreenContent(
             // The prompt asks for an account by email beside the guest account. The guest account is
             // the default and this is the door to the other one.
             AccountRow(tag = "account_row_email", label = "حساب بالبريد الإلكتروني", onClick = onOpenEmailAccount)
+            // The phone door, and the one the prompt asks for first: a welcome screen, a country, a
+            // number and a code. It sits above the email door in the list because it is the way most
+            // people will come in.
+            AccountRow(tag = "account_row_phone", label = "حساب برقم الموبايل", onClick = onOpenOnboarding)
             // The one thing that makes a wipe survivable: the app's own state, out to a file and back.
             AccountRow(tag = "account_row_backup", label = "نسخة احتياطية", onClick = onOpenBackup)
             // The points, the badges, the certificates, the titles and the frames.

@@ -238,6 +238,7 @@ fun AccountScreen(
     onOpenRewards: () -> Unit,
     onOpenEmailAccount: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenOnboarding: () -> Unit = {},
     onSignOut: () -> Unit = {},
 ) {
     var page by remember { mutableStateOf<AboutPage?>(null) }
@@ -268,6 +269,7 @@ fun AccountScreen(
         onOpenRewards = onOpenRewards,
         onOpenEmailAccount = onOpenEmailAccount,
         onOpenBackup = onOpenBackup,
+        onOpenOnboarding = onOpenOnboarding,
         signedInAsEmail = signedInAsEmail,
         onSignOut = onSignOut,
     )

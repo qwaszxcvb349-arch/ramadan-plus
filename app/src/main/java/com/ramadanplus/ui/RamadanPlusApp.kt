@@ -418,6 +418,7 @@ fun RamadanPlusApp(
                     onOpenWird = { navController.navigate(Routes.Wird) { launchSingleTop = true } },
                     onOpenRewards = { navController.navigate(Routes.Rewards) { launchSingleTop = true } },
                     onOpenEmailAccount = { navController.navigate(Routes.EmailAccount) { launchSingleTop = true } },
+                    onOpenOnboarding = { navController.navigate(Routes.Onboarding) { launchSingleTop = true } },
                     onOpenBackup = { navController.navigate(Routes.Backup) { launchSingleTop = true } },
                     onSignOut = {
                         // The server is told first, inside AppDeps.signOut; the tokens are cleared
