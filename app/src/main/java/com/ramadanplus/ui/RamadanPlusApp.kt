@@ -37,6 +37,7 @@ import com.ramadanplus.core.model.TopDestination
 import com.ramadanplus.ui.assistant.AssistantScreen
 import com.ramadanplus.ui.duas.DuaScreen
 import com.ramadanplus.ui.chat.ChatListScreen
+import com.ramadanplus.ui.notifications.NotificationsScreen
 import com.ramadanplus.ui.chat.ChatSurface
 import com.ramadanplus.ui.chat.chatColors
 import com.ramadanplus.ui.chat.ChatThreadScreen
@@ -418,6 +419,19 @@ fun RamadanPlusApp(
                         navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
                     },
                     onOpenFriends = { navController.navigate(Routes.Friends) { launchSingleTop = true } },
+                    onOpenNotifications = {
+                        navController.navigate(Routes.Notifications) { launchSingleTop = true }
+                    },
+                )
+            }
+            // §19: the in-app notifications screen. Its own route, so closing it returns to whatever
+            // was underneath rather than to the list by hand.
+            composable(Routes.Notifications) {
+                NotificationsScreen(
+                    onOpenConversation = { conversationId ->
+                        navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
+                    },
+                    onClose = { navController.popBackStack() },
                 )
             }
             composable(

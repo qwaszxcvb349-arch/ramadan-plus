@@ -39,6 +39,9 @@ object Routes {
 
     // RAMADAN CHAT.
     const val ChatList = "chats"
+
+    /** §19: every conversation's notifications in one screen, opened from the chat list. */
+    const val Notifications = "notifications"
     const val ChatThreadPattern = "chats/{conversationId}"
     const val ChatWithUserPattern = "chats/with/{userId}"
 

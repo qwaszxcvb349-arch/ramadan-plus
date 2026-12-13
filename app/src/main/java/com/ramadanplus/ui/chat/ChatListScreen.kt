@@ -28,6 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,6 +67,7 @@ import com.ramadanplus.core.design.Space
 fun ChatListScreen(
     onOpenThread: (conversationId: String) -> Unit,
     onOpenFriends: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val viewModel: ChatListViewModel = viewModel(factory = ChatListViewModel.Factory(context))
@@ -73,6 +77,7 @@ fun ChatListScreen(
     ChatListContent(
         state = state,
         search = search,
+        onOpenNotifications = onOpenNotifications,
         onSearchAll = viewModel::searchAll,
         onSearchMore = viewModel::searchMore,
         onClearSearch = viewModel::clearSearch,
@@ -100,6 +105,7 @@ fun ChatListContent(
     onOpenThread: (conversationId: String) -> Unit,
     onRetry: () -> Unit,
     onOpenFriends: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
     modifier: Modifier = Modifier,
     archived: ChatListUiState? = null,
     onToggleArchived: () -> Unit = {},
@@ -115,11 +121,62 @@ fun ChatListContent(
         modifier = modifier.fillMaxSize().padding(horizontal = Space.screen).testTag("screen_chat_list"),
         verticalArrangement = Arrangement.spacedBy(Space.section),
     ) {
-        ScreenHeading(
-            title = ChatFormat.LIST_TITLE,
-            subtitle = ChatFormat.LIST_SUBTITLE,
-            modifier = Modifier.padding(top = Space.screen),
-        )
+        // The list's one menu: the notifications screen (§19) and the wall paper (§18) both open
+        // from here, so neither needs a control of its own on a screen that has no room for one.
+        var menuOpen by remember { mutableStateOf(false) }
+        var wallpaperOpen by remember { mutableStateOf(false) }
+        val storedWallpaper = rememberChatWallpaper()
+        var wallpaper by remember { mutableStateOf(storedWallpaper) }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Space.screen),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ScreenHeading(
+                title = ChatFormat.LIST_TITLE,
+                subtitle = ChatFormat.LIST_SUBTITLE,
+                modifier = Modifier.weight(1f),
+            )
+            Box {
+                Text(
+                    text = "\u22EE",
+                    style = TextStyle(fontSize = 22.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .clickable { menuOpen = true }
+                        .padding(Space.xs)
+                        .testTag("chat_list_menu"),
+                )
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("الإشعارات", style = TextStyle(fontSize = 15.sp)) },
+                        onClick = {
+                            menuOpen = false
+                            onOpenNotifications()
+                        },
+                        modifier = Modifier.testTag("chat_list_notifications"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text("خلفية المحادثة", style = TextStyle(fontSize = 15.sp)) },
+                        onClick = {
+                            menuOpen = false
+                            wallpaperOpen = true
+                        },
+                        modifier = Modifier.testTag("chat_list_wallpaper"),
+                    )
+                }
+            }
+        }
+        if (wallpaperOpen) {
+            ChatWallpaperSheet(
+                current = wallpaper,
+                onPick = { choice ->
+                    wallpaper = choice
+                    ChatWallpaperStore(context).save(choice)
+                    wallpaperOpen = false
+                },
+                onDismiss = { wallpaperOpen = false },
+            )
+        }
 
         // Searching every conversation, from the list. The server searches all of them in one call
         // and does the membership filtering itself, so there is no limit to disclose here.
