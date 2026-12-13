@@ -437,6 +437,27 @@ class GroupDetailModel(
         }
     }
 
+    /**
+     * Turns the join queue on or off.
+     *
+     * Not one of the four member switches: it is the group's own rule about how people get in, so it
+     * is offered to whoever may change the group's settings and never to a plain member.
+     */
+    fun setJoinRequests(enabled: Boolean) {
+        if (!canChangeSwitches) {
+            showMessage("مالكش صلاحية تغيير إعدادات المجموعة", isError = true)
+            return
+        }
+        scope.launch {
+            switchesBusy = true
+            when (val result = api.setJoinRequests(groupId, enabled)) {
+                is DataResult.Success -> group = result.value
+                is DataResult.Failure -> showMessage(switchesFailureText(result.error), isError = true)
+            }
+            switchesBusy = false
+        }
+    }
+
     /** The owner gives one admin their four rights, or takes them away. */
     fun setAdminRights(member: GroupMember, rights: AdminRights) {
         if (!isOwner) {

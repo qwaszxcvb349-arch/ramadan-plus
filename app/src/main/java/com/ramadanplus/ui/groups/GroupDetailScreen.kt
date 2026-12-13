@@ -850,6 +850,17 @@ private fun GroupPermissions(model: GroupDetailModel) {
         onChange = { model.setMemberSwitch(inviteByLink = it) },
     )
 
+    // Not a member switch: how people get in is the group's own rule, so it sits after the four
+    // and is drawn with the same read-only treatment for whoever may not change it.
+    SwitchRow(
+        title = "الموافقة قبل الانضمام",
+        subtitle = "الكود بيسيب طلب، والموافقة بتحصل من هنا",
+        checked = group.joinRequestsEnabled,
+        enabled = !locked,
+        tag = "group_switch_join_requests",
+        onChange = { model.setJoinRequests(it) },
+    )
+
     val admins = model.members.filter { it.role == "admin" }
     if (model.isOwner && admins.isNotEmpty()) {
         SectionHeading("صلاحيات المشرفين", modifier = Modifier.padding(top = Space.section))

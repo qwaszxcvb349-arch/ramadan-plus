@@ -69,6 +69,9 @@ class GroupsModelTest {
         override suspend fun join(joinCode: String): DataResult<JoinOutcome> =
             answer("join") { delegate!!.join(joinCode) }
 
+        override suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group> =
+            answer("setJoinRequests") { delegate!!.setJoinRequests(groupId, enabled) }
+
         override suspend fun joinRequests(groupId: String): DataResult<List<com.ramadanplus.data.model.JoinRequest>> =
             answer("joinRequests") { delegate!!.joinRequests(groupId) }
 
@@ -595,13 +598,35 @@ class GroupsModelTest {
     }
 
     @Test
+    fun `the owner turns the join queue on and a member cannot`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        assertFalse("a new group lets people in on the code", group.joinRequestsEnabled)
+
+        val model = GroupDetailModel(groups, scope, group.id)
+        model.load()
+        model.setJoinRequests(true)
+        assertTrue("the owner's switch took", model.group?.joinRequestsEnabled == true)
+
+        signInAsSara()
+        groups.join(group.joinCode!!).value()
+        val member = GroupDetailModel(groups, scope, group.id)
+        member.load()
+        assertTrue("a member reads the state", member.group?.joinRequestsEnabled == true)
+        member.setJoinRequests(false)
+        assertTrue("and cannot change it", member.noticeIsError)
+        assertTrue(
+            "the switch did not move",
+            backend.groupsById.getValue(group.id).group.joinRequestsEnabled,
+        )
+    }
+
+    @Test
     fun `a join code files a request when the group asks for approval`() = runBlocking {
         signInAsAhmed()
         val group = groups.create("عيلة").value()
-        // The flag is the owner's setting; the app has no route for it yet, so the test sets it the
-        // way the server would and everything after it goes through the API.
+        groups.setJoinRequests(group.id, true).value()
         val stored = backend.groupsById.getValue(group.id)
-        stored.group = stored.group.copy(joinRequestsEnabled = true)
 
         val sara = signInAsSara()
         val first = groups.join(group.joinCode!!).value()
@@ -627,8 +652,8 @@ class GroupsModelTest {
     fun `the owner approves a request and the person becomes a member`() = runBlocking {
         signInAsAhmed()
         val group = groups.create("عيلة").value()
+        groups.setJoinRequests(group.id, true).value()
         val stored = backend.groupsById.getValue(group.id)
-        stored.group = stored.group.copy(joinRequestsEnabled = true)
 
         signInAsSara()
         groups.join(group.joinCode!!).value()
@@ -653,8 +678,8 @@ class GroupsModelTest {
     fun `a rejected request leaves nobody behind and can be asked again`() = runBlocking {
         signInAsAhmed()
         val group = groups.create("عيلة").value()
+        groups.setJoinRequests(group.id, true).value()
         val stored = backend.groupsById.getValue(group.id)
-        stored.group = stored.group.copy(joinRequestsEnabled = true)
 
         val sara = signInAsSara()
         val pending = groups.join(group.joinCode!!).value() as JoinOutcome.Pending
@@ -679,7 +704,9 @@ class GroupsModelTest {
         // She is in before the switch closes: the point is what a member may do, not how she got in.
         signInAsSara()
         groups.join(group.joinCode!!).value()
-        stored.group = stored.group.copy(joinRequestsEnabled = true, membersCanAddMembers = false)
+        signInAsAhmed()
+        groups.setMemberSwitches(group.id, membersCanAddMembers = false).value()
+        groups.setJoinRequests(group.id, true).value()
 
         signInAsSara()
         val member = GroupDetailModel(groups, scope, group.id)

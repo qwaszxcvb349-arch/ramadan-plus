@@ -166,6 +166,14 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         return client.patch("/groups/$groupId", JsonValue.Obj(fields)) { json -> Group.read(json) }
     }
 
+    override suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.patch(
+            "/groups/$groupId",
+            jsonObject("join_requests_enabled" to JsonValue.Bool(enabled)),
+        ) { json -> Group.read(json) }
+    }
+
     override suspend fun setMemberRole(
         groupId: String,
         userId: String,

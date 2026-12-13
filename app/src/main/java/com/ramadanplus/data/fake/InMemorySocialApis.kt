@@ -315,6 +315,19 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
         }
     }
 
+    override suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            val member = stored.members.firstOrNull { it.userId == me }
+                ?: return@synchronized notFound("group")
+            if (member.role != "owner" && member.role != "admin") {
+                return@synchronized forbidden("Only the owner or an admin can change this group's permissions.")
+            }
+            stored.group = stored.group.copy(joinRequestsEnabled = enabled)
+            DataResult.Success(view(stored, me))
+        }
+
     override suspend fun joinRequests(groupId: String): DataResult<List<JoinRequest>> =
         synchronized(backend.lock) {
             val me = backend.meOrNull() ?: return@synchronized unauthorized()

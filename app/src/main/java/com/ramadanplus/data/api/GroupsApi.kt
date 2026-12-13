@@ -52,6 +52,16 @@ interface GroupsApi {
     suspend fun join(joinCode: String): DataResult<JoinOutcome>
 
     /**
+     * Turns the join queue on or off for a group: `PATCH /groups/{id}` with `join_requests_enabled`.
+     *
+     * GAP, named rather than hidden: the spec defines the flag and its default but never names the
+     * route or field that sets it. `PATCH /groups/{id}` is the one route that carries a group's own
+     * settings (it already carries the four member switches), so the field goes there. If the
+     * backend does not accept it, this call is the thing that must change, not the screen.
+     */
+    suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group>
+
+    /**
      * `GET /groups/{id}/join-requests`: who is waiting, oldest first.
      *
      * Whoever may add members may read it: the owner, an admin with can_add_members, or a member
