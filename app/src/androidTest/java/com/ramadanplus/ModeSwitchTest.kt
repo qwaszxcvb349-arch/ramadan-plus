@@ -36,6 +36,14 @@ class ModeSwitchTest {
         "wa_exit",
     )
 
+    @org.junit.After
+    fun leaveTheMode() {
+        com.ramadanplus.ui.nav.AppModeStore.write(
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext,
+            com.ramadanplus.ui.nav.AppMode.Religious,
+        )
+    }
+
     @Test
     fun theReligiousBarCarriesTheModeDoor() {
         // The door has to be on screen: a slot outside the screen edge is a destination that does
@@ -89,4 +97,23 @@ class ModeSwitchTest {
             rule.onNodeWithTag(root).assertExists()
         }
     }
+
+    /**
+     * The mode is remembered across launches, which is what he asked for and is exactly why the suite
+     * has to reset it: a test that walks into وضع واتساب leaves the app there for every test that runs
+     * after it, and those tests then fail looking for the religious bar. That is what "19 failures,
+     * Failed to inject touch input" was - the node it could not find was `tab_whatsapp`, because the
+     * bar on screen was the messaging bar.
+     */
+    companion object {
+        @JvmStatic
+        @org.junit.BeforeClass
+        fun startOnTheReligiousSide() {
+            com.ramadanplus.ui.nav.AppModeStore.write(
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext,
+                com.ramadanplus.ui.nav.AppMode.Religious,
+            )
+        }
+    }
+
 }
