@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.ramadanplus.core.design.CreamLine
 import com.ramadanplus.ui.account.GuestAccountCard
 import androidx.compose.ui.unit.dp
 
@@ -329,7 +330,7 @@ fun AccountScreenContent(
         // two different things when they are the same thing.
         AccountSection(titleAr = "هويتك ومكافآتك") {
             // First, because without it nobody can find you: your username and the code you hand out.
-            AccountRow(tag = "account_row_identity", label = "اسم المستخدم وكود الصديق", onClick = onOpenIdentity)
+            AccountRow(tag = "account_row_identity", label = "اسم المستخدم وكود الصديق", onClick = onOpenIdentity, first = true)
             // The prompt asks for an account by email beside the guest account. The guest account is
             // the default and this is the door to the other one.
             AccountRow(tag = "account_row_email", label = "حساب بالبريد الإلكتروني", onClick = onOpenEmailAccount)
@@ -344,7 +345,7 @@ fun AccountScreenContent(
         // The four social screens, in the contract's own row names. Each one is a real screen
         // talking to the deployed service; none of them is a placeholder.
         AccountSection(titleAr = "الأصدقاء والمحادثات") {
-            AccountRow(tag = "account_row_friends", label = "الأصدقاء", onClick = onOpenFriends)
+            AccountRow(tag = "account_row_friends", label = "الأصدقاء", onClick = onOpenFriends, first = true)
             AccountRow(tag = "account_row_groups", label = "المجموعات", onClick = onOpenGroups)
             AccountRow(tag = "account_row_chat", label = "المحادثات", onClick = onOpenChat)
             AccountRow(tag = "account_row_gifts", label = "الهدايا", onClick = onOpenGifts)
@@ -352,31 +353,22 @@ fun AccountScreenContent(
         // The Phase 13 extras, on one screen behind one row. They are not separate rows here: the tab
         // would then be a list of everything, and the hub is where they are named and explained.
         AccountSection(titleAr = "رمضانيات") {
-            AccountRow(tag = "account_row_cards", label = "بطاقات المعايدة", onClick = onOpenCards)
+            AccountRow(tag = "account_row_cards", label = "بطاقات المعايدة", onClick = onOpenCards, first = true)
             AccountRow(tag = "account_row_family", label = "تحدي العيلة", onClick = onOpenFamily)
             AccountRow(tag = "account_row_wird", label = "الورد القرآني", onClick = onOpenWird)
             AccountRow(tag = "account_row_extras", label = "المزيد", onClick = onOpenExtras)
         }
         AccountSection(titleAr = "عن التطبيق") {
-        // What account this phone has, before anything that needs one. The card reports; the first
-        // launch creates the account once, in the background.
-        AboutPage.entries.forEach { page ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TextButton(
+            // The same rows as the groups above: these three pages are doors like the rest, and a
+            // separate card each made the last group read as a different kind of thing.
+            AboutPage.entries.forEachIndexed { index, page ->
+                AccountRow(
+                    tag = "about_row_${page.name.lowercase()}",
+                    label = page.title,
                     onClick = { onOpenPage(page) },
-                    modifier = Modifier.fillMaxWidth().testTag("about_row_${page.name.lowercase()}"),
-                ) {
-                    Text(
-                        text = page.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                    first = index == 0,
+                )
             }
-        }
         }
         Text(
             text = "النص القرآني داخل التطبيق ويعمل دون اتصال. الصوت يحتاج إنترنت.",
@@ -399,12 +391,21 @@ private fun AccountSection(titleAr: String, content: @Composable ColumnScope.() 
         modifier = Modifier.fillMaxWidth().testTag("account_section_$titleAr"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Quiet grey, not gold: the approved frame sets these as signposts above the sheet, and gold
+        // on every heading competed with «حسابي» at the top of the screen.
         Text(
             text = titleAr,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        content()
+        // One sheet per group with a rule between the rows. A card per row made the tab a stack of
+        // boxes: eleven objects of the same weight, so nothing said where a group started.
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) { content() }
+        }
     }
 }
 
@@ -444,11 +445,13 @@ private fun SignOutRow(onSignOut: () -> Unit) {
 
 /** One full-width row on the account tab: a card with a label and nothing else to guess at. */
 @Composable
-private fun AccountRow(tag: String, label: String, onClick: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+private fun AccountRow(tag: String, label: String, onClick: () -> Unit, first: Boolean = false) {
+    // The rule sits above the row it separates, and the first row in a sheet has none: a line at the
+    // top of the card would read as a border on the card itself.
+    if (!first) {
+        HorizontalDivider(thickness = 1.dp, color = CreamLine, modifier = Modifier.padding(horizontal = 16.dp))
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
         // A chevron and a tighter row. The 0.6 screenshot showed nine full-width cards each holding
         // one line of text and nothing else: a column that reads as labels rather than as doors, and
         // long enough that the extras never appeared above the fold. The chevron is the smallest
