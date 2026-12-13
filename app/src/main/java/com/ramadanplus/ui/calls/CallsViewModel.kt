@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.calls.CallLinkState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,13 @@ data class CallsUiState(
     val details: CallInfo? = null,
     val detailsLoading: Boolean = false,
     val detailsFailed: String? = null,
+    /**
+     * Whether the ringing channel is up. Null means nothing reported yet, which is different from
+     * down: a build with no socket says nothing rather than claiming calls cannot ring.
+     */
+    val socketOpen: Boolean? = null,
+    /** The last SDP/ICE frame for the call on screen. Stored so the media half can consume it. */
+    val lastSignal: CallEvent.Signalled? = null,
 ) {
     /** §٢٥ C3: the rows under the current segment. */
     val shown: List<CallInfo>
@@ -69,6 +77,18 @@ class CallsViewModel(
         viewModelScope.launch {
             gateway.events().collect { event -> apply(event) }
         }
+        // The socket's own state, so a screen can say when a call cannot arrive. A gateway with no
+        // socket reports nothing, and nothing is left as null rather than turned into a warning.
+        viewModelScope.launch {
+            gateway.link().collect { link ->
+                _state.value = _state.value.copy(socketOpen = link == CallLinkState.Open)
+            }
+        }
+    }
+
+    /** Starts the socket again: back from the background, or after a network came back. */
+    fun resumeRealtime() {
+        gateway.resume()
     }
 
     fun loadHistory() {
@@ -269,7 +289,14 @@ class CallsViewModel(
                 if (matches(event.call.id)) adopt(event.call)
                 loadHistory()
             }
-            is CallEvent.Signalled -> Unit
+            is CallEvent.Signalled -> {
+                // Routed to the call in progress and nowhere else: a signal for a call that is not
+                // on screen belongs to a call this client is not showing, and keeping it would be a
+                // frame waiting to be applied to the wrong call.
+                if (matches(event.callId)) {
+                    _state.value = _state.value.copy(lastSignal = event)
+                }
+            }
             is CallEvent.Relayed -> Unit
         }
     }

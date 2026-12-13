@@ -111,14 +111,18 @@ class HttpCallsApi(private val client: ApiClient) : CallsApi {
 
     private fun readCall(json: JsonValue): CallRecord {
         val call = json.objectOrNull("call") ?: json
+        // §6f names the other person as `peer {user_id, display_name}`. A flat `peer_user_id` /
+        // `peer_name` is accepted as a fallback, because the two shapes are one line apart in a
+        // handler and a client that reads only one of them shows blank names in the call log.
+        val peer = call.objectOrNull("peer")
         return CallRecord(
             id = call.requiredString("id"),
             conversationId = call.string("conversation_id") ?: "",
             kind = call.string("kind") ?: KIND_AUDIO,
             state = call.string("state") ?: STATE_RINGING,
             direction = call.string("direction") ?: "",
-            peerUserId = call.string("peer_user_id"),
-            peerName = call.string("peer_name") ?: "",
+            peerUserId = peer?.string("user_id") ?: call.string("peer_user_id"),
+            peerName = peer?.string("display_name") ?: call.string("peer_name") ?: "",
             startedAt = call.string("started_at"),
             answeredAt = call.string("answered_at"),
             endedAt = call.string("ended_at"),

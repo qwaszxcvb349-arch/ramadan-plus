@@ -2,6 +2,7 @@ package com.ramadanplus.ui.calls
 
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.calls.CallLinkState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -106,6 +107,21 @@ interface CallsGateway {
 
     /** The socket, already mapped. Empty until an adapter owns a socket. */
     fun events(): Flow<CallEvent> = emptyFlow()
+
+    /**
+     * Whether the ringing channel is up, for the screens that must say when it is not.
+     *
+     * Empty for a gateway with no socket: no flow means "nothing to report", and the screens treat
+     * an empty flow as unknown rather than as down, so a build without a socket does not print a
+     * warning it cannot act on.
+     */
+    fun link(): Flow<CallLinkState> = emptyFlow()
+
+    /**
+     * Starts the socket again if it had stopped - after a background, a regained network, or a
+     * sign-in. A no-op when it is already up.
+     */
+    fun resume() {}
 
     suspend fun start(conversationId: String, video: Boolean): DataResult<CallInfo>
 

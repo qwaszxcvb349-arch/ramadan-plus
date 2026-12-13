@@ -133,6 +133,27 @@ fun CallsTabScreen(
             }
         }
 
+        // The honest state: with the socket down a call cannot arrive, and a tab that stays silent
+        // about that is a tab that quietly does not work. Null means nothing has reported yet, so
+        // a build with no socket prints nothing at all.
+        if (state.socketOpen == false) {
+            Row(
+                modifier = Modifier.fillMaxWidth().testTag("calls_socket_down"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "المكالمات مش هترن دلوقتي: الاتصال بالسيرفر مقفول.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                TextButton(
+                    onClick = { model.resumeRealtime() },
+                    modifier = Modifier.testTag("calls_socket_retry"),
+                ) { Text("جرّب تاني") }
+            }
+        }
+
         // §٢٥ C1: الكل / الفائتة, the selected one on a glass pill.
         Row(
             modifier = Modifier
