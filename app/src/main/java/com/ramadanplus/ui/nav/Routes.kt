@@ -27,6 +27,23 @@ object Routes {
      * deliberately not under `friends/` - it is its own thing, not a friend's page.
      */
     const val Statuses = "statuses"
+
+    /** §24: my own status, where the privacy row lives. */
+    const val MyStatus = "statuses/mine"
+
+    // §29 / §35 / §38: communities and channels. The static segments are registered before the
+    // {id} patterns in the NavHost, or "new" is read as an id.
+    const val Communities = "communities"
+    const val NewCommunity = "communities/new"
+    const val CommunityPattern = "communities/{communityId}"
+    const val ChannelsGuide = "channels"
+    const val NewChannel = "channels/new"
+    const val ChannelPattern = "channels/{channelId}"
+    const val ChannelInfoPattern = "channels/{channelId}/info"
+
+    fun community(communityId: String): String = "communities/$communityId"
+    fun channel(channelId: String): String = "channels/$channelId"
+    fun channelInfo(channelId: String): String = "channels/$channelId/info"
     const val UserProfilePattern = "user/{userId}"
 
     fun userProfile(userId: String): String = "user/$userId"
@@ -86,6 +103,8 @@ object Routes {
 
     /** The argument names, so a screen reads them from one place instead of retyping them. */
     object Args {
+        const val CommunityId = "communityId"
+        const val ChannelId = "channelId"
         const val UserId = "userId"
         const val GroupId = "groupId"
         const val ConversationId = "conversationId"

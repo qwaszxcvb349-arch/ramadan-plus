@@ -29,8 +29,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,7 +54,7 @@ import com.ramadanplus.ui.nav.AppDeps
  * drops it with the status when it is deleted.
  */
 @Composable
-fun StatusesScreen(onBack: () -> Unit) {
+fun StatusesScreen(onBack: () -> Unit, onOpenMyStatus: () -> Unit = {}) {
     val context = LocalContext.current
     val statuses = remember(context) { AppDeps.statuses(context) }
     val media = remember(context) { AppDeps.media(context) }
@@ -64,8 +66,24 @@ fun StatusesScreen(onBack: () -> Unit) {
     )
     val state by model.state.collectAsStateWithLifecycle()
     var composing by remember { mutableStateOf(false) }
+    // §٢٣ U6–U8 draws writing as a full screen, not a dialog, so that is where the «حالتك» row and
+    // its + badge lead. The dialog below stays as the path that can also carry a picture, which is
+    // the one thing the reference does not draw yet (U9).
+    var composingOnCanvas by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { model.load() }
+
+    if (composingOnCanvas) {
+        StatusComposerScreen(
+            busy = state.busy,
+            onClose = { composingOnCanvas = false },
+            onPostText = { text ->
+                model.postText(text)
+                composingOnCanvas = false
+            },
+        )
+        return
+    }
 
     if (state.watching != null) {
         val current = state.watchingNow
@@ -76,6 +94,7 @@ fun StatusesScreen(onBack: () -> Unit) {
             total = state.watchingStatuses.size,
             mine = state.watching?.user?.id == state.myUserId,
             busy = state.busy,
+            media = media,
             onPrevious = { model.previous() },
             onNext = { model.next() },
             onDelete = { model.deleteWatched() },
@@ -103,6 +122,10 @@ fun StatusesScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
+            // §٢٤ حالتي: my own status, its numbers and who saw it.
+            TextButton(onClick = onOpenMyStatus, modifier = Modifier.testTag("statuses_my_status")) {
+                Text("حالتي")
+            }
         }
         Text(
             text = "حالتك تظهر لأصدقائك ٢٤ ساعة، وبعدها تختفي لوحدها.",
@@ -152,34 +175,19 @@ fun StatusesScreen(onBack: () -> Unit) {
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Space.stack),
-        ) {
-            // My own circle: nothing posted yet means "write one"; something posted means "open it".
-            TrayCircle(
-                label = "حالتك",
-                unseen = false,
-                mine = true,
-                pictureUrl = state.myTray?.user?.avatarUrl,
-                media = media,
-                tag = "status_tray_mine",
-                onClick = {
-                    val mine = state.myTray
-                    if (mine == null) composing = true else model.open(mine)
-                },
-            )
-            state.others.forEach { tray ->
-                TrayCircle(
-                    label = tray.user.displayName,
-                    unseen = tray.hasUnseen,
-                    mine = false,
-                    pictureUrl = tray.user.avatarUrl,
-                    media = media,
-                    tag = "status_tray_${tray.user.id}",
-                    onClick = { model.open(tray) },
-                )
-            }
+        // §٢٣ U1: my own row - 56dp avatar with the + badge in the accent colour, the name and the
+        // line that says what a tap does. §٢٣ U2: one row per author, a 3dp ring that is green while
+        // something in it is unopened and grey once it has been seen.
+        MyStatusRow(
+            name = "حالتك",
+            hint = "اضغط عشان تضيف تحديث",
+            avatarUrl = state.myTray?.user?.avatarUrl,
+            media = media,
+            onClick = { composingOnCanvas = true },
+            onBadgeClick = { composingOnCanvas = true },
+        )
+        state.others.forEach { tray ->
+            AuthorStatusRow(tray = tray, media = media, onClick = { model.open(tray) })
         }
 
         if (state.trays.isEmpty() && state.failed == null) {
@@ -210,55 +218,104 @@ fun StatusesScreen(onBack: () -> Unit) {
     }
 }
 
+/**
+ * §٢٣ U1: my own status row.
+ *
+ * 56dp avatar with a 21dp + badge in the accent colour, the name at 16.5sp/600 and the line that
+ * says what the tap does at 12.5sp. The badge and the row both lead to writing, which is what the
+ * hint promises; viewing my own status lives on «حالتي» (§٢٤), not behind this row.
+ *
+ * The tag `status_tray_mine` is kept from the old circle: the device test waits on it to know the
+ * feed has settled, and a row that renamed itself would fail a test that is right about the screen.
+ */
 @Composable
-private fun TrayCircle(
-    label: String,
-    unseen: Boolean,
-    mine: Boolean,
-    pictureUrl: String?,
+private fun MyStatusRow(
+    name: String,
+    hint: String,
+    avatarUrl: String?,
     media: com.ramadanplus.data.api.MediaApi,
-    tag: String,
     onClick: () -> Unit,
+    onBadgeClick: () -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.clickable(onClick = onClick).testTag(tag),
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("status_tray_mine"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
     ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .background(
-                    color = when {
-                        mine -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                        unseen -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    shape = CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (mine && pictureUrl == null) {
+        Box {
+            AvatarCircle(
+                url = avatarUrl,
+                media = media,
+                size = StatusesSkin.myAvatar,
+                fallbackText = name,
+                tag = "status_tray_mine_avatar",
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(StatusesSkin.myBadge)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    .clickable(onClick = onBadgeClick)
+                    .testTag("status_tray_mine_add"),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
                     text = "+",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                AvatarCircle(
-                    url = pictureUrl,
-                    media = media,
-                    size = 56.dp,
-                    fallbackText = label,
-                    tag = "${tag}_avatar",
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    fontSize = StatusesSkin.rowTime,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = name,
+                fontSize = StatusesSkin.myName,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = hint,
+                fontSize = StatusesSkin.myHint,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** §٢٣ U2: one author, a 52dp picture inside a 3dp ring, the name and the time of the latest one. */
+@Composable
+private fun AuthorStatusRow(
+    tray: StatusAuthor,
+    media: com.ramadanplus.data.api.MediaApi,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("status_row_${tray.user.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+    ) {
+        StatusRing(
+            url = tray.user.avatarUrl,
+            media = media,
+            avatar = StatusesSkin.rowAvatar,
+            unseen = tray.hasUnseen,
+            fallbackText = tray.user.displayName,
+            tag = "status_ring_${tray.user.id}",
         )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = tray.user.displayName,
+                fontSize = StatusesSkin.rowName,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = StatusesFormat.clock(tray.latestAt).orEmpty(),
+                fontSize = StatusesSkin.rowTime,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -295,7 +352,7 @@ private fun ComposeStatus(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { text = it.take(MAX_TEXT) },
+                    onValueChange = { text = it.take(STATUS_MAX_TEXT) },
                     label = { Text("اكتب حاجة قصيرة") },
                     modifier = Modifier.fillMaxWidth().testTag("status_text_field"),
                 )
@@ -354,6 +411,7 @@ private fun StatusViewer(
     total: Int,
     mine: Boolean,
     busy: Boolean,
+    media: com.ramadanplus.data.api.MediaApi,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onDelete: () -> Unit,
@@ -367,6 +425,7 @@ private fun StatusViewer(
             .testTag("screen_status_viewer"),
         verticalArrangement = Arrangement.spacedBy(Space.stack),
     ) {
+        // §٢٣ U10: the header is the author's picture at 32dp, the name at 14.5sp and the time at 12sp.
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -375,12 +434,34 @@ private fun StatusViewer(
             TextButton(onClick = onClose, modifier = Modifier.testTag("status_viewer_close")) {
                 Text("إغلاق")
             }
-            Text(
-                text = author.user.displayName,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                AvatarCircle(
+                    url = author.user.avatarUrl,
+                    media = media,
+                    size = StatusesSkin.viewerAvatar,
+                    fallbackText = author.user.displayName,
+                    tag = "status_viewer_avatar",
+                )
+                Column {
+                    Text(
+                        text = author.user.displayName,
+                        fontSize = StatusesSkin.viewerName,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = StatusesFormat.clock(status?.createdAt).orEmpty(),
+                        fontSize = StatusesSkin.viewerTime,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
+        // §٢٣ U10: one 3dp bar per status, the elapsed ones solid and the rest at 34%. The reference
+        // draws them white over the status itself; here they take the theme's ink so they read on a
+        // light background too.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -389,10 +470,10 @@ private fun StatusViewer(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(3.dp)
+                        .height(StatusesSkin.progressBar)
                         .background(
-                            if (step <= position) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceVariant,
+                            if (step <= position) MaterialTheme.colorScheme.onBackground
+                            else MaterialTheme.colorScheme.onBackground.copy(alpha = StatusesSkin.progressRestAlpha),
                         ),
                 )
             }
@@ -420,11 +501,48 @@ private fun StatusViewer(
             }
         }
 
+        // The countdown is the tested formatter's, not a raw ISO string: «بتتشال بعد ٢٣ س» is the
+        // sentence a person needs, and «2026-12-13T18:40:00.000Z» is the one they cannot read.
+        val leftNow = remember(status?.id) { System.currentTimeMillis() }
         Text(
-            text = status?.let { "تنتهي: " + (it.expiresAt ?: "") } ?: "",
+            text = status?.let { StatusesFormat.leftText(it.expiresAt, leftNow) }.orEmpty(),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
+        // §٢٣ U11 draws a 44dp reply field and a 44dp heart. U12 says the field does not send yet,
+        // so it is not an editable box that silently fails: it says, in place, that the reply path
+        // is not wired to the chat yet. The heart is drawn in its colour and does nothing.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(StatusesSkin.replyField)
+                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    .padding(horizontal = Space.m)
+                    .testTag("status_viewer_reply"),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = "رد · لسه مش موصول بالمحادثة",
+                    fontSize = StatusesSkin.viewerTime,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(StatusesSkin.heartButton)
+                    .background(StatusesSkin.heart, CircleShape)
+                    .testTag("status_viewer_heart"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "♥", color = Color.White, fontSize = StatusesSkin.viewerName)
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -449,6 +567,3 @@ private fun StatusViewer(
         }
     }
 }
-
-/** The server's cap, so a too-long status is caught on the phone rather than by a 400. */
-private const val MAX_TEXT = 700

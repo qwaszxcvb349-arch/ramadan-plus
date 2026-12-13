@@ -1,0 +1,217 @@
+package com.ramadanplus.ui.statuses
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.ramadanplus.core.design.RamadanPalette
+import com.ramadanplus.core.design.Space
+
+/**
+ * كتابة حالة, drawn to §٢٣ U6–U8: a full screen on one of the app's own colours, the text in the
+ * middle at 27sp/38dp in white, three glass circles at the top (close, font, sticker), five colour
+ * dots and a contacts button at the bottom with the send button at the other end.
+ *
+ * Three honest limits, each stated on the screen rather than hidden:
+ *  - the server stores a text status as text only, so the colour picked here is the colour of this
+ *    screen and nothing else. The line under the dots says so instead of pretending it travels.
+ *  - the font and the sticker controls are in the frame the reference draws, and neither is a
+ *    feature yet, so they are drawn dimmed and do nothing. A control that lies is worse than one
+ *    that is visibly not ready.
+ *  - U9 says only the text status is drawn, so there is no camera and no picture path here; the
+ *    picture status keeps its old dialog until §١٣ (media) lands a frame for it.
+ */
+@Composable
+fun StatusComposerScreen(
+    busy: Boolean,
+    onClose: () -> Unit,
+    onPostText: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var text by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf(0) }
+    val backgrounds = statusBackgrounds()
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(backgrounds[picked])
+            .testTag("screen_status_composer"),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(Space.screen),
+            verticalArrangement = Arrangement.spacedBy(Space.stack),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlassCircle(text = "✕", tag = "status_composer_close", onClick = onClose)
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.chip)) {
+                    GlassCircle(text = "Aa", tag = "status_composer_font", enabled = false, onClick = {})
+                    GlassCircle(text = "▣", tag = "status_composer_sticker", enabled = false, onClick = {})
+                }
+            }
+
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicTextField(
+                    value = text,
+                    onValueChange = { if (it.length <= STATUS_MAX_TEXT) text = it },
+                    textStyle = TextStyle(
+                        color = Color.White,
+                        fontSize = StatusesSkin.composerText,
+                        lineHeight = StatusesSkin.composerLine,
+                        textAlign = TextAlign.Center,
+                    ),
+                    cursorBrush = SolidColor(Color.White),
+                    modifier = Modifier.fillMaxWidth().testTag("status_composer_text"),
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.Center) {
+                            if (text.isEmpty()) {
+                                Text(
+                                    text = "اكتب حالتك…",
+                                    color = Color.White.copy(alpha = 0.6f),
+                                    fontSize = StatusesSkin.composerText,
+                                    lineHeight = StatusesSkin.composerLine,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            inner()
+                        }
+                    },
+                )
+            }
+
+            Text(
+                text = "اللون ده على شاشتك بس؛ السيرفر بيحفظ نص الحالة لوحده.",
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = StatusesSkin.myHint,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    backgrounds.forEachIndexed { index, colour ->
+                        Box(
+                            modifier = Modifier
+                                .size(StatusesSkin.colourDot)
+                                .background(colour, CircleShape)
+                                .then(
+                                    if (index == picked) Modifier.border(2.dp, Color.White, CircleShape) else Modifier,
+                                )
+                                .clickable { picked = index }
+                                .testTag("status_composer_colour_$index"),
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                ) {
+                    GlassCircle(
+                        text = "جهات الاتصال",
+                        tag = "status_composer_contacts",
+                        size = StatusesSkin.contactsButton,
+                        onClick = {},
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(StatusesSkin.sendButton)
+                            .background(Color.White, CircleShape)
+                            .clickable(enabled = !busy && text.isNotBlank()) { onPostText(text) }
+                            .testTag("status_composer_send"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (busy) "…" else "➤",
+                            color = backgrounds[picked],
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
+            }
+            Text(
+                text = "الجمهور بيتحدد من إعدادات حسابك؛ شيت الجمهور مش مرسوم في المرجع.",
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = StatusesSkin.myHint,
+            )
+        }
+    }
+}
+
+/** A glass circle from the reference: 38dp, translucent white, a glyph or a short word inside. */
+@Composable
+private fun GlassCircle(
+    text: String,
+    tag: String,
+    onClick: () -> Unit,
+    size: Dp = StatusesSkin.glassCircle,
+    enabled: Boolean = true,
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .background(Color.White.copy(alpha = if (enabled) 0.18f else 0.08f), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = Color.White.copy(alpha = if (enabled) 0.95f else 0.4f),
+            fontSize = if (text.length > 2) StatusesSkin.myHint else StatusesSkin.rowTime,
+        )
+    }
+}
+
+/**
+ * The five colours the composer offers.
+ *
+ * The reference draws five dots (U8) and says the backgrounds are the owner's colours; it does not
+ * name them. These are the app's own palette taken dark, so white text reads on every one of them
+ * and both schemes keep working instead of a hardcoded hue that fails one of them.
+ */
+@Composable
+internal fun statusBackgrounds(): List<Color> = listOf(
+    Color(RamadanPalette.NavyDeep),
+    Color(RamadanPalette.NavySurface),
+    Color(RamadanPalette.NavySurfaceHigh),
+    Color(RamadanPalette.InkPrimary),
+    Color(RamadanPalette.GoldInk),
+)
+
+/** The server's cap, so a too-long status is caught on the phone rather than by a 400. */
+internal const val STATUS_MAX_TEXT = 700

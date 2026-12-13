@@ -31,10 +31,16 @@ data class StatusesUiState(
     val watching: StatusAuthor? = null,
     val watchingStatuses: List<ServerStatus> = emptyList(),
     val index: Int = 0,
+    /** My own statuses, newest first, for حالتي (§٢٤). */
+    val mine: List<ServerStatus> = emptyList(),
+    val myIndex: Int = 0,
+    /** The account's `status_visibility`: `friends`, `nobody`, or null before it has been read. */
+    val visibility: String? = null,
 ) {
     val myTray: StatusAuthor? get() = trays.firstOrNull { it.user.id == myUserId }
     val watchingNow: ServerStatus? get() = watchingStatuses.getOrNull(index)
     val others: List<StatusAuthor> get() = trays.filterNot { it.user.id == myUserId }
+    val myNow: ServerStatus? get() = mine.getOrNull(myIndex)
 }
 
 /**
@@ -54,6 +60,21 @@ class StatusesViewModel(
      * It is a function rather than the accounts API so the view model stays testable without one.
      */
     private val myUserIdProvider: suspend () -> String?,
+    /**
+     * The account's status audience, read through the sync call. A function for the same reason as
+     * [myUserIdProvider]: the view model stays testable without an accounts API.
+     */
+    private val visibilityProvider: suspend () -> String? = { null },
+    /**
+     * `PATCH /me/settings` for the audience row, as the data layer exposes it.
+     *
+     * A function rather than the `SyncApi` itself so the view model keeps no dependency on the http
+     * layer, and so a build without the write path leaves the row read-only instead of failing at
+     * the call site. The values are the server's own (`friends`, `nobody`), never a translated label.
+     */
+    private val visibilityWriter: suspend (String) -> DataResult<Unit> = {
+        DataResult.Failure(DataError.NotConfigured("PATCH /me/settings"))
+    },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(StatusesUiState())
@@ -73,6 +94,101 @@ class StatusesViewModel(
                     loading = false,
                     failed = sentenceFor(answer.error)
                         ?: "مش قادر أجيب الحالات دلوقتي. جرّب تاني.",
+                )
+            }
+        }
+    }
+
+    /**
+     * حالتي: my own statuses, newest first, plus the account's audience.
+     *
+     * `GET /statuses/{my_user_id}` is the same endpoint a friend's page uses, so nothing here is a
+     * private shape; it answers my statuses and the server's own `seen_count` for each of them.
+     */
+    fun loadMine() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, failed = null)
+            val me = _state.value.myUserId ?: runCatching { myUserIdProvider() }.getOrNull()
+            if (me == null) {
+                _state.value = _state.value.copy(
+                    loading = false,
+                    failed = "مش قادر أعرف حسابك دلوقتي. سجّل دخول وجرّب تاني.",
+                )
+                return@launch
+            }
+            when (val answer = statuses.author(me)) {
+                is DataResult.Success -> {
+                    val visibility = runCatching { visibilityProvider() }.getOrNull()
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        myUserId = me,
+                        mine = answer.value.reversed(),
+                        myIndex = 0,
+                        visibility = visibility,
+                    )
+                }
+                is DataResult.Failure -> _state.value = _state.value.copy(
+                    loading = false,
+                    myUserId = me,
+                    failed = sentenceFor(answer.error) ?: "مش قادر أجيب حالتك دلوقتي. جرّب تاني.",
+                )
+            }
+        }
+    }
+
+    /**
+     * Changes who may see my statuses: `friends` or `nobody`, the two values `PATCH /me/settings`
+     * accepts. The screen only shows the new value once the server has taken it; a refusal leaves
+     * the old one on screen with the server's own reason under it.
+     */
+    fun setVisibility(value: String) {
+        if (value == _state.value.visibility) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true, message = null)
+            when (val answer = visibilityWriter(value)) {
+                is DataResult.Success -> _state.value = _state.value.copy(
+                    busy = false,
+                    visibility = value,
+                    message = if (value == "nobody") "حالتك بقت لنفسك بس." else "حالتك بقت لأصدقائك.",
+                    messageIsError = false,
+                )
+                is DataResult.Failure -> _state.value = _state.value.copy(
+                    busy = false,
+                    message = sentenceFor(answer.error) ?: "مش قادر أغيّر الجمهور دلوقتي.",
+                    messageIsError = true,
+                )
+            }
+        }
+    }
+
+    fun myNext() {
+        val state = _state.value
+        if (state.myIndex < state.mine.lastIndex) _state.value = state.copy(myIndex = state.myIndex + 1)
+    }
+
+    fun myPrevious() {
+        val state = _state.value
+        if (state.myIndex > 0) _state.value = state.copy(myIndex = state.myIndex - 1)
+    }
+
+    /** Deletes one of my statuses by id, from حالتي rather than from the viewer. */
+    fun delete(statusId: String) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true)
+            when (val answer = statuses.delete(statusId)) {
+                is DataResult.Success -> {
+                    _state.value = _state.value.copy(
+                        busy = false,
+                        message = "الحالة اتشالت.",
+                        messageIsError = false,
+                    )
+                    loadMine()
+                    load()
+                }
+                is DataResult.Failure -> _state.value = _state.value.copy(
+                    busy = false,
+                    message = sentenceFor(answer.error) ?: "مش قادر أشيل الحالة دلوقتي.",
+                    messageIsError = true,
                 )
             }
         }
@@ -255,10 +371,20 @@ class StatusesViewModel(
             statuses: StatusApi,
             media: MediaApi,
             myUserIdProvider: suspend () -> String?,
+            visibilityProvider: suspend () -> String? = { null },
+            visibilityWriter: suspend (String) -> DataResult<Unit> = {
+                DataResult.Failure(DataError.NotConfigured("PATCH /me/settings"))
+            },
         ) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                StatusesViewModel(statuses, media, myUserIdProvider) as T
+                StatusesViewModel(
+                    statuses,
+                    media,
+                    myUserIdProvider,
+                    visibilityProvider,
+                    visibilityWriter,
+                ) as T
         }
     }
 }

@@ -257,8 +257,12 @@ fun RamadanPlusApp(
                 entry.route == Routes.ChatList ||
                     entry.route == Routes.Groups ||
                     entry.route == Routes.Friends ||
+                    entry.route == Routes.Communities ||
+                    entry.route == Routes.ChannelsGuide ||
                     entry.route?.startsWith("chats/") == true ||
-                    entry.route?.startsWith("groups/") == true
+                    entry.route?.startsWith("groups/") == true ||
+                    entry.route?.startsWith("communities/") == true ||
+                    entry.route?.startsWith("channels/") == true
             } == true
             RamadanBottomBar(
                 whatsAppSurface = whatsAppSurface,
@@ -371,7 +375,88 @@ fun RamadanPlusApp(
             // الحالات: a status for a day, read from the server's own endpoints - the tray, the
             // rings and the expiry are all its answers, and the phone only marks what was opened.
             composable(Routes.Statuses) {
-                com.ramadanplus.ui.statuses.StatusesScreen(onBack = { navController.popBackStack() })
+                com.ramadanplus.ui.statuses.StatusesScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenMyStatus = {
+                        navController.navigate(Routes.MyStatus) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(Routes.MyStatus) {
+                com.ramadanplus.ui.statuses.MyStatusScreen(onBack = { navController.popBackStack() })
+            }
+            // §29: communities and channels. The static "new" routes are registered before the
+            // {id} patterns on purpose: a pattern registered first would read "new" as an id.
+            composable(Routes.Communities) {
+                com.ramadanplus.ui.communities.CommunitiesScreen(
+                    onOpenCommunity = { id ->
+                        navController.navigate(Routes.community(id)) { launchSingleTop = true }
+                    },
+                    onNewCommunity = {
+                        navController.navigate(Routes.NewCommunity) { launchSingleTop = true }
+                    },
+                    onOpenChannels = {
+                        navController.navigate(Routes.ChannelsGuide) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(Routes.NewCommunity) {
+                com.ramadanplus.ui.communities.NewCommunityScreen(
+                    onBack = { navController.popBackStack() },
+                    onCreated = { id ->
+                        navController.navigate(Routes.community(id)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(
+                route = Routes.CommunityPattern,
+                arguments = listOf(navArgument(Routes.Args.CommunityId) { type = NavType.StringType }),
+            ) { entry ->
+                com.ramadanplus.ui.communities.CommunityScreen(
+                    communityId = entry.arguments?.getString(Routes.Args.CommunityId).orEmpty(),
+                    onOpenChat = { conversationId ->
+                        navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
+                    },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(Routes.ChannelsGuide) {
+                com.ramadanplus.ui.communities.ChannelsGuideScreen(
+                    onOpenChannel = { id ->
+                        navController.navigate(Routes.channel(id)) { launchSingleTop = true }
+                    },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(Routes.NewChannel) {
+                com.ramadanplus.ui.communities.NewChannelScreen(
+                    onBack = { navController.popBackStack() },
+                    onCreated = { id ->
+                        navController.navigate(Routes.channel(id)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(
+                route = Routes.ChannelPattern,
+                arguments = listOf(navArgument(Routes.Args.ChannelId) { type = NavType.StringType }),
+            ) { entry ->
+                val channelId = entry.arguments?.getString(Routes.Args.ChannelId).orEmpty()
+                com.ramadanplus.ui.communities.ChannelScreen(
+                    channelId = channelId,
+                    onOpenInfo = {
+                        navController.navigate(Routes.channelInfo(channelId)) { launchSingleTop = true }
+                    },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = Routes.ChannelInfoPattern,
+                arguments = listOf(navArgument(Routes.Args.ChannelId) { type = NavType.StringType }),
+            ) { entry ->
+                com.ramadanplus.ui.communities.ChannelInfoScreen(
+                    channelId = entry.arguments?.getString(Routes.Args.ChannelId).orEmpty(),
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(
                 route = Routes.UserProfilePattern,
@@ -421,6 +506,9 @@ fun RamadanPlusApp(
                     onOpenFriends = { navController.navigate(Routes.Friends) { launchSingleTop = true } },
                     onOpenNotifications = {
                         navController.navigate(Routes.Notifications) { launchSingleTop = true }
+                    },
+                    onOpenCommunities = {
+                        navController.navigate(Routes.Communities) { launchSingleTop = true }
                     },
                 )
             }

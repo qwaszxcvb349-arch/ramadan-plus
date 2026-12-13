@@ -68,6 +68,7 @@ fun ChatListScreen(
     onOpenThread: (conversationId: String) -> Unit,
     onOpenFriends: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    onOpenCommunities: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val viewModel: ChatListViewModel = viewModel(factory = ChatListViewModel.Factory(context))
@@ -78,6 +79,7 @@ fun ChatListScreen(
         state = state,
         search = search,
         onOpenNotifications = onOpenNotifications,
+        onOpenCommunities = onOpenCommunities,
         onSearchAll = viewModel::searchAll,
         onSearchMore = viewModel::searchMore,
         onClearSearch = viewModel::clearSearch,
@@ -106,6 +108,7 @@ fun ChatListContent(
     onRetry: () -> Unit,
     onOpenFriends: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    onOpenCommunities: () -> Unit = {},
     modifier: Modifier = Modifier,
     archived: ChatListUiState? = null,
     onToggleArchived: () -> Unit = {},
@@ -154,6 +157,14 @@ fun ChatListContent(
                             onOpenNotifications()
                         },
                         modifier = Modifier.testTag("chat_list_notifications"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text("المجتمعات والقنوات", style = TextStyle(fontSize = 15.sp)) },
+                        onClick = {
+                            menuOpen = false
+                            onOpenCommunities()
+                        },
+                        modifier = Modifier.testTag("chat_list_communities"),
                     )
                     DropdownMenuItem(
                         text = { Text("خلفية المحادثة", style = TextStyle(fontSize = 15.sp)) },

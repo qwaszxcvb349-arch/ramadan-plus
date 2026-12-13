@@ -93,7 +93,9 @@ interface SyncApi {
      *
      * It is a partial update on purpose: the body carries only the field being changed, so a screen
      * that saves one row cannot overwrite the other rows with values it happened to be holding.
-     * [value] is the server's own value (`everyone`, `contacts`, ...), never a translated label.
+     * [value] is the server's own value - `friends` or `nobody`, per docs/API_SPECIFICATION.md - and
+     * never a translated label. This KDoc said `everyone`/`contacts` at first, which is what a
+     * toggle built from it would have sent, and the server would have refused it.
      */
     suspend fun updateStatusVisibility(value: String): DataResult<Unit> =
         DataResult.Failure(DataError.NotConfigured("PATCH /me/settings"))
