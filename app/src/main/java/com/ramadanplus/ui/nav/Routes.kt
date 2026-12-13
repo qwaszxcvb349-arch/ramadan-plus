@@ -22,6 +22,14 @@ object Routes {
     // Friends.
     const val Friends = "friends"
 
+    /** The contacts directory: every person, with the letter sections and the actions sheet. */
+    const val ContactsList = "contacts"
+
+    /** A conversation's media, links and documents. `{conversationId}` is the argument. */
+    const val MediaSearchPattern = "chats/{conversationId}/media"
+
+    fun mediaSearch(conversationId: String): String = "chats/$conversationId/media"
+
     /**
      * الحالات: what a person posts for their friends for a day. Reached from the friends screen, and
      * deliberately not under `friends/` - it is its own thing, not a friend's page.

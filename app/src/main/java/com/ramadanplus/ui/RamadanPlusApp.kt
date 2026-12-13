@@ -2,6 +2,8 @@ package com.ramadanplus.ui
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.Favorite
@@ -15,9 +17,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -187,6 +191,15 @@ private fun iconFor(destination: TopDestination): ImageVector = when (destinatio
     TopDestination.Assistant -> Icons.Outlined.Favorite
 }
 
+/** The icon for a route the WhatsApp bar shows, which is not a [TopDestination]. */
+private fun iconForRoute(route: String): ImageVector = when (route) {
+    com.ramadanplus.ui.nav.Routes.Statuses -> Icons.Outlined.CheckCircle
+    com.ramadanplus.ui.nav.Routes.Calls -> Icons.Outlined.Face
+    com.ramadanplus.ui.nav.Routes.ContactsList -> Icons.Outlined.Person
+    com.ramadanplus.ui.nav.Routes.ChatList -> Icons.Outlined.List
+    else -> Icons.Outlined.Home
+}
+
 /**
  * Navigation shell: five top-level destinations behind a bottom bar. The Water Glass treatment of
  * the bar is drawn by [GlassBarSurface]; the 3D ornaments are still design work for a later step and
@@ -211,6 +224,15 @@ fun RamadanPlusApp(
     // a scope that outlives the tap and a context that is not the account tab's.
     val scope = rememberCoroutineScope()
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // Which half of the shell is on screen. One root state, not two stacks: the routes are the same
+    // routes, and what changes is the bar and the exit control. It is remembered across process
+    // death, and an unreadable value falls back to the religious side rather than to the mode.
+    var appMode by remember {
+        mutableStateOf(com.ramadanplus.ui.nav.AppModeStore.read(appContext))
+    }
+    // The religious destination to come back to. Kept as the route rather than the back stack entry:
+    // entering the mode must not lose where the person was on the other side.
+    var religiousRoute by remember { mutableStateOf(TopDestination.Home.route) }
     // One call, once: the player needs a context to ask the system for audio focus, and this is the
     // first place in the app where one exists. Nothing else about playback starts here.
     androidx.compose.runtime.LaunchedEffect(appContext) {
@@ -248,6 +270,15 @@ fun RamadanPlusApp(
         }
     }
 
+    androidx.compose.runtime.LaunchedEffect(currentRoute?.destination?.route) {
+        val route = currentRoute?.destination?.route
+        if (appMode == com.ramadanplus.ui.nav.AppMode.Religious && route != null &&
+            TopDestination.fromRoute(route) != null
+        ) {
+            religiousRoute = route
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -274,6 +305,39 @@ fun RamadanPlusApp(
                     entry.route?.startsWith("communities/") == true ||
                     entry.route?.startsWith("channels/") == true
             } == true
+            if (appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
+                // The messaging bar: five slots, and the exit control in the last one so it is on
+                // every WhatsApp top-level screen without any screen having to draw it.
+                val waDestinations = com.ramadanplus.ui.nav.WhatsAppTab.entries.map { tab ->
+                    BottomBarSlot(
+                        tag = tab.tag,
+                        icon = iconForRoute(tab.route),
+                        labelAr = tab.labelAr,
+                        selected = currentRoute?.destination?.route == tab.route,
+                        onClick = {
+                            navController.navigate(tab.route) {
+                                popUpTo(Routes.ChatList) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    )
+                } + BottomBarSlot(
+                    tag = "wa_exit",
+                    icon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ArrowBack,
+                    labelAr = "خروج",
+                    selected = false,
+                    onClick = {
+                        appMode = com.ramadanplus.ui.nav.AppMode.Religious
+                        com.ramadanplus.ui.nav.AppModeStore.write(appContext, appMode)
+                        navController.navigate(religiousRoute) {
+                            popUpTo(Routes.ChatList) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    },
+                )
+                RamadanBottomBar(whatsAppSurface = true, destinations = waDestinations)
+            } else {
             RamadanBottomBar(
                 whatsAppSurface = whatsAppSurface,
                 destinations = TopDestination.entries.map { destination ->
@@ -290,8 +354,24 @@ fun RamadanPlusApp(
                             }
                         },
                     )
-                },
+                } + BottomBarSlot(
+                    // The door into the mode. It is a slot of its own rather than a setting: he asked
+                    // for a bottom-bar icon labelled «واتساب», and the whole point is that it is one
+                    // tap from wherever the person already is.
+                    tag = "tab_whatsapp",
+                    icon = androidx.compose.material.icons.Icons.Outlined.Chat,
+                    labelAr = "واتساب",
+                    selected = false,
+                    onClick = {
+                        appMode = com.ramadanplus.ui.nav.AppMode.WhatsApp
+                        com.ramadanplus.ui.nav.AppModeStore.write(appContext, appMode)
+                        navController.navigate(com.ramadanplus.ui.nav.WhatsAppTab.landing.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                ),
             )
+            }
         },
         // Nothing floats here any more. The assistant used to be a disc in this corner, and it sat
         // on top of whatever card was under it - the daily duaa on the home, a prayer time on the
@@ -408,6 +488,10 @@ fun RamadanPlusApp(
                     onOpenChannels = {
                         navController.navigate(Routes.ChannelsGuide) { launchSingleTop = true }
                     },
+                    // The screen had no exit control at all: its onBack is nullable and the graph
+                    // passed nothing, so on gesture navigation it read as a trap. Found in
+                    // docs/NAVIGATION_MAP.md and fixed here.
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(Routes.NewCommunity) {
@@ -591,6 +675,36 @@ fun RamadanPlusApp(
             }
 
             // RAMADAN CHAT.
+            // The contacts directory: every person, in letter sections, with the actions sheet.
+            // It is the Contacts slot of the messaging bar, and it is also reachable from the chat
+            // list's menu, so it is a destination of its own rather than a sheet.
+            composable(Routes.ContactsList) {
+                com.ramadanplus.ui.contacts.directory.ContactsListScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenChat = { userId ->
+                        navController.navigate(Routes.chatWithUser(userId)) { launchSingleTop = true }
+                    },
+                    onOpenProfile = { userId ->
+                        navController.navigate(Routes.userProfile(userId)) { launchSingleTop = true }
+                    },
+                    onOpenFriends = { navController.navigate(Routes.Friends) { launchSingleTop = true } },
+                )
+            }
+            // A conversation's media, links and documents. The screen pages the conversation's own
+            // messages and filters them on the phone, because the contract has no media route; it
+            // says how many messages it read and offers to read older ones.
+            composable(
+                route = Routes.MediaSearchPattern,
+                arguments = listOf(navArgument(Routes.Args.ConversationId) { type = NavType.StringType }),
+            ) { entry ->
+                com.ramadanplus.ui.contacts.directory.MediaSearchScreen(
+                    conversationId = entry.arguments?.getString(Routes.Args.ConversationId).orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onOpenMessage = { conversationId, _ ->
+                        navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
+                    },
+                )
+            }
             composable(Routes.ChatList) {
                 ChatListScreen(
                     onOpenThread = { conversationId ->
