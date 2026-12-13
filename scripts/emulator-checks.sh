@@ -1340,6 +1340,22 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
       adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
     } > evidence-chats-signed-in.txt 2>&1 || true
     cat evidence-chats-signed-in.txt || true
+    # §14: the appearance sheet has never been rendered. It is photographed here, with the three
+    # shape cards, so the accent pills and their ratio line are checked as pixels and not as intent.
+    if tap_text_scrolled "⋮"; then
+      sleep 1
+      if tap_text_scrolled "المظهر"; then
+        sleep 2
+        capture_expecting chat-appearance-sheet "المظهر"
+        adb shell input keyevent 4 || true
+        sleep 1
+      else
+        echo "MISMATCH chat-appearance-sheet: the list menu has no المظهر row" >> evidence-capture-mismatches.txt
+        CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+      fi
+      adb shell input keyevent 4 || true
+      sleep 1
+    fi
     if tap_text_scrolled "$FRIEND_NAME"; then
       sleep 4
       capture_expecting chat-thread-signed-in "اكتب رسالة"
