@@ -326,14 +326,28 @@ fun ChatListContent(
             // An empty list is a dead end unless it offers the one action that fills it. The body
             // already says conversations start from a friend or a group; this is the door to the
             // friend half of that sentence.
-            ChatListUiState.Empty -> ChatMessageBlock(
-                title = ChatFormat.EMPTY_LIST_TITLE,
-                body = ChatFormat.EMPTY_LIST_BODY,
-                tag = "chat_list_empty",
-                actionLabel = "افتح الأصدقاء",
-                onAction = onOpenFriends,
-                actionTag = "chat_list_open_friends",
-            )
+            // The empty list is the mode's landing screen, so it offers the green door he asked
+            // for: «ابدأ محادثة» opens جهات الاتصال, a person there opens their chat. الأصدقاء is
+            // no longer a bar slot, so it is the fallback only where the contacts door is absent.
+            ChatListUiState.Empty -> if (onOpenContacts != null) {
+                ChatMessageBlock(
+                    title = ChatFormat.EMPTY_LIST_TITLE,
+                    body = ChatFormat.EMPTY_LIST_BODY,
+                    tag = "chat_list_empty",
+                    actionLabel = "ابدأ محادثة",
+                    onAction = onOpenContacts,
+                    actionTag = "chat_list_start_chat",
+                )
+            } else {
+                ChatMessageBlock(
+                    title = ChatFormat.EMPTY_LIST_TITLE,
+                    body = ChatFormat.EMPTY_LIST_BODY,
+                    tag = "chat_list_empty",
+                    actionLabel = "افتح الأصدقاء",
+                    onAction = onOpenFriends,
+                    actionTag = "chat_list_open_friends",
+                )
+            }
 
             is ChatListUiState.Failed -> ChatMessageBlock(
                 title = ChatFormat.LIST_TITLE,
