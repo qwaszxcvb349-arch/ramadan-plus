@@ -217,6 +217,15 @@ fun RamadanPlusApp(
         com.ramadanplus.playback.QuranPlaybackHolder.playback.attach(appContext)
     }
 
+    // The ringing channel, opened once the app has a shell and kept open for as long as the process
+    // lives. Without this line the calls socket only started when a calls surface asked for it, so a
+    // cold start that never opened the calls tab could not ring at all - the gap Hermes flagged when
+    // it built the socket. It is started here rather than in a screen because a ring has to arrive
+    // on whatever screen the person happens to be on.
+    androidx.compose.runtime.LaunchedEffect(appContext) {
+        runCatching { com.ramadanplus.ui.nav.AppDeps.calls(appContext).resume() }
+    }
+
     // A deep link that names a surah opens the Quran tab on that surah.
     androidx.compose.runtime.LaunchedEffect(initialQuranSurah, initialQuranPage) {
         if (initialQuranSurah != null || initialQuranPage != null) {
