@@ -1,6 +1,7 @@
 package com.ramadanplus.ui.nav
 
 import android.content.Context
+import com.ramadanplus.core.model.TopDestination
 
 /**
  * Which half of the app the shell is showing.
@@ -21,7 +22,7 @@ enum class WhatsAppTab(val route: String, val labelAr: String, val tag: String) 
     Calls(Routes.Calls, "المكالمات", "wa_tab_calls"),
     Contacts(Routes.ContactsList, "جهات الاتصال", "wa_tab_contacts"),
     Chats(Routes.ChatList, "المحادثات", "wa_tab_chats"),
-    You(Routes.Account, "حسابي", "wa_tab_you"),
+    You(TopDestination.Account.route, "حسابي", "wa_tab_you"),
     ;
 
     companion object {

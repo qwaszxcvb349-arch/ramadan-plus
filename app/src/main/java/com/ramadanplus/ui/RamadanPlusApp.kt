@@ -270,8 +270,8 @@ fun RamadanPlusApp(
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(currentRoute?.destination?.route) {
-        val route = currentRoute?.destination?.route
+    androidx.compose.runtime.LaunchedEffect(currentRoute?.route) {
+        val route = currentRoute?.route
         if (appMode == com.ramadanplus.ui.nav.AppMode.Religious && route != null &&
             TopDestination.fromRoute(route) != null
         ) {
@@ -313,7 +313,7 @@ fun RamadanPlusApp(
                         tag = tab.tag,
                         icon = iconForRoute(tab.route),
                         labelAr = tab.labelAr,
-                        selected = currentRoute?.destination?.route == tab.route,
+                        selected = currentRoute?.route == tab.route,
                         onClick = {
                             navController.navigate(tab.route) {
                                 popUpTo(Routes.ChatList) { saveState = true }

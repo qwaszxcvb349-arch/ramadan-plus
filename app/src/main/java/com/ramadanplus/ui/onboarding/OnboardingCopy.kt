@@ -87,6 +87,6 @@ object OnboardingCopy {
 
     const val SIGN_OUT_THIS_DEVICE = "تسجيل الخروج من الجهاز ده"
     const val SIGN_OUT_ALL = "تسجيل الخروج من كل الأجهزة"
-    const val CHANGE_NUMBER = "تغيير الرقم"
+    const val CHANGE_NUMBER_ROW = "تغيير الرقم"
     const val RECOVERY = "استرجاع الحساب"
 }
