@@ -82,7 +82,14 @@ fixture_request() {
     fi
     wait=$(printf '%s' "$body" | jq -r '.error.retry_after_seconds // 15' 2>/dev/null)
     [ -n "$wait" ] && [ "$wait" -gt 0 ] 2>/dev/null || wait=15
-    [ "$wait" -gt 45 ] && wait=45
+    # A bucket that asks for minutes is a bucket this run has already spent. Waiting it out would
+    # eat the device slot for a fixture that is only there to make the pictures look real, so the
+    # call gives up and says so instead.
+    if [ "$wait" -gt 90 ]; then
+      echo "rate limited for ${wait}s: giving up on this call rather than holding the device" >&2
+      printf '%s' "$body"
+      return 0
+    fi
     echo "rate limited, waiting ${wait}s" >&2
     sleep "$wait"
     attempt=$((attempt + 1))
