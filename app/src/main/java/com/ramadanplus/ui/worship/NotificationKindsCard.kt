@@ -22,6 +22,7 @@ import com.ramadanplus.core.design.Space
 import com.ramadanplus.notifications.AndroidNotificationPrefs
 import com.ramadanplus.notifications.NotificationKind
 import com.ramadanplus.notifications.NotificationSettingsStore
+import com.ramadanplus.notifications.PushChannel
 
 /**
  * One switch per kind of notification, which is what the prompt asks for.
@@ -32,7 +33,7 @@ import com.ramadanplus.notifications.NotificationSettingsStore
  * already has.
  */
 @Composable
-fun NotificationKindsCard() {
+fun NotificationKindsCard(channel: PushChannel = PushChannel.None) {
     val context = LocalContext.current
     val store = remember { NotificationSettingsStore(AndroidNotificationPrefs(context)) }
     var state by remember { mutableStateOf(store.snapshot()) }
@@ -60,7 +61,7 @@ fun NotificationKindsCard() {
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    if (!kind.deliverable) {
+                    if (!kind.deliverable(channel)) {
                         Text(
                             text = "محتاج إشعارات فورية من السيرفر، ولسه مش متاح في التطبيق.",
                             style = MaterialTheme.typography.labelSmall,
@@ -70,7 +71,7 @@ fun NotificationKindsCard() {
                 }
                 Switch(
                     checked = state[kind] ?: kind.defaultOn,
-                    enabled = kind.deliverable,
+                    enabled = kind.deliverable(channel),
                     onCheckedChange = { on ->
                         store.set(kind, on)
                         state = store.snapshot()

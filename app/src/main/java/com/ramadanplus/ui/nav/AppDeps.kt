@@ -19,6 +19,8 @@ import com.ramadanplus.data.net.BackendConfig
 import com.ramadanplus.data.net.PrefsTokenStore
 import com.ramadanplus.data.net.TokenStore
 import com.ramadanplus.data.net.UrlConnectionTransport
+import com.ramadanplus.notifications.NoChannelPushDelivery
+import com.ramadanplus.notifications.PushDelivery
 import com.ramadanplus.ui.quran.AssetMushafPages
 import com.ramadanplus.ui.quran.QuranMarksStore
 import com.ramadanplus.ui.quran.QuranSync
@@ -34,6 +36,16 @@ import java.util.UUID
  * session and a sign-out is one sign-out.
  */
 object AppDeps {
+
+    /**
+     * The push channel this build has, which today is none.
+     *
+     * One object for the whole process, because the answer is a fact about the build: a screen that
+     * asked its own question could disagree with the one that actually receives payloads. When a
+     * real channel is wired, this is the line that changes, and every screen that reads it starts
+     * telling the truth about push without being edited.
+     */
+    val push: PushDelivery = NoChannelPushDelivery()
 
     /**
      * The deployed service. Configuration, not a literal scattered through the client: every path

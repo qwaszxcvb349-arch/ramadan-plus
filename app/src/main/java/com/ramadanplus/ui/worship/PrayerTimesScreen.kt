@@ -52,6 +52,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.ramadanplus.ui.nav.AppDeps
 import com.ramadanplus.core.prayer.PrayerCalculator
 import com.ramadanplus.core.prayer.PrayerName
 import com.ramadanplus.core.prayer.PrayerSchedule
@@ -608,7 +609,7 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
             }
         }
 
-        NotificationKindsCard()
+        NotificationKindsCard(channel = AppDeps.push.channel)
 
         MealRemindersCard(
             today = today,

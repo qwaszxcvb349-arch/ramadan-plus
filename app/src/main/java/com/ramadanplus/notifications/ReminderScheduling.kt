@@ -43,7 +43,7 @@ object ReminderScheduling {
     ): List<PlannedReminder> = schedules.map { schedule ->
         val kind = schedule.kind
         val on = settings[kind] ?: kind.defaultOn
-        if (!on || !kind.deliverable) {
+        if (!on || kind.needsPush) {
             return@map PlannedReminder(kind, null)
         }
         val result = ReminderPlanner.next(

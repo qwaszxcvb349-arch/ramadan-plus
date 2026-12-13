@@ -3,41 +3,47 @@ package com.ramadanplus.notifications
 import android.content.Context
 
 /**
- * Every kind of notification the prompt asks for, and whether this app can actually deliver it
- * today.
+ * Every kind of notification the prompt asks for, and what it takes to deliver each one.
  *
- * The distinction is the point of the enum. A kind marked [deliverable] is one the app schedules
+ * The distinction is the point of the enum. A kind with [needsPush] false is scheduled by the app
  * itself, from data it already has on the phone: prayer times, the Fajr record, the deed plan, the
- * adhkar. A kind that is not deliverable needs something to arrive from outside - a message, a gift,
- * a group reminder - and there is no push channel in this app yet, so a switch for it would be a
- * switch that changes nothing.
+ * adhkar. A kind that needs push has to arrive from outside - a message, a gift, a group reminder -
+ * and whether the phone can receive it depends on a channel existing at all, which is a fact about
+ * the build and not a preference.
  *
- * The prompt asks for independent control of each kind. That control exists for every kind below;
- * what differs is whether flipping it has an effect today, and the screen says which.
+ * So deliverability is a function of the channel, not a hardcoded flag: [deliverable] answers the
+ * question for the channel this build actually has. The day a real channel is wired, every push
+ * kind becomes deliverable at once and no screen has to be edited.
  */
 enum class NotificationKind(
     val key: String,
     val labelAr: String,
-    val deliverable: Boolean,
+    val needsPush: Boolean,
     val defaultOn: Boolean,
 ) {
-    Prayer("prayer", "مواقيت الصلاة والأذان", deliverable = true, defaultOn = true),
-    Suhoor("suhoor", "السحور", deliverable = true, defaultOn = true),
-    Imsak("imsak", "الإمساك", deliverable = true, defaultOn = false),
-    Iftar("iftar", "الإفطار", deliverable = true, defaultOn = true),
-    Adhkar("adhkar", "أذكار الصباح والمساء", deliverable = true, defaultOn = true),
-    Wird("wird", "الورد القرآني", deliverable = true, defaultOn = false),
-    Fajr("fajr", "رجال الفجر", deliverable = true, defaultOn = true),
-    DailyDeed("daily_deed", "عمل اليوم", deliverable = true, defaultOn = true),
+    Prayer("prayer", "مواقيت الصلاة والأذان", needsPush = false, defaultOn = true),
+    Suhoor("suhoor", "السحور", needsPush = false, defaultOn = true),
+    Imsak("imsak", "الإمساك", needsPush = false, defaultOn = false),
+    Iftar("iftar", "الإفطار", needsPush = false, defaultOn = true),
+    Adhkar("adhkar", "أذكار الصباح والمساء", needsPush = false, defaultOn = true),
+    Wird("wird", "الورد القرآني", needsPush = false, defaultOn = false),
+    Fajr("fajr", "رجال الفجر", needsPush = false, defaultOn = true),
+    DailyDeed("daily_deed", "عمل اليوم", needsPush = false, defaultOn = true),
     // The odd nights of the last ten. It has its own kind rather than riding on another one because
     // a person may want to be reminded of Laylat al-Qadr without wanting any other reminder.
-    Qadr("qadr", "ليلة القدر", deliverable = true, defaultOn = true),
+    Qadr("qadr", "ليلة القدر", needsPush = false, defaultOn = true),
     // Messages became deliverable with the realtime socket: a pushed message now reaches a
     // notification from the foreground service, so this switch changes something real.
-    Messages("messages", "الرسائل", deliverable = true, defaultOn = true),
-    Gifts("gifts", "الهدايا", deliverable = false, defaultOn = true),
-    GroupReminders("group_reminders", "تذكيرات المجموعات", deliverable = false, defaultOn = true),
+    Messages("messages", "الرسائل", needsPush = false, defaultOn = true),
+    Gifts("gifts", "الهدايا", needsPush = true, defaultOn = true),
+    GroupReminders("group_reminders", "تذكيرات المجموعات", needsPush = true, defaultOn = true),
     ;
+
+    /**
+     * Whether this app can deliver this kind, given [channel]. A kind the app schedules itself
+     * needs nothing from outside; a push kind needs a channel that is actually configured.
+     */
+    fun deliverable(channel: PushChannel): Boolean = !needsPush || channel.configured
 
     companion object {
         fun fromKey(key: String): NotificationKind? = entries.firstOrNull { it.key == key }

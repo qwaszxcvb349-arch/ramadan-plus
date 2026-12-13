@@ -80,19 +80,19 @@ class NotificationSettingsTest {
     fun `kinds that need something from outside are marked as not deliverable yet`() {
         // The two that still need a server event the app does not receive. Marking them is what
         // stops the screen from promising a notification it cannot send.
-        assertFalse(NotificationKind.Gifts.deliverable)
-        assertFalse(NotificationKind.GroupReminders.deliverable)
+        assertFalse(NotificationKind.Gifts.deliverable(PushChannel.None))
+        assertFalse(NotificationKind.GroupReminders.deliverable(PushChannel.None))
         // Messages used to sit with them. The chat now holds a socket in a foreground service, so a
         // pushed message really does reach a notification and the switch now changes something.
-        assertTrue(NotificationKind.Messages.deliverable)
+        assertTrue(NotificationKind.Messages.deliverable(PushChannel.None))
 
-        assertTrue(NotificationKind.Prayer.deliverable)
-        assertTrue(NotificationKind.Suhoor.deliverable)
-        assertTrue(NotificationKind.Iftar.deliverable)
-        assertTrue(NotificationKind.Adhkar.deliverable)
-        assertTrue(NotificationKind.Wird.deliverable)
-        assertTrue(NotificationKind.Fajr.deliverable)
-        assertTrue(NotificationKind.DailyDeed.deliverable)
+        assertTrue(NotificationKind.Prayer.deliverable(PushChannel.None))
+        assertTrue(NotificationKind.Suhoor.deliverable(PushChannel.None))
+        assertTrue(NotificationKind.Iftar.deliverable(PushChannel.None))
+        assertTrue(NotificationKind.Adhkar.deliverable(PushChannel.None))
+        assertTrue(NotificationKind.Wird.deliverable(PushChannel.None))
+        assertTrue(NotificationKind.Fajr.deliverable(PushChannel.None))
+        assertTrue(NotificationKind.DailyDeed.deliverable(PushChannel.None))
     }
 
     @Test
