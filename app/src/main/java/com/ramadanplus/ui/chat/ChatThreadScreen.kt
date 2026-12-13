@@ -122,7 +122,10 @@ fun ChatThreadScreen(
                     runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
                 }
                 if (bytes != null && bytes.isNotEmpty()) {
-                    viewModel.sendImage(bytes, fileName = "image-" + System.currentTimeMillis() + ".jpg")
+                    // The name carries the real extension, because the type of the message is
+                    // decided from it: a video named .jpg would be sent as an image.
+                    val name = queryName(context, uri) ?: ("media-" + System.currentTimeMillis() + ".jpg")
+                    viewModel.sendImage(bytes, fileName = name)
                 }
             }
         }
@@ -885,6 +888,16 @@ private fun ChatBubbleRow(
             }
         }
     }
+}
+
+/** The file's own name from the content resolver, so the send path can tell a video from a picture. */
+private fun queryName(context: android.content.Context, uri: android.net.Uri): String? {
+    val projection = arrayOf(android.provider.OpenableColumns.DISPLAY_NAME)
+    return runCatching {
+        context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
 }
 
 /** One pinned message, with the control to take it down for whoever may. */

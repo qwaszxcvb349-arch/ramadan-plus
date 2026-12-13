@@ -223,8 +223,18 @@ interface ChatApi {
         const val TYPE_VOICE = "voice"
         const val TYPE_STICKER = "sticker"
 
+        /**
+         * The three the server took live on 13 December: a video, and the two sealed kinds.
+         *
+         * A once-type is sealed at upload and reads back as `image_once`/`video_once`, never as a
+         * plain image or video, so the client must send the type it means and not a flag.
+         */
+        const val TYPE_VIDEO = "video"
+        const val TYPE_IMAGE_ONCE = "image_once"
+        const val TYPE_VIDEO_ONCE = "video_once"
+
         /** The message types that carry media, and therefore need a `media_id` to be accepted. */
-        val MEDIA_TYPES = setOf(TYPE_IMAGE, TYPE_VOICE, TYPE_STICKER)
+        val MEDIA_TYPES = setOf(TYPE_IMAGE, TYPE_VOICE, TYPE_STICKER, TYPE_VIDEO, TYPE_IMAGE_ONCE, TYPE_VIDEO_ONCE)
 
         /** The server stores at most this many delivery receipts in one call. */
         const val MAX_DELIVERED_IDS = 200

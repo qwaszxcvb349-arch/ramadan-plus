@@ -545,8 +545,29 @@ class ChatThreadController(
      * so a file that could never be accepted costs no data. A file the server refuses for its own
      * reason is reported with that reason.
      */
-    suspend fun sendImage(bytes: ByteArray, fileName: String = "image.jpg"): ChatThreadUiState =
-        sendMediaFile(kind = ChatApi.TYPE_IMAGE, bytes = bytes, fileName = fileName, durationMs = null)
+    suspend fun sendImage(
+        bytes: ByteArray,
+        fileName: String = "image.jpg",
+        viewOnce: Boolean = false,
+    ): ChatThreadUiState {
+        // The type is the file's, not a constant: a video sent as TYPE_IMAGE was the reason the app
+        // could display video and view-once and never send either. A once-message is a type of its
+        // own on the server - it is sealed at upload and reads back as image_once/video_once - so
+        // the view-once switch changes the type rather than adding a flag.
+        val video = VIDEO_SUFFIXES.any { fileName.lowercase().endsWith(it) }
+        val kind = when {
+            video && viewOnce -> ChatApi.TYPE_VIDEO_ONCE
+            video -> ChatApi.TYPE_VIDEO
+            viewOnce -> ChatApi.TYPE_IMAGE_ONCE
+            else -> ChatApi.TYPE_IMAGE
+        }
+        return sendMediaFile(kind = kind, bytes = bytes, fileName = fileName, durationMs = null)
+    }
+
+    private companion object {
+        /** The video containers the picker can hand back on Android. */
+        val VIDEO_SUFFIXES = listOf(".mp4", ".mov", ".3gp", ".webm", ".mkv", ".m4v")
+    }
 
     /** Sends a voice note, with the length its recording actually had. */
     suspend fun sendVoice(bytes: ByteArray, durationMs: Long): ChatThreadUiState =

@@ -366,9 +366,9 @@ class ChatThreadViewModel(
     /** The bytes of a picture or a recording, read with the session's own header. */
     suspend fun loadMedia(url: String): DataResult<ByteArray> = media.download(url)
 
-    fun sendImage(bytes: ByteArray, fileName: String) {
+    fun sendImage(bytes: ByteArray, fileName: String, viewOnce: Boolean = false) {
         val active = controller ?: return
-        viewModelScope.launch { _state.value = active.sendImage(bytes, fileName) }
+        viewModelScope.launch { _state.value = active.sendImage(bytes, fileName, viewOnce) }
     }
 
     /** Sends one of the app's own bundled stickers. */
