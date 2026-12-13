@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.errorOrNull
 import com.ramadanplus.ui.chat.chatColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -132,7 +133,7 @@ internal fun rememberMediaBytes(
         value = if (result is DataResult.Success) {
             MediaBytes(result.value)
         } else {
-            MediaBytes(null, result.error)
+            MediaBytes(null, result.errorOrNull())
         }
     }
     return media

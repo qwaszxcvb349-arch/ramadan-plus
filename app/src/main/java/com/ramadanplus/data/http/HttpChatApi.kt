@@ -5,6 +5,7 @@ import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.array
+import com.ramadanplus.data.json.boolean
 import com.ramadanplus.data.json.jsonArray
 import com.ramadanplus.data.json.jsonLong
 import com.ramadanplus.data.json.jsonNumber
@@ -294,7 +295,7 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
         )
         if (!note.isNullOrBlank()) fields.add("note" to jsonString(note))
         return client.post("/reports", jsonObject(*fields.toTypedArray())) { json ->
-            json.boolean("duplicate") == true
+            json.boolean("duplicate")
         }
     }
 

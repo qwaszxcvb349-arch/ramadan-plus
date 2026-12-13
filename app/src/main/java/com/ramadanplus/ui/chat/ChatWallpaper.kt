@@ -58,7 +58,7 @@ enum class ChatWallpaper(val id: String, val nameAr: String) {
 
     /** The gradient, in the theme it is drawn in. */
     fun brush(night: Boolean): Brush = when (this) {
-        DEEP_ROSE -> vertical(if (night) ROSE_DARK else ROSE_LIGHT)
+        DEEP_ROSE -> vertical(if (night) listOf(ROSE, BODY, UNDER) else ROSE_LIGHT)
         STRONG_ROSE -> vertical(if (night) STRONG_DARK else STRONG_LIGHT)
         ACROSS_ROSE -> Brush.horizontalGradient(
             if (night) listOf(ROSE, BODY, UNDER) else listOf(ROSE_LIGHT[0], BODY_LIGHT[1], UNDER_LIGHT[2]),

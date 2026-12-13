@@ -27,6 +27,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.errorOrNull
 
 /**
  * M10: the one time a view-once message is opened, full screen.
@@ -67,7 +68,7 @@ fun ViewOnceViewer(
                 value = if (result is DataResult.Success) {
                     MediaBytes(result.value)
                 } else {
-                    MediaBytes(null, result.error)
+                    MediaBytes(null, result.errorOrNull())
                 }
             }
         }

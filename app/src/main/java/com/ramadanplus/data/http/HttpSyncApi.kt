@@ -7,6 +7,8 @@ import com.ramadanplus.data.api.SyncKhatma
 import com.ramadanplus.data.api.SyncRewards
 import com.ramadanplus.data.api.SyncSettings
 import com.ramadanplus.data.api.SyncSnapshot
+import com.ramadanplus.data.json.jsonObject
+import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.boolean
 import com.ramadanplus.data.json.field

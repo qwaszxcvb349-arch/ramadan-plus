@@ -177,12 +177,13 @@ fun ChatListContent(
                 }
             }
         }
+        val listContext = LocalContext.current
         if (wallpaperOpen) {
             ChatWallpaperSheet(
                 current = wallpaper,
                 onPick = { choice ->
                     wallpaper = choice
-                    ChatWallpaperStore(context).save(choice)
+                    ChatWallpaperStore(listContext).save(choice)
                     wallpaperOpen = false
                 },
                 onDismiss = { wallpaperOpen = false },
