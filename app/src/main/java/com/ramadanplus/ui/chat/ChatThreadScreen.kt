@@ -413,76 +413,43 @@ fun ChatThreadContent(
             )
         }
         actionFor?.let { bubble ->
-            AlertDialog(
-                onDismissRequest = { actionFor = null },
-                title = { Text("الرسالة") },
-                text = {
-                    Column {
-                        // One row of emoji, in the slot the menu reserved for it. Tapping the emoji
-                        // already on the message takes it off, which is what the server does too.
-                        Row(modifier = Modifier.testTag("chat_reaction_row")) {
-                            for (emoji in listOf("\u2764", "\uD83D\uDE02", "\uD83D\uDC4D", "\uD83D\uDE22")) {
-                                TextButton(
-                                    onClick = {
-                                        onReact(bubble.key, emoji)
-                                        actionFor = null
-                                    },
-                                    modifier = Modifier.testTag("chat_react_$emoji"),
-                                ) { Text(emoji) }
-                            }
-                        }
-                        TextButton(
-                            onClick = {
-                                replyingTo = bubble
-                                actionFor = null
-                            },
-                            modifier = Modifier.testTag("chat_action_reply"),
-                        ) { Text("رد") }
-                        if (bubble.body.isNotBlank()) {
-                            TextButton(
-                                onClick = {
-                                    pendingForwardText = bubble.body
-                                    onLoadForwardTargets()
-                                    actionFor = null
-                                },
-                                modifier = Modifier.testTag("chat_action_forward"),
-                            ) { Text("تحويل") }
-                            TextButton(
-                                onClick = {
-                                    clipboard.setText(AnnotatedString(bubble.body))
-                                    actionFor = null
-                                },
-                                modifier = Modifier.testTag("chat_action_copy"),
-                            ) { Text("نسخ") }
-                        }
-                        if (state.canPin && !bubble.deleted) {
-                            val pinned = state.pins.any { it.message.id == bubble.key }
-                            TextButton(
-                                onClick = {
-                                    if (pinned) onUnpin(bubble.key) else onPin(bubble.key)
-                                    actionFor = null
-                                },
-                                modifier = Modifier.testTag("chat_action_pin"),
-                            ) { Text(if (pinned) "إلغاء التثبيت" else "تثبيت") }
-                        }
-                        if (bubble.mine && bubble.clientId == null && !bubble.deleted) {
-                            TextButton(
-                                onClick = {
-                                    pendingDelete = bubble
-                                    actionFor = null
-                                },
-                                modifier = Modifier.testTag("chat_action_delete"),
-                            ) { Text("حذف", color = MaterialTheme.colorScheme.error) }
-                        }
-                    }
+            // §17: the strip and the menu open together, drawn over the conversation with the
+            // pressed message still readable. It replaced the plain dialog this screen used to
+            // open; the actions and their tags are the same ones, so nothing else moved.
+            MessageActionSheet(
+                bubble = bubble,
+                canPin = state.canPin,
+                pinned = state.pins.any { it.message.id == bubble.key },
+                onReact = { key, emoji ->
+                    onReact(key, emoji)
+                    actionFor = null
                 },
-                confirmButton = {},
-                dismissButton = {
-                    TextButton(
-                        onClick = { actionFor = null },
-                        modifier = Modifier.testTag("chat_action_cancel"),
-                    ) { Text("إغلاق") }
+                onReply = { target ->
+                    replyingTo = target
+                    actionFor = null
                 },
+                onForward = { target ->
+                    pendingForwardText = target.body
+                    onLoadForwardTargets()
+                    actionFor = null
+                },
+                onCopy = { target ->
+                    clipboard.setText(AnnotatedString(target.body))
+                    actionFor = null
+                },
+                onPin = { target ->
+                    onPin(target.key)
+                    actionFor = null
+                },
+                onUnpin = { target ->
+                    onUnpin(target.key)
+                    actionFor = null
+                },
+                onDelete = { target ->
+                    pendingDelete = target
+                    actionFor = null
+                },
+                onDismiss = { actionFor = null },
             )
         }
         forwardTargets?.let { targets ->
