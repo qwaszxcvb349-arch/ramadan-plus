@@ -279,11 +279,13 @@ fun ChatListContent(
 
             // One sheet with rules between the rows, the way the approved frame draws it: a card per
             // conversation made every row its own object and the list read as a stack of boxes.
-            is ChatListUiState.Ready -> Card(
+            // §8: the rows are not a card. In the reference the conversations sit on the page and the
+            // list ends where they end; a card that took the remaining height painted a white sheet
+            // down to the bottom bar, which is the first thing anyone saw on the chat list.
+            is ChatListUiState.Ready -> Column(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     // A refused action is written here, above the rows it did not change, and it
                     // stays until the next successful action or reload replaces the state.
                     (state as? ChatListUiState.Ready)?.notice?.let { message ->
