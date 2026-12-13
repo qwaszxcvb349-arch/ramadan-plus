@@ -314,8 +314,8 @@ class GroupDetailModel(
         }
         // Empty means "remove it", which the contract spells as an empty string.
         val wanted = text.trim()
-        if (wanted.length > DESCRIPTION_MAX) {
-            showMessage("الوصف أطول من $DESCRIPTION_MAX حرف.", isError = true)
+        if (wanted.length > GroupsListModel.DESCRIPTION_MAX) {
+            showMessage("الوصف أطول من ${GroupsListModel.DESCRIPTION_MAX} حرف.", isError = true)
             return
         }
         if (wanted == current.description.orEmpty()) return
