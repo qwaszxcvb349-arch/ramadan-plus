@@ -202,22 +202,39 @@ class InMemoryBackend(private val clock: () -> Long = System::currentTimeMillis)
     }
 
     /**
-     * A fresh join code.
+     * A friend code: `RM` and four characters, unique within this backend.
      *
-     * The sequence term is what makes two calls in a row differ: the rest of the formula is built
-     * from the id counter, which a rotation does not advance, so rotating a code used to hand back
-     * the same one. The real service generates a random code; the fake only has to be different
-     * each time and stable while nobody rotates it.
+     * The prefix is the contract's, not decoration - the app tells people their friend code starts
+     * with RM - so it is not the same thing as a group's join code and does not share a generator
+     * with it any more.
      */
-    internal fun newFriendCode(): String {
+    internal fun newFriendCode(): String = uniqueCode(prefix = "RM", length = 4, issued = issuedFriendCodes)
+
+    /**
+     * A group join code: six characters from the alphabet, unique within this backend.
+     *
+     * The previous generator was one linear function of the id counter, so the whole fake had
+     * exactly thirty-two possible codes: two groups could hold the same one, and a rotation could
+     * hand a group a code another group already had. Joining looks a code up by first match, so a
+     * test could pass by joining the wrong group. A code space the fake cannot exhaust and a set
+     * that refuses a repeat is what makes the collision case expressible at all.
+     */
+    internal fun newJoinCode(): String = uniqueCode(prefix = "", length = 6, issued = issuedJoinCodes)
+
+    private fun uniqueCode(prefix: String, length: Int, issued: MutableSet<String>): String {
         val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        val sequence = ++codeSequence
-        val builder = StringBuilder("RM")
-        repeat(4) { builder.append(alphabet[((idCounter + sequence) * 7 + it * 13 + 5) % alphabet.length]) }
-        return builder.toString()
+        while (true) {
+            val builder = StringBuilder(prefix)
+            repeat(length) { builder.append(alphabet[codeRandom.nextInt(alphabet.length)]) }
+            val code = builder.toString()
+            if (issued.add(code)) return code
+        }
     }
 
-    private var codeSequence = 0
+    /** Seeded, so a failing test replays exactly; the real service draws these at random. */
+    private val codeRandom = kotlin.random.Random(7)
+    private val issuedFriendCodes = mutableSetOf<String>()
+    private val issuedJoinCodes = mutableSetOf<String>()
 
     internal fun newOpaqueToken(prefix: String): String = prefix + "_" + nextId("tok").substringAfter('_')
 

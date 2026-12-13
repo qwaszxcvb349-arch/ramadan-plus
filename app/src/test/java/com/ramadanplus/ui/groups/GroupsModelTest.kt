@@ -379,6 +379,27 @@ class GroupsModelTest {
     }
 
     @Test
+    fun `forty groups never share a code, and a rotation never lands on another group's`() = runBlocking {
+        signInAsAhmed()
+        val created = (1..40).map { groups.create("مجموعة $it").value() }
+        val codes = created.mapNotNull { it.joinCode }
+
+        assertEquals(40, codes.size)
+        // The old generator was one linear function of the id counter: thirty-two codes in total,
+        // so this is the assertion that fails when the fake goes back to a code space it can
+        // exhaust.
+        assertEquals("every group needs its own join code", 40, codes.toSet().size)
+
+        val detail = GroupDetailModel(groups, scope, created.first().id)
+        detail.load()
+        detail.resetJoinCode()
+
+        val rotated = detail.group?.joinCode
+        assertNotNull("a rotated group still has a code", rotated)
+        assertTrue("the rotation landed on another group's code", rotated !in codes.drop(1))
+    }
+
+    @Test
     fun `rotating the join code kills the old one and the new one still joins`() = runBlocking {
         signInAsAhmed()
         val group = groups.create("عيلة").value()

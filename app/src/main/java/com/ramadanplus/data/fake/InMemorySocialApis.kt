@@ -232,7 +232,7 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
                     createdAt = backend.now(),
                 ),
                 members = mutableListOf(owner),
-                joinCode = backend.newFriendCode(),
+                joinCode = backend.newJoinCode(),
             )
             backend.groupsById[groupId] = stored
             backend.conversations[conversationId] = InMemoryBackend.StoredConversation(
@@ -290,7 +290,7 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
             if (member.role != "owner" && member.role != "admin") {
                 return@synchronized forbidden("only an owner or an admin can reset the join code")
             }
-            val code = backend.newFriendCode()
+            val code = backend.newJoinCode()
             stored.joinCode = code
             DataResult.Success(JoinCodeReset(joinCode = code, rotatedAt = backend.now()))
         }
