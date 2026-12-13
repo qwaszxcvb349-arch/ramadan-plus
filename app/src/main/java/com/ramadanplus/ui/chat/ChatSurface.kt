@@ -363,15 +363,6 @@ fun ChatComposerRow(
             modifier = Modifier.weight(1f).height(ChatSurface.composerPillHeight),
         ) {
             Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(horizontal = ChatSurface.bubblePadH)) {
-                if (state.draft.isEmpty()) {
-                    Text(
-                        text = ChatFormat.DRAFT_HINT,
-                        style = TextStyle(fontSize = ChatSurface.bubbleTextSize),
-                        color = colors.tertiaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
                 BasicTextField(
                     value = state.draft,
                     onValueChange = onDraftChange,
@@ -383,6 +374,23 @@ fun ChatComposerRow(
                     ),
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp).testTag("chat_draft"),
+                    // §6: the hint is 16. It is drawn as the field's own placeholder rather than as
+                    // a text behind it, because the screen-reader hierarchy is what the capture
+                    // harness reads: a hint that exists only in pixels is a hint nobody's dump shows.
+                    decorationBox = { field ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (state.draft.isEmpty()) {
+                                Text(
+                                    text = ChatFormat.DRAFT_HINT,
+                                    style = TextStyle(fontSize = ChatSurface.composerHintSize),
+                                    color = colors.tertiaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            field()
+                        }
+                    },
                 )
             }
         }
