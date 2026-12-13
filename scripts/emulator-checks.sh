@@ -219,6 +219,14 @@ adb emu geo fix 32.7160 26.1551 >> evidence-timezone.txt 2>&1 || true
 sleep 3
 { echo "--- the position the emulator was given ---"; adb shell dumpsys location 2>&1 | grep -iE "last location|gps provider" | head -6; } >> evidence-timezone.txt 2>&1 || true
 
+# The call channel, from the device's own notification manager: the id the server targets has to
+# exist with call importance, or a ringing push silently lands on the default channel.
+{
+  echo "--- the call channel, as the device reports it ---"
+  adb shell dumpsys notification --noredact 2>/dev/null | grep -A6 "ramadan_plus_calls" | head -20
+} > evidence-call-channel.txt 2>&1 || true
+cat evidence-call-channel.txt || true
+
 # 24-hour clock. The emulator's default 12-hour form shows 22:25 as "10:25", and a screenshot of
 # the home card at that hour reads as a prayer-card bug rather than a clock format. Every picture
 # from here on shows the hour the way the app's own screens do.

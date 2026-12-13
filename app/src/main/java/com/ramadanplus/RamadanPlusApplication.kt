@@ -14,6 +14,9 @@ class RamadanPlusApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         ErrorLog.install(this)
+        // §25: the call channel is created at process start, before any call could arrive, so a
+        // ringing push never falls back to the default channel.
+        com.ramadanplus.notifications.CallNotificationChannel.ensure(this)
         // The polling channel, scheduled once. Enqueueing is idempotent (KEEP), so a process start
         // cannot stack a second chain of work.
         com.ramadanplus.notifications.PushPollScheduler.schedule(this)
