@@ -3,6 +3,10 @@
 
     <!-- Recitation audio is streamed; the Quran text itself is bundled and needs no network. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- §37: the QR scanner reads a friend's code off a screen or paper. The camera is used for
+         nothing else, and the permission is asked for at the scanner, not at first open. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- The recitation keeps playing with the screen off, and is controllable from the notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- The player holds a partial wake lock while a streamed ayah is playing, so the CPU does not
