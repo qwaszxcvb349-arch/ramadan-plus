@@ -27,6 +27,9 @@ import com.ramadanplus.data.net.ApiClient
  * class never sorts messages and never fills in a `seq`: ordering is the server's job, and a
  * client that re-sorted by `created_at` would reorder a conversation whenever a phone clock drifted.
  */
+/** The server takes at most fifty hits per page on the cross-conversation search. */
+private const val MAX_EVERYWHERE_LIMIT = 50
+
 class HttpChatApi(private val client: ApiClient) : ChatApi {
 
     override suspend fun directConversation(userId: String): DataResult<Conversation> {
@@ -294,7 +297,4 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
             Page.read(json) { Conversation.read(it) }
         }
 
-
-/** The server takes at most fifty hits per page on the cross-conversation search. */
-private const val MAX_EVERYWHERE_LIMIT = 50
 }
