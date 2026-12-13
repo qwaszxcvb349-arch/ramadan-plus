@@ -315,6 +315,25 @@ internal class InMemoryGroupsApi(private val backend: InMemoryBackend) : GroupsA
         }
     }
 
+    override suspend fun setDisappearing(groupId: String, seconds: Int): DataResult<Group> =
+        synchronized(backend.lock) {
+            val me = backend.meOrNull() ?: return@synchronized unauthorized()
+            val stored = backend.groupsById[groupId] ?: return@synchronized notFound("group")
+            val member = stored.members.firstOrNull { it.userId == me }
+                ?: return@synchronized notFound("group")
+            val may = when (member.role) {
+                "owner" -> true
+                "admin" -> (member.permissions ?: AdminRights.ALL).canEditInfo
+                else -> false
+            }
+            if (!may) return@synchronized forbidden("Only admins can edit this group's info.")
+            if (seconds !in setOf(0, 86_400, 604_800, 7_776_000)) {
+                return@synchronized validation("that is not one of the four timers")
+            }
+            stored.group = stored.group.copy(disappearingSeconds = seconds)
+            DataResult.Success(view(stored, me))
+        }
+
     override suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group> =
         synchronized(backend.lock) {
             val me = backend.meOrNull() ?: return@synchronized unauthorized()

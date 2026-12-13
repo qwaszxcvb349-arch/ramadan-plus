@@ -62,6 +62,15 @@ interface GroupsApi {
     suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group>
 
     /**
+     * Sets the group's disappearing-message timer: `PATCH /groups/{id}` with `disappearing_seconds`.
+     *
+     * The server takes only 0, 86400, 604800 and 7776000 and answers `400` for anything else rather
+     * than rounding, so the app offers exactly those four and never sends a number it computed.
+     * Owner, or an admin with `can_edit_info`.
+     */
+    suspend fun setDisappearing(groupId: String, seconds: Int): DataResult<Group>
+
+    /**
      * `GET /groups/{id}/join-requests`: who is waiting, oldest first.
      *
      * Whoever may add members may read it: the owner, an admin with can_add_members, or a member

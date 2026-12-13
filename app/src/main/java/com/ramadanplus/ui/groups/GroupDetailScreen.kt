@@ -861,6 +861,25 @@ private fun GroupPermissions(model: GroupDetailModel) {
         onChange = { model.setJoinRequests(it) },
     )
 
+    // The timer is the group's own rule about how long a message lives, so it sits with the other
+    // group settings and not with the four member switches.
+    SectionHeading("الرسايل المؤقتة", modifier = Modifier.padding(top = Space.section))
+    Text(
+        text = GroupsFormat.disappearingLabel(group.disappearingSeconds),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = Space.xs).testTag("group_disappearing_state"),
+    )
+    Row(modifier = Modifier.padding(top = Space.stack)) {
+        GroupsFormat.DISAPPEARING_CHOICES.forEach { (seconds, label) ->
+            TextButton(
+                onClick = { model.setDisappearing(seconds) },
+                enabled = model.canEditInfo && !model.switchesBusy,
+                modifier = Modifier.testTag("group_disappearing_$seconds"),
+            ) { Text(label) }
+        }
+    }
+
     val admins = model.members.filter { it.role == "admin" }
     if (model.isOwner && admins.isNotEmpty()) {
         SectionHeading("صلاحيات المشرفين", modifier = Modifier.padding(top = Space.section))

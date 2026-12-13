@@ -438,6 +438,28 @@ class GroupDetailModel(
     }
 
     /**
+     * Sets the group's disappearing-message timer.
+     *
+     * Gated on the right the server checks - the owner, or an admin with can_edit_info - and not on
+     * the switch-changing right: turning a timer on is editing the group's info, not its rules about
+     * who may post. Only the four accepted values are ever sent.
+     */
+    fun setDisappearing(seconds: Int) {
+        if (!canEditInfo) {
+            showMessage("مالكش صلاحية تعديل معلومات المجموعة", isError = true)
+            return
+        }
+        scope.launch {
+            switchesBusy = true
+            when (val result = api.setDisappearing(groupId, seconds)) {
+                is DataResult.Success -> group = result.value
+                is DataResult.Failure -> showMessage(switchesFailureText(result.error), isError = true)
+            }
+            switchesBusy = false
+        }
+    }
+
+    /**
      * Turns the join queue on or off.
      *
      * Not one of the four member switches: it is the group's own rule about how people get in, so it

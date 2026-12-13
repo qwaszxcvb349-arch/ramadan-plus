@@ -411,6 +411,13 @@ data class Group(
     val membersCanEditInfo: Boolean = true,
     /** Whether a join code files a request instead of adding the person. Off unless the owner turns it on. */
     val joinRequestsEnabled: Boolean = false,
+    /**
+     * The group's disappearing-message timer, in seconds: 0, 86400, 604800 or 7776000.
+     *
+     * It is the timer new messages take, not a fact about old ones: a message carries its own
+     * `expires_at` from the moment it was sent, and changing this later does not reach back.
+     */
+    val disappearingSeconds: Int = 0,
     val membersCanAddMembers: Boolean = true,
     val membersCanInviteByLink: Boolean = false,
     /** The caller's own four rights, so a composer does not have to infer them from the role. */
@@ -429,6 +436,7 @@ data class Group(
             membersCanSend = json.boolean("members_can_send", fallback = true),
             membersCanEditInfo = json.boolean("members_can_edit_info", fallback = true),
             joinRequestsEnabled = json.boolean("join_requests_enabled", fallback = false),
+            disappearingSeconds = json.int("disappearing_seconds", fallback = 0),
             membersCanAddMembers = json.boolean("members_can_add_members", fallback = true),
             membersCanInviteByLink = json.boolean("members_can_invite_by_link", fallback = false),
             myPermissions = json.nested("my_permissions")?.let { AdminRights.read(it) },

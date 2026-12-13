@@ -174,6 +174,14 @@ class HttpGroupsApi(private val client: ApiClient) : GroupsApi {
         ) { json -> Group.read(json) }
     }
 
+    override suspend fun setDisappearing(groupId: String, seconds: Int): DataResult<Group> {
+        badPathId(groupId, "group id")?.let { return DataResult.Failure(it) }
+        return client.patch(
+            "/groups/$groupId",
+            jsonObject("disappearing_seconds" to jsonNumber(seconds)),
+        ) { json -> Group.read(json) }
+    }
+
     override suspend fun setMemberRole(
         groupId: String,
         userId: String,

@@ -23,6 +23,29 @@ import java.util.TimeZone
  */
 object GroupsFormat {
 
+    /**
+     * The four timers the server accepts, with the words the row uses for each.
+     *
+     * They are hard-coded because the server takes exactly these and answers `400` for anything
+     * else: a "custom" option would be a control that can only fail.
+     */
+    val DISAPPEARING_CHOICES: List<Pair<Int, String>> = listOf(
+        0 to "مقفول",
+        86_400 to "٢٤ ساعة",
+        604_800 to "٧ أيام",
+        7_776_000 to "٩٠ يوم",
+    )
+
+    /** What the group's timer is now, in the same words as the choices. */
+    fun disappearingLabel(seconds: Int): String {
+        val label = DISAPPEARING_CHOICES.firstOrNull { it.first == seconds }?.second
+        return if (label == null || seconds == 0) {
+            "الرسايل مش بتتمسح."
+        } else {
+            "الرسايل الجديدة بتتمسح بعد $label."
+        }
+    }
+
     private const val LRI = "\u2066"
     private const val PDI = "\u2069"
 

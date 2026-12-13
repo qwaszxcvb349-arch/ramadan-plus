@@ -69,6 +69,9 @@ class GroupsModelTest {
         override suspend fun join(joinCode: String): DataResult<JoinOutcome> =
             answer("join") { delegate!!.join(joinCode) }
 
+        override suspend fun setDisappearing(groupId: String, seconds: Int): DataResult<Group> =
+            answer("setDisappearing") { delegate!!.setDisappearing(groupId, seconds) }
+
         override suspend fun setJoinRequests(groupId: String, enabled: Boolean): DataResult<Group> =
             answer("setJoinRequests") { delegate!!.setJoinRequests(groupId, enabled) }
 
@@ -595,6 +598,40 @@ class GroupsModelTest {
         assertEquals("المجموعة أو الكود مش موجود", detail.notice)
         assertFalse(detail.loading)
         assertTrue(detail.members.isEmpty())
+    }
+
+    @Test
+    fun `the owner sets the disappearing timer and a member cannot`() = runBlocking {
+        signInAsAhmed()
+        val group = groups.create("عيلة").value()
+        assertEquals("a new group keeps its messages", 0, group.disappearingSeconds)
+
+        val model = GroupDetailModel(groups, scope, group.id)
+        model.load()
+        model.setDisappearing(86_400)
+        assertEquals("the owner's timer took", 86_400, model.group?.disappearingSeconds)
+        assertEquals(
+            "and the row says it in words",
+            "الرسايل الجديدة بتتمسح بعد ٢٤ ساعة.",
+            GroupsFormat.disappearingLabel(model.group?.disappearingSeconds ?: 0),
+        )
+
+        signInAsSara()
+        groups.join(group.joinCode!!).value()
+        val member = GroupDetailModel(groups, scope, group.id)
+        member.load()
+        member.setDisappearing(0)
+        assertTrue("a member is refused", member.noticeIsError)
+        assertEquals(
+            "and the timer did not move",
+            86_400,
+            backend.groupsById.getValue(group.id).group.disappearingSeconds,
+        )
+        // Only the four the server takes are ever offered.
+        assertEquals(
+            listOf(0, 86_400, 604_800, 7_776_000),
+            GroupsFormat.DISAPPEARING_CHOICES.map { it.first },
+        )
     }
 
     @Test
