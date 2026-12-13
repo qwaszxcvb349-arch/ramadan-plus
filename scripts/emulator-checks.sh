@@ -125,6 +125,30 @@ tap_text() {
 # walked the app out to the launcher - three pictures of the wrong screen that looked fine in a file
 # listing. So: the node must be below the top edge and clear of the bottom navigation row, and the
 # screen is scrolled until it is.
+# Tapping a row inside an open dropdown: no scrolling, and no swiping.
+#
+# The appearance sheet went missing from the 13 December run because the step used the scrolling tap
+# helper for the menu row: the row was there, but the helper's fallback swipe closed the menu it was
+# trying to tap into, and the run recorded "the list menu has no المظهر row" about a row that exists.
+# A menu row is found where it is or not at all.
+tap_popup_text() {
+  local label="$1" attempt b
+  for attempt in 1 2 3; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_popup.xml || true
+    b=$(tr '<' '\n' < /tmp/ui_popup.xml | grep -F "text=\"$label\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+    if [ -n "$b" ]; then
+      set -- $(echo "$b" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+      adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+      sleep 2
+      return 0
+    fi
+    sleep 1
+  done
+  echo "--- no row matching $label in the open menu ---"
+  return 1
+}
+
 tap_text_scrolled() {
   for attempt in 1 2 3 4 5; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -1350,8 +1374,8 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
     # §14: the appearance sheet has never been rendered. It is photographed here, with the three
     # shape cards, so the accent pills and their ratio line are checked as pixels and not as intent.
     if tap_text_scrolled "⋮"; then
-      sleep 1
-      if tap_text_scrolled "المظهر"; then
+      sleep 2
+      if tap_popup_text "المظهر"; then
         sleep 2
         capture_expecting chat-appearance-sheet "المظهر"
         adb shell input keyevent 4 || true
