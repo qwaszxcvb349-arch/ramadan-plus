@@ -5,6 +5,7 @@ import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.PublicUser
 import java.util.TimeZone
@@ -53,11 +54,15 @@ class ChatListControllerTest {
             limit: Int,
         ): DataResult<Page<Message>> = unsupported()
 
+        // The real ChatApi.send takes the mentions list too. The stub has to match the interface
+        // exactly: an override that is missing a parameter does not override anything, and the
+        // compiler says so about the class rather than about the line.
         override suspend fun send(
             conversationId: String,
             clientId: String,
             body: String,
             replyToMessageId: String?,
+            mentions: List<MessageMention>,
         ): DataResult<Message> = unsupported()
 
         override suspend fun deleteMessage(messageId: String): DataResult<Unit> = unsupported()
