@@ -716,6 +716,14 @@ data class Message(
     /** The reactions on this message, as the server counts them. Empty when nobody reacted. */
     val reactions: List<MessageReaction> = emptyList(),
     /**
+     * What the server says about a view-once message, or null when the message carries none.
+     *
+     * Read by the media package's own reader, so the wire shape lives in one place: the sender's
+     * copy carries `view_once.receipt = { opened_at, opened_by }` and the recipient's carries
+     * `can_open`. With read receipts off the sender's copy stays unopened by design.
+     */
+    val viewOnce: com.ramadanplus.ui.chat.media.ViewOnceServerState? = null,
+    /**
      * Whether this account starred it. A star is private: the same message reads false for everyone
      * else, so this is never drawn from a shared field and never shown to the other side.
      */
@@ -767,6 +775,7 @@ data class Message(
                 replyToMessageId = json.string("reply_to_message_id"),
                 reactions = json.array("reactions").map { MessageReaction.read(it) },
                 starred = json.boolean("starred") == true,
+                viewOnce = com.ramadanplus.ui.chat.media.ViewOnceServerState.read(json),
                 state = json.string("state") ?: "sent",
                 createdAt = json.string("created_at") ?: "",
                 deletedAt = json.string("deleted_at"),

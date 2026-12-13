@@ -55,6 +55,20 @@ sealed interface ChatEvent {
         val userId: String? = null,
     ) : ChatEvent
 
+    /**
+     * `message.view_once_opened`: the person the sealed message was sent to opened it.
+     *
+     * This is the only receipt a sender gets for a view-once message, and it is not `message.read`:
+     * with read receipts switched off the sender's row stays unopened by design, which is not a bug
+     * to be papered over with a second event.
+     */
+    data class ViewOnceOpened(
+        val conversationId: String,
+        val messageId: String,
+        val openedAt: String? = null,
+        val openedBy: List<String> = emptyList(),
+    ) : ChatEvent
+
     data object Pong : ChatEvent
 
     /** An event this version does not know. Ignored, and named so a test can see it was ignored. */
@@ -79,6 +93,7 @@ object ChatFrames {
             "message.new" -> readMessage(data)?.let { message -> ChatEvent.NewMessage(message) }
             "message.read" -> readReceipt(data)
             "message.deleted" -> readDeleted(data)
+            "message.view_once_opened" -> readViewOnceOpened(data)
             "typing" -> readTyping(data)
             "conversation.pins" -> readPins(data)
             "group.update" -> readGroupUpdate(data)
@@ -104,6 +119,13 @@ object ChatFrames {
         val conversationId = data.string("conversation_id") ?: return null
         val userId = data.string("user_id") ?: return null
         return ChatEvent.ReadReceipt(conversationId, userId, data.long("up_to_seq"))
+    }
+
+    private fun readViewOnceOpened(data: JsonValue): ChatEvent? {
+        val conversationId = data.string("conversation_id") ?: return null
+        val messageId = data.string("message_id") ?: return null
+        val openedBy = data.array("opened_by").mapNotNull { (it as? JsonValue.Str)?.value }
+        return ChatEvent.ViewOnceOpened(conversationId, messageId, data.string("opened_at"), openedBy)
     }
 
     private fun readDeleted(data: JsonValue): ChatEvent? {
