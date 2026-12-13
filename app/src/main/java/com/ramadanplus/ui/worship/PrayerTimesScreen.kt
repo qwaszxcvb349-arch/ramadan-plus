@@ -380,6 +380,19 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
                 }
             }
         }
+        // The way into the adhkar library, kept above the early return below: nothing in there needs
+        // a place. A person who has not answered the question yet still reads adhkar, duas, the
+        // tasbih and their favourites, and hiding the only door to them behind a location prompt
+        // would take away four screens over a question about prayer times.
+        if (onOpenAdhkar != null) {
+            TextButton(
+                onClick = onOpenAdhkar,
+                modifier = Modifier.fillMaxWidth().padding(top = Space.s).testTag("worship_open_more"),
+            ) {
+                Text("الأذكار والأدعية والتقويم ›")
+            }
+        }
+
         // Until the place is answered, this screen has one job, and it is the card above. Everything
         // below it talks about times that are not on the screen yet: two refusal strips that are
         // about the alarm rather than about the times, the iqama offsets, and the calculation card
@@ -500,18 +513,6 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
                     }
                 },
             )
-        }
-
-        // The way out of this screen that is not the bottom bar, directly under the times a person
-        // came to read. It used to sit at the very end, past the whole settings block and the
-        // method note, which is not where anyone looks for it.
-        if (onOpenAdhkar != null) {
-            TextButton(
-                onClick = onOpenAdhkar,
-                modifier = Modifier.fillMaxWidth().padding(top = Space.s).testTag("worship_open_more"),
-            ) {
-                Text("الأذكار والأدعية والتقويم ›")
-            }
         }
 
         Text(
