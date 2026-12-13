@@ -1,6 +1,7 @@
 package com.ramadanplus.ui.home
 
 import java.util.TimeZone
+import com.ramadanplus.ui.worship.roundUpToMinute
 
 /**
  * Turns what the sources report into the one state the screen renders.
@@ -130,7 +131,11 @@ object HomeStateBuilder {
 
     private fun timeOf(prayer: UpcomingPrayer, zone: TimeZone): PrayerTime = PrayerTime(
         labelAr = prayer.labelAr,
-        atEpochMillis = prayer.atEpochMillis,
-        clockAr = HomeFormat.clock(prayer.atEpochMillis, zone),
+        // The printed minute, not the raw instant: the card prints the time and counts down to it,
+        // and if the countdown targets the raw instant the two disagree for up to 59 seconds - the
+        // card shows a time still in the future while the countdown already reads zero. The alarm
+        // is untouched; it fires at the exact instant the schedule holds.
+        atEpochMillis = roundUpToMinute(prayer.atEpochMillis),
+        clockAr = HomeFormat.clock(roundUpToMinute(prayer.atEpochMillis), zone),
     )
 }

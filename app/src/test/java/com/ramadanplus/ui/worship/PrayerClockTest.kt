@@ -122,6 +122,23 @@ class PrayerClockTest {
         assertEquals("١١:٤٤", prayerClockTime(at(11, 43, 5), zone))
     }
 
+    /**
+     * The countdown and the printed time stand for the same instant.
+     *
+     * The defect this pins: the card printed ١٤:٤٠ and counted down to 14:39:24, so for 36 seconds
+     * it showed a time still in the future while its own countdown read zero. Both now use the
+     * rounded minute, which is also the number a person reads.
+     */
+    @Test
+    fun theCountdownTargetIsTheMinuteTheCardPrints() {
+        val zone = TimeZone.getTimeZone("Africa/Cairo")
+        val schedule = PrayerDay.scheduleFor(PrayerCities.byId("qena"), noonCairo)
+        listOf(schedule.fajr, schedule.dhuhr, schedule.asr, schedule.maghrib, schedule.isha).forEach { at ->
+            val printedInstant = printedAt(prayerClockTime(at, zone), at, zone)
+            assertEquals("the card prints a time it does not count down to", roundUpToMinute(at), printedInstant)
+        }
+    }
+
     /** A printed clock string read back as the instant it stands for, on the same day. */
     private fun printedAt(printed: String, day: Long, zone: TimeZone): Long {
         val latin = printed.map { character ->

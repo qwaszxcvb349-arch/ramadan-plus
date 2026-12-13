@@ -387,7 +387,10 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
                 timeAr = next?.let {
                     if (it.name == PrayerName.SUNRISE) clockTime(it.atMillis) else prayerClockTime(it.atMillis)
                 } ?: "—",
-                lineAr = next?.let { "يتبقى ${formatCountdown(millisUntil(it.atMillis, now))}" },
+                // Counted to the minute the card prints, not to the raw instant: the raw Asr is
+                // 14:39:24, the card says ١٤:٤٠, and a countdown that reached zero at 14:39:24 would
+                // read ٠ while the time beside it still looked 36 seconds away.
+                lineAr = next?.let { "يتبقى ${formatCountdown(millisUntil(roundUpToMinute(it.atMillis), now))}" },
                 secondaryAr = iqamaNext?.let {
                     "إقامة ${PrayerNames.arabic(it.name)} ${clockTime(it.atMillis)} · بعد ${formatCountdown(millisUntil(it.atMillis, now))}"
                 },
