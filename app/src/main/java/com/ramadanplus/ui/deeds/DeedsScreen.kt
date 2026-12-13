@@ -73,10 +73,11 @@ fun DeedsScreenContent(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
-                // The tab that opens this screen says التحديات, and a person who taps one word and
-                // lands on another has to work out whether they are in the right place. The card
-                // inside keeps عمل اليوم, which is the name of the thing it holds.
-                text = "التحديات",
+                // The heading says what the tab that opens it says. He read the tab in the reference
+                // app as التحديثات, and a person who taps one word and lands on another has to work
+                // out whether they are in the right place. The card inside keeps عمل اليوم, which is
+                // the name of the thing it holds.
+                text = "التحديثات",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )

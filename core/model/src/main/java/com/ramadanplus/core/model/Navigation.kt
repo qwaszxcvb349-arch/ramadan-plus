@@ -11,7 +11,7 @@ enum class TopDestination(
     Home("home", "الرئيسية"),
     Quran("quran", "القرآن"),
     Worship("worship", "العبادات"),
-    Challenges("challenges", "التحديات"),
+    Challenges("challenges", "التحديثات"),
     Account("account", "حسابي"),
 
     /**
