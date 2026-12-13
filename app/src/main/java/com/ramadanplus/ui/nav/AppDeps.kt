@@ -124,6 +124,38 @@ object AppDeps {
     }
 
     @Volatile
+    private var wiredPushTokens: com.ramadanplus.data.api.PushTokensApi? = null
+
+    /**
+     * `POST /push/tokens`, built from the same host, session and device id as everything else.
+     *
+     * This is the route that fills the table a notification send reads. The device list endpoint is
+     * a different route with a different job, and a token sent there never reaches it.
+     */
+    fun pushTokens(context: Context): com.ramadanplus.data.api.PushTokensApi {
+        wiredPushTokens?.let { return it }
+        return synchronized(this) {
+            wiredPushTokens ?: com.ramadanplus.data.http.HttpPushTokensApi(
+                ApiClient(
+                    transport = UrlConnectionTransport(),
+                    config = BackendConfig(BASE_URL),
+                    tokens = session(context).tokens,
+                    deviceId = { deviceId(context) },
+                ),
+            ).also { wiredPushTokens = it }
+        }
+    }
+
+    /** The registrar every push path uses, with the version the phone is actually running. */
+    fun pushRegistrar(context: Context): com.ramadanplus.notifications.PushRegistrar =
+        com.ramadanplus.notifications.PushTokenRegistrar(
+            tokens = pushTokens(context),
+            appVersion = runCatching {
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            }.getOrNull().orEmpty(),
+        )
+
+    @Volatile
     private var wiredStatuses: com.ramadanplus.data.api.StatusApi? = null
 
     /** The statuses endpoints, built from the same host, session and device id as everything else. */

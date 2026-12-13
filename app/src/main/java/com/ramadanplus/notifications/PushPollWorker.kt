@@ -48,10 +48,7 @@ class PushPollWorker(
             runCatching {
                 push.register(
                     deviceId = AppDeps.deviceId(context),
-                    registrar = DevicesPushRegistrar(
-                        devices = AppDeps.data(context).devices,
-                        device = AppDeps.deviceInfo(context),
-                    ),
+                    registrar = AppDeps.pushRegistrar(context),
                 )
             }
         }

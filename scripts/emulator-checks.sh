@@ -1294,6 +1294,8 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
           echo "[$prefs]"
           adb shell run-as com.ramadanplus cat "$prefs" 2>/dev/null | head -30 || true
         done
+        echo "--- the registration call: entered, channel, outcome ---"
+        adb logcat -d -s PushRegister:* 2>/dev/null | tail -30 || true
         echo "--- what the app itself said about the poll ---"
         adb logcat -d -s PushPollWorker:* PushNotifier:* PollNowReceiver:* 2>/dev/null | tail -30 || true
         echo "--- the delay the poll measured, from the app's own store ---"

@@ -1,6 +1,7 @@
 package com.ramadanplus.notifications
 
 import android.content.Context
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -31,29 +32,37 @@ class PushRegisterWorker(
 
     override suspend fun doWork(): Result {
         val context = applicationContext
+        Log.i(TAG, "register worker entered")
         if (!AppDeps.session(context).signedIn()) {
+            Log.i(TAG, "register worker: no session yet, nothing to register")
             // Nothing to register against yet. Not a failure, and not worth a retry: the sign-in
             // that creates the session enqueues this worker again.
             return Result.success()
         }
         val push = AppDeps.push(context)
+        Log.i(TAG, "register worker: channel=${push.channel}")
         if (push.channel != PushChannel.Fcm) {
             // Polling needs no address on the server, and a build with no channel has none to give.
             return Result.success()
         }
-        val registration = runCatching {
+        // The runCatching protects the app from a registration failure; it must not also hide the
+        // reason, which is how an empty push_tokens table went unnoticed for two runs.
+        val registration = try {
             push.register(
                 deviceId = AppDeps.deviceId(context),
-                registrar = DevicesPushRegistrar(
-                    devices = AppDeps.data(context).devices,
-                    device = AppDeps.deviceInfo(context),
-                ),
+                registrar = AppDeps.pushRegistrar(context),
             )
-        }.getOrNull() ?: return Result.retry()
+        } catch (failure: Exception) {
+            Log.w(TAG, "register worker threw", failure)
+            return Result.retry()
+        }
+        Log.i(TAG, "register worker outcome=$registration")
         return resultFor(registration)
     }
 
     companion object {
+        private const val TAG = "PushRegister"
+
         /** One unit of work for the whole process: a second enqueue replaces the first. */
         const val NAME = "push-register"
 
@@ -77,6 +86,7 @@ class PushRegisterWorker(
                     Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
                 )
                 .build()
+            Log.i(TAG, "enqueueing a registration")
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(NAME, ExistingWorkPolicy.REPLACE, request)
         }
