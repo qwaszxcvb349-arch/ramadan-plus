@@ -251,8 +251,18 @@ adb logcat -c || true
 adb logcat > logcat.txt 2>&1 &
 LOGCAT_PID=$!
 
-./gradlew :app:connectedDebugAndroidTest --stacktrace
+# A hard ceiling on the test task itself. A test that never returns does not just fail the run, it
+# holds the only device slot and the next three dispatches queue behind it - so the tests get a
+# wall-clock limit and the capture steps below still run. 124 is `timeout`'s own exit code and is
+# named as such, so a run that hit it is not mistaken for a test that failed on an assertion.
+TEST_LIMIT_SECONDS=2400
+timeout --signal=INT --kill-after=120 "$TEST_LIMIT_SECONDS" \
+  ./gradlew :app:connectedDebugAndroidTest --stacktrace
 TEST_EXIT=$?
+if [ "$TEST_EXIT" -eq 124 ]; then
+  echo "TESTS TIMED OUT after ${TEST_LIMIT_SECONDS}s: a test did not return. The capture steps below still run." \
+    | tee evidence-test-timeout.txt
+fi
 
 
 echo "--- audio hosts from the runner ---"
