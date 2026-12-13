@@ -467,6 +467,9 @@ fun RamadanPlusApp(
             composable(Routes.Calls) {
                 com.ramadanplus.ui.calls.CallsTabScreen(
                     onBack = { navController.popBackStack() },
+                    gateway = androidx.compose.runtime.remember(appContext) {
+                        AppDeps.calls(appContext)
+                    },
                     onOpenNewCall = {
                         navController.navigate(Routes.NewCall) { launchSingleTop = true }
                     },
@@ -478,6 +481,9 @@ fun RamadanPlusApp(
             composable(Routes.NewCall) {
                 com.ramadanplus.ui.calls.NewCallScreen(
                     onBack = { navController.popBackStack() },
+                    gateway = androidx.compose.runtime.remember(appContext) {
+                        AppDeps.calls(appContext)
+                    },
                     onOpenGroup = { navController.navigate(Routes.Groups) { launchSingleTop = true } },
                     onCallStarted = { navController.popBackStack() },
                 )
@@ -488,6 +494,9 @@ fun RamadanPlusApp(
             ) { entry ->
                 com.ramadanplus.ui.calls.CallDetailsScreen(
                     callId = entry.arguments?.getString(Routes.Args.CallId).orEmpty(),
+                    gateway = androidx.compose.runtime.remember(appContext) {
+                        AppDeps.calls(appContext)
+                    },
                     onBack = { navController.popBackStack() },
                     onOpenThread = { conversationId ->
                         navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }

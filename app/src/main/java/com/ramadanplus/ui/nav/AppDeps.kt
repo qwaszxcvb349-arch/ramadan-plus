@@ -173,6 +173,24 @@ object AppDeps {
         }
     }
 
+    @Volatile
+    private var wiredCalls: com.ramadanplus.ui.calls.CallsGateway? = null
+
+    /**
+     * The call routes, on the app's one [RamadanPlusData] and therefore its one [ApiClient].
+     *
+     * It is deliberately not built from its own client: `ApiClient` owns the single refresh lock, and
+     * two clients refreshing a rotating refresh token revoke the whole device session. Calls share
+     * the chat's session or they do not happen.
+     */
+    fun calls(context: Context): com.ramadanplus.ui.calls.CallsGateway {
+        wiredCalls?.let { return it }
+        return synchronized(this) {
+            wiredCalls ?: com.ramadanplus.ui.calls.HttpCallsGateway(data(context).calls)
+                .also { wiredCalls = it }
+        }
+    }
+
     /**
      * The guest account for this install: the same session store the client reads, the flag that
      * says whether a call was ever made, and the one call that creates an account.

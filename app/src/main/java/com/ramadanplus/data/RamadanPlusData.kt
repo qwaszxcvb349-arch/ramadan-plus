@@ -2,6 +2,7 @@ package com.ramadanplus.data
 
 import com.ramadanplus.data.api.AccountsApi
 import com.ramadanplus.data.api.AssistantApi
+import com.ramadanplus.data.api.CallsApi
 import com.ramadanplus.data.api.ChatApi
 import com.ramadanplus.data.api.DevicesApi
 import com.ramadanplus.data.api.FriendsApi
@@ -9,11 +10,13 @@ import com.ramadanplus.data.api.GiftsApi
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.api.PointsApi
 import com.ramadanplus.data.api.QuranApi
+import com.ramadanplus.data.api.NoCallsApi
 import com.ramadanplus.data.api.SelfHealApi
 import com.ramadanplus.data.fake.InMemoryBackend
 import com.ramadanplus.data.fake.InMemoryQuranApi
 import com.ramadanplus.data.http.HttpAccountsApi
 import com.ramadanplus.data.http.HttpAssistantApi
+import com.ramadanplus.data.http.HttpCallsApi
 import com.ramadanplus.data.http.HttpChatApi
 import com.ramadanplus.data.http.HttpDevicesApi
 import com.ramadanplus.data.http.HttpFriendsApi
@@ -57,6 +60,12 @@ class RamadanPlusData(
      */
     val quran: QuranApi = InMemoryQuranApi(),
     val selfHeal: SelfHealApi,
+    /**
+     * The call routes of §6f. Defaulted to the client that refuses every route by name, so a build
+     * that never wired calls shows "not configured" on a tap instead of an empty history that reads
+     * like a quiet week. It rides the same [ApiClient] as the chat when it is wired: see [http].
+     */
+    val calls: CallsApi = NoCallsApi,
 ) {
 
     companion object {
@@ -101,6 +110,7 @@ class RamadanPlusData(
                 assistant = HttpAssistantApi(client),
                 quran = HttpQuranApi(client),
                 selfHeal = HttpSelfHealApi(client),
+                calls = HttpCallsApi(client),
             )
         }
     }
