@@ -39,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -651,9 +653,8 @@ private fun HomeTopBar(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.m),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column {
             Text(
                 text = if (profile?.displayName.isNullOrBlank()) greetingAr else "${greetingAr}، ${profile?.displayName}",
                 style = MaterialTheme.typography.headlineMedium,
@@ -667,21 +668,31 @@ private fun HomeTopBar(
                 modifier = Modifier.testTag("home_date_line"),
             )
         }
-        Box(
-            modifier = Modifier
-                .size(SizeScale.medallionLarge.dp)
-                .background(GoldSoft, CircleShape)
-                .clickable(onClick = onOpenAccount)
-                .testTag("home_profile_circle"),
-            contentAlignment = Alignment.Center,
-        ) {
-            val initial = profile?.initialAr?.takeIf { it.isNotBlank() } ?: "؟"
-            Text(
-                text = initial,
-                style = MaterialTheme.typography.titleLarge,
-                color = InkPrimary,
-            )
+        // The initial sits in the header, directly beside the greeting, and only when there is one.
+        // It used to be pushed to the far edge by the greeting's weight and read as a disc floating
+        // over the screen - which is exactly what he called messy. With no account there is no
+        // initial, and an empty gold «؟» is a placeholder pretending to be a person, so nothing is
+        // drawn: the account is one tap away in the bar.
+        val initial = profile?.initialAr?.takeIf { it.isNotBlank() }
+        if (initial != null) {
+            Box(
+                modifier = Modifier
+                    .padding(start = Space.m)
+                    .size(SizeScale.medallion.dp)
+                    .background(GoldSoft, CircleShape)
+                    .clickable(onClick = onOpenAccount)
+                    .semantics { contentDescription = "حسابي" }
+                    .testTag("home_profile_circle"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = initial,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = InkPrimary,
+                )
+            }
         }
+        Spacer(modifier = Modifier.weight(1f))
     }
 }
 
