@@ -12,3 +12,4 @@
 {"ts": "2026-12-13T14:47:26Z", "state": "running", "event": "build", "ar": "إصلاح استيرادين بعد فشل CI — ببني 0a3245e", "commit": "0a3245e"}
 {"ts": "2026-12-13T14:47:28Z", "state": "running", "event": "build", "ar": "إصلاح استيرادين بعد فشل CI — ببني 0a3245e", "commit": "0a3245e"}
 {"ts": "2026-12-13T14:53:24Z", "state": "running", "event": "compiled", "ar": "CI عدّى على 0a3245e — تشغيل الجهاز على b7e5655 لسه شغال", "commit": "0a3245e"}
+{"ts": "2026-12-13T15:18:49Z", "state": "running", "event": "device_run", "ar": "تشغيل الجهاز على b7e5655 لسه في الاختبارات (٥٠ دقيقة) — مفيش نتيجة لسه", "commit": "b7e5655"}
