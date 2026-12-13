@@ -99,6 +99,13 @@ data class ChatBubble(
     val localBytes: ByteArray? = null,
     val durationMs: Long? = null,
     val receipt: BubbleReceipt = BubbleReceipt.Sent,
+    /**
+     * What the server says about this message's view-once state, or null when it carries none.
+     *
+     * Without it the sender's row can never read "اتفتحت": the receipt lives here, and the socket
+     * event only says which message to re-read.
+     */
+    val viewOnce: com.ramadanplus.ui.chat.media.ViewOnceServerState? = null,
     /** Starred by this account. Private to the caller: never drawn for the other side. */
     val starred: Boolean = false,
     /** Who wrote it, for a report. Empty on a pending message, which is my own and never reported. */

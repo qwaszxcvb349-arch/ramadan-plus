@@ -931,6 +931,7 @@ class ChatThreadController(
             receipt = if (mine && peerReadSeq > 0 && seq <= peerReadSeq) BubbleReceipt.Read else BubbleReceipt.Sent,
             starred = starred,
             senderId = senderId,
+            viewOnce = viewOnce,
             replyToMessageId = replyToMessageId,
             reactions = reactions,
             mentions = bubbleMentions(mentions),
