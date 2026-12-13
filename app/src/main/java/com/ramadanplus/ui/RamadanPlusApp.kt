@@ -677,6 +677,15 @@ fun RamadanPlusApp(
             }
 
             // RAMADAN CHAT.
+            // The accounts flow. It closes back to wherever it was opened from, and a verified
+            // code ends it by itself: the flow never shows a success screen for a route that did
+            // not answer.
+            composable(Routes.Onboarding) {
+                com.ramadanplus.ui.onboarding.OnboardingFlowScreen(
+                    onClose = { navController.popBackStack() },
+                    onSignedIn = { navController.popBackStack() },
+                )
+            }
             // The contacts directory: every person, in letter sections, with the actions sheet.
             // It is the Contacts slot of the messaging bar, and it is also reachable from the chat
             // list's menu, so it is a destination of its own rather than a sheet.

@@ -1,0 +1,72 @@
+package com.ramadanplus.ui.onboarding
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+/**
+ * The accounts flow as one destination: it draws whichever step the view model is on.
+ *
+ * One destination rather than five because the steps share the country, the number and the code,
+ * and a back stack of five routes would let a person reach the profile screen with no code verified
+ * by pressing back twice. The system back button here leaves the flow, which is the one thing a
+ * half-finished sign-up should be able to do.
+ */
+@Composable
+fun OnboardingFlowScreen(
+    onClose: () -> Unit,
+    onSignedIn: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val model: OnboardingViewModel = viewModel(
+        factory = remember(context) { OnboardingViewModel.factory(context) },
+    )
+    val state by model.state.collectAsStateWithLifecycle()
+
+    // A verified code is a session, so the flow ends itself: nothing here shows a "done" screen that
+    // a person has to dismiss.
+    LaunchedEffect(state.signedIn) {
+        if (state.signedIn) onSignedIn()
+    }
+
+    when (state.step) {
+        OnboardingStep.Welcome -> WelcomeScreen(
+            onCreateAccount = { model.start() },
+            onSignIn = { model.signInInstead() },
+            modifier = modifier,
+        )
+        OnboardingStep.Country -> CountryPickerScreen(
+            onPick = { model.pickCountry(it) },
+            onBack = { model.back() },
+            modifier = modifier,
+        )
+        OnboardingStep.Phone -> PhoneEntryScreen(
+            country = state.country,
+            onCountryClick = { model.back() },
+            onContinue = {
+                model.typeNumber(it)
+                model.sendCode()
+            },
+            onBack = { model.back() },
+            initial = state.nationalNumber,
+            modifier = modifier,
+        )
+        OnboardingStep.Code -> OtpScreen(
+            phonePretty = PhoneFormat.pretty(state.country, state.nationalNumber),
+            state = state.otp,
+            onDigit = { model.typeDigit(it) },
+            onBackspace = { model.backspace() },
+            onResend = { model.resend() },
+            onConfirm = { model.confirmCode() },
+            onBack = { model.back() },
+            modifier = modifier,
+        )
+        OnboardingStep.Done -> Unit
+    }
+}

@@ -23,6 +23,9 @@ object Routes {
     const val Friends = "friends"
 
     /** The contacts directory: every person, with the letter sections and the actions sheet. */
+    /** The accounts flow: welcome, country, phone, code. One destination, four steps. */
+    const val Onboarding = "onboarding"
+
     const val ContactsList = "contacts"
 
     /** A conversation's media, links and documents. `{conversationId}` is the argument. */
