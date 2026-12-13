@@ -92,9 +92,15 @@ def main() -> int:
         print(f"GitHub said {e.code} for commit {args.sha}", file=sys.stderr)
         return 1
 
+    subject = (commit.get("commit", {}).get("message") or "").split("\n")[0]
+    # Page plumbing is not the project's work: skip the live page's own commits.
+    if subject.startswith("live:") or "[skip ci]" in subject:
+        print(f"{sha7} is a live-page commit - not recorded")
+        return 0
+
     ts = (commit.get("commit", {}).get("committer", {}).get("date")
           or commit.get("commit", {}).get("author", {}).get("date") or "")
-    subject = (commit.get("commit", {}).get("message") or "").split("\n")[0][:140]
+    subject = subject[:140]
     files = commit.get("files") or []
     branch = args.branch or ""
 
