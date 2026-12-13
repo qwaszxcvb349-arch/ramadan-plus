@@ -6,6 +6,7 @@ import com.ramadanplus.data.api.GiftsApi
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.GiftOffer
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.MessageMedia
 import com.ramadanplus.data.model.Page
@@ -90,6 +91,7 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
         clientId: String,
         body: String,
         replyToMessageId: String?,
+        mentions: List<MessageMention>,
     ): DataResult<Message> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()
         if (clientId.isBlank()) return@synchronized validation("a client message id is required")
@@ -118,6 +120,7 @@ internal class InMemoryChatApi(private val backend: InMemoryBackend) : ChatApi {
             type = "text",
             body = body,
             replyToMessageId = replyToMessageId,
+            mentions = mentions,
             state = "sent",
             createdAt = backend.now(),
             deletedAt = null,

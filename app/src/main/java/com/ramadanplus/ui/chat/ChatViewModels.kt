@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.AccountsApi
 import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.chat.ChatEvent
 import com.ramadanplus.ui.nav.AppDeps
@@ -84,6 +85,7 @@ class ChatThreadViewModel(
     private val accounts: AccountsApi,
     private val media: MediaApi,
     private val conversationId: String,
+    private val groups: GroupsApi? = null,
     private val recorder: VoiceNoteRecorder? = null,
     private val player: VoiceNotePlayer? = null,
 ) : ViewModel() {
@@ -135,6 +137,7 @@ class ChatThreadViewModel(
                             conversationId = conversationId,
                             myUserId = me.value.user.id,
                             media = media,
+                            groups = groups,
                         ).also { controller = it }
                     _state.value = ready.load()
                 }
@@ -144,6 +147,11 @@ class ChatThreadViewModel(
 
     fun onDraftChange(text: String) {
         _state.value = controller?.updateDraft(text) ?: _state.value
+    }
+
+    /** Picks a member from the @ list: their name into the text, their id onto the message. */
+    fun pickMention(userId: String) {
+        _state.value = controller?.pickMention(userId) ?: _state.value
     }
 
     /**
@@ -323,6 +331,7 @@ class ChatThreadViewModel(
                 accounts = data.accounts,
                 media = AppDeps.media(context),
                 conversationId = conversationId,
+                groups = data.groups,
                 recorder = VoiceNoteRecorder(context),
                 player = VoiceNotePlayer(context),
             ) as T

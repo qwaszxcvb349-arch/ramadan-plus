@@ -4,6 +4,7 @@ import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.Page
 
@@ -48,12 +49,17 @@ interface ChatApi {
      * `POST /conversations/{id}/messages`. [clientId] is a UUID the app generates once per
      * message and keeps across retries; sending the same one twice returns the first message
      * with `200` instead of creating a second.
+     *
+     * [mentions] are the members this message names, by id. They travel in the message's own
+     * `metadata` map because the service has no first-class mentions field yet; the ids are the
+     * reference, so renaming a member does not break the mention.
      */
     suspend fun send(
         conversationId: String,
         clientId: String,
         body: String,
         replyToMessageId: String? = null,
+        mentions: List<MessageMention> = emptyList(),
     ): DataResult<Message>
 
     /** `POST /conversations/{id}/read` with the highest seq the user has seen. */

@@ -331,6 +331,20 @@ data class GroupMember(
  * A conversation. [unreadCount] and [myLastReadSeq] are the server's numbers; the app never
  * counts unread messages itself, because a second device would disagree.
  */
+/**
+ * One person in a conversation, as the chat screens need them.
+ *
+ * [userId] is the reference a mention keeps; [name] is what the @ list filters on and what is
+ * written into the message; [avatarUrl] is the picture the server has, when it has one. It is not
+ * [GroupMember]: a group member carries a role, points and a join date, none of which a mention
+ * picker has any use for, and this is also what a conversation body sends.
+ */
+data class ChatMember(
+    val userId: String,
+    val name: String,
+    val avatarUrl: String? = null,
+)
+
 data class Conversation(
     val id: String,
     val type: String,
@@ -345,6 +359,13 @@ data class Conversation(
     val muted: Boolean = false,
     val archived: Boolean = false,
     val pinned: Boolean = false,
+    /**
+     * The people in this conversation, as the conversation body carries them.
+     *
+     * For a group this is the member list the @ picker needs. It is read from the body because the
+     * body already carries it; the paginated group endpoint is the fuller list.
+     */
+    val members: List<ChatMember> = emptyList(),
 ) {
     val isGroup: Boolean get() = type == "group"
 
@@ -359,6 +380,13 @@ data class Conversation(
             muted = json.boolean("muted", fallback = false),
             archived = json.boolean("archived", fallback = false),
             pinned = json.boolean("pinned", fallback = false),
+            members = json.array("members").map { member ->
+                ChatMember(
+                    userId = member.string("user_id") ?: member.string("id") ?: "",
+                    name = member.string("display_name") ?: "",
+                    avatarUrl = member.string("avatar_url"),
+                )
+            }.filter { it.userId.isNotEmpty() },
             myLastReadSeq = json.long("my_last_read_seq"),
             lastMessage = json.nested("last_message")?.let { Message.read(it) },
             createdAt = json.string("created_at"),
@@ -410,6 +438,19 @@ data class MessageReaction(
     }
 }
 
+/**
+ * One member a message mentions.
+ *
+ * [userId] is the reference: it is what the message actually points at, so a member who changes
+ * their display name is still the same person in the message. [name] is the name that was written
+ * into the body when the sender picked them, kept because it is what the bubble has to mark - the
+ * text in the body is the name at the moment of sending, not the name today.
+ */
+data class MessageMention(
+    val userId: String,
+    val name: String = "",
+)
+
 data class Message(
     val id: String,
     val conversationId: String,
@@ -433,6 +474,15 @@ data class Message(
     val state: String,
     val createdAt: String,
     val deletedAt: String?,
+    /**
+     * The members this message mentions, by id.
+     *
+     * The deployed service has no first-class `mentions` field: the ids travel inside the
+     * message's own `metadata` map, which the server stores and returns verbatim. A top-level
+     * `mentions` array is read as well, so the day the server grows one this is the only place
+     * that changes.
+     */
+    val mentions: List<MessageMention> = emptyList(),
 ) {
     companion object {
         fun read(json: JsonValue): Message {
@@ -453,7 +503,36 @@ data class Message(
                 state = json.string("state") ?: "sent",
                 createdAt = json.string("created_at") ?: "",
                 deletedAt = json.string("deleted_at"),
+                mentions = readMentions(json),
             )
+        }
+
+        /**
+         * Reads the mentions off a message, from either carrier.
+         *
+         * An entry is an object (`{id, name}`, which is what this app sends) or a bare id string,
+         * which is the shape a first-class field would most likely take. An entry with no id is
+         * dropped: a mention with no id is not a reference to anybody.
+         */
+        private fun readMentions(json: JsonValue): List<MessageMention> {
+            val top = json.array("mentions")
+            val inMetadata = json.nested("metadata")?.array("mentions").orEmpty()
+            val items = if (top.isNotEmpty()) top else inMetadata
+            return items.mapNotNull { item ->
+                when (item) {
+                    is JsonValue.Str -> item.value.takeIf { it.isNotEmpty() }?.let { MessageMention(it) }
+                    is JsonValue.Obj -> {
+                        val id = item.string("id") ?: item.string("user_id")
+                        id?.takeIf { it.isNotEmpty() }?.let {
+                            MessageMention(
+                                userId = it,
+                                name = item.string("name") ?: item.string("display_name") ?: "",
+                            )
+                        }
+                    }
+                    else -> null
+                }
+            }
         }
     }
 }

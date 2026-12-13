@@ -49,6 +49,10 @@ object ChatFormat {
     const val QURAN_POSITION_MESSAGE = "📖 موضع في المصحف"
 
     const val DRAFT_HINT = "اكتب رسالة"
+
+    /** The @ list: its heading, and what it says when no member's name matches. */
+    const val MENTION_TITLE = "الإشارة إلى عضو"
+    const val MENTION_EMPTY = "لا يوجد عضو بهذا الاسم"
     const val SEND = "إرسال"
     const val SENDING = "جارٍ الإرسال"
     const val NOT_SENT = "لم تُرسل"

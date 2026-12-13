@@ -11,6 +11,7 @@ import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.MessageMention
 import com.ramadanplus.data.model.MessageReaction
 import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.net.ApiClient
@@ -66,6 +67,7 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
         clientId: String,
         body: String,
         replyToMessageId: String?,
+        mentions: List<MessageMention>,
     ): DataResult<Message> {
         badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
         if (clientId.isBlank()) {
@@ -80,8 +82,32 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
                 "type" to jsonString("text"),
                 "body" to jsonString(body),
                 "reply_to_message_id" to jsonString(replyToMessageId),
+                "metadata" to mentionsMetadata(mentions),
             ),
         ) { json -> Message.read(json) }
+    }
+
+    /**
+     * The mentions a message carries, in the one place the deployed service keeps them.
+     *
+     * The service stores a message's `metadata` map and returns it verbatim; it has no first-class
+     * `mentions` field (checked against the live endpoint: a top-level `mentions` array is dropped
+     * silently). Each entry carries the member's id, which is the reference that survives a rename,
+     * and the name that was written into the body, which is what the bubble marks. Null when there
+     * is nothing to mention, so an ordinary message still carries no metadata at all.
+     */
+    private fun mentionsMetadata(mentions: List<MessageMention>): JsonValue? {
+        if (mentions.isEmpty()) return null
+        return jsonObject(
+            "mentions" to jsonArray(
+                mentions.map { mention ->
+                    jsonObject(
+                        "id" to jsonString(mention.userId),
+                        "name" to jsonString(mention.name),
+                    )
+                },
+            ),
+        )
     }
 
     override suspend fun sendMedia(

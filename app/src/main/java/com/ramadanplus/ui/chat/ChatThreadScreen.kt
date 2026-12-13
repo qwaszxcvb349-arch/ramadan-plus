@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.remember
@@ -16,9 +17,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,9 +59,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.ramadanplus.core.design.GoldSoft
+import com.ramadanplus.core.design.InkPrimary
+import com.ramadanplus.core.design.Sizes
 import com.ramadanplus.core.design.Space
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.model.ChatMember
 
 /**
  * RAMADAN CHAT: one conversation.
@@ -96,6 +107,7 @@ fun ChatThreadScreen(conversationId: String) {
     ChatThreadContent(
         state = state,
         onDraftChange = viewModel::onDraftChange,
+        onPickMention = viewModel::pickMention,
         onSend = viewModel::send,
         onRetry = viewModel::retry,
         onLoadOlder = viewModel::loadOlder,
@@ -127,6 +139,7 @@ fun ChatThreadContent(
     state: ChatThreadUiState,
     onDraftChange: (String) -> Unit,
     onSend: () -> Unit,
+    onPickMention: (String) -> Unit = {},
     onRetry: (String) -> Unit,
     onLoadOlder: () -> Unit,
     onReload: () -> Unit,
@@ -278,6 +291,7 @@ fun ChatThreadContent(
             Composer(
                 state = state,
                 onDraftChange = onDraftChange,
+                onPickMention = onPickMention,
                 onSend = {
                     val target = replyingTo
                     if (target != null) {
@@ -650,11 +664,7 @@ private fun ChatBubbleRow(
                         onToggle = { onPlayVoice(bubble) },
                     )
 
-                    else -> Text(
-                        text = bubble.body,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = content,
-                    )
+                    else -> MentionBody(bubble = bubble, color = content)
                 }
                 BubbleFooter(bubble = bubble, onRetry = onRetry)
             }
@@ -670,6 +680,7 @@ private fun Composer(
     onPickImage: () -> Unit,
     onRecordToggle: () -> Unit,
     recording: Boolean,
+    onPickMention: (String) -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen, vertical = Space.s)) {
         state.sendError?.let { message ->
@@ -679,6 +690,9 @@ private fun Composer(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(bottom = Space.xs).testTag("chat_send_error"),
             )
+        }
+        if (state.mentionPickerOpen) {
+            MentionPicker(state = state, onPick = onPickMention)
         }
         Row(verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
@@ -717,4 +731,146 @@ private fun Composer(
             )
         }
     }
+}
+
+/**
+ * The @ list, above the composer.
+ *
+ * It draws the group's own members, narrowed by what has been typed after the @. Each row is the
+ * member's picture and name, and tapping it writes the name into the message and keeps the id.
+ * A name that matches nobody says so instead of leaving an empty box: a list that shows nothing
+ * when somebody is typing reads as a list that is broken.
+ */
+@Composable
+private fun MentionPicker(state: ChatThreadUiState, onPick: (String) -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(Space.s),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = Space.xs)
+            .testTag("chat_mention_picker"),
+    ) {
+        Column(modifier = Modifier.padding(vertical = Space.xxs)) {
+            Text(
+                text = ChatFormat.MENTION_TITLE,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xxs),
+            )
+            if (state.mentionChoicesEmpty) {
+                Text(
+                    text = ChatFormat.MENTION_EMPTY,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(horizontal = Space.s, vertical = Space.xs)
+                        .testTag("chat_mention_empty"),
+                )
+            } else {
+                LazyColumn(modifier = Modifier.heightIn(max = 220.dp).testTag("chat_mention_list")) {
+                    items(state.mentionChoices, key = { it.userId }) { member ->
+                        MentionRow(member = member, onPick = onPick)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MentionRow(member: ChatMember, onPick: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onPick(member.userId) }
+            .padding(horizontal = Space.s, vertical = Space.xs)
+            .testTag("chat_mention_row_${member.userId}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MentionAvatar(member)
+        Text(
+            text = member.name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = Space.xs),
+        )
+    }
+}
+
+/** The member's picture, with their initials underneath so the disc is never empty. */
+@Composable
+private fun MentionAvatar(member: ChatMember) {
+    Box(
+        modifier = Modifier
+            .size(Sizes.medallion)
+            .clip(CircleShape)
+            .background(GoldSoft)
+            .testTag("chat_mention_avatar_${member.userId}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = ChatFormat.initials(member.name),
+            style = MaterialTheme.typography.labelLarge,
+            color = InkPrimary,
+            maxLines = 1,
+        )
+        if (member.avatarUrl != null) {
+            AsyncImage(
+                model = member.avatarUrl,
+                // The name is in the row already; the picture adds nothing a screen reader needs twice.
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
+}
+
+/**
+ * A message body with its mentions marked.
+ *
+ * The name a mention was written with is drawn in the theme's accent, and a mention that names the
+ * reader also carries a tint behind it, so "this one is for you" is visible without reading the
+ * whole message. Both come from the theme, so both themes look right.
+ */
+@Composable
+private fun MentionBody(bubble: ChatBubble, color: Color, modifier: Modifier = Modifier) {
+    val spans = remember(bubble.key, bubble.body, bubble.mentions) {
+        ChatMentions.spans(bubble.body, bubble.mentions)
+    }
+    if (spans.isEmpty()) {
+        Text(
+            text = bubble.body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = color,
+            modifier = modifier,
+        )
+        return
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    Text(
+        text = buildAnnotatedString {
+            var cursor = 0
+            for (span in spans) {
+                if (span.start > cursor) append(bubble.body.substring(cursor, span.start))
+                withStyle(
+                    SpanStyle(
+                        color = accent,
+                        fontWeight = FontWeight.Medium,
+                        background = if (span.isMe) accent.copy(alpha = 0.16f) else Color.Transparent,
+                    ),
+                ) {
+                    append(bubble.body.substring(span.start, span.end))
+                }
+                cursor = span.end
+            }
+            if (cursor < bubble.body.length) append(bubble.body.substring(cursor))
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = color,
+        modifier = modifier.testTag("chat_mention_body_${bubble.key}"),
+    )
 }

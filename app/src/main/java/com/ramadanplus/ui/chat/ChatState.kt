@@ -1,6 +1,8 @@
 package com.ramadanplus.ui.chat
 
 import com.ramadanplus.data.DataError
+import com.ramadanplus.data.model.ChatMember
+import com.ramadanplus.data.model.MessageMention
 
 /**
  * What the conversation list is showing, as a value.
@@ -39,6 +41,14 @@ data class ChatRow(
     val archived: Boolean = false,
     val pinned: Boolean = false,
 )
+
+/**
+ * One mention as a bubble marks it.
+ *
+ * The id has already done its work by the time a bubble exists: it decided whether the mention is
+ * the reader's own. What is left is the name that was written, and whether it says "you".
+ */
+data class BubbleMention(val name: String, val isMe: Boolean)
 
 /** Where a bubble is in its life. Only [Sent] means the server holds it. */
 enum class ChatBubbleState { Sent, Sending, Failed }
@@ -89,7 +99,12 @@ data class ChatBubble(
     val quotedText: String? = null,
     /** The reactions the server counts on this message. */
     val reactions: List<com.ramadanplus.data.model.MessageReaction> = emptyList(),
+    /** The members this message mentions, ready to be marked inside the bubble. */
+    val mentions: List<BubbleMention> = emptyList(),
 ) {
+
+    /** True when one of those mentions is the reader: the marking says "this one is for you". */
+    val mentionsMe: Boolean get() = mentions.any { it.isMe }
 
     /** True when anyone has reacted, so the row under the bubble has something to draw. */
     val hasReactions: Boolean get() = reactions.isNotEmpty()
@@ -169,7 +184,29 @@ data class ChatThreadUiState(
     /** True while the other side is typing, for a few seconds after their last `typing` event. */
     val peerTyping: Boolean = false,
     val search: ChatSearchUiState = ChatSearchUiState(),
+    /** True for a group conversation, which is the only place a mention can be made. */
+    val isGroup: Boolean = false,
+    /** The group's members, read from the server when this conversation is a group. */
+    val members: List<ChatMember> = emptyList(),
+    /** What is being typed after an @, or null when no mention is open. */
+    val mentionQuery: String? = null,
+    /** The members picked for the message being written, still named in the draft. */
+    val pendingMentions: List<MessageMention> = emptyList(),
 ) {
+
+    /**
+     * The @ list is open only in a group, only while an @ token is being typed, and only when
+     * there is somebody to show: an empty box over the composer would be a control that does nothing.
+     */
+    val mentionPickerOpen: Boolean get() = isGroup && mentionQuery != null && members.isNotEmpty()
+
+    /** The members the @ list draws, already narrowed by what was typed. */
+    val mentionChoices: List<ChatMember>
+        get() = ChatMentions.filter(members, mentionQuery.orEmpty())
+
+    /** The group has members, the list is open, and none of them matches what was typed. */
+    val mentionChoicesEmpty: Boolean get() = mentionPickerOpen && mentionChoices.isEmpty()
+
 
     /** An empty field is not a message, so the button stays off rather than sending nothing. */
     val canSend: Boolean get() = draft.isNotEmpty() && !sending

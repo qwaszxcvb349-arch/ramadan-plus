@@ -3,11 +3,14 @@ package com.ramadanplus.ui.chat
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.chat.ChatEvent
 import com.ramadanplus.data.media.MediaTypes
+import com.ramadanplus.data.model.ChatMember
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.model.MessageMention
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -105,6 +108,10 @@ class ChatListController(
  *
  * [media] is the uploader. It is null only in a wiring that has no backend at all, and a send of a
  * file then says so instead of drawing a bubble that was never going anywhere.
+ *
+ * [groups] is how the @ list knows who is in the conversation. It is null in a wiring with no
+ * groups API, and then a group simply has no member list - typing @ stays plain text rather than
+ * offering names this phone cannot read.
  */
 class ChatThreadController(
     private val api: ChatApi,
@@ -114,6 +121,7 @@ class ChatThreadController(
     private val newClientId: () -> String = { UUID.randomUUID().toString() },
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val media: MediaApi? = null,
+    private val groups: GroupsApi? = null,
 ) {
 
     /** A message this app is trying to send: it exists here until the server gives it an id. */
@@ -129,6 +137,8 @@ class ChatThreadController(
         val mediaId: String? = null,
         /** The message this one answers, kept so a retry still carries the reply. */
         val replyToMessageId: String? = null,
+        /** The members this message names, kept so a retry still carries the mentions. */
+        val mentions: List<MessageMention> = emptyList(),
     )
 
     private var conversation: Conversation? = null
@@ -172,7 +182,12 @@ class ChatThreadController(
             is DataResult.Failure -> return fail(header.error)
             is DataResult.Success -> conversation = header.value
         }
-        state = state.copy(title = conversation?.let { ChatFormat.title(it) }.orEmpty())
+        val header = conversation
+        state = state.copy(
+            title = header?.let { ChatFormat.title(it) }.orEmpty(),
+            isGroup = header?.isGroup == true,
+            members = membersOf(header),
+        )
 
         // Opening a conversation is reading it, so the read position moves to the newest message we
         // were shown. The position is the server's: the app never keeps a count of its own. A
@@ -210,9 +225,66 @@ class ChatThreadController(
         return state
     }
 
+    /**
+     * Who is in this conversation, for the @ list.
+     *
+     * Read from the groups endpoint, which is the route that lists a group's members (there is no
+     * `/conversations/{id}/members`: it answers 404). The conversation body carries the same people,
+     * so it is the fallback - a list of the members the server already sent beats no list at all.
+     */
+    private suspend fun membersOf(header: Conversation?): List<ChatMember> {
+        if (header == null || !header.isGroup) return emptyList()
+        val groupId = header.groupId
+        val listing = groups
+        if (groupId != null && listing != null) {
+            val listed = mutableListOf<ChatMember>()
+            var cursor: String? = null
+            var pages = 0
+            while (pages < MEMBER_PAGE_LIMIT) {
+                when (val page = listing.members(groupId, cursor)) {
+                    is DataResult.Failure -> break
+                    is DataResult.Success -> {
+                        page.value.items.forEach { member ->
+                            listed += ChatMember(member.userId, member.displayName, member.avatarUrl)
+                        }
+                        cursor = page.value.nextCursor
+                    }
+                }
+                pages++
+                if (cursor == null) break
+            }
+            if (listed.isNotEmpty()) return listed.distinctBy { it.userId }
+        }
+        return header.members
+    }
+
     /** The composer's text. Kept across a failed send so the words are not lost. */
     fun updateDraft(text: String): ChatThreadUiState {
-        state = state.copy(draft = text, sendError = null)
+        state = state.copy(
+            draft = text,
+            sendError = null,
+            // The @ list follows the text: it opens on a bare @ and narrows as the name is typed.
+            mentionQuery = if (state.isGroup) ChatMentions.query(text) else null,
+            // A name taken out of the text is not a mention any more, so its id must not travel.
+            pendingMentions = ChatMentions.stillInBody(text, state.pendingMentions),
+        )
+        return state
+    }
+
+    /**
+     * Picks a member from the @ list.
+     *
+     * The name goes into the text where the @ token was, and the member's id stays with the message
+     * until it is sent. The list closes because the inserted name ends with a space, which is the
+     * same rule that closes it when somebody types one.
+     */
+    fun pickMention(userId: String): ChatThreadUiState {
+        val member = state.members.firstOrNull { it.userId == userId } ?: return state
+        val text = ChatMentions.insert(state.draft, member)
+        updateDraft(text)
+        state = state.copy(
+            pendingMentions = (state.pendingMentions + ChatMentions.mentionOf(member)).distinctBy { it.userId },
+        )
         return state
     }
 
@@ -225,7 +297,12 @@ class ChatThreadController(
     suspend fun send(replyToMessageId: String? = null): ChatThreadUiState {
         val body = state.draft
         if (body.isEmpty() || state.sending) return state
-        return dispatch(clientId = newClientId(), body = body, replyToMessageId = replyToMessageId)
+        return dispatch(
+            clientId = newClientId(),
+            body = body,
+            replyToMessageId = replyToMessageId,
+            mentions = ChatMentions.stillInBody(body, state.pendingMentions),
+        )
     }
 
     /** Sends a failed bubble again, with the client id it was first given. */
@@ -233,7 +310,12 @@ class ChatThreadController(
         val failed = pending.firstOrNull { it.clientId == clientId } ?: return state
         if (failed.state == ChatBubbleState.Sending) return state
         if (failed.kind == ChatApi.TYPE_TEXT) {
-            return dispatch(clientId = clientId, body = failed.body, replyToMessageId = failed.replyToMessageId)
+            return dispatch(
+                clientId = clientId,
+                body = failed.body,
+                replyToMessageId = failed.replyToMessageId,
+                mentions = failed.mentions,
+            )
         }
         // A file that failed on the wire is retried from the bytes still held for it; one that
         // failed after the upload reuses the media id, so the same picture is not stored twice.
@@ -249,18 +331,26 @@ class ChatThreadController(
         clientId: String,
         body: String,
         replyToMessageId: String? = null,
+        mentions: List<MessageMention> = emptyList(),
     ): ChatThreadUiState {
         val index = pending.indexOfFirst { it.clientId == clientId }
         if (index >= 0) {
             pending[index] = pending[index].copy(state = ChatBubbleState.Sending)
         } else {
-            pending += Pending(clientId, body, clock(), ChatBubbleState.Sending, replyToMessageId = replyToMessageId)
+            pending += Pending(
+                clientId = clientId,
+                body = body,
+                createdAtMillis = clock(),
+                state = ChatBubbleState.Sending,
+                replyToMessageId = replyToMessageId,
+                mentions = mentions,
+            )
         }
-        state = state.copy(draft = "", sendError = null)
+        state = state.copy(draft = "", sendError = null, mentionQuery = null, pendingMentions = emptyList())
         publish()
 
-        val replyTo = pending.firstOrNull { it.clientId == clientId }?.replyToMessageId
-        when (val result = api.send(conversationId, clientId, body, replyTo)) {
+        val inFlight = pending.firstOrNull { it.clientId == clientId }
+        when (val result = api.send(conversationId, clientId, body, inFlight?.replyToMessageId, inFlight?.mentions.orEmpty())) {
             is DataResult.Success -> {
                 pending.removeAll { it.clientId == clientId }
                 sent[result.value.id] = result.value
@@ -270,7 +360,11 @@ class ChatThreadController(
                 if (result.error is DataError.Validation) {
                     // Never sent, so no bubble may stay behind: it would claim the message exists.
                     pending.removeAll { it.clientId == clientId }
-                    state = state.copy(draft = body, sendError = ChatFormat.sendErrorLabel(result.error))
+                    state = state.copy(
+                        draft = body,
+                        sendError = ChatFormat.sendErrorLabel(result.error),
+                        pendingMentions = mentions,
+                    )
                 } else {
                     val failedIndex = pending.indexOfFirst { it.clientId == clientId }
                     if (failedIndex >= 0) {
@@ -587,6 +681,22 @@ class ChatThreadController(
         )
     }
 
+    /**
+     * A message's mentions, ready for the bubble.
+     *
+     * A mention whose name the server did not keep falls back to the name this phone has for that
+     * member, so a message sent by an older build - or by a future one that sends ids only - still
+     * marks the right word. A mention nobody here can name is dropped from the marking rather than
+     * marked in the wrong place.
+     */
+    private fun bubbleMentions(mentions: List<MessageMention>): List<BubbleMention> =
+        mentions.mapNotNull { mention ->
+            val name = mention.name.ifBlank {
+                state.members.firstOrNull { it.userId == mention.userId }?.name.orEmpty()
+            }
+            if (name.isEmpty()) null else BubbleMention(name, mention.userId == myUserId)
+        }
+
     private fun Message.toBubble(myUserId: String, zone: TimeZone, peerReadSeq: Long): ChatBubble {
         val mine = myUserId.isNotEmpty() && senderId == myUserId
         return ChatBubble(
@@ -608,6 +718,7 @@ class ChatThreadController(
             receipt = if (mine && peerReadSeq > 0 && seq <= peerReadSeq) BubbleReceipt.Read else BubbleReceipt.Sent,
             replyToMessageId = replyToMessageId,
             reactions = reactions,
+            mentions = bubbleMentions(mentions),
         )
     }
 
@@ -627,6 +738,7 @@ class ChatThreadController(
         durationMs = durationMs,
         receipt = BubbleReceipt.Sent,
         replyToMessageId = replyToMessageId,
+        mentions = bubbleMentions(mentions),
     )
 
     private fun isoNow(): String {
@@ -638,5 +750,13 @@ class ChatThreadController(
     companion object {
         /** How long "جارٍ الكتابة..." stays on screen after a typing event, with no repeat. */
         const val TYPING_WINDOW_MILLIS = 4_000L
+
+        /**
+         * How many pages of members the @ list reads.
+         *
+         * A picker is a convenience, not a roster: ten pages of the contract's page size is far
+         * more than a group has, and it stops a loop rather than paging a group forever.
+         */
+        private const val MEMBER_PAGE_LIMIT = 10
     }
 }
