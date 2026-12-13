@@ -175,6 +175,20 @@ fun GroupDetailScreen(
                 GroupReminders(model)
 
                 SectionHeading("الأعضاء", modifier = Modifier.padding(top = Space.section))
+                // Only over a roster that arrived: a search field above "بنجيب الأعضاء…" invites
+                // somebody to type into a list that is not there yet.
+                if (model.members.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = model.memberQuery,
+                        onValueChange = { model.memberQuery = it },
+                        singleLine = true,
+                        label = { Text("ابحث في الأعضاء") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = Space.stack)
+                            .testTag("group_members_search"),
+                    )
+                }
                 if (model.members.isEmpty()) {
                     Text(
                         text = "بنجيب الأعضاء…",
@@ -182,8 +196,15 @@ fun GroupDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = Space.stack).testTag("group_members_loading"),
                     )
+                } else if (model.visibleMembers.isEmpty()) {
+                    Text(
+                        text = "مفيش عضو بالاسم ده.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Space.stack).testTag("group_members_no_match"),
+                    )
                 } else {
-                    model.members.forEach { member -> MemberRow(member, model) }
+                    model.visibleMembers.forEach { member -> MemberRow(member, model) }
                 }
 
                 InviteSection(model)

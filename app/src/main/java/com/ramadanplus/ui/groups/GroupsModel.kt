@@ -209,6 +209,13 @@ class GroupDetailModel(
     var members by mutableStateOf<List<GroupMember>>(emptyList())
         private set
 
+    /** What the member search field holds. The roster it leaves is [visibleMembers]. */
+    var memberQuery by mutableStateOf("")
+
+    /** The roster as the search field leaves it: everyone while the field is empty. */
+    val visibleMembers: List<GroupMember>
+        get() = GroupsFormat.filterMembers(members, memberQuery)
+
     var notice by mutableStateOf<String?>(null)
         private set
 
