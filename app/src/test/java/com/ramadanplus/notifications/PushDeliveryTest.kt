@@ -77,9 +77,10 @@ class PushDeliveryTest {
 
     @Test
     fun `the address is masked wherever it is printed`() {
-        val address = PushAddress(PushChannel.Fcm, "dGVzdC10b2tlbi12YWx1ZS0xMjM0")
+        val token = "fcm-token-value-1234"
+        val address = PushAddress(PushChannel.Fcm, token)
         assertEquals("…1234", address.masked())
-        assertFalse(address.masked().contains("dGVzdC10b2tlbi12YWx1ZS0xMjM0"))
+        assertFalse("the whole address must never be printed", address.masked().contains(token))
     }
 
     @Test
