@@ -370,6 +370,16 @@ class ChatThreadController(
         }
     }
 
+    /** True when a pin arrived over the socket and the banner has to be read back to show it. */
+    var pinsNeedRefresh: Boolean = false
+        private set
+
+    /** Reads the pins back after a socket event, and clears the flag. */
+    suspend fun refreshPinsFromServer(): ChatThreadUiState {
+        pinsNeedRefresh = false
+        return refreshPins()
+    }
+
     private suspend fun refreshPins(): ChatThreadUiState {
         val header = api.conversation(conversationId)
         if (header is DataResult.Success) {
@@ -604,6 +614,20 @@ class ChatThreadController(
                 if (event.conversationId == conversationId) {
                     sent[event.messageId]?.let { message ->
                         sent[event.messageId] = message.copy(body = null, deletedAt = isoNow())
+                    }
+                }
+            }
+
+            is ChatEvent.Pins -> {
+                if (event.conversationId == conversationId) {
+                    if (!event.pinned) {
+                        // An unpin needs no expiry to apply: the row leaves the banner now.
+                        state = state.copy(
+                            pins = state.pins.filterNot { it.message.id == event.messageId },
+                        )
+                    } else {
+                        // A pin does: the event has no `expires_at`, so the banner is read back.
+                        pinsNeedRefresh = true
                     }
                 }
             }

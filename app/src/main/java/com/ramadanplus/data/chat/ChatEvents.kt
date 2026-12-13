@@ -33,6 +33,15 @@ sealed interface ChatEvent {
     data class Typing(val conversationId: String, val userId: String, val typing: Boolean) : ChatEvent
 
     /** The answer to the keepalive this client sends once per connection. */
+    /**
+     * A pin or an unpin in this conversation.
+     *
+     * The event carries only which message and whether it was pinned or unpinned: it has no
+     * expiry, so a pinned=true cannot fill the banner by itself. The screen reads the pins back
+     * from the server; an unpin can be applied here at once.
+     */
+    data class Pins(val conversationId: String, val messageId: String, val pinned: Boolean) : ChatEvent
+
     data object Pong : ChatEvent
 
     /** An event this version does not know. Ignored, and named so a test can see it was ignored. */
@@ -58,6 +67,7 @@ object ChatFrames {
             "message.read" -> readReceipt(data)
             "message.deleted" -> readDeleted(data)
             "typing" -> readTyping(data)
+            "conversation.pins" -> readPins(data)
             "pong" -> ChatEvent.Pong
             else -> ChatEvent.Unknown(name)
         }
@@ -86,6 +96,12 @@ object ChatFrames {
         val conversationId = data.string("conversation_id") ?: return null
         val messageId = data.string("message_id") ?: return null
         return ChatEvent.MessageDeleted(conversationId, messageId)
+    }
+
+    private fun readPins(data: JsonValue): ChatEvent? {
+        val conversationId = data.string("conversation_id") ?: return null
+        val messageId = data.string("message_id") ?: return null
+        return ChatEvent.Pins(conversationId, messageId, data.boolean("pinned"))
     }
 
     private fun readTyping(data: JsonValue): ChatEvent? {

@@ -3,6 +3,7 @@ package com.ramadanplus.ui.chat
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.chat.ChatEvent
 import com.ramadanplus.data.fake.InMemoryBackend
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
@@ -195,6 +196,36 @@ class ChatThreadControllerTest {
         assertEquals("the four stay", 4, refused.pins.size)
         assertNotNull("and the person is told why", refused.sendError)
         assertTrue("the newest of the four is still there", refused.pins.any { it.message.id == ids[3] })
+    }
+
+    /**
+     * The socket event is the only way a pin made on another phone reaches this one. It carries no
+     * expiry, so an unpin is applied at once and a pin asks for the banner to be read back.
+     */
+    @Test
+    fun `a pins event moves the banner without waiting for a reload`() = runBlocking {
+        setUpConversation()
+        val model = controller()
+        model.load()
+        model.updateDraft("السلام عليكم")
+        val messageId = model.send().bubbles.first().key
+        model.pin(messageId)
+        assertEquals(1, model.state.pins.size)
+
+        // The other phone unpinned it: the event takes the row out, and the server agrees.
+        chat.unpin(conversationId, messageId)
+        val afterEvent = model.onEvent(ChatEvent.Pins(conversationId, messageId, false))
+        assertTrue("the banner is empty at once", afterEvent.pins.isEmpty())
+        assertTrue("and no read-back was needed", !model.pinsNeedRefresh)
+
+        // A pin from the other phone has no expiry in it, so the banner is read back rather than
+        // guessed at.
+        chat.pin(conversationId, messageId)
+        model.onEvent(ChatEvent.Pins(conversationId, messageId, true))
+        assertTrue("a pin asks for a read-back", model.pinsNeedRefresh)
+        val refreshed = model.refreshPinsFromServer()
+        assertEquals(1, refreshed.pins.size)
+        assertFalse("and the flag is cleared", model.pinsNeedRefresh)
     }
 
     @Test

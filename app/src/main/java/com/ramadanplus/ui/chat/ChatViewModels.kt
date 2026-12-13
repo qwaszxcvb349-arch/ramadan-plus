@@ -129,6 +129,9 @@ class ChatThreadViewModel(
                     active.markReadUpToNewest()
                 }
                 is ChatEvent.Typing -> expireTypingLater()
+                is ChatEvent.Pins -> viewModelScope.launch {
+                    if (active.pinsNeedRefresh) _state.value = active.refreshPinsFromServer()
+                }
                 else -> Unit
             }
         }
