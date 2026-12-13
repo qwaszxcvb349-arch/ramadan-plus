@@ -2,6 +2,7 @@ package com.ramadanplus.data.chat
 
 import com.ramadanplus.data.json.Json
 import com.ramadanplus.data.json.JsonValue
+import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.boolean
 import com.ramadanplus.data.json.long
 import com.ramadanplus.data.json.nested

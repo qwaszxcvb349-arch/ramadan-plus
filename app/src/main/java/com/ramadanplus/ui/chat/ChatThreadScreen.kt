@@ -820,7 +820,8 @@ private fun ChatBubbleRow(
                 }
                 // §13: the spec is worked out once for this bubble, with the app's own view-once
                 // ledger, so the 14-day expiry accumulates instead of resetting on every open.
-                val mediaSpec = ChatMediaSpec.of(bubble, ViewOnceLedger.of(context), System.currentTimeMillis())
+                val bubbleContext = LocalContext.current
+                val mediaSpec = ChatMediaSpec.of(bubble, ViewOnceLedger.of(bubbleContext), System.currentTimeMillis())
                 when {
                     bubble.deleted -> Text(
                         text = ChatFormat.DELETED_MESSAGE,
