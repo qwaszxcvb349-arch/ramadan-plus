@@ -3,6 +3,7 @@ package com.ramadanplus
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -42,7 +43,10 @@ class NavigationShellTest {
             "home" to "screen_home",
         )
         rootFor.forEach { (route, root) ->
-            rule.onNodeWithTag("tab_$route").performClick()
+            // The bar carries seven destinations now and scrolls by hand, so a tab can be outside
+            // the visible strip. A person scrolls to it before tapping; the test does the same rather
+            // than clicking a node that is not on screen.
+            rule.onNodeWithTag("tab_$route").performScrollTo().performClick()
             rule.waitForIdle()
             rule.onNodeWithTag(root).assertExists()
         }
