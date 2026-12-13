@@ -51,6 +51,7 @@ fun GiftsScreen(onSendTo: (userId: String) -> Unit, onOpenFriends: () -> Unit,
         onSendTo = onSendTo,
         onOpenFriends = onOpenFriends,
         onRetry = viewModel::refresh,
+        onBack = onBack,
     )
 }
 
@@ -63,6 +64,7 @@ fun GiftsContent(
     onSendTo: (userId: String) -> Unit,
     onOpenFriends: () -> Unit,
     onRetry: () -> Unit,
+    onBack: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier

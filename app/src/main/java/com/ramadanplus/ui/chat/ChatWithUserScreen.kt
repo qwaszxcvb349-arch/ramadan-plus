@@ -3,6 +3,8 @@ package com.ramadanplus.ui.chat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,7 +37,6 @@ import com.ramadanplus.core.design.Space
 fun ChatWithUserScreen(
     userId: String,
     onOpenThread: (conversationId: String) -> Unit,
-,
     onBack: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -44,7 +45,7 @@ fun ChatWithUserScreen(
         factory = ChatWithUserViewModel.Factory(context, userId),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
-    ChatWithUserContent(state = state, onRetry = viewModel::retry, onOpenThread = onOpenThread)
+    ChatWithUserContent(state = state, onRetry = viewModel::retry, onOpenThread = onOpenThread, onBack = onBack)
 }
 
 /** The same screen without the view model, so it can be drawn from a fixed state. */
@@ -54,6 +55,7 @@ fun ChatWithUserContent(
     onRetry: () -> Unit,
     onOpenThread: (conversationId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
 ) {
     // Navigation happens once the server has named the conversation, never before it.
     LaunchedEffect(state) {

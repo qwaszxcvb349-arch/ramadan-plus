@@ -60,6 +60,7 @@ fun GiftSendScreen(userId: String, onSent: () -> Unit,
         onMessage = viewModel::setMessage,
         onSend = { viewModel.send(userId) },
         onRetry = viewModel::load,
+        onBack = onBack,
     )
 }
 
@@ -71,6 +72,7 @@ fun GiftSendContent(
     onMessage: (String) -> Unit,
     onSend: () -> Unit,
     onRetry: () -> Unit,
+    onBack: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
