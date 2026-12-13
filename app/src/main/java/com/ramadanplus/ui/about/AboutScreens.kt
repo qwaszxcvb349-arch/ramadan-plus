@@ -419,7 +419,7 @@ private fun AccountSection(titleAr: String, content: @Composable ColumnScope.() 
 @Composable
 private fun SignOutRow(onSignOut: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
-    AccountRow(tag = "account_row_sign_out", label = "تسجيل الخروج") { asking = true }
+    AccountRow(tag = "account_row_sign_out", label = "تسجيل الخروج", onClick = { asking = true })
     if (asking) {
         AlertDialog(
             onDismissRequest = { asking = false },
