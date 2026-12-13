@@ -1,0 +1,97 @@
+name: live-code
+
+# Records every commit into the live page's code feed (docs/live/code.jsonl):
+# which files changed, created or deleted, how many lines, the patch, the commit.
+#
+# This is what makes the code pane real without anyone typing anything: after each
+# ci run it records that run's commit. Works in any repository - it reads the repo
+# it runs in, not a hardcoded one.
+#
+# The commit carries [skip ci] so recording never starts a build.
+
+on:
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "commit to record (blank = the newest commit on main)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: live-code
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      !contains(github.event.workflow_run.head_commit.message, '[skip ci]')
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Which commit
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHA="${{ github.event.inputs.sha }}"
+          BRANCH=""
+          if [ -z "$SHA" ]; then
+            SHA="${{ github.event.workflow_run.head_sha }}"
+            BRANCH="${{ github.event.workflow_run.head_branch }}"
+          fi
+          if [ -z "$SHA" ]; then
+            SHA=$(gh api "repos/${{ github.repository }}/commits/main" --jq '.sha')
+            BRANCH="main"
+          fi
+          echo "sha=$SHA"
+          echo "branch=$BRANCH"
+          {
+            echo "sha=$SHA"
+            echo "branch=$BRANCH"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Record it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 scripts/live/record_commit.py \
+            --sha "${{ steps.pick.outputs.sha }}" \
+            --branch "${{ steps.pick.outputs.branch }}"
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "live-code"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/live
+          if git diff --cached --quiet; then
+            echo "nothing new to record"
+            exit 0
+          fi
+          git commit -m "live: record ${{ steps.pick.outputs.sha }} in the code feed [skip ci]"
+          for attempt in 1 2 3; do
+            if git push; then
+              echo "pushed"
+              exit 0
+            fi
+            git pull --rebase --autostash || true
+            sleep 3
+          done
+          echo "could not push after 3 attempts" >&2
+          exit 1

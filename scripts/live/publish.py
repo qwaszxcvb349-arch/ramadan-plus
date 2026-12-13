@@ -18,6 +18,11 @@ This script writes those files. It never touches the app source.
   scripts/live/publish.py log "تم بناء APK لنسخة 0.4.0" \
       --event compiled --state running --commit 1bed75d
 
+  # append a code line (a file that changed, or a command that ran)
+  scripts/live/publish.py code --file ui/calls/CallInfo.kt --kind edited \
+      --add 180 --del 12 --say "كتب شاشة تفاصيل المكالمة" --commit a61b8d8 \
+      --diff-file /tmp/callinfo.patch
+
   # add --push to commit and push the change (needs a token with contents:write)
   scripts/live/publish.py log "..." --push
 
@@ -38,9 +43,11 @@ LIVE_DIR = os.path.join("docs", "live")
 FRAMES_DIR = os.path.join(LIVE_DIR, "frames")
 MANIFEST = os.path.join(LIVE_DIR, "frames.json")
 STATUS = os.path.join(LIVE_DIR, "status.jsonl")
+CODE = os.path.join(LIVE_DIR, "code.jsonl")
 
 MAX_FRAMES = 40       # frames kept in the manifest (and on disk)
 MAX_LOG_LINES = 500   # status lines kept
+MAX_CODE_LINES = 400  # code lines kept
 
 # Arabic labels for the names scripts/emulator-checks.sh writes.
 LABELS = {
@@ -215,6 +222,49 @@ def cmd_frame(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_code(args: argparse.Namespace) -> int:
+    os.makedirs(LIVE_DIR, exist_ok=True)
+    if not args.file and not args.cmd:
+        print("need --file or --cmd", file=sys.stderr)
+        return 2
+    entry = {
+        "ts": norm_ts(args.ts),
+        "kind": args.kind,
+        "ar": args.say,
+    }
+    if args.file:
+        entry["file"] = args.file
+    if args.cmd:
+        entry["cmd"] = args.cmd
+    if args.add is not None:
+        entry["add"] = args.add
+    if args.del_ is not None:
+        entry["del"] = args.del_
+    if args.commit:
+        entry["commit"] = args.commit[:7]
+    if args.branch:
+        entry["branch"] = args.branch
+    if args.msg:
+        entry["msg"] = args.msg
+    diff = args.diff or ""
+    if args.diff_file:
+        with open(args.diff_file, encoding="utf-8", errors="replace") as fh:
+            diff = fh.read()
+    if diff:
+        entry["diff"] = "\n".join(diff.splitlines()[:40])
+
+    rows = []
+    if os.path.exists(CODE):
+        with open(CODE, encoding="utf-8") as fh:
+            rows = [ln for ln in fh.read().splitlines() if ln.strip()]
+    rows.append(json.dumps(entry, ensure_ascii=False))
+    rows = rows[-MAX_CODE_LINES:]
+    with open(CODE, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(rows) + "\n")
+    print(f"coded: {entry['kind']} {entry.get('file') or entry.get('cmd')}")
+    return 0
+
+
 def cmd_log(args: argparse.Namespace) -> int:
     os.makedirs(LIVE_DIR, exist_ok=True)
     entry = {
@@ -276,6 +326,22 @@ def main() -> int:
     f.add_argument("--branch", default="")
     f.add_argument("--ts", default="", help="capture time (ISO 8601); defaults to the file's mtime")
     f.set_defaults(func=cmd_frame)
+
+    cd = sub.add_parser("code", help="append one code line (file changed / command ran)")
+    cd.add_argument("--file", default="")
+    cd.add_argument("--cmd", default="")
+    cd.add_argument("--kind", default="edited",
+                    choices=["created", "edited", "deleted", "renamed", "committed", "command", "test", "note"])
+    cd.add_argument("--say", default="", help="the sentence the page prints, in Arabic")
+    cd.add_argument("--add", type=int, default=None)
+    cd.add_argument("--del", dest="del_", type=int, default=None)
+    cd.add_argument("--commit", default="")
+    cd.add_argument("--branch", default="")
+    cd.add_argument("--msg", default="", help="the commit subject, shown small")
+    cd.add_argument("--diff", default="")
+    cd.add_argument("--diff-file", dest="diff_file", default="")
+    cd.add_argument("--ts", default="")
+    cd.set_defaults(func=cmd_code)
 
     lg = sub.add_parser("log", help="append one activity line")
     lg.add_argument("text")

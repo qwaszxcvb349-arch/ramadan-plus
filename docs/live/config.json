@@ -1,0 +1,13 @@
+{
+  "project": "رمضان بلس",
+  "project_sub": "التطبيق وهو يُبنى، لحظة بلحظة",
+  "repo": "qwaszxcvb349-arch/ramadan-plus",
+  "base": ".",
+  "paths": {
+    "frames": "frames.json",
+    "status": "status.jsonl",
+    "code": "code.jsonl"
+  },
+  "frames_dir": "frames/",
+  "feed_note": "هذه الشاشة تقرأ ما يكتبه البناء في الملفات أعلاه داخل المستودع."
+}
