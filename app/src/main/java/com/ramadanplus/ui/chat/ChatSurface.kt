@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ramadanplus.core.design.Space
+import com.ramadanplus.ui.chat.media.StickerSheetTrigger
 
 /**
  * The chat surface: the numbers and the colours a conversation is drawn with.
@@ -338,6 +339,8 @@ fun ChatComposerRow(
     onPickImage: () -> Unit,
     onRecordToggle: () -> Unit,
     recording: Boolean,
+    stickersOpen: Boolean = false,
+    onToggleStickers: () -> Unit = {},
 ) {
     val colors = chatColors()
     Row(
@@ -346,6 +349,10 @@ fun ChatComposerRow(
             .padding(horizontal = ChatSurface.composerPadding, vertical = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // §13 M14: the sticker sheet is reached from its own icon, so the sheet itself can stay
+        // closed until it is asked for instead of sitting open above the composer.
+        StickerSheetTrigger(open = stickersOpen, onToggle = onToggleStickers)
+        Spacer(Modifier.width(ChatSurface.composerGapPlus))
         CircleControl(
             diameter = ChatSurface.composerPlus,
             fill = colors.chrome,

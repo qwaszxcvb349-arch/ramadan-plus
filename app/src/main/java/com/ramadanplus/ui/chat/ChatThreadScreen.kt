@@ -133,7 +133,8 @@ fun ChatThreadScreen(conversationId: String) {
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onSearchSubmit = viewModel::submitSearch,
         onPickSticker = { sticker -> viewModel.sendSticker(context, sticker) },
-        onPickImage = { pickImage.launch("image/*") },
+        // §13: a video is a message too, so the picker offers both kinds.
+        onPickImage = { pickImage.launch("*/*") },
         onDelete = viewModel::delete,
         onSendReply = viewModel::sendReply,
         onReact = viewModel::react,
@@ -195,6 +196,7 @@ fun ChatThreadContent(
     var wallpaper by remember { mutableStateOf(storedWallpaper) }
     var wallpaperSheet by remember { mutableStateOf(false) }
     var headerMenu by remember { mutableStateOf(false) }
+    var stickersOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ChatBubble?>(null) }
     var actionFor by remember { mutableStateOf<ChatBubble?>(null) }
     var pendingForwardText by remember { mutableStateOf<String?>(null) }
@@ -406,7 +408,10 @@ fun ChatThreadContent(
         }
 
         if (!state.search.open) {
-            StickerSheet(onPick = onPickSticker)
+            // §13: the panel draws nothing unless it was asked for, unlike the old row of buttons.
+            if (stickersOpen) {
+                StickerSheetPanel(onPick = onPickSticker, onClose = { stickersOpen = false })
+            }
             replyingTo?.let { quoted ->
                 Row(
                     modifier = Modifier
@@ -443,6 +448,8 @@ fun ChatThreadContent(
                 onPickImage = onPickImage,
                 onRecordToggle = onRecordToggle,
                 recording = recording,
+                stickersOpen = stickersOpen,
+                onToggleStickers = { stickersOpen = !stickersOpen },
             )
         }
         if (wallpaperSheet) {
@@ -811,6 +818,13 @@ private fun ChatBubbleRow(
                         color = colors.onSurfaceVariant,
                     )
 
+                    // §13: every media kind draws through one bubble - image, sticker, video and
+                    // view-once - so a new kind is a line in the worker's catalogue, not a branch here.
+                    ChatMediaSpec.of(bubble, null, System.currentTimeMillis()) != null -> ChatMediaBubble(
+                        spec = ChatMediaSpec.of(bubble, null, System.currentTimeMillis())!!,
+                        load = onLoadMedia,
+                    )
+
                     bubble.hasPicture -> Column {
                         ChatPicture(bubble = bubble, load = onLoadMedia)
                         if (bubble.body.isNotBlank()) {
@@ -878,6 +892,8 @@ private fun Composer(
     onPickImage: () -> Unit,
     onRecordToggle: () -> Unit,
     recording: Boolean,
+    stickersOpen: Boolean = false,
+    onToggleStickers: () -> Unit = {},
     onPickMention: (String) -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen, vertical = Space.s)) {
@@ -909,6 +925,8 @@ private fun Composer(
             onPickImage = onPickImage,
             onRecordToggle = onRecordToggle,
             recording = recording,
+            stickersOpen = stickersOpen,
+            onToggleStickers = onToggleStickers,
         )
         if (recording) {
             Text(
