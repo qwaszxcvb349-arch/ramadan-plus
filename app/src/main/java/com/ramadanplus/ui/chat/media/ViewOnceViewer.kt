@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -27,7 +28,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.ramadanplus.data.DataResult
-import com.ramadanplus.data.errorOrNull
 
 /**
  * M10: the one time a view-once message is opened, full screen.
@@ -64,16 +64,17 @@ fun ViewOnceViewer(
         ) {
             val url = spec.mediaUrl
             if (url != null && spec.localBytes == null) {
-                val result = load(url)
-                value = if (result is DataResult.Success) {
-                    MediaBytes(result.value)
-                } else {
-                    MediaBytes(null, result.errorOrNull())
-                }
+                value = MediaBytes.after(load(url))
             }
         }
         val bytes = media.bytes
         val bitmap = remember(bytes) { MediaBitmaps.decode(bytes) }
+
+        // 410 view_once_already_opened: the message was spent, here or on another phone. The row
+        // already reads opened, so the window closes instead of showing a file that cannot come.
+        LaunchedEffect(media.error) {
+            if (ViewOnceRefusals.isAlreadyOpened(media.error)) onClosed()
+        }
 
         Box(
             modifier = Modifier
@@ -101,7 +102,11 @@ fun ViewOnceViewer(
                 )
 
                 media.failed -> Text(
-                    text = MediaStrings.failed(language),
+                    text = if (media.terminal) {
+                        MediaStrings.unavailable(language)
+                    } else {
+                        MediaStrings.failed(language)
+                    },
                     style = TextStyle(fontSize = 15.sp),
                     color = Color.White,
                 )

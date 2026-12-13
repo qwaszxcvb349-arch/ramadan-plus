@@ -88,8 +88,23 @@ object ViewOnceRules {
 
     fun expiryAt(firstSeenMillis: Long): Long = firstSeenMillis + VALIDITY_DAYS * DAY_MILLIS
 
-    fun phase(openedAtMillis: Long?, firstSeenMillis: Long, nowMillis: Long): ViewOncePhase = when {
-        openedAtMillis != null -> ViewOncePhase.Opened
+    /**
+     * The phase, from both sides of the rule.
+     *
+     * [serverOpened] is the receipt the sender's copy carries, and [serverCanOpen] is the
+     * recipient's `can_open`. A message the server says is spent is spent whatever this phone
+     * thinks, and one the server says cannot be opened any more is expired even before the phone's
+     * own fourteen days are up.
+     */
+    fun phase(
+        openedAtMillis: Long?,
+        firstSeenMillis: Long,
+        nowMillis: Long,
+        serverOpened: Boolean = false,
+        serverCanOpen: Boolean? = null,
+    ): ViewOncePhase = when {
+        openedAtMillis != null || serverOpened -> ViewOncePhase.Opened
+        serverCanOpen == false -> ViewOncePhase.Expired
         nowMillis >= expiryAt(firstSeenMillis) -> ViewOncePhase.Expired
         else -> ViewOncePhase.Sealed
     }

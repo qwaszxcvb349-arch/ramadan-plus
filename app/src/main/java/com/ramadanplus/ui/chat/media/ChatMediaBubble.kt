@@ -33,7 +33,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.ramadanplus.data.DataResult
-import com.ramadanplus.data.errorOrNull
 import com.ramadanplus.ui.chat.chatColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,7 +65,14 @@ fun ChatMediaBubble(
     // to rebuild the message: the person is looking at the row when the viewer closes.
     var openedNow by remember(spec.key) { mutableStateOf(false) }
     var viewing by remember(spec.key) { mutableStateOf(false) }
-    val phase = if (openedNow) ViewOncePhase.Opened else spec.phase
+    // And the record outranks the spec it was handed. A caller that rebuilds the row from the
+    // message alone would otherwise hand back "sealed" every time the conversation is reopened, and
+    // the row would offer an open the server has already refused. M11 says it cannot be opened
+    // again, so the phone's own record is the last word here.
+    val recordedOpen = remember(spec.key, store, spec.viewOnce, spec.mine) {
+        if (spec.viewOnce && !spec.mine) store.openedAt(spec.key) else null
+    }
+    val phase = if (openedNow || recordedOpen != null) ViewOncePhase.Opened else spec.phase
 
     when {
         spec.isSticker -> StickerBubble(spec = spec, load = load, language = language, modifier = modifier)
@@ -81,7 +87,6 @@ fun ChatMediaBubble(
 
         phase == ViewOncePhase.Sealed -> SealedViewOnceBubble(
             spec = spec,
-            load = load,
             language = language,
             modifier = modifier,
             onOpen = {
@@ -129,12 +134,7 @@ internal fun rememberMediaBytes(
             return@produceState
         }
         value = MediaBytes(null)
-        val result = load(url)
-        value = if (result is DataResult.Success) {
-            MediaBytes(result.value)
-        } else {
-            MediaBytes(null, result.errorOrNull())
-        }
+        value = MediaBytes.after(load(url))
     }
     return media
 }
@@ -192,6 +192,7 @@ private fun ImageBubble(
                     MediaLoadPlaceholder(
                         aspectRatio = ratio,
                         failed = media.failed,
+                        terminal = media.terminal,
                         language = language,
                         onRetry = { reloads++ },
                         modifier = Modifier.testTag("chat_picture_placeholder_${spec.key}"),
@@ -317,6 +318,7 @@ private fun VideoBubble(
                     MediaLoadPlaceholder(
                         aspectRatio = ratio,
                         failed = media.failed,
+                        terminal = media.terminal,
                         language = language,
                         onRetry = { reloads++ },
                         modifier = Modifier.testTag("chat_video_placeholder_${spec.key}"),
@@ -430,6 +432,7 @@ private fun StickerBubble(
             MediaLoadPlaceholder(
                 aspectRatio = 1f,
                 failed = media.failed,
+                terminal = media.terminal,
                 language = language,
                 onRetry = { reloads++ },
                 modifier = Modifier
@@ -452,23 +455,20 @@ private fun StickerBubble(
  * Closed: no file is fetched, nothing is decoded, and the row says what it is and carries the "١"
  * marker. A tap is the only thing it offers, and that tap is the one open the message gets.
  *
- * A blurred preview is drawn when, and only when, the server sent one. The phone never blurs a
- * picture itself, because `Modifier.blur` draws on Android 12 and up and a phone below that would
- * show a sharp photo of something meant to stay closed.
+ * There is no preview and no blurred thumbnail, because the server does not send one: a sealed
+ * file's url, bytes and dimensions stay on the server until it is opened, so the body is a
+ * placeholder with the file's kind on it. Blurring a picture on the phone is not an option either:
+ * `Modifier.blur` draws only on Android 12 and up, and a phone below that would show a sharp photo
+ * of something meant to stay closed.
  */
 @Composable
 private fun SealedViewOnceBubble(
     spec: ChatMediaSpec,
-    load: suspend (String) -> DataResult<ByteArray>,
     language: MediaLanguage,
     modifier: Modifier,
     onOpen: () -> Unit,
 ) {
     val colors = chatColors()
-    var previewReloads by remember(spec.key) { mutableStateOf(0) }
-    val preview = rememberMediaBytes(spec.blurredPreviewUrl, null, load, previewReloads)
-    val previewBytes = preview.bytes
-    val previewBitmap = remember(previewBytes) { MediaBitmaps.decode(previewBytes) }
 
     BoxWithConstraints(modifier = modifier) {
         val maxBubble = maxWidth * MediaGeometry.maxWidthFraction
@@ -480,27 +480,7 @@ private fun SealedViewOnceBubble(
                 .clickable(onClick = onOpen)
                 .testTag("chat_view_once_sealed_${spec.key}"),
         ) {
-            val blurred = previewBitmap
-            if (blurred != null) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Image(
-                        bitmap = blurred.asImageBitmap(),
-                        contentDescription = MediaStrings.openOnce(spec.kind, language),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(ratioOf(blurred, spec.aspectRatio))
-                            .testTag("chat_view_once_preview_${spec.key}"),
-                    )
-                    OnceBadge(
-                        sealed = true,
-                        language = language,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(MediaGeometry.onceBadgeInset),
-                    )
-                }
-            }
+            SealedMediaPlaceholder(kind = spec.kind)
             Row(
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier
@@ -528,10 +508,8 @@ private fun SealedViewOnceBubble(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                if (blurred == null) {
-                    Spacer(Modifier.size(MediaGeometry.controlGap))
-                    OnceBadge(sealed = true, language = language)
-                }
+                Spacer(Modifier.size(MediaGeometry.controlGap))
+                OnceBadge(sealed = true, language = language)
             }
         }
     }
@@ -595,6 +573,7 @@ private fun SentViewOnceBubble(
                     MediaLoadPlaceholder(
                         aspectRatio = ratio,
                         failed = media.failed,
+                        terminal = media.terminal,
                         language = language,
                         onRetry = { reloads++ },
                         modifier = Modifier.testTag("chat_picture_placeholder_${spec.key}"),

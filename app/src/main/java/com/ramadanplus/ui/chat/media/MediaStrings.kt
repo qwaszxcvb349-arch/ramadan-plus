@@ -66,6 +66,12 @@ object MediaStrings {
         MediaLanguage.English -> "Couldn't load, tap to retry"
     }
 
+    /** A refusal the server will repeat: there is nothing to retry, so the row does not offer one. */
+    fun unavailable(language: MediaLanguage): String = when (language) {
+        MediaLanguage.Arabic -> "الملف مش متاح"
+        MediaLanguage.English -> "Not available"
+    }
+
     /** M13: the label on the "١" control that turns the chosen file into a view-once one. */
     fun onceToggle(language: MediaLanguage): String = when (language) {
         MediaLanguage.Arabic -> "عرض مرة واحدة"

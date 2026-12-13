@@ -1,23 +1,43 @@
 package com.ramadanplus.ui.groups
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,39 +45,39 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardType
-import com.ramadanplus.core.design.ArabicText
-import com.ramadanplus.core.design.HairlineRule
-import com.ramadanplus.core.design.RamadanCard
-import com.ramadanplus.core.design.ScreenHeading
-import com.ramadanplus.core.design.SectionHeading
-import com.ramadanplus.core.design.Space
-import com.ramadanplus.data.model.AdminRights
-import com.ramadanplus.data.model.Group
-import com.ramadanplus.data.model.JoinRequest
-import com.ramadanplus.data.model.GroupChallenge
-import com.ramadanplus.data.model.GroupMember
-import com.ramadanplus.ui.nav.AppDeps
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.chat.ChatEvent
+import com.ramadanplus.data.model.Group
+import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.ui.chat.ChatRealtimeHub
+import com.ramadanplus.ui.media.AvatarCircle
+import com.ramadanplus.ui.nav.AppDeps
 
 /**
- * One group: who is in it, its join code, the way into its chat, and the way out.
+ * One group's own page, drawn to section 27 of the iPhone skin (frames 212/213), with the add-member
+ * sheet of section 36 (frames 234/235) over it.
  *
  * The chat is not created here. The group already carries its conversation id, so the button hands
- * that id to [onOpenChat] and chat owns everything after it - that is the contract's rule, and it
- * is why this screen never calls `chat.groupConversation()`.
+ * that id to [onOpenChat] and chat owns everything after it - that is the contract's rule, and it is
+ * why this screen never calls `chat.groupConversation()`.
  *
  * An owner gets no leave button and does get the delete one: the API refuses a leave to an owner
  * (`conflict` in the contract, `forbidden` in the in-memory service) and there is no ownership
  * transfer in v1, so deleting is the owner's only way out of a group they no longer want.
  *
- * Everything else on this screen - the shared board, the challenges, the khatma, the reminders and
- * the member actions - is the same group, so it lives on the same route. No new route, no new
- * screen for the build stream to register.
+ * The reference's own frame carries three rows this build cannot fill - media, starred messages and
+ * a per-group notification screen. The first two are drawn as status rows saying they are not in
+ * this version, because a row that opens nothing is the fake control the project's spec forbids;
+ * the notification row is real, because the mute already lives on the group's conversation.
  */
 @Composable
 fun GroupDetailScreen(
@@ -70,7 +90,7 @@ fun GroupDetailScreen(
     val data = remember(context) { AppDeps.data(context) }
     val media = remember(context) { AppDeps.media(context) }
     val model = remember(groupId, scope) {
-        GroupDetailModel(data.groups, scope, groupId, data.friends, media)
+        GroupDetailModel(data.groups, scope, groupId, data.friends, media, data.chat)
     }
 
     LaunchedEffect(model) { model.load() }
@@ -87,976 +107,772 @@ fun GroupDetailScreen(
         onDispose { ChatRealtimeHub.removeListener(listener) }
     }
 
+    val colors = groupsColors()
     val group = model.group
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.screen)
-            .testTag("screen_group_detail"),
-    ) {
-        // A screen with no way out but the system back button is a dead end on a device whose
-        // gesture bar is hidden. The label names the place it returns to, like the archived list's.
-        TextButton(
-            onClick = onBack,
-            modifier = Modifier.padding(top = Space.xs).testTag("group_detail_back"),
-        ) { Text("رجوع للمجموعات") }
+    var moreOpen by remember { mutableStateOf(false) }
+    var addMembersOpen by remember { mutableStateOf(false) }
+    var renameOpen by remember { mutableStateOf(false) }
+    var resetOpen by remember { mutableStateOf(false) }
+    var leaveOpen by remember { mutableStateOf(false) }
+    var deleteOpen by remember { mutableStateOf(false) }
+    var membersSearchOpen by remember { mutableStateOf(false) }
 
-        when {
-            model.removed -> RemovedFromGroup()
-            model.left -> LeftTheGroup()
+    // The system's photo picker, so the app is handed one picture and never a whole gallery.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            readGroupPicture(context, uri) { bytes, mime -> model.changeAvatar(bytes, mime) }
+        }
+    }
 
-            model.deleted -> DeletedTheGroup()
-
-            group == null && model.loading -> Text(
-                text = "بنجيب المجموعة…",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Space.screen).testTag("group_detail_loading"),
-            )
-
-            group == null -> Column(modifier = Modifier.padding(top = Space.screen)) {
-                Notice(model.notice, model.noticeIsError)
-                Button(
-                    onClick = { model.load() },
-                    modifier = Modifier.padding(top = Space.stack).testTag("group_detail_retry"),
-                ) { Text("جرّب تاني") }
-            }
-
-            else -> {
-                ScreenHeading(
-                    title = group.name,
-                    subtitle = GroupsFormat.membersLine(group.memberCount) +
-                        " · " + GroupsFormat.roleLabel(group.myRole),
-                    modifier = Modifier.padding(top = Space.screen),
-                )
-                // The group's picture, beside its name. Only an owner or an admin sees the controls;
-                // everyone else sees the picture the group has.
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = Space.stack),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.stack),
-                ) {
-                    com.ramadanplus.ui.media.AvatarCircle(
-                        url = group.avatarUrl,
-                        media = media,
-                        size = 56.dp,
-                        fallbackText = group.name,
-                        tag = "group_avatar",
-                    )
-                    if (model.canEditInfo) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            com.ramadanplus.ui.media.AvatarControls(
-                                currentUrl = group.avatarUrl,
-                                busy = model.avatarBusy,
-                                message = null,
-                                messageIsError = false,
-                                onPick = { uri ->
-                                    readGroupPicture(context, uri) { bytes, mime ->
-                                        model.changeAvatar(bytes, mime)
-                                    }
-                                },
-                                onRemove = { model.removeAvatar() },
-                                tagPrefix = "group_avatar",
+    Box(modifier = Modifier.fillMaxSize().background(colors.canvas)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = GroupsSkin.screenEdge)
+                .testTag("screen_group_detail"),
+        ) {
+            // §27 G1: the page's bar - back, the title, and the more action at the far end.
+            GroupsPageBar(
+                title = "معلومات المجموعة",
+                backIcon = Icons.AutoMirrored.Outlined.ArrowBack,
+                backTag = "group_detail_back",
+                onBack = onBack,
+                action = {
+                    Box {
+                        GlassCircleButton(
+                            diameter = GroupsSkin.glassCircle,
+                            tag = "group_detail_more",
+                            onClick = { moreOpen = true },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = "المزيد",
+                                tint = colors.primaryText,
+                                modifier = Modifier.size(GroupsSkin.barGlyph),
                             )
                         }
-                    }
-                }
-
-                val description = group.description
-                if (!description.isNullOrBlank()) {
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = Space.xs).testTag("group_detail_description"),
-                    )
-                }
-                // The description is the one piece of group info an owner or an admin can change
-                // from here; the name and the picture are set where they are drawn, above.
-                if (model.canEditInfo) {
-                    var editingDescription by remember { mutableStateOf(false) }
-                    var descriptionDraft by remember { mutableStateOf(description.orEmpty()) }
-                    if (editingDescription) {
-                        OutlinedTextField(
-                            value = descriptionDraft,
-                            onValueChange = { descriptionDraft = it },
-                            label = { Text("وصف المجموعة") },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = Space.xs)
-                                .testTag("group_description_field"),
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(Space.chip)) {
-                            Button(
-                                onClick = {
-                                    model.saveDescription(descriptionDraft)
-                                    editingDescription = false
-                                },
-                                enabled = !model.descriptionBusy,
-                                modifier = Modifier.testTag("group_description_save"),
-                            ) { Text("حفظ") }
-                            TextButton(
-                                onClick = {
-                                    descriptionDraft = description.orEmpty()
-                                    editingDescription = false
-                                },
-                                modifier = Modifier.testTag("group_description_cancel"),
-                            ) { Text("إلغاء") }
-                        }
-                    } else {
-                        TextButton(
-                            onClick = {
-                                descriptionDraft = description.orEmpty()
-                                editingDescription = true
+                        GroupMoreMenu(
+                            expanded = moreOpen,
+                            canRename = model.canEditInfo,
+                            canResetCode = model.canUseInviteLink && !group?.joinCode.isNullOrBlank(),
+                            onDismiss = { moreOpen = false },
+                            onRename = {
+                                moreOpen = false
+                                renameOpen = true
                             },
-                            modifier = Modifier.padding(top = Space.xs).testTag("group_description_edit"),
-                        ) { Text(if (description.isNullOrBlank()) "أضف وصف للمجموعة" else "عدّل الوصف") }
-                    }
-                }
-
-                Notice(model.notice, model.noticeIsError, Modifier.padding(top = Space.stack))
-
-                val joinCode = group.joinCode
-                if (!joinCode.isNullOrBlank()) {
-                    JoinCodeCard(
-                        groupName = group.name,
-                        joinCode = joinCode,
-                        modifier = Modifier.padding(top = Space.stack),
-                    )
-                }
-                // Rotating the code is the one action here that hurts somebody else: whoever is
-                // holding the old one is turned away the moment it returns. So it asks first, and
-                // the wording says exactly that rather than "change the code".
-                if (!joinCode.isNullOrBlank() && model.canUseInviteLink) {
-                    var confirmingReset by remember { mutableStateOf(false) }
-                    if (confirmingReset) {
-                        Text(
-                            text = "لو غيّرت الكود، اللي معاه القديم مش هيعرف ينضم تاني. مفيش رجوع للكود القديم.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = Space.xs).testTag("group_reset_code_warning"),
+                            onResetCode = {
+                                moreOpen = false
+                                resetOpen = true
+                            },
                         )
-                        Row(
-                            modifier = Modifier.padding(top = Space.xs),
-                            horizontalArrangement = Arrangement.spacedBy(Space.chip),
-                        ) {
-                            Button(
-                                onClick = {
-                                    model.resetJoinCode()
-                                    confirmingReset = false
-                                },
-                                enabled = !model.resetBusy,
-                                modifier = Modifier.testTag("group_reset_code_confirm"),
-                            ) { Text("أيوه، غيّره") }
-                            TextButton(
-                                onClick = { confirmingReset = false },
-                                modifier = Modifier.testTag("group_reset_code_cancel"),
-                            ) { Text("إلغاء") }
-                        }
-                    } else {
-                        TextButton(
-                            onClick = { confirmingReset = true },
-                            modifier = Modifier.padding(top = Space.xs).testTag("group_reset_code"),
-                        ) { Text("غيّر كود الانضمام") }
                     }
-                }
+                },
+            )
 
-                GroupPermissions(model)
+            when {
+                model.removed -> GroupStateCard(
+                    tag = "group_removed",
+                    title = "مش بقيت عضو في المجموعة دي.",
+                    body = "حد شالك منها. مش هتشوف رسايلها ولا أعضائها، وتقدر ترجع تنضم لو حد " +
+                        "باعتلك الكود.",
+                )
 
-                val conversationId = group.conversationId
-                if (!conversationId.isNullOrBlank()) {
-                    Button(
-                        onClick = { onOpenChat(conversationId) },
-                        modifier = Modifier.padding(top = Space.stack).testTag("group_open_chat"),
-                    ) { Text("المحادثة") }
-                }
+                model.left -> GroupStateCard(
+                    tag = "group_left",
+                    title = "غادرت المجموعة. ارجع بالقائمة اللي ورا.",
+                    body = "مش هتشوف رسايلها ولا أعضائها تاني، وتقدر ترجع تنضم لو حد باعتلك الكود.",
+                )
 
-                SharedBoard(model)
+                model.deleted -> GroupStateCard(
+                    tag = "group_deleted",
+                    title = "اتحذفت المجموعة. ارجع بالقائمة اللي ورا.",
+                    body = "مفيش أعضاء ولا رسايل بعد كده، والكود بتاعها مبقاش ينفع.",
+                )
 
-                Challenges(model)
+                group == null && model.loading -> Text(
+                    text = "بنجيب المجموعة…",
+                    style = TextStyle(fontSize = GroupsSkin.smallLabelSize),
+                    color = colors.secondaryText,
+                    modifier = Modifier.padding(top = 24.dp).testTag("group_detail_loading"),
+                )
 
-                GroupKhatmaCard(model)
-
-                GroupReminders(model)
-
-                SectionHeading("الأعضاء", modifier = Modifier.padding(top = Space.section))
-                // Only over a roster that arrived: a search field above "بنجيب الأعضاء…" invites
-                // somebody to type into a list that is not there yet.
-                if (model.members.isNotEmpty()) {
-                    OutlinedTextField(
-                        value = model.memberQuery,
-                        onValueChange = { model.memberQuery = it },
-                        singleLine = true,
-                        label = { Text("ابحث في الأعضاء") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = Space.stack)
-                            .testTag("group_members_search"),
+                group == null -> Column(modifier = Modifier.padding(top = 24.dp)) {
+                    GroupsNoticeLine(
+                        text = model.notice,
+                        isError = model.noticeIsError,
+                        tag = "group_detail_notice",
+                    )
+                    SkinButton(
+                        text = "جرّب تاني",
+                        onClick = { model.load() },
+                        tag = "group_detail_retry",
+                        modifier = Modifier.padding(top = 12.dp),
                     )
                 }
-                if (model.members.isEmpty()) {
-                    Text(
-                        text = "بنجيب الأعضاء…",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = Space.stack).testTag("group_members_loading"),
-                    )
-                } else if (model.visibleMembers.isEmpty()) {
-                    Text(
-                        text = "مفيش عضو بالاسم ده.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = Space.stack).testTag("group_members_no_match"),
-                    )
-                } else {
-                    model.visibleMembers.forEach { member -> MemberRow(member, model) }
-                }
 
-                JoinRequestsSection(model)
-
-                if (model.canAddMembers) InviteSection(model)
-
-                if (group.myRole == "owner") {
-                    OwnerDangerZone(model)
-                } else {
-                    Button(
-                        onClick = { model.leave() },
-                        enabled = !model.busy,
-                        modifier = Modifier.padding(top = Space.section).testTag("group_leave"),
-                    ) { Text("مغادرة المجموعة") }
-                }
+                else -> GroupInfoPage(
+                    group = group,
+                    model = model,
+                    media = media,
+                    membersSearchOpen = membersSearchOpen,
+                    onToggleMembersSearch = { membersSearchOpen = !membersSearchOpen },
+                    onAddMembers = { addMembersOpen = true },
+                    onPickPicture = {
+                        picker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    onOpenChat = onOpenChat,
+                    onLeave = { leaveOpen = true },
+                    onDelete = { deleteOpen = true },
+                )
             }
         }
-    }
-}
 
-@Composable
-private fun SharedBoard(model: GroupDetailModel) {
-    SectionHeading("لوحة المجموعة", modifier = Modifier.padding(top = Space.section))
-    if (model.standings.isEmpty()) {
-        Text(
-            text = "اللوحة بتتكوّن لما يبقى في المجموعة نقاط.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.stack).testTag("group_board_empty"),
-        )
-        return
-    }
-    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
-        model.standings.forEachIndexed { index, standing ->
-            Text(
-                text = GroupsFormat.standingLine(index + 1, standing),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = if (index == 0) Space.hairline else Space.xs)
-                    .testTag("group_board_row_${standing.userId}"),
+        if (addMembersOpen) {
+            AddMembersSheet(
+                model = model,
+                media = media,
+                onClose = { addMembersOpen = false },
             )
         }
     }
+
+    if (renameOpen) {
+        RenameGroupDialog(
+            current = group?.name.orEmpty(),
+            busy = model.renameBusy,
+            onRename = { wanted ->
+                model.rename(wanted)
+                renameOpen = false
+            },
+            onDismiss = { renameOpen = false },
+        )
+    }
+    if (resetOpen) {
+        GroupConfirmDialog(
+            title = "تغيير كود الانضمام؟",
+            body = "لو غيّرت الكود، اللي معاه القديم مش هيعرف ينضم تاني. مفيش رجوع للكود القديم.",
+            confirmLabel = "أيوه، غيّره",
+            tag = "group_reset_code_confirm",
+            danger = false,
+            onConfirm = {
+                model.resetJoinCode()
+                resetOpen = false
+            },
+            onDismiss = { resetOpen = false },
+        )
+    }
+    if (leaveOpen) {
+        GroupConfirmDialog(
+            title = "مغادرة المجموعة؟",
+            body = "مش هتشوف رسايلها ولا أعضائها تاني، وتقدر ترجع تنضم لو حد باعتلك الكود.",
+            confirmLabel = "مغادرة",
+            tag = "group_leave_confirm",
+            danger = true,
+            onConfirm = {
+                model.leave()
+                leaveOpen = false
+            },
+            onDismiss = { leaveOpen = false },
+        )
+    }
+    if (deleteOpen) {
+        GroupConfirmDialog(
+            title = "حذف المجموعة؟",
+            body = "الحذف بيشيل المجموعة وأعضائها ومحادثتها. مفيش رجوع. " +
+                "الإصدار ده مش فيه نقل ملكية، فالحذف هو الطريق الوحيد لو مش عايزها.",
+            confirmLabel = "احذف",
+            tag = "group_delete_confirm",
+            danger = true,
+            onConfirm = {
+                model.deleteGroup()
+                deleteOpen = false
+            },
+            onDismiss = { deleteOpen = false },
+        )
+    }
 }
 
-@Composable
-private fun Challenges(model: GroupDetailModel) {
-    SectionHeading("التحديات", modifier = Modifier.padding(top = Space.section))
-    if (model.challenges.isEmpty()) {
-        Text(
-            text = "لسه مفيش تحدّي في المجموعة.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.stack).testTag("group_challenges_empty"),
-        )
-    } else {
-        model.challenges.forEach { challenge ->
-            ChallengeCard(challenge, model)
-        }
-    }
-    if (model.canManage) {
-        NewChallengeForm(model)
-    }
-}
+// --- §27 G2 to G6: the page ------------------------------------------------------------------
 
 @Composable
-private fun ChallengeCard(challenge: GroupChallenge, model: GroupDetailModel) {
-    val open = model.openChallenge?.takeIf { it.id == challenge.id }
-    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
-        Text(
-            text = challenge.title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = "الهدف: " + GroupsFormat.challengeTargetLine(challenge),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.xxs),
-        )
-        Text(
-            text = GroupsFormat.challengeParticipantsLine(challenge),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.xxs),
-        )
-        Row(
-            modifier = Modifier.padding(top = Space.stack),
-            horizontalArrangement = Arrangement.spacedBy(Space.chip),
-        ) {
-            if (open == null) {
-                TextButton(
-                    onClick = { model.openChallenge(challenge) },
-                    modifier = Modifier.testTag("group_challenge_open_${challenge.id}"),
-                ) { Text("التقدّم") }
-            } else {
-                TextButton(
-                    onClick = { model.closeChallenge() },
-                    modifier = Modifier.testTag("group_challenge_close_${challenge.id}"),
-                ) { Text("اقفل التقدّم") }
-            }
-            TextButton(
-                onClick = { model.joinChallenge(challenge) },
-                enabled = !model.busy,
-                modifier = Modifier.testTag("group_challenge_join_${challenge.id}"),
-            ) { Text("انضم للتحدي") }
-        }
-        if (open != null) {
-            open.participants.forEach { participant ->
-                Text(
-                    text = participant.displayName + " · " + ArabicText.digits(participant.progress) +
-                        " من " + ArabicText.digits(open.targetValue),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Space.xs),
+private fun GroupInfoPage(
+    group: Group,
+    model: GroupDetailModel,
+    media: MediaApi,
+    membersSearchOpen: Boolean,
+    onToggleMembersSearch: () -> Unit,
+    onAddMembers: () -> Unit,
+    onPickPicture: () -> Unit,
+    onOpenChat: (conversationId: String) -> Unit,
+    onLeave: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = groupsColors()
+    val context = LocalContext.current
+
+    // §27 G2: the group's own block - an 84 picture, the name at 21, and the line under it.
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(GroupsSkin.groupAvatar)
+                .then(
+                    if (model.canEditInfo) {
+                        Modifier.clickable(role = Role.Button, onClick = onPickPicture)
+                    } else {
+                        Modifier
+                    },
                 )
-            }
-            if (open.participants.isEmpty()) {
-                Text(
-                    text = "لسه محدش انضم.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Space.xs),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NewChallengeForm(model: GroupDetailModel) {
-    var title by remember { mutableStateOf("") }
-    var target by remember { mutableStateOf("") }
-    var typeIndex by remember { mutableStateOf(0) }
-    var days by remember { mutableStateOf("7") }
-    val types = GroupChallenge.TARGET_TYPES
-
-    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
-        SectionHeading("تحدّي جديد")
-        OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
-            label = { Text("اسم التحدي") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_challenge_title"),
-        )
-        Row(
-            modifier = Modifier.padding(top = Space.stack),
-            horizontalArrangement = Arrangement.spacedBy(Space.chip),
+                .testTag("group_avatar"),
         ) {
-            types.forEachIndexed { index, type ->
-                TextButton(
-                    onClick = { typeIndex = index },
-                    modifier = Modifier.testTag("group_challenge_type_$type"),
-                ) {
-                    Text(
-                        text = GroupsFormat.challengeTargetLabel(type),
-                        color = if (typeIndex == index) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+            AvatarCircle(
+                url = group.avatarUrl,
+                media = media,
+                size = GroupsSkin.groupAvatar,
+                fallbackText = group.name,
+                tag = "group_avatar_picture",
+            )
+        }
+        Text(
+            text = group.name,
+            style = TextStyle(fontSize = GroupsSkin.groupNameSize, fontWeight = FontWeight.SemiBold),
+            color = colors.primaryText,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp).testTag("group_detail_name"),
+        )
+        Text(
+            text = GroupsFormat.groupKindLine(group.memberCount),
+            style = TextStyle(
+                fontSize = GroupsSkin.smallLabelSize,
+                fontWeight = GroupsSkin.groupMetaWeight,
+            ),
+            color = colors.subtitle,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 2.dp).testTag("group_detail_members_line"),
+        )
+        if (model.canEditInfo) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
+                SkinTextAction(
+                    text = "غيّر الصورة",
+                    enabled = !model.avatarBusy,
+                    tag = "group_avatar_change",
+                    onClick = onPickPicture,
+                )
+                if (!group.avatarUrl.isNullOrBlank()) {
+                    SkinTextAction(
+                        text = "امسح الصورة",
+                        enabled = !model.avatarBusy,
+                        tag = "group_avatar_remove",
+                        onClick = { model.removeAvatar() },
                     )
                 }
             }
         }
-        OutlinedTextField(
-            value = target,
-            onValueChange = { target = it.filter { character -> character.isDigit() } },
-            label = { Text("الهدف (" + GroupsFormat.challengeTargetLabel(types[typeIndex]) + ")") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_challenge_target"),
+    }
+
+    // §27 G3: the action row. Search narrows the member list; add member opens the sheet of §36.
+    // The two call circles are drawn because the reference row has four and a missing pair is the
+    // half-built look, and they are not tappable because this app has no group calling yet - the
+    // same ruling the conversation header's call capsule is drawn under.
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(GroupsSkin.actionGap),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+    ) {
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Row(horizontalArrangement = Arrangement.spacedBy(GroupsSkin.actionGap)) {
+                GroupActionCircle(
+                    icon = Icons.Outlined.Phone,
+                    label = "مكالمة صوتية",
+                    tag = "group_action_call",
+                    onClick = null,
+                )
+                GroupActionCircle(
+                    icon = Icons.Outlined.Videocam,
+                    label = "فيديو",
+                    tag = "group_action_video",
+                    onClick = null,
+                )
+                GroupActionCircle(
+                    icon = Icons.Outlined.PersonAdd,
+                    label = "إضافة عضو",
+                    tag = "group_action_add_member",
+                    onClick = if (model.canAddMembers) onAddMembers else null,
+                )
+                GroupActionCircle(
+                    icon = Icons.Outlined.Search,
+                    label = "بحث",
+                    tag = "group_action_search",
+                    onClick = onToggleMembersSearch,
+                )
+            }
+        }
+    }
+
+    val conversationId = group.conversationId
+    if (!conversationId.isNullOrBlank()) {
+        SkinButton(
+            text = "المحادثة",
+            onClick = { onOpenChat(conversationId) },
+            tag = "group_open_chat",
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         )
-        OutlinedTextField(
-            value = days,
-            onValueChange = { days = it.filter { character -> character.isDigit() } },
-            label = { Text("المدة بالأيام (١ إلى ٣٠)") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_challenge_days"),
+    }
+
+    GroupsNoticeLine(
+        text = model.notice,
+        isError = model.noticeIsError,
+        tag = "group_detail_notice",
+        modifier = Modifier.padding(top = 12.dp),
+    )
+
+    // §27 G4: media and starred messages.
+    GroupsCard(modifier = Modifier.padding(top = 12.dp)) {
+        InfoRow(
+            icon = Icons.Outlined.PhotoLibrary,
+            title = "الوسائط والروابط والمستندات",
+            tag = "group_info_media",
+            trailing = { UnavailableTag() },
         )
-        Button(
-            onClick = {
-                model.createChallenge(
-                    title = title,
-                    targetType = types[typeIndex],
-                    targetValue = target.toIntOrNull() ?: 0,
-                    days = days.toIntOrNull() ?: 1,
+        GroupsDivider()
+        InfoRow(
+            icon = Icons.Outlined.StarBorder,
+            title = "الرسائل المميزة بنجمة",
+            tag = "group_info_starred",
+            trailing = { UnavailableTag() },
+        )
+    }
+
+    // §27 G5: this group's notifications, and the way to invite somebody by its code.
+    GroupsCard(modifier = Modifier.padding(top = 8.dp)) {
+        InfoRow(
+            icon = Icons.Outlined.NotificationsNone,
+            title = "الإشعارات",
+            tag = "group_info_notifications",
+            trailing = {
+                if (model.notificationsLoaded) {
+                    Switch(
+                        checked = model.muted,
+                        onCheckedChange = { on -> model.setMuted(on) },
+                        enabled = !model.notificationsBusy,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = colors.onAction,
+                            checkedTrackColor = colors.action,
+                        ),
+                        modifier = Modifier.testTag("group_switch_notifications"),
+                    )
+                } else {
+                    UnavailableTag()
+                }
+            },
+        )
+        GroupsDivider()
+        // §27 G5's "invite by link". This app invites by its join code, so the row sends the code
+        // rather than pretending to make a link, and it is offered to whoever can read the code.
+        val code = group.joinCode
+        InfoRow(
+            icon = Icons.Outlined.Link,
+            title = "دعوة بكود الانضمام",
+            tag = "group_info_invite",
+            trailing = {
+                Text(
+                    text = GroupsFormat.formatJoinCode(code.orEmpty()),
+                    style = TextStyle(fontSize = GroupsSkin.rowMetaSize),
+                    color = colors.secondaryText,
+                    maxLines = 1,
                 )
             },
-            enabled = !model.busy,
-            modifier = Modifier.padding(top = Space.stack).testTag("group_challenge_create"),
-        ) { Text("ابدأ التحدي") }
+            onClick = if (code.isNullOrBlank()) {
+                null
+            } else {
+                { shareJoinCode(context, group.name, code) }
+            },
+        )
     }
-}
 
-@Composable
-private fun GroupKhatmaCard(model: GroupDetailModel) {
-    SectionHeading("ختمة المجموعة", modifier = Modifier.padding(top = Space.section))
-    val khatma = model.khatma
-    if (khatma == null) {
-        RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
-            Text(
-                text = "مفيش ختمة في المجموعة دي. لو بدأتها، الـ٦٠٤ صفحة بتتقسم على الأعضاء.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("group_khatma_none"),
-            )
-            if (model.canManage) {
-                Button(
-                    onClick = { model.startKhatma() },
-                    enabled = !model.busy,
-                    modifier = Modifier.padding(top = Space.stack).testTag("group_khatma_start"),
-                ) { Text("ابدأ ختمة") }
-            }
-        }
-        return
-    }
-    var pages by remember { mutableStateOf("") }
-    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
-        Text(
-            text = GroupsFormat.khatmaProgressLine(khatma),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.testTag("group_khatma_progress"),
+    val joinCode = group.joinCode
+    if (!joinCode.isNullOrBlank()) {
+        JoinCodeCard(
+            groupName = group.name,
+            joinCode = joinCode,
+            modifier = Modifier.padding(top = 12.dp),
         )
-        khatma.assignments.forEach { assignment ->
-            Text(
-                text = assignment.displayName + " · " +
-                    GroupsFormat.khatmaShareLine(assignment.fromPage, assignment.toPage, assignment.pagesRead),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Space.xs),
-            )
-        }
-        if (khatma.complete) {
-            Text(
-                text = "الختمة كملت. تقبّل الله.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = Space.xs).testTag("group_khatma_complete"),
-            )
-        }
-        OutlinedTextField(
-            value = pages,
-            onValueChange = { pages = it.filter { character -> character.isDigit() } },
-            label = { Text("قرأت كام صفحة من نصيبك") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_khatma_pages"),
-        )
-        Button(
-            onClick = { model.reportPages(pages.toIntOrNull() ?: 0) },
-            enabled = !model.busy && pages.isNotBlank(),
-            modifier = Modifier.padding(top = Space.stack).testTag("group_khatma_report"),
-        ) { Text("حدّث قراءتي") }
     }
-}
 
-@Composable
-private fun GroupReminders(model: GroupDetailModel) {
-    SectionHeading("تذكيرات المجموعة", modifier = Modifier.padding(top = Space.section))
-    if (model.reminders.isEmpty()) {
+    val description = group.description
+    if (!description.isNullOrBlank()) {
         Text(
-            text = "لسه مفيش تذكير في المجموعة.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.stack).testTag("group_reminders_empty"),
+            text = description,
+            style = TextStyle(fontSize = GroupsSkin.smallLabelSize),
+            color = colors.secondaryText,
+            modifier = Modifier.padding(top = 12.dp).testTag("group_detail_description"),
         )
-    } else {
-        RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
-            model.reminders.forEach { reminder ->
-                Text(
-                    text = GroupsFormat.reminderLine(reminder),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = Space.xs),
+    }
+    if (model.canEditInfo) {
+        var editingDescription by remember { mutableStateOf(false) }
+        var descriptionDraft by remember { mutableStateOf(description.orEmpty()) }
+        if (editingDescription) {
+            Column(modifier = Modifier.padding(top = 8.dp)) {
+                OutlinedGroupField(
+                    value = descriptionDraft,
+                    onValueChange = { descriptionDraft = it },
+                    placeholder = "وصف المجموعة",
+                    tag = "group_description_field",
                 )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    SkinTextAction(
+                        text = "حفظ",
+                        enabled = !model.descriptionBusy,
+                        tag = "group_description_save",
+                        onClick = {
+                            model.saveDescription(descriptionDraft)
+                            editingDescription = false
+                        },
+                    )
+                    SkinTextAction(
+                        text = "إلغاء",
+                        enabled = true,
+                        tag = "group_description_cancel",
+                        onClick = {
+                            descriptionDraft = description.orEmpty()
+                            editingDescription = false
+                        },
+                    )
+                }
             }
-            Text(
-                text = "التذكير بيتسجّل على السيرفر. الإشعار منه لحد الأعضاء محتاج محرك الإشعارات، " +
-                    "فدلوقتي هو مكتوب هنا على الجهاز اللي كتبه.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Space.xs).testTag("group_reminders_note"),
-            )
-        }
-    }
-    if (model.canManage) {
-        var text by remember { mutableStateOf("") }
-        var hours by remember { mutableStateOf("12") }
-        RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
-            SectionHeading("تذكير جديد")
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text("نص التذكير") },
-                modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_reminder_text"),
-            )
-            OutlinedTextField(
-                value = hours,
-                onValueChange = { hours = it.filter { character -> character.isDigit() } },
-                label = { Text("بعد كام ساعة (١ إلى ٧٢)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth().padding(top = Space.stack).testTag("group_reminder_hours"),
-            )
-            Button(
-                onClick = { model.remind(text, hours.toIntOrNull() ?: 12) },
-                enabled = !model.busy,
-                modifier = Modifier.padding(top = Space.stack).testTag("group_reminder_create"),
-            ) { Text("سجّل التذكير") }
-        }
-    }
-}
-
-/**
- * Who is waiting to be let in.
- *
- * Only someone who may add members sees the section at all, so a member never reads a queue they
- * cannot answer. The count is in the heading because that is what the person came for.
- */
-@Composable
-private fun JoinRequestsSection(model: GroupDetailModel) {
-    if (!model.canApproveJoinRequests) return
-    SectionHeading(
-        if (model.joinRequests.isEmpty()) "طلبات الانضمام"
-        else "طلبات الانضمام (${model.joinRequests.size})",
-        modifier = Modifier.padding(top = Space.section),
-    )
-    when {
-        model.requestsBusy && !model.joinRequestsLoaded -> Text(
-            text = "بنجيب الطلبات…",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.stack).testTag("group_requests_loading"),
-        )
-        !model.joinRequestsLoaded && model.joinRequests.isEmpty() -> Text(
-            text = "معرفناش نجيب الطلبات. جرّب تاني.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(top = Space.stack).testTag("group_requests_unread"),
-        )
-        model.joinRequests.isEmpty() -> Text(
-            text = "مفيش حد مستني.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.stack).testTag("group_requests_none"),
-        )
-        else -> model.joinRequests.forEach { request -> JoinRequestRow(request, model) }
-    }
-}
-
-@Composable
-private fun JoinRequestRow(request: JoinRequest, model: GroupDetailModel) {
-    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
-        Text(
-            text = request.displayName,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.testTag("group_request_${request.id}"),
-        )
-        Row(modifier = Modifier.padding(top = Space.stack)) {
-            Button(
-                onClick = { model.approveRequest(request) },
-                enabled = !model.requestsBusy,
-                modifier = Modifier.testTag("group_request_${request.id}_approve"),
-            ) { Text("موافقة") }
-            TextButton(
-                onClick = { model.rejectRequest(request) },
-                enabled = !model.requestsBusy,
-                modifier = Modifier.padding(start = Space.stack)
-                    .testTag("group_request_${request.id}_reject"),
-            ) { Text("رفض") }
-        }
-    }
-}
-
-@Composable
-private fun InviteSection(model: GroupDetailModel) {
-    SectionHeading("دعوة أصحاب", modifier = Modifier.padding(top = Space.section))
-    Text(
-        text = "الدعوة بتوصل للأصدقاء بس. اللي مش صديق، ابعتله كود الانضمام.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = Space.stack).testTag("group_invite_help"),
-    )
-    Button(
-        onClick = { model.loadInvitable() },
-        enabled = !model.loadingInvitable,
-        modifier = Modifier.padding(top = Space.stack).testTag("group_invite_load"),
-    ) { Text("هات أصدقائي") }
-    if (model.loadingInvitable) {
-        Text(
-            text = "بنجيب أصدقاءك…",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.xs).testTag("group_invite_loading"),
-        )
-    }
-    model.invitable.forEach { person ->
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = Space.stack),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = person.displayName,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            TextButton(
-                onClick = { model.invite(listOf(person.id)) },
-                enabled = !model.busy,
-                modifier = Modifier.testTag("group_invite_${person.id}"),
-            ) { Text("ادعُ") }
-        }
-    }
-}
-
-@Composable
-private fun OwnerDangerZone(model: GroupDetailModel) {
-    var confirming by remember { mutableStateOf(false) }
-    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.section)) {
-        Text(
-            text = "أنت مالك المجموعة، فمينفعش تغادرها. الإصدار ده مش فيه نقل ملكية، " +
-                "فالحذف هو الطريق الوحيد لو مش عايزها.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("group_owner_note"),
-        )
-        if (!confirming) {
-            Button(
-                onClick = { confirming = true },
-                modifier = Modifier.padding(top = Space.stack).testTag("group_delete_open"),
-            ) { Text("حذف المجموعة") }
         } else {
+            SkinTextAction(
+                text = if (description.isNullOrBlank()) "أضف وصف للمجموعة" else "عدّل الوصف",
+                enabled = true,
+                tag = "group_description_edit",
+                onClick = {
+                    descriptionDraft = description.orEmpty()
+                    editingDescription = true
+                },
+            )
+        }
+    }
+
+    MembersSection(
+        model = model,
+        media = media,
+        searchOpen = membersSearchOpen,
+    )
+
+    GroupJoinRequestsSection(model)
+
+    GroupPermissionsSection(model)
+
+    GroupBoardSection(model)
+
+    GroupChallengesSection(model)
+
+    GroupKhatmaSection(model)
+
+    GroupRemindersSection(model)
+
+    // The way out. An owner has no leave, so the owner's card explains why the delete is the only
+    // route and offers it; everybody else gets the leave action.
+    if (group.myRole == "owner") {
+        GroupsCard(modifier = Modifier.padding(top = 20.dp, bottom = 24.dp)) {
             Text(
-                text = "الحذف بيشيل المجموعة وأعضائها ومحادثتها. مفيش رجوع.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = Space.stack).testTag("group_delete_warning"),
+                text = "أنت مالك المجموعة، فمينفعش تغادرها. الإصدار ده مش فيه نقل ملكية، " +
+                    "فالحذف هو الطريق الوحيد لو مش عايزها.",
+                style = TextStyle(fontSize = GroupsSkin.microSize),
+                color = colors.secondaryText,
+                modifier = Modifier.testTag("group_owner_note"),
             )
-            Row(
-                modifier = Modifier.padding(top = Space.stack),
-                horizontalArrangement = Arrangement.spacedBy(Space.chip),
-            ) {
-                Button(
-                    onClick = { model.deleteGroup() },
-                    enabled = !model.busy,
-                    modifier = Modifier.testTag("group_delete_confirm"),
-                ) { Text("احذف") }
-                TextButton(
-                    onClick = { confirming = false },
-                    modifier = Modifier.testTag("group_delete_cancel"),
-                ) { Text("إلغاء") }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Notice(text: String?, isError: Boolean, modifier: Modifier = Modifier) {
-    if (text == null) return
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-        modifier = modifier.testTag("group_detail_notice"),
-    )
-}
-
-/**
- * The card for a person somebody else removed.
- *
- * It never says "you left": they did not. The way out of the screen is the back control at the top,
- * which is already there, and re-joining is by the code, as it is for anyone outside the group.
- */
-@Composable
-private fun RemovedFromGroup() {
-    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.screen)) {
-        Text(
-            text = "مش بقيت عضو في المجموعة دي.",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.testTag("group_removed"),
-        )
-        Text(
-            text = "حد شالك منها. مش هتشوف رسايلها ولا أعضائها، وتقدر ترجع تنضم لو حد باعتلك الكود.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.xs),
-        )
-    }
-}
-
-@Composable
-private fun LeftTheGroup() {
-    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.screen)) {
-        Text(
-            text = "غادرت المجموعة. ارجع بالقائمة اللي ورا.",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.testTag("group_left"),
-        )
-        Text(
-            text = "مش هتشوف رسايلها ولا أعضائها تاني، وتقدر ترجع تنضم لو حد باعتلك الكود.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.xs),
-        )
-    }
-}
-
-@Composable
-private fun DeletedTheGroup() {
-    RamadanCard(modifier = Modifier.fillMaxWidth().padding(top = Space.screen)) {
-        Text(
-            text = "اتحذفت المجموعة. ارجع بالقائمة اللي ورا.",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.testTag("group_deleted"),
-        )
-        Text(
-            text = "مفيش أعضاء ولا رسايل بعد كده، والكود بتاعها مبقاش ينفع.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.xs),
-        )
-    }
-}
-
-/**
- * The four member switches, and the owner's rights over each admin.
- *
- * A section of this screen rather than a screen of its own: every group setting in this app is a
- * section here (members, board, challenges, khatma, reminders), and four switches do not deserve
- * the only separate route of its kind. Only the owner, or an admin holding can_edit_info, gets
- * working switches; everyone else sees the same four, read only.
- */
-@Composable
-private fun GroupPermissions(model: GroupDetailModel) {
-    val group = model.group ?: return
-    SectionHeading("صلاحيات المجموعة", modifier = Modifier.padding(top = Space.section))
-    val locked = !model.canChangeSwitches || model.switchesBusy
-    SwitchRow(
-        title = "الأعضاء يبعتوا رسايل",
-        subtitle = "لما يتقفل، المشرفين بس اللي يبعتوا في المجموعة",
-        checked = group.membersCanSend,
-        enabled = !locked,
-        tag = "group_switch_send",
-        onChange = { model.setMemberSwitch(send = it) },
-    )
-    SwitchRow(
-        title = "الأعضاء يعدّلوا معلومات المجموعة",
-        subtitle = "الاسم والوصف والصورة",
-        checked = group.membersCanEditInfo,
-        enabled = !locked,
-        tag = "group_switch_edit_info",
-        onChange = { model.setMemberSwitch(editInfo = it) },
-    )
-    SwitchRow(
-        title = "الأعضاء يضيفوا أعضاء",
-        subtitle = "دعوة الأصدقاء للمجموعة",
-        checked = group.membersCanAddMembers,
-        enabled = !locked,
-        tag = "group_switch_add_members",
-        onChange = { model.setMemberSwitch(addMembers = it) },
-    )
-    SwitchRow(
-        title = "الأعضاء يستخدموا رابط الدعوة",
-        subtitle = "تغيير كود الانضمام ومشاركته",
-        checked = group.membersCanInviteByLink,
-        enabled = !locked,
-        tag = "group_switch_invite_by_link",
-        onChange = { model.setMemberSwitch(inviteByLink = it) },
-    )
-
-    // Not a member switch: how people get in is the group's own rule, so it sits after the four
-    // and is drawn with the same read-only treatment for whoever may not change it.
-    SwitchRow(
-        title = "الموافقة قبل الانضمام",
-        subtitle = "الكود بيسيب طلب، والموافقة بتحصل من هنا",
-        checked = group.joinRequestsEnabled,
-        enabled = !locked,
-        tag = "group_switch_join_requests",
-        onChange = { model.setJoinRequests(it) },
-    )
-
-    // The timer is the group's own rule about how long a message lives, so it sits with the other
-    // group settings and not with the four member switches.
-    SectionHeading("الرسايل المؤقتة", modifier = Modifier.padding(top = Space.section))
-    Text(
-        text = GroupsFormat.disappearingLabel(group.disappearingSeconds),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = Space.xs).testTag("group_disappearing_state"),
-    )
-    Row(modifier = Modifier.padding(top = Space.stack)) {
-        GroupsFormat.DISAPPEARING_CHOICES.forEach { (seconds, label) ->
-            TextButton(
-                onClick = { model.setDisappearing(seconds) },
-                enabled = model.canEditInfo && !model.switchesBusy,
-                modifier = Modifier.testTag("group_disappearing_$seconds"),
-            ) { Text(label) }
-        }
-    }
-
-    val admins = model.members.filter { it.role == "admin" }
-    if (model.isOwner && admins.isNotEmpty()) {
-        SectionHeading("صلاحيات المشرفين", modifier = Modifier.padding(top = Space.section))
-        for (admin in admins) {
-            val rights = admin.permissions ?: AdminRights.ALL
-            Text(
-                text = admin.displayName,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = Space.stack).testTag("group_admin_${admin.userId}"),
-            )
-            SwitchRow(
-                title = "يبعت رسايل",
-                subtitle = "",
-                checked = rights.canSendMessages,
-                enabled = !model.switchesBusy,
-                tag = "group_admin_send_${admin.userId}",
-                onChange = { model.setAdminRights(admin, rights.copy(canSendMessages = it)) },
-            )
-            SwitchRow(
-                title = "يعدّل معلومات المجموعة",
-                subtitle = "",
-                checked = rights.canEditInfo,
-                enabled = !model.switchesBusy,
-                tag = "group_admin_edit_info_${admin.userId}",
-                onChange = { model.setAdminRights(admin, rights.copy(canEditInfo = it)) },
-            )
-            SwitchRow(
-                title = "يضيف أعضاء",
-                subtitle = "",
-                checked = rights.canAddMembers,
-                enabled = !model.switchesBusy,
-                tag = "group_admin_add_members_${admin.userId}",
-                onChange = { model.setAdminRights(admin, rights.copy(canAddMembers = it)) },
-            )
-            SwitchRow(
-                title = "يستخدم رابط الدعوة",
-                subtitle = "",
-                checked = rights.canInviteByLink,
-                enabled = !model.switchesBusy,
-                tag = "group_admin_invite_by_link_${admin.userId}",
-                onChange = { model.setAdminRights(admin, rights.copy(canInviteByLink = it)) },
+            SkinButton(
+                text = "حذف المجموعة",
+                onClick = onDelete,
+                tag = "group_delete_open",
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                filled = false,
             )
         }
+    } else {
+        SkinButton(
+            text = "مغادرة المجموعة",
+            onClick = onLeave,
+            tag = "group_leave",
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 24.dp),
+            filled = false,
+            enabled = !model.busy,
+        )
     }
 }
 
-/** One switch with its two lines, the shape the notification settings already use. */
+/** §27 G3: one glass circle of the action row, with its label spoken for a screen reader. */
 @Composable
-private fun SwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    enabled: Boolean,
+private fun GroupActionCircle(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
     tag: String,
-    onChange: (Boolean) -> Unit,
+    onClick: (() -> Unit)?,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val colors = groupsColors()
+    GlassCircleButton(diameter = GroupsSkin.actionCircle, tag = tag, onClick = onClick) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (onClick == null) colors.tertiaryText else colors.primaryText,
+            modifier = Modifier.size(GroupsSkin.actionGlyph),
+        )
+    }
+}
+
+// --- §27 G6: the members ---------------------------------------------------------------------
+
+@Composable
+private fun MembersSection(
+    model: GroupDetailModel,
+    media: MediaApi,
+    searchOpen: Boolean,
+) {
+    val colors = groupsColors()
+    var memberMenuFor by remember { mutableStateOf<String?>(null) }
+
+    GroupsSectionHeader(
+        text = GroupsFormat.membersLine(model.members.size),
+        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp).testTag("group_members_heading"),
+    )
+
+    // Only over a roster that arrived: a search field above "بنجيب الأعضاء…" invites somebody to
+    // type into a list that is not there yet.
+    if (searchOpen && model.members.isNotEmpty()) {
+        GroupsSearchField(
+            value = model.memberQuery,
+            onValueChange = { model.memberQuery = it },
+            placeholder = "ابحث في الأعضاء",
+            tag = "group_members_search",
+        )
+    }
+
+    when {
+        model.members.isEmpty() -> Text(
+            text = "بنجيب الأعضاء…",
+            style = TextStyle(fontSize = GroupsSkin.smallLabelSize),
+            color = colors.secondaryText,
+            modifier = Modifier.padding(vertical = 8.dp).testTag("group_members_loading"),
+        )
+
+        model.visibleMembers.isEmpty() -> Text(
+            text = "مفيش عضو بالاسم ده.",
+            style = TextStyle(fontSize = GroupsSkin.smallLabelSize),
+            color = colors.secondaryText,
+            modifier = Modifier.padding(vertical = 8.dp).testTag("group_members_no_match"),
+        )
+
+        else -> GroupsCard {
+            model.visibleMembers.forEachIndexed { index, member ->
+                if (index > 0) GroupsDivider()
+                MemberRow(
+                    member = member,
+                    model = model,
+                    media = media,
+                    menuOpen = memberMenuFor == member.userId,
+                    onOpenMenu = { memberMenuFor = member.userId },
+                    onDismissMenu = { memberMenuFor = null },
                 )
             }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            enabled = enabled,
-            modifier = Modifier.testTag(tag),
-        )
     }
 }
 
+/** §27 G6: one member - a picture, a name, and the admin tag when there is one. */
 @Composable
-private fun MemberRow(member: GroupMember, model: GroupDetailModel) {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = Space.stack)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+private fun MemberRow(
+    member: GroupMember,
+    model: GroupDetailModel,
+    media: MediaApi,
+    menuOpen: Boolean,
+    onOpenMenu: () -> Unit,
+    onDismissMenu: () -> Unit,
+) {
+    val colors = groupsColors()
+    // The owner changes roles; the owner and the admins remove people. The owner is never removable
+    // and an admin never removes another admin, which is what the server enforces, so the menu is
+    // not drawn where the call could only fail.
+    val canPromote = model.isOwner && member.role != "owner"
+    val canRemove = member.role != "owner" && (model.isOwner || (model.canManage && member.role != "admin"))
+    val hasMenu = canPromote || canRemove
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = GroupsSkin.memberRowPad)
+            .testTag("group_member_${member.userId}"),
+    ) {
+        AvatarCircle(
+            url = member.avatarUrl,
+            media = media,
+            size = GroupsSkin.memberAvatar,
+            fallbackText = member.displayName,
+            tag = "group_member_avatar_${member.userId}",
+        )
+        Column(modifier = Modifier.weight(1f).padding(horizontal = GroupsSkin.rowGap)) {
             Text(
                 text = member.displayName,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                style = TextStyle(fontSize = GroupsSkin.nameSize, fontWeight = FontWeight.SemiBold),
+                color = colors.primaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = GroupsFormat.roleLabel(member.role),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
+                text = com.ramadanplus.core.design.ArabicText.digits(member.points) + " نقطة",
+                style = TextStyle(fontSize = GroupsSkin.microSize),
+                color = colors.tertiaryText,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
-        Text(
-            text = "${ArabicText.digits(member.points)} نقطة",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Space.xxs),
-        )
-        // The owner changes roles; the owner and the admins remove people. The owner is never
-        // removable and an admin never removes another admin, which is what the server enforces,
-        // so the buttons are not drawn where the call could only fail.
-        if (member.role != "owner" && (model.isOwner || model.canManage)) {
-            Row(
-                modifier = Modifier.padding(top = Space.xs),
-                horizontalArrangement = Arrangement.spacedBy(Space.chip),
-            ) {
-                if (model.isOwner) {
-                    TextButton(
-                        onClick = {
-                            model.setRole(member, if (member.role == "admin") "member" else "admin")
-                        },
-                        enabled = !model.busy,
-                        modifier = Modifier.testTag("group_member_role_${member.userId}"),
-                    ) {
-                        Text(if (member.role == "admin") "شيل الإشراف" else "خلّيه مشرف")
-                    }
+        // §27 G6: the admin tag. A plain member gets no tag, for the same reason the list row writes
+        // no role for one: the word would be on every row and say nothing.
+        if (member.role != "member") {
+            RoleTag(text = GroupsFormat.roleLabel(member.role))
+        }
+        if (hasMenu) {
+            Box {
+                GlassCircleButton(
+                    diameter = 32.dp,
+                    tag = "group_member_menu_${member.userId}",
+                    onClick = onOpenMenu,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = "إجراءات ${member.displayName}",
+                        tint = colors.secondaryText,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
-                if (member.role != "admin" || model.isOwner) {
-                    TextButton(
-                        onClick = { model.kick(member) },
-                        enabled = !model.busy,
-                        modifier = Modifier.testTag("group_member_kick_${member.userId}"),
-                    ) { Text("شيله من المجموعة") }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = onDismissMenu) {
+                    if (canPromote) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = if (member.role == "admin") "شيل الإشراف" else "خلّيه مشرف",
+                                    style = TextStyle(fontSize = 15.sp),
+                                )
+                            },
+                            onClick = {
+                                onDismissMenu()
+                                model.setRole(member, if (member.role == "admin") "member" else "admin")
+                            },
+                            modifier = Modifier.testTag("group_member_role_${member.userId}"),
+                        )
+                    }
+                    if (canRemove) {
+                        DropdownMenuItem(
+                            text = { Text(text = "شيله من المجموعة", style = TextStyle(fontSize = 15.sp)) },
+                            onClick = {
+                                onDismissMenu()
+                                model.kick(member)
+                            },
+                            modifier = Modifier.testTag("group_member_kick_${member.userId}"),
+                        )
+                    }
                 }
             }
         }
-        HairlineRule(modifier = Modifier.padding(top = Space.xs))
+    }
+}
+
+/** The small pill beside an admin's or the owner's name. */
+@Composable
+private fun RoleTag(text: String) {
+    val colors = groupsColors()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .height(20.dp)
+            .widthIn(min = 34.dp)
+            .background(colors.surfaceHigh, RoundedCornerShape(10.dp))
+            .padding(horizontal = 8.dp),
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(fontSize = GroupsSkin.microSize, fontWeight = FontWeight.Medium),
+            color = colors.secondaryText,
+            maxLines = 1,
+        )
+    }
+}
+
+// --- the more menu, the dialogs, and the small pieces ----------------------------------------
+
+@Composable
+private fun GroupMoreMenu(
+    expanded: Boolean,
+    canRename: Boolean,
+    canResetCode: Boolean,
+    onDismiss: () -> Unit,
+    onRename: () -> Unit,
+    onResetCode: () -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (canRename) {
+            DropdownMenuItem(
+                text = { Text(text = "تعديل اسم المجموعة", style = TextStyle(fontSize = 15.sp)) },
+                onClick = onRename,
+                modifier = Modifier.testTag("group_menu_rename"),
+            )
+        }
+        if (canResetCode) {
+            DropdownMenuItem(
+                text = { Text(text = "غيّر كود الانضمام", style = TextStyle(fontSize = 15.sp)) },
+                onClick = onResetCode,
+                modifier = Modifier.testTag("group_menu_reset_code"),
+            )
+        }
+        if (!canRename && !canResetCode) {
+            // A menu with nothing in it would be a control that opens nothing. This line says so
+            // instead of leaving the person tapping a ⋮ that does not answer.
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = "مفيش إجراءات إضافية عندك",
+                        style = TextStyle(fontSize = 15.sp),
+                    )
+                },
+                onClick = onDismiss,
+                modifier = Modifier.testTag("group_menu_empty"),
+            )
+        }
+    }
+}
+
+/** A page-level message for a group that is no longer readable, drawn as a card. */
+@Composable
+private fun GroupStateCard(tag: String, title: String, body: String) {
+    val colors = groupsColors()
+    GroupsCard(modifier = Modifier.padding(top = 24.dp)) {
+        Text(
+            text = title,
+            style = TextStyle(fontSize = GroupsSkin.nameSize, fontWeight = FontWeight.SemiBold),
+            color = colors.primaryText,
+            modifier = Modifier.testTag(tag),
+        )
+        Text(
+            text = body,
+            style = TextStyle(fontSize = GroupsSkin.microSize),
+            color = colors.secondaryText,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
@@ -1073,4 +889,51 @@ internal fun readGroupPicture(
     } catch (failure: Exception) {
         onBytes(ByteArray(0), null)
     }
+}
+
+/** The skin's text field for the two places a group's words are edited. */
+@Composable
+internal fun OutlinedGroupField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    tag: String,
+    modifier: Modifier = Modifier,
+    numeric: Boolean = false,
+) {
+    val colors = groupsColors()
+    androidx.compose.foundation.text.BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        keyboardOptions = if (numeric) {
+            androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+            )
+        } else {
+            androidx.compose.foundation.text.KeyboardOptions.Default
+        },
+        textStyle = TextStyle(fontSize = GroupsSkin.rowLabelSize, color = colors.primaryText),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.action),
+        modifier = modifier.fillMaxWidth().testTag(tag),
+        decorationBox = { field ->
+            Box(
+                contentAlignment = Alignment.CenterStart,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.surface, RoundedCornerShape(GroupsSkin.cardRadius))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = TextStyle(fontSize = GroupsSkin.rowLabelSize),
+                        color = colors.tertiaryText,
+                        maxLines = 1,
+                    )
+                }
+                field()
+            }
+        },
+    )
 }

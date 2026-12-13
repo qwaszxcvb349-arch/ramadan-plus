@@ -7,7 +7,10 @@ import com.ramadanplus.data.model.GroupKhatma
 import com.ramadanplus.data.model.GroupMember
 import com.ramadanplus.data.model.GroupReminder
 import com.ramadanplus.data.model.GroupStanding
+import com.ramadanplus.data.model.PublicUser
+import com.ramadanplus.core.design.isolated
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -99,6 +102,106 @@ object GroupsFormat {
         count == 2 -> "عضوان"
         count <= 10 -> "${ArabicText.digits(count)} أعضاء"
         else -> "${ArabicText.digits(count)} عضوًا"
+    }
+
+    /**
+     * "مجموعة · ٤ أعضاء": the line under the group's own name (skin §27 G2).
+     *
+     * The word "مجموعة" is there because the same block draws a person elsewhere in the app, and a
+     * name on its own does not say which of the two this is.
+     */
+    fun groupKindLine(count: Int): String = "مجموعة · " + membersLine(count)
+
+    /**
+     * The list row's second line (skin §20 G8): the member count, then the role.
+     *
+     * G8 is explicit that the role is written only when it is not "عضو": a row that says
+     * "١٢ عضو · عضو" says the same thing twice.
+     */
+    fun groupRowMeta(count: Int, role: String): String {
+        val members = membersLine(count)
+        return if (role.isBlank() || role == "member") members else members + " · " + roleLabel(role)
+    }
+
+    /**
+     * "٣ مختارين من ٨" (skin §35 S3), with the small counts in the words Arabic uses for them.
+     *
+     * The total is the number of people the picker is offering, so an empty picker reads as
+     * "مفيش حد مختار من ٠", which is true and is why the picker draws its empty state instead.
+     */
+    fun selectionCounter(selected: Int, total: Int): String {
+        val of = ArabicText.digits(total)
+        return when (selected) {
+            0 -> "مفيش حد مختار من $of"
+            1 -> "واحد مختار من $of"
+            2 -> "اتنين مختارين من $of"
+            else -> ArabicText.digits(selected) + " مختارين من " + of
+        }
+    }
+
+    /**
+     * The list row's time (skin §20 G8): the clock for today, the day and month before that.
+     *
+     * A timestamp this app cannot read prints nothing rather than a plausible wrong hour, the same
+     * rule the conversation list keeps. The date is wrapped in a left-to-right isolate because
+     * "٣/١٢" inside an Arabic line is otherwise free to be reordered into "١٢/٣".
+     */
+    fun rowTime(
+        iso: String?,
+        nowMillis: Long = System.currentTimeMillis(),
+        zone: TimeZone = TimeZone.getDefault(),
+    ): String {
+        val millis = parseIso(iso) ?: return ""
+        val then = Calendar.getInstance(zone).apply { timeInMillis = millis }
+        val now = Calendar.getInstance(zone).apply { timeInMillis = nowMillis }
+        val sameDay = then.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
+            then.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
+        if (!sameDay) {
+            val day = ArabicText.digits(then.get(Calendar.DAY_OF_MONTH))
+            val month = ArabicText.digits(then.get(Calendar.MONTH) + 1)
+            return isolated(day + "/" + month)
+        }
+        val hour = then.get(Calendar.HOUR).let { if (it == 0) 12 else it }
+        val minute = then.get(Calendar.MINUTE)
+        val suffix = if (then.get(Calendar.AM_PM) == Calendar.AM) "ص" else "م"
+        return twoDigits(hour) + ":" + twoDigits(minute) + " " + suffix
+    }
+
+    /** A whole number of minutes or hours, always two Arabic-Indic digits. */
+    private fun twoDigits(value: Int): String =
+        ArabicText.digits(value / 10) + ArabicText.digits(value % 10)
+
+    private val ISO_PATTERNS = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        "yyyy-MM-dd'T'HH:mm:ssXXX",
+        "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+    )
+
+    private fun parseIso(iso: String?): Long? {
+        if (iso.isNullOrBlank()) return null
+        for (pattern in ISO_PATTERNS) {
+            val format = SimpleDateFormat(pattern, Locale.US).apply {
+                isLenient = false
+                if (!pattern.contains("XXX")) timeZone = TimeZone.getTimeZone("UTC")
+            }
+            try {
+                format.parse(iso)?.let { return it.time }
+            } catch (_: java.text.ParseException) {
+                // Try the next shape; the server's format is fixed, but a stored value may be older.
+            }
+        }
+        return null
+    }
+
+    /**
+     * The people a picker offers, filtered by the search field the way [filterMembers] filters a
+     * roster: by name only, and everyone while the field is empty.
+     */
+    fun filterPeople(people: List<PublicUser>, query: String): List<PublicUser> {
+        val needle = query.trim()
+        if (needle.isEmpty()) return people
+        return people.filter { it.displayName.contains(needle, ignoreCase = true) }
     }
 
     fun roleLabel(role: String): String = when (role) {

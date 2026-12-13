@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.core.design.ArabicText
+import com.ramadanplus.data.api.ChatApi
 import com.ramadanplus.data.api.FriendsApi
 import com.ramadanplus.data.api.GroupsApi
 import com.ramadanplus.data.api.MediaApi
@@ -38,6 +39,13 @@ class GroupsListModel(
     private val scope: CoroutineScope,
     /** Only needed to put a picture on a group the moment it is created; null in the JVM tests. */
     private val media: MediaApi? = null,
+    /**
+     * The people a new group can be started with.
+     *
+     * Null in a test that does not open the picker, for the same reason [media] is: a groups test
+     * should not have to stand up a friends fake to read a member count.
+     */
+    private val friendsApi: FriendsApi? = null,
 ) {
 
     var loading by mutableStateOf(false)
@@ -58,6 +66,51 @@ class GroupsListModel(
     /** Set once a group was created, so its join code can be shown before the person moves on. */
     var created by mutableStateOf<Group?>(null)
         private set
+
+    /** The friends the picker offers. Empty until [loadFriends] answers. */
+    var friends by mutableStateOf<List<PublicUser>>(emptyList())
+        private set
+
+    /** True once the friends have been read, so an empty list reads as "nobody" not "not loaded". */
+    var friendsLoaded by mutableStateOf(false)
+        private set
+
+    var friendsLoading by mutableStateOf(false)
+        private set
+
+    /** What the picker's search field holds. The list it leaves is [visibleFriends]. */
+    var friendsQuery by mutableStateOf("")
+
+    /** The friends as the search field leaves them: everyone while the field is empty. */
+    val visibleFriends: List<PublicUser>
+        get() = GroupsFormat.filterPeople(friends, friendsQuery)
+
+    /**
+     * Reads the people a new group can be started with.
+     *
+     * Only friends: the service refuses an invite to anyone else, so a picker that listed strangers
+     * would be a list of names that cannot be added.
+     */
+    fun loadFriends() {
+        val source = friendsApi ?: return
+        if (friendsLoading) return
+        scope.launch {
+            friendsLoading = true
+            when (val result = source.friends()) {
+                is DataResult.Success -> {
+                    friends = result.value.items
+                    friendsLoaded = true
+                    clearNotice()
+                }
+                is DataResult.Failure -> {
+                    // A refused read leaves the list unread, never empty.
+                    friendsLoaded = false
+                    showError(result.error)
+                }
+            }
+            friendsLoading = false
+        }
+    }
 
     /**
      * A group changed somewhere else: the list row is stale until it is read again.
@@ -98,6 +151,15 @@ class GroupsListModel(
         description: String?,
         avatarBytes: ByteArray? = null,
         avatarMime: String? = null,
+        /**
+         * The people chosen in the picker, invited once the group exists.
+         *
+         * The service creates a group from its name alone, so the chosen members are a second call
+         * made as soon as there is a group id to send it to. A failed invite leaves the group
+         * created and says so: the group is real either way, and pretending otherwise would have
+         * the person make it again.
+         */
+        inviteUserIds: List<String> = emptyList(),
     ) {
         val trimmedName = name.trim()
         if (trimmedName.isEmpty()) {
@@ -112,6 +174,8 @@ class GroupsListModel(
                 is DataResult.Success -> {
                     created = result.value
                     clearNotice()
+                    var line: String? = null
+                    var failed = false
                     if (avatarBytes != null) {
                         val uploader = media
                         val saved = if (uploader == null) {
@@ -122,15 +186,34 @@ class GroupsListModel(
                                 is DataResult.Failure -> false
                             }
                         }
-                        showMessage(
-                            if (saved) {
-                                "المجموعة اتأنشت وصورتها اتحفظت."
-                            } else {
-                                "المجموعة اتأنشت، بس الصورة مش اتحفظت. تقدر تحطها من جوه المجموعة."
-                            },
-                            isError = !saved,
-                        )
+                        line = if (saved) {
+                            "المجموعة اتأنشت وصورتها اتحفظت."
+                        } else {
+                            "المجموعة اتأنشت، بس الصورة مش اتحفظت. تقدر تحطها من جوه المجموعة."
+                        }
+                        failed = !saved
                     }
+                    val wanted = inviteUserIds.distinct()
+                    if (wanted.isNotEmpty()) {
+                        val inviteLine = when (val invited = api.invite(result.value.id, wanted)) {
+                            is DataResult.Success -> {
+                                val sent = invited.value.created.size
+                                if (sent == 0) {
+                                    failed = true
+                                    "المجموعة اتعملت، بس الدعوات ما اتبعتتش. الخدمة بتبعت دعوة للأصدقاء بس."
+                                } else {
+                                    "المجموعة اتعملت واتبعتت " + ArabicText.digits(sent) + " دعوة."
+                                }
+                            }
+                            is DataResult.Failure -> {
+                                failed = true
+                                "المجموعة اتعملت، بس الدعوات ما اتبعتتش: " +
+                                    GroupDetailModel.inviteFailureText(invited.error)
+                            }
+                        }
+                        line = if (line == null) inviteLine else line + " " + inviteLine
+                    }
+                    if (line != null) showMessage(line, failed)
                     refresh()
                 }
                 is DataResult.Failure -> showError(result.error)
@@ -217,6 +300,11 @@ class GroupDetailModel(
     private val friends: FriendsApi? = null,
     /** Only the group picture reads this; null in a test that does not exercise pictures. */
     private val media: MediaApi? = null,
+    /**
+     * Only the notifications row reads this, and only to read and flip this account's mute on the
+     * group's conversation. Null in a test that does not exercise it.
+     */
+    private val chat: ChatApi? = null,
 ) {
 
     var loading by mutableStateOf(false)
@@ -295,6 +383,10 @@ class GroupDetailModel(
 
     /** The friends who can be invited, loaded when the invite picker opens. */
     var invitable by mutableStateOf<List<PublicUser>>(emptyList())
+        private set
+
+    /** True once the invite list has been read, so an empty list reads as "nobody" not "not read". */
+    var invitableLoaded by mutableStateOf(false)
         private set
 
     var loadingInvitable by mutableStateOf(false)
@@ -711,6 +803,97 @@ class GroupDetailModel(
         }
     }
 
+    // --- notifications, and the group's name ---------------------------------------------
+
+    /** This account's mute on the group's conversation, as the chat settings have it. */
+    var muted by mutableStateOf(false)
+        private set
+
+    /** True once the mute was read, so the switch is not drawn as "off" before anybody knows. */
+    var notificationsLoaded by mutableStateOf(false)
+        private set
+
+    var notificationsBusy by mutableStateOf(false)
+        private set
+
+    /**
+     * Reads the group conversation's mute.
+     *
+     * The mute lives on the conversation, not on the group, because the chat owns it - so this reads
+     * the conversation the group carries rather than inventing a second place to store it. A refused
+     * read leaves [notificationsLoaded] false and the row says nothing it does not know.
+     */
+    fun loadNotifications() {
+        val source = chat ?: return
+        val conversationId = group?.conversationId
+        if (conversationId.isNullOrBlank() || notificationsLoaded || notificationsBusy) return
+        scope.launch {
+            notificationsBusy = true
+            when (val result = source.conversation(conversationId)) {
+                is DataResult.Success -> {
+                    muted = result.value.muted
+                    notificationsLoaded = true
+                }
+                is DataResult.Failure -> Unit
+            }
+            notificationsBusy = false
+        }
+    }
+
+    /** Flips the group conversation's mute. The answer is the server's, not the tap's. */
+    fun setMuted(on: Boolean) {
+        val source = chat ?: return
+        val conversationId = group?.conversationId ?: return
+        if (notificationsBusy) return
+        scope.launch {
+            notificationsBusy = true
+            when (val result = source.setSettings(conversationId, muted = on)) {
+                is DataResult.Success -> {
+                    muted = result.value.muted
+                    notificationsLoaded = true
+                }
+                is DataResult.Failure -> showMessage(notificationsFailureText(result.error), isError = true)
+            }
+            notificationsBusy = false
+        }
+    }
+
+    var renameBusy by mutableStateOf(false)
+        private set
+
+    /**
+     * Renames the group. The server's answer is read back rather than patched in, for the same
+     * reason every other write here is: the row the server stores is the truth.
+     */
+    fun rename(newName: String) {
+        val wanted = newName.trim()
+        if (wanted.isEmpty()) {
+            showMessage("اكتب اسم المجموعة", isError = true)
+            return
+        }
+        if (wanted.length > NAME_MAX) {
+            showMessage("الاسم أطول من $NAME_MAX حرف.", isError = true)
+            return
+        }
+        if (wanted == group?.name) return
+        if (!canEditInfo) {
+            showMessage("مالكش صلاحية تعديل معلومات المجموعة", isError = true)
+            return
+        }
+        if (renameBusy) return
+        scope.launch {
+            renameBusy = true
+            when (val result = api.rename(groupId, wanted)) {
+                is DataResult.Success -> {
+                    group = result.value
+                    showMessage("اسم المجموعة اتغيّر.", isError = false)
+                }
+                is DataResult.Failure -> showMessage(renameFailureText(result.error), isError = true)
+            }
+            renameBusy = false
+        }
+    }
+
     fun load() {
         scope.launch {
             loading = true
@@ -718,6 +901,7 @@ class GroupDetailModel(
                 is DataResult.Success -> {
                     group = result.value
                     clearNotice()
+                    loadNotifications()
                     loadMembers()
                     loadBoard()
                     loadChallenges()
@@ -860,8 +1044,12 @@ class GroupDetailModel(
                 is DataResult.Success -> {
                     val inGroup = members.map { it.userId }.toSet()
                     invitable = result.value.items.filterNot { it.id in inGroup }
+                    invitableLoaded = true
                 }
-                is DataResult.Failure -> showMessage(GroupsFormat.errorText(result.error), isError = true)
+                is DataResult.Failure -> {
+                    invitableLoaded = false
+                    showMessage(GroupsFormat.errorText(result.error), isError = true)
+                }
             }
             loadingInvitable = false
         }
@@ -1068,6 +1256,21 @@ class GroupDetailModel(
 
         /** The service caps a group description at 300 characters and refuses anything longer. */
         const val DESCRIPTION_MAX = 300
+
+        /** Skin §27 N5 and the service both cap a group's name at 100 characters. */
+        const val NAME_MAX = 100
+
+        fun renameFailureText(error: DataError): String = when (error) {
+            is DataError.Forbidden -> "المالك أو المشرف هو اللي يغيّر اسم المجموعة"
+            is DataError.NotFound -> "المجموعة مش موجودة أصلاً"
+            is DataError.Validation -> "الخدمة ما قبلتش الاسم بالشكل ده"
+            else -> GroupsFormat.errorText(error)
+        }
+
+        fun notificationsFailureText(error: DataError): String = when (error) {
+            is DataError.NotConfigured -> "إشعارات المجموعة محتاجة السيرفر، والنسخة دي مش متظبطة عليه"
+            else -> GroupsFormat.errorText(error)
+        }
 
         fun leaveFailureText(error: DataError): String = when (error) {
             is DataError.Forbidden, is DataError.Conflict ->

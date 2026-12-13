@@ -37,22 +37,27 @@ if (spec != null) {
 state. `onOpened` is where the server report belongs: when the server has a route for "this was
 opened", call it there.
 
-## What the server has to carry (this package cannot do it alone)
+## The server contract this is built against (live, confirmed 13 Dec)
 
-1. **Types.** `video`, `image_once`, `video_once`, next to the existing `image` and `sticker`. The
-   thread copies `type` into `bubble.kind`, so these strings are the whole contract.
-   `ChatApi.MEDIA_TYPES` has to accept them, and `sendMedia(type = ChatMediaTypes.sendType(kind, viewOnce))`.
-2. **A sender learns it was opened.** Today the only evidence is `message.read` with read receipts
-   on, which is what M12's correction says is allowed. A dedicated `opened` flag would be better;
-   until then `ChatMediaSpec.readByThem` comes from the read receipt.
-3. **A blurred preview, if the sealed row should show one.** The M11-M13 correction says the sealed
-   row carries a thumbnail. `ChatMediaSpec.blurredPreviewUrl` draws one, but only one the server
-   already blurred: this package never blurs a picture itself, because `Modifier.blur` draws on
-   Android 12 and up and a phone below that would show a sharp photo of something meant to stay
-   closed. With no such field the sealed row is a closed bubble with the marker and the label, which
-   is what M10 asks for ("مفيش صورة باينة ولا تحميل").
-4. **The open is enforced on the server.** One mark, no second download, the sender told. The
-   package draws the states that rule produces; it does not enforce it.
+1. **Types.** `video`, `image_once`, `video_once` are live next to `image` and `sticker`. The thread
+   copies `type` into `bubble.kind`, so these strings are the whole contract;
+   `ChatApi.MEDIA_TYPES` has to accept them and `sendMedia(type = ChatMediaTypes.sendType(kind, viewOnce))`.
+   A once-type wrapped around the wrong file kind is refused with `422 view_once_type_mismatch`, and
+   that is drawn as "الملف مش متاح" with no retry.
+2. **No preview, by design.** Uploading with `kind=image_once` seals the file and answers
+   `url: null`; the sealed row has no url, no bytes and no dimensions. There is no server-side
+   blurred preview and there will not be one. So the sealed body is `SealedMediaPlaceholder`: a
+   block with the file's kind glyph, nothing fetched, nothing blurred, nothing guessed.
+3. **The sender's receipt is `view_once`, not `message.read`.** The message carries
+   `view_once.state` (`unopened` to `opened`) and `view_once.receipt = { opened_at, opened_by }`, and
+   the socket emits `message.view_once_opened` with `{conversation_id, message_id, user_id,
+   opened_at}`. `ViewOnceServerState.read(json)` and `ViewOnceOpenedEvent.read(json)` parse both.
+   The row says "اتفتحت" only when `opened_at` is there; with read receipts off it stays unopened and
+   that is correct, not a missing update.
+4. **The refusals.** `410 view_once_already_opened` closes the viewer and leaves the row opened;
+   `422 view_once_type_mismatch` shows the unavailable line. `ViewOnceRefusals` tells them apart
+   from every other failure, and a terminal failure never offers a retry that cannot work.
+5. **The open is enforced on the server.** This package draws the states that rule produces.
 
 ## Wiring this package does not do, because the files are not mine
 
@@ -64,6 +69,11 @@ opened", call it there.
   attachments bar; `StickerSheetTrigger` is that control.
 - `ui/chat/MessageActionSheet.kt`: ask `MediaActionRules.forMessage(spec)` instead of always drawing
   forward and copy, so a view-once message offers neither.
+- `data/model/Models.kt`: `Message` has no `view_once` object, so `ViewOnceServerState.read(json)`
+  has nothing to read yet. One field, `viewOnce: ViewOnceServerState? = ViewOnceServerState.read(json)`,
+  is what `ChatMediaSpec.of(..., server = ...)` needs.
+- `data/chat/ChatEvents.kt`: add `"message.view_once_opened" -> ViewOnceOpenedEvent.read(data)` and a
+  `ChatEvent.ViewOnceOpened` case, so the sender's row flips without a reload.
 - `ui/chat/ChatMedia.kt`: its `StickerSheet` draws four text buttons and is drawn above the composer
   permanently. `StickerSheetPanel` replaces it; `ChatMedia.kt` also still needs its `ChatPicture` for
   non-§13 uses if any remain.
@@ -81,10 +91,10 @@ opened", call it there.
   `app/src/test/java/com/ramadanplus/ui/chat/media/`, which is outside the one directory this
   worker was allowed to touch. The rules are written as pure functions so those tests are a file of
   asserts, not a refactor.
-- **M10 against the M11-M13 correction.** M10 says the sealed bubble shows no picture; the
-  correction says the row carries a thumbnail. This draws the closed bubble and draws a thumbnail
-  only when the server sends a blurred one (see point 3). That is the one place the two sources are
-  reconciled rather than one being followed.
+- **M10 against the M11-M13 correction, settled by the server.** The correction says the sealed row
+  carries a thumbnail; M10 says no picture and no loading; the server sends neither a url nor a
+  preview for a sealed file. The placeholder is what is drawn, and the correction's thumbnail cannot
+  exist until a preview field does.
 - **The play glyph does not flip in English.** It means forward in time, like the play control the
   voice row already draws, not forward in the sentence.
 - **The sticker sheet is the app's four bundled stickers.** M14 asks for a sheet of its own, which

@@ -70,7 +70,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ramadanplus.ui.chat.media.ChatMediaBubble
+import com.ramadanplus.ui.chat.media.StickerSheetPanel
+import com.ramadanplus.ui.chat.media.ChatMediaSpec
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -94,7 +97,7 @@ import com.ramadanplus.data.model.ChatMember
  * it must not claim the conversation is encrypted, because in v1 it is not.
  */
 @Composable
-fun ChatThreadScreen(conversationId: String) {
+fun ChatThreadScreen(conversationId: String, onOpenCalls: () -> Unit = {}) {
     val context = LocalContext.current
     val viewModel: ChatThreadViewModel = viewModel(
         key = "chat_thread_$conversationId",
@@ -148,6 +151,7 @@ fun ChatThreadScreen(conversationId: String) {
         onPlayVoice = viewModel::playVoice,
         onPin = viewModel::pin,
         onUnpin = viewModel::unpin,
+        onOpenCalls = onOpenCalls,
         onSetStar = viewModel::setStar,
         onReportMessage = viewModel::reportMessage,
     )
@@ -186,6 +190,7 @@ fun ChatThreadContent(
     onPlayVoice: (ChatBubble) -> Unit = {},
     onPin: (String) -> Unit = {},
     onUnpin: (String) -> Unit = {},
+    onOpenCalls: () -> Unit = {},
     onSetStar: (String, Boolean) -> Unit = { _, _ -> },
     onReportMessage: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
@@ -256,6 +261,7 @@ fun ChatThreadContent(
                         color = chatColors().primaryText.copy(alpha = if (isSystemInDarkTheme()) 0.10f else 0.72f),
                         shape = RoundedCornerShape(ChatSurface.headerCallHeight / 2),
                     )
+                    .clickable(onClick = onOpenCalls)
                     .testTag("chat_header_call"),
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -26,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ramadanplus.ui.chat.chatColors
 
@@ -220,22 +225,24 @@ fun DurationPill(text: String, modifier: Modifier = Modifier) {
 fun MediaLoadPlaceholder(
     aspectRatio: Float,
     failed: Boolean,
+    terminal: Boolean,
     language: MediaLanguage,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val colors = chatColors()
     val safe = if (aspectRatio > 0f) aspectRatio else MediaGeometry.defaultAspect
+    val retry = if (failed && !terminal) onRetry else null
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(safe)
-            .then(if (failed) Modifier.clickable(onClick = onRetry) else Modifier),
+            .then(if (retry != null) Modifier.clickable(onClick = retry) else Modifier),
     ) {
         if (failed) {
             Text(
-                text = MediaStrings.failed(language),
+                text = if (terminal) MediaStrings.unavailable(language) else MediaStrings.failed(language),
                 style = TextStyle(fontSize = MediaGeometry.metaSize),
                 color = colors.secondaryText,
             )
@@ -245,6 +252,82 @@ fun MediaLoadPlaceholder(
                 strokeWidth = 2.dp,
                 modifier = Modifier.size(MediaGeometry.loadingDisc),
             )
+        }
+    }
+}
+
+/**
+ * M10: the body of a sealed view-once bubble.
+ *
+ * Nothing is fetched and nothing is drawn from the message: the server keeps a sealed file's url,
+ * bytes and dimensions to itself, so the row holds a block with the file's kind on it and no more.
+ * That is the doc's own instruction ("مفيش صورة باينة ولا تحميل"), and it is also the only drawing
+ * that cannot be wrong about what is inside.
+ */
+@Composable
+fun SealedMediaPlaceholder(kind: MediaKind, modifier: Modifier = Modifier) {
+    val colors = chatColors()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(MediaGeometry.sealedPlaceholderHeight)
+            .background(colors.primaryText.copy(alpha = 0.06f))
+            .testTag("chat_view_once_placeholder"),
+    ) {
+        MediaKindGlyph(
+            kind = kind,
+            tint = colors.tertiaryText,
+            glyphSize = MediaGeometry.controlDisc,
+        )
+    }
+}
+
+/**
+ * A picture's or a video's own glyph, drawn at the doc's outlined weight (§7).
+ *
+ * It says what kind of file a sealed row is holding without drawing any part of the file, and it
+ * reads the same way in both directions, so it needs no mirroring in English.
+ */
+@Composable
+fun MediaKindGlyph(kind: MediaKind, tint: Color, glyphSize: Dp, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(glyphSize)) {
+        val stroke = Stroke(
+            width = 1.6.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        )
+        val inset = stroke.width / 2f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(inset, inset),
+            size = Size(size.width - stroke.width, size.height - stroke.width),
+            cornerRadius = CornerRadius(4.dp.toPx()),
+            style = stroke,
+        )
+        if (kind == MediaKind.Video) {
+            val triangle = Path().apply {
+                moveTo(size.width * 0.4f, size.height * 0.3f)
+                lineTo(size.width * 0.72f, size.height * 0.5f)
+                lineTo(size.width * 0.4f, size.height * 0.7f)
+                close()
+            }
+            drawPath(path = triangle, color = tint)
+        } else {
+            // A picture: a sun and a horizon, the two marks that say "photograph" without a frame.
+            drawCircle(
+                color = tint,
+                radius = size.width * 0.09f,
+                center = Offset(size.width * 0.34f, size.height * 0.34f),
+            )
+            val ridge = Path().apply {
+                moveTo(size.width * 0.16f, size.height * 0.76f)
+                lineTo(size.width * 0.42f, size.height * 0.5f)
+                lineTo(size.width * 0.62f, size.height * 0.7f)
+                lineTo(size.width * 0.76f, size.height * 0.58f)
+                lineTo(size.width * 0.86f, size.height * 0.76f)
+            }
+            drawPath(path = ridge, color = tint, style = stroke)
         }
     }
 }

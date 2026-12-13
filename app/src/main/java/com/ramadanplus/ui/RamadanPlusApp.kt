@@ -259,6 +259,7 @@ fun RamadanPlusApp(
                     entry.route == Routes.Friends ||
                     entry.route == Routes.Communities ||
                     entry.route == Routes.ChannelsGuide ||
+                    entry.route == Routes.Calls ||
                     entry.route?.startsWith("chats/") == true ||
                     entry.route?.startsWith("groups/") == true ||
                     entry.route?.startsWith("communities/") == true ||
@@ -420,6 +421,37 @@ fun RamadanPlusApp(
                     onBack = { navController.popBackStack() },
                 )
             }
+            composable(Routes.Calls) {
+                com.ramadanplus.ui.calls.CallsTabScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenNewCall = {
+                        navController.navigate(Routes.NewCall) { launchSingleTop = true }
+                    },
+                    onOpenDetails = { info ->
+                        navController.navigate(Routes.callDetails(info.callId)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(Routes.NewCall) {
+                com.ramadanplus.ui.calls.NewCallScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenGroup = { navController.navigate(Routes.Groups) { launchSingleTop = true } },
+                    onCallStarted = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = Routes.CallDetailsPattern,
+                arguments = listOf(navArgument(Routes.Args.CallId) { type = NavType.StringType }),
+            ) { entry ->
+                com.ramadanplus.ui.calls.CallDetailsScreen(
+                    callId = entry.arguments?.getString(Routes.Args.CallId).orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onOpenThread = { conversationId ->
+                        navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
+                    },
+                    onCallStarted = { navController.popBackStack() },
+                )
+            }
             composable(Routes.ChannelsGuide) {
                 com.ramadanplus.ui.communities.ChannelsGuideScreen(
                     onOpenChannel = { id ->
@@ -527,7 +559,12 @@ fun RamadanPlusApp(
                 arguments = listOf(navArgument(Routes.Args.ConversationId) { type = NavType.StringType }),
             ) { entry ->
                 val conversationId = entry.arguments?.getString(Routes.Args.ConversationId).orEmpty()
-                ChatThreadScreen(conversationId = conversationId)
+                ChatThreadScreen(
+                    conversationId = conversationId,
+                    onOpenCalls = {
+                        navController.navigate(Routes.Calls) { launchSingleTop = true }
+                    },
+                )
             }
             composable(
                 route = Routes.ChatWithUserPattern,

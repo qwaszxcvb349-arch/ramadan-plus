@@ -36,6 +36,13 @@ object Routes {
     const val Communities = "communities"
     const val NewCommunity = "communities/new"
     const val CommunityPattern = "communities/{communityId}"
+    // §25 / §35 / §38: calls. A call is named by conversation while ringing and by call id after.
+    const val Calls = "calls"
+    const val NewCall = "calls/new"
+    const val CallDetailsPattern = "calls/{callId}"
+
+    fun callDetails(callId: String): String = "calls/$callId"
+
     const val ChannelsGuide = "channels"
     const val NewChannel = "channels/new"
     const val ChannelPattern = "channels/{channelId}"
@@ -105,6 +112,7 @@ object Routes {
     object Args {
         const val CommunityId = "communityId"
         const val ChannelId = "channelId"
+        const val CallId = "callId"
         const val UserId = "userId"
         const val GroupId = "groupId"
         const val ConversationId = "conversationId"

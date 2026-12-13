@@ -109,6 +109,15 @@ object MediaGeometry {
     /** CHOSEN (grid 6): how far the marker sits inside the bubble's edge. */
     val onceBadgeInset: Dp = 6.dp
 
+    /**
+     * CHOSEN (grid 72): the closed bubble's body.
+     *
+     * The server keeps a sealed file's url, bytes and dimensions to itself, so there is nothing to
+     * size the row by and nothing to draw inside it. A compact block that says "there is media
+     * here, sealed" is the honest drawing, which is what M10 asks for.
+     */
+    val sealedPlaceholderHeight: Dp = 72.dp
+
     /** CHOSEN: the marker's fill and its ring, which is dotted rather than solid (M9 correction). */
     val onceBadgeFill: Color = Color.Black.copy(alpha = 0.42f)
     val onceBadgeRing: Color = Color.White.copy(alpha = 0.9f)
