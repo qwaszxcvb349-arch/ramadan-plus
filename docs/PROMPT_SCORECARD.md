@@ -17,10 +17,15 @@ in the earlier audit is superseded by it.
 | Bucket | Count |
 | --- | --- |
 | Done and proven on a device | 4 |
-| Built, not proven on a device | 118 |
+| Written and finished, no device proof yet | 86 |
+| Partial — some of it exists, some of it does not | 32 |
 | Not started | 2 |
 | Deliberately not needed | 0 |
 | **Total** | **124** |
+
+As percentages of the 124: proven 3.2%, written and finished 72.6% (the 4 proven plus the 86 that
+only lack a device run), partial 25.8%, absent 1.6%. Those are the three numbers to quote: **3%
+proven, 73% written, 26% partial, 2% absent.**
 
 The four proven on a device, named:
 
@@ -31,6 +36,33 @@ The four proven on a device, named:
 
 The two not started are the ones the checklist marks ❌: `DATABASE_SCHEMA.md` (the schema lives in the
 backend repo) and the environment report by that name.
+
+---
+
+## The three counting documents, and why they disagree
+
+There is no 313-row document in this repo. The figures on record come from three different cuts, and
+they are not interchangeable:
+
+| Document | Rows | What one row is | What its best verdict means |
+| --- | --- | --- | --- |
+| `docs/PROMPT_CHECKLIST.md` | 124 | one requirement, grouped the way the prompt groups them | ✅ = the code exists and a test or a device run covers it |
+| `docs/SPEC_AUDIT.md` | 131 | the same prompt cut finer, one row per distinct behaviour | DONE = the code exists **and** I have watched it run (a frame, an evidence file, a passing device test) |
+| this scorecard | 124 / 396 | the checklist's rows for prompt 1; the spec's own requirement lines for prompt 2 | proven = device evidence, exactly as SPEC_AUDIT means it |
+
+So the checklist and the audit are two cuts of one prompt with different granularity and, more
+importantly, different definitions of the top verdict: the checklist asks "does the code exist", the
+audit asks "have I seen it work". `docs/SPEC_AUDIT.md` scores 31 DONE, 98 PARTIAL, 2 MISSING out of
+131, which is **61%** on its own scoring — and that is the honest number for "how much of this has
+been seen working", because it refuses to count code as done.
+
+The prompt itself, counted as raw lines, holds 303 bullet lines and 123 numbered lines (426). That is
+the only way to get a number in the hundreds from prompt 1, and it counts sub-details and repeated
+headings as separate requirements, which is why neither the checklist nor the audit uses it.
+
+**What to quote:** 3% proven, 73% written, 26% partial, 2% absent, over 124 requirements — with the
+sentence that the 73% is code that compiles and is tested, not code that has been seen working on a
+phone.
 
 ---
 
