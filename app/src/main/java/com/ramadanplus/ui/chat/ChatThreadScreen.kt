@@ -602,7 +602,6 @@ private fun QuotedLine(sender: String, text: String, mine: Boolean, modifier: Mo
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 /**
  * §3: a bubble is at most 80% of the conversation's width. Read from the window rather than fixed,
  * because the doc's number is a fraction and a fixed dp would be right on one phone only.
@@ -611,6 +610,7 @@ private fun QuotedLine(sender: String, text: String, mine: Boolean, modifier: Mo
 private fun bubbleMaxWidth(): Dp =
     (LocalConfiguration.current.screenWidthDp * ChatSurface.bubbleMaxWidthFraction).dp
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatBubbleRow(
     bubble: ChatBubble,
