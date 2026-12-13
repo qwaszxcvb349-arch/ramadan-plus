@@ -1,6 +1,7 @@
 package com.ramadanplus.ui.chat
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -32,8 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -104,6 +111,15 @@ object ChatSurface {
 
     /** tokens: the field's border by day. */
     val composerFieldBorderLight = Color(0xFFE9EDEF)
+
+    /**
+     * The composer's light. §4 draws the pane lit from above: the pill is lifted off the bar so its
+     * shadow falls underneath, and the only highlight is a short line along its top edge. The 13
+     * December frame had this the other way round - the bright rim ran along the bottom - and that
+     * is what read as light coming from the floor.
+     */
+    val composerPillLift: Dp = 2.dp
+    val composerTopHighlight = Color.White.copy(alpha = 0.55f)
 
     /** §8: the composer pads by the app's own small step. */
     val composerPadding: Dp = Space.sm
@@ -374,14 +390,35 @@ fun ChatComposerRow(
             onClick = onPickImage,
             tag = "chat_attach_image",
         ) {
-            Text("+", style = TextStyle(fontSize = 20.sp), color = colors.secondaryText)
+            PlusGlyph(color = colors.secondaryText)
         }
         Spacer(Modifier.width(ChatSurface.composerGapPlus))
         Surface(
             color = colors.chrome,
             shape = RoundedCornerShape(ChatSurface.composerPillRadius),
             border = if (isSystemInDarkTheme()) null else BorderStroke(Space.hairline, ChatSurface.composerFieldBorderLight),
-            modifier = Modifier.weight(1f).height(ChatSurface.composerPillHeight),
+            modifier = Modifier
+                .weight(1f)
+                .height(ChatSurface.composerPillHeight)
+                // §4's light comes from above: the shadow is cast under the pill, and the highlight
+                // sits on its top edge. The first version drew the light the other way round - the
+                // rim read brighter along the bottom - which is the "lit from below" Ahmed saw in
+                // the 13 December frame.
+                .shadow(
+                    elevation = ChatSurface.composerPillLift,
+                    shape = RoundedCornerShape(ChatSurface.composerPillRadius),
+                    clip = false,
+                )
+                .drawWithContent {
+                    drawContent()
+                    drawLine(
+                        color = ChatSurface.composerTopHighlight,
+                        start = Offset(size.width * 0.18f, 1f),
+                        end = Offset(size.width * 0.82f, 1f),
+                        strokeWidth = 2f,
+                        cap = StrokeCap.Round,
+                    )
+                },
         ) {
             Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(horizontal = ChatSurface.bubblePadH)) {
                 BasicTextField(
@@ -424,7 +461,7 @@ fun ChatComposerRow(
                 onClick = onSend,
                 tag = "chat_send",
             ) {
-                Text("➤", style = TextStyle(fontSize = 16.sp), color = Color.White)
+                SendGlyph(color = Color.White)
             }
         } else {
             CircleControl(
@@ -434,13 +471,101 @@ fun ChatComposerRow(
                 onClick = onRecordToggle,
                 tag = "chat_record",
             ) {
-                Text(
-                    text = if (recording) "■" else "🎙",
-                    style = TextStyle(fontSize = 16.sp),
-                    color = Color.White,
-                )
+                if (recording) StopGlyph(color = Color.White) else MicGlyph(color = Color.White)
             }
         }
+    }
+}
+
+/**
+ * The composer's glyphs, drawn as geometry instead of typed as characters.
+ *
+ * The first version used the characters "🎙" and "➤". An emoji is a picture with its own colours,
+ * its own shading and its own idea of where the light comes from, so the mic sat in the green circle
+ * looking like a sticker rather than a control, and the send arrow was whatever the device's emoji
+ * font drew that week. These are paths on the control's own canvas, in the control's own colour.
+ */
+@Composable
+private fun MicGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val w = size.width
+        val h = size.height
+        val capsuleWidth = w * 0.30f
+        val capsuleHeight = h * 0.46f
+        val left = (w - capsuleWidth) / 2f
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(left, h * 0.10f),
+            size = Size(capsuleWidth, capsuleHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(capsuleWidth / 2f),
+        )
+        // The cradle: an arc under the capsule, then the stem and the base.
+        drawArc(
+            color = color,
+            startAngle = 0f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(w * 0.22f, h * 0.28f),
+            size = Size(w * 0.56f, h * 0.44f),
+            style = Stroke(width = w * 0.075f, cap = StrokeCap.Round),
+        )
+        drawLine(
+            color = color,
+            start = Offset(w / 2f, h * 0.72f),
+            end = Offset(w / 2f, h * 0.86f),
+            strokeWidth = w * 0.075f,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(w * 0.34f, h * 0.88f),
+            end = Offset(w * 0.66f, h * 0.88f),
+            strokeWidth = w * 0.075f,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** The send control: a paper plane, filled, pointing along the direction the thread flows. */
+@Composable
+private fun SendGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val w = size.width
+        val h = size.height
+        val plane = Path().apply {
+            moveTo(w * 0.12f, h * 0.50f)
+            lineTo(w * 0.88f, h * 0.14f)
+            lineTo(w * 0.62f, h * 0.86f)
+            lineTo(w * 0.50f, h * 0.58f)
+            close()
+        }
+        drawPath(plane, color)
+    }
+}
+
+/** The stop square while a voice note is being recorded. */
+@Composable
+private fun StopGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val side = size.width * 0.36f
+        drawRoundRect(
+            color = color,
+            topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f),
+            size = Size(side, side),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.06f),
+        )
+    }
+}
+
+/** The "+" on the composer's leading edge, drawn so it has the same stroke as the other glyphs. */
+@Composable
+private fun PlusGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val c = size.width / 2f
+        val arm = size.width * 0.30f
+        val stroke = size.width * 0.09f
+        drawLine(color, Offset(c - arm, c), Offset(c + arm, c), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(c, c - arm), Offset(c, c + arm), strokeWidth = stroke, cap = StrokeCap.Round)
     }
 }
 
