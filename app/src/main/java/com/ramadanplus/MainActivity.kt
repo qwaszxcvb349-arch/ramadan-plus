@@ -20,9 +20,6 @@ import com.ramadanplus.prayer.Reminders
 import com.ramadanplus.selfheal.SelfHealRuntime
 import com.ramadanplus.ui.RamadanPlusApp
 import com.ramadanplus.ui.chat.ChatRealtimeService
-import com.ramadanplus.ui.nav.AppDeps
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 

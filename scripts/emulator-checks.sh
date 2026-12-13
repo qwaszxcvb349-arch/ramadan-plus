@@ -1244,7 +1244,10 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
           -d "{\"to_user_id\":\"$USER_A\",\"gift_id\":\"$GIFT_ID\",\"message\":\"هدية تجربة السحب\"}")
         echo "gift_sent_id=$(echo "$SENT" | jq -r '.id // empty')"
         echo "gift_created_at=$(echo "$SENT" | jq -r '.created_at // empty')"
-        adb shell am broadcast -a com.ramadanplus.POLL_NOW >/dev/null 2>&1 || true
+        # -p is not optional: from Android 8 an implicit broadcast does not reach a manifest
+        # receiver, so the run that first tried this fired the intent into nothing and the evidence
+        # file came back empty.
+        adb shell am broadcast -a com.ramadanplus.POLL_NOW -p com.ramadanplus >/dev/null 2>&1 || true
         sleep 12
         echo "--- the notification the poll posted ---"
         adb shell dumpsys notification --noredact 2>/dev/null \
