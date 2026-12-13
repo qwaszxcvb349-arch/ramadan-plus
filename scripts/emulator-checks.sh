@@ -1417,6 +1417,13 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
   } > evidence-account-signed-in.txt 2>&1 || true
   cat evidence-account-signed-in.txt || true
 
+  # The messaging bar's slots are tapped by tag and then by the label drawn on them, for the same
+  # reason the door is: the tags are not published to uiautomator.
+  tap_slot() {
+    local tag="$1" label="$2"
+    tap_tag "$tag" || tap_text "$label"
+  }
+
   # The mode, photographed from the door he has to find: the «واتساب» slot in the bottom bar.
   # Tapped by its test tag, because a label-based tap cannot reach a slot whose label is what the
   # layout is being judged on.
@@ -1425,8 +1432,9 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
   if tap_tag "tab_whatsapp" || tap_text "واتساب"; then
     sleep 3
     capture_expecting mode-chats "التحديثات"
-    for tab in wa_tab_updates wa_tab_calls wa_tab_contacts wa_tab_you; do
-      if tap_tag "$tab"; then
+    for pair in "wa_tab_updates:التحديثات" "wa_tab_calls:المكالمات" "wa_tab_contacts:جهات الاتصال" "wa_tab_you:حسابي"; do
+      tab="${pair%%:*}"; label="${pair#*:}"
+      if tap_slot "$tab" "$label"; then
         sleep 3
         shot "mode-$tab"
       else
@@ -1435,9 +1443,9 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
       fi
     done
     # Back to the chats tab, then out through the exit control, which must land on the religious side.
-    tap_tag "wa_tab_chats" || true
+    tap_slot "wa_tab_chats" "المحادثات" || true
     sleep 2
-    if tap_tag "wa_exit"; then
+    if tap_slot "wa_exit" "خروج"; then
       sleep 3
       capture_expecting mode-exit "الرئيسية"
     else
