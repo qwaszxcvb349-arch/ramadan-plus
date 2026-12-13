@@ -559,9 +559,9 @@ class GroupDetailModel(
             switchesBusy = true
             when (val result = api.setMemberRole(groupId, member.userId, "admin", rights)) {
                 is DataResult.Success -> {
-                    members = GroupsFormat.sortMembers(
-                        members.map { if (it.userId == member.userId) it.copy(permissions = rights) else it },
-                    )
+                    // Read back for the same reason: what the server stored is the truth, and this
+                    // copy could differ from it the moment the two disagree.
+                    loadMembers()
                 }
                 is DataResult.Failure -> showMessage(switchesFailureText(result.error), isError = true)
             }
@@ -839,10 +839,11 @@ class GroupDetailModel(
             busy = true
             when (val result = api.setMemberRole(groupId, member.userId, role)) {
                 is DataResult.Success -> {
-                    members = GroupsFormat.sortMembers(
-                        members.map { if (it.userId == member.userId) it.copy(role = result.value.role) else it },
-                    )
+                    // The roster is read again rather than patched: a promotion that named no rights
+                    // grants all four on the server, and copying only the role here would leave the
+                    // new admin showing no rights at all.
                     clearNotice()
+                    loadMembers()
                 }
                 is DataResult.Failure -> showMessage(GroupsFormat.errorText(result.error), isError = true)
             }
