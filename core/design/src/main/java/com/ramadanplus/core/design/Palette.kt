@@ -81,6 +81,18 @@ object RamadanPalette {
     val PlayerBarGold: Int = GoldAccent
     val PlayerBarTrack: Int = 0xFF6E6E6E.toInt()
     val PlayerBarMuted: Int = 0xFF9E9E9E.toInt()
+
+    // Glass. The tints the frosted panes are filled with; the opacity is not here, because the same
+    // tint is drawn at a different strength at each elevation and that table lives in [GlassLevel].
+    // The night tints are the owner's reference of 13 December; the day tints are the same recipe
+    // on the cream the approved screens were photographed on, where a white pane is the card the
+    // screens already have, one hairline lighter.
+    val GlassRowNight: Int = 0xFF0C1C31.toInt()
+    val GlassHeroNight: Int = 0xFF0A1A30.toInt()
+    val GlassBarNight: Int = 0xFF0B1A2E.toInt()
+    val GlassRowDay: Int = 0xFFFFFFFF.toInt()
+    val GlassHeroDay: Int = 0xFFFFFFFF.toInt()
+    val GlassBarDay: Int = 0xFFFFFDF8.toInt()
 }
 
 /**
