@@ -144,6 +144,11 @@ object ChatSurface {
     /** §4: the circles sit 8 from the screen edge. */
     val headerInset: Dp = 8.dp
 
+    /** §4: the call capsule is 38 tall with a 19 radius, two 38-wide halves, glyphs 18. */
+    val headerCallHeight: Dp = 38.dp
+    val headerCallWidth: Dp = 76.dp
+    val headerCallGlyph: Dp = 18.dp
+
     /** §4: the line under the name is 12.5 in Arabic. */
     val headerSubtitle = 12.5.sp
 

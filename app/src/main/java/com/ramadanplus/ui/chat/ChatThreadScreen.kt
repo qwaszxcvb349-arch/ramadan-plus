@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -40,6 +41,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -223,6 +228,39 @@ fun ChatThreadContent(
                     maxLines = 1,
                 )
             }
+            // §4: the call capsule. Main ruled on 13 Dec that it is drawn as part of the shell and
+            // left inert until the call feature lands, because the reference header has one and a
+            // missing capsule is the half-built look. It opens nothing yet and says so here.
+            Spacer(Modifier.width(ChatSurface.composerGapCamera))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .height(ChatSurface.headerCallHeight)
+                    .width(ChatSurface.headerCallWidth)
+                    .background(
+                        color = chatColors().primaryText.copy(alpha = if (isSystemInDarkTheme()) 0.10f else 0.72f),
+                        shape = RoundedCornerShape(ChatSurface.headerCallHeight / 2),
+                    )
+                    .testTag("chat_header_call"),
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
+                    Icon(
+                        imageVector = Icons.Outlined.Phone,
+                        contentDescription = null,
+                        tint = chatColors().primaryText,
+                        modifier = Modifier.size(ChatSurface.headerCallGlyph),
+                    )
+                }
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
+                    Icon(
+                        imageVector = Icons.Outlined.Videocam,
+                        contentDescription = null,
+                        tint = chatColors().primaryText,
+                        modifier = Modifier.size(ChatSurface.headerCallGlyph),
+                    )
+                }
+            }
+            Spacer(Modifier.width(ChatSurface.composerGapPlus))
             GlassCircle(
                 diameter = ChatSurface.headerGlassCircle,
                 tag = "chat_search_toggle",
