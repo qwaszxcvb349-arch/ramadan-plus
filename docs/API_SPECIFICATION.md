@@ -44,7 +44,7 @@ passes the cursor back unchanged and never builds one.
 
 | Call | Request | Notes |
 | --- | --- | --- |
-| `register(device)` | `POST /auth/devices` | registers this phone against the account |
+| `register(device)` | `POST /devices` | registers this phone against the account; the deployed Worker requires `fcm_token` (verified 13 Dec 2026) |
 | `list()` | `GET /auth/devices` | the account's devices |
 | `remove(deviceId)` | `DELETE /auth/devices/{deviceId}` | |
 
