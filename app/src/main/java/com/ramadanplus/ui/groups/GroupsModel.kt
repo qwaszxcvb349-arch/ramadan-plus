@@ -841,7 +841,8 @@ class GroupDetailModel(
     }
 
     /** Flips the group conversation's mute. The answer is the server's, not the tap's. */
-    fun setMuted(on: Boolean) {
+    // Not `setMuted`: the `muted` property already generates that JVM setter, and the two clash.
+    fun changeMuted(on: Boolean) {
         val source = chat ?: return
         val conversationId = group?.conversationId ?: return
         if (notificationsBusy) return

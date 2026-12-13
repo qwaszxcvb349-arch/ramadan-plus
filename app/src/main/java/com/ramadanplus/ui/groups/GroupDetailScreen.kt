@@ -464,7 +464,7 @@ private fun GroupInfoPage(
                 if (model.notificationsLoaded) {
                     Switch(
                         checked = model.muted,
-                        onCheckedChange = { on -> model.setMuted(on) },
+                        onCheckedChange = { on -> model.changeMuted(on) },
                         enabled = !model.notificationsBusy,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = colors.onAction,
