@@ -38,6 +38,24 @@ class PushPollWorker(
             // Nothing to ask for. This is not a failure, and retrying would only burn battery.
             return Result.success()
         }
+        // Before asking what is waiting, tell the server where it could reach this phone. This is
+        // the call that was missing: the port, the registrar and the token store all existed, and
+        // nothing ever handed the token over, so the instant channel had no address on the server.
+        // Doing it here rather than at sign-in means it happens on every poll, so a rotated token or
+        // a sign-in that happened while offline is repaired within the quarter hour.
+        val push = AppDeps.push(context)
+        if (push.channel == PushChannel.Fcm) {
+            runCatching {
+                push.register(
+                    deviceId = AppDeps.deviceId(context),
+                    registrar = DevicesPushRegistrar(
+                        devices = AppDeps.data(context).devices,
+                        device = AppDeps.deviceInfo(context),
+                    ),
+                )
+            }
+        }
+
         val seen = PushSeenStore(context)
         val page = AppDeps.data(context).gifts.received()
         val gifts = when (page) {
