@@ -247,7 +247,7 @@ def cmd_frame(args: argparse.Namespace) -> int:
             os.remove(p)
     write_manifest(keep)
     policy_mod.record_filter(".", added, dropped,
-                             "لقطات: " + (f"اتشال {dropped} مش على القائمة" if dropped else "كله على القائمة"))
+                             f"لقطات: اتنشر {added} واتشال {dropped}")
     print(f"published {added} frame(s), dropped {dropped}; manifest holds {len(keep)}")
     if not any(f.get("commit") for f in keep):
         print("warning: no frame carries a commit, the page will flag them as بدون إصدار", file=sys.stderr)
