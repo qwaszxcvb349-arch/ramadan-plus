@@ -327,6 +327,14 @@ def cmd_frame(args: argparse.Namespace) -> int:
         stamp = ts.replace("-", "").replace(":", "")
         name = f"{stamp}-{tag}-{os.path.basename(src)}"
         dest = os.path.join(FRAMES_DIR, name)
+        # Already on the page, file and all? Leave it exactly as it is. (Re-running
+        # the publisher on the same capture set must never delete a published file:
+        # that leaves the manifest pointing at a picture the site no longer has.)
+        new_label = args.label or label_for(src)
+        existing = next((f for f in frames if f.get("file") == f"frames/{name}"), None)
+        if existing and existing.get("label") == new_label and os.path.isfile(dest):
+            print(f"already published: {new_label} ({ts})")
+            continue
         if policy_mod.needs_synthetic(name, pol) and not policy_mod.synthetic_declared(name, declarations):
             dropped += 1
             dropped_names.append(name)
@@ -380,8 +388,9 @@ def cmd_frame(args: argparse.Namespace) -> int:
                if f.get("ts") == entry["ts"] and f.get("commit") == entry["commit"]
                and f.get("label") == entry["label"]]
         if dup:
-            os.remove(dest)
-            print(f"already published: {entry['label']} ({entry['ts']})")
+            # Same capture already listed: keep the file on disk, it is the one the
+            # manifest points at.
+            print(f"already listed: {entry['label']} ({entry['ts']})")
             continue
         frames = [f for f in frames if f.get("file") != entry["file"]]
         frames.append(entry)
