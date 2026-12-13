@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import com.ramadanplus.ui.chat.media.ChatMediaBubble
 import com.ramadanplus.ui.chat.media.StickerSheetPanel
 import com.ramadanplus.ui.chat.media.ChatMediaSpec
+import com.ramadanplus.ui.chat.media.ViewOnceLedger
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -197,6 +198,7 @@ fun ChatThreadContent(
     // §18: the wall paper the conversation is drawn on. It is read once from the store and kept in
     // state, so a choice redraws the thread without a trip through the view model.
     val context = LocalContext.current
+    val viewOnceLedger = remember(context) { ViewOnceLedger.of(context) }
     val storedWallpaper = rememberChatWallpaper()
     var wallpaper by remember { mutableStateOf(storedWallpaper) }
     var wallpaperSheet by remember { mutableStateOf(false) }
@@ -826,8 +828,13 @@ private fun ChatBubbleRow(
 
                     // §13: every media kind draws through one bubble - image, sticker, video and
                     // view-once - so a new kind is a line in the worker's catalogue, not a branch here.
-                    ChatMediaSpec.of(bubble, null, System.currentTimeMillis()) != null -> ChatMediaBubble(
-                        spec = ChatMediaSpec.of(bubble, null, System.currentTimeMillis())!!,
+                    // The ledger is the app's own record of when a view-once row was first seen, so
+                    // the 14-day expiry accumulates across screens and restarts instead of resetting
+                    // every time the thread is opened. Computed once per bubble, not twice.
+                    viewOnceLedger.let { ledger ->
+                        ChatMediaSpec.of(bubble, ledger, System.currentTimeMillis())
+                    } != null -> ChatMediaBubble(
+                        spec = ChatMediaSpec.of(bubble, viewOnceLedger, System.currentTimeMillis())!!,
                         load = onLoadMedia,
                     )
 
