@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""Feed the RAMADAN+ live page (docs/live/).
+
+Two things the page reads, both under docs/live/:
+
+  frames/<file>.png   the screenshots themselves
+  frames.json         manifest, newest frame first
+  status.jsonl        activity log, one JSON object per line, append-only
+
+This script writes those files. It never touches the app source.
+
+  # publish one or more screenshots (a capture step does this after a device run)
+  scripts/live/publish.py frame shot1.png shot2.png \
+      --commit 1bed75d --version 0.4.0-preview --run 49111150297 \
+      --branch nav/screens
+
+  # append an activity line
+  scripts/live/publish.py log "تم بناء APK لنسخة 0.4.0" \
+      --event compiled --state running --commit 1bed75d
+
+  # add --push to commit and push the change (needs a token with contents:write)
+  scripts/live/publish.py log "..." --push
+
+Times are written in UTC (ISO 8601, trailing Z). The page shows them in Cairo time.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+LIVE_DIR = os.path.join("docs", "live")
+FRAMES_DIR = os.path.join(LIVE_DIR, "frames")
+MANIFEST = os.path.join(LIVE_DIR, "frames.json")
+STATUS = os.path.join(LIVE_DIR, "status.jsonl")
+
+MAX_FRAMES = 40       # frames kept in the manifest (and on disk)
+MAX_LOG_LINES = 500   # status lines kept
+
+# Arabic labels for the names scripts/emulator-checks.sh writes.
+LABELS = {
+    "screenshot-home.png": "الشاشة الرئيسية",
+    "screenshot-home-bottom.png": "الرئيسية — الشريط السفلي",
+    "screenshot-home-return.png": "العودة إلى الرئيسية",
+    "screenshot-relaunch.png": "بعد إعادة التشغيل",
+    "screenshot-quran-modes.png": "القرآن — الأوضاع الثلاثة",
+    "screenshot-quran-khatma.png": "القرآن — الختمة",
+    "screenshot-quran-juz.png": "القرآن — الجزء",
+    "screenshot-quran-advance.png": "القرآن — الانتقال",
+    "screenshot-quran-follow-baqarah.png": "القرآن — متابعة البقرة",
+    "screenshot-mushaf-page.png": "المصحف — الصفحة",
+    "screenshot-mushaf-page1.png": "المصحف — الصفحة الأولى",
+    "screenshot-mushaf-after-page1.png": "المصحف — بعد الصفحة الأولى",
+    "screenshot-mushaf-page-later.png": "المصحف — صفحة تالية",
+    "screenshot-mushaf-surah-start.png": "المصحف — بداية سورة",
+    "screenshot-mushaf-word-tap.png": "المصحف — لمس كلمة",
+    "screenshot-prayer-times.png": "مواقيت الصلاة",
+    "screenshot-prayer-times-bottom.png": "مواقيت الصلاة — الأسفل",
+    "screenshot-prayer-cities.png": "اختيار المدينة",
+    "screenshot-prayer-qena.png": "المواقيت في قنا",
+    "screenshot-prayer-large-font.png": "المواقيت — خط كبير",
+    "screenshot-prayer-large-font-long-city.png": "المواقيت — خط كبير ومدينة طويلة",
+    "screenshot-prayer-exact-denied.png": "الموقع الدقيق — مرفوض",
+    "screenshot-prayer-notifications-denied.png": "الإشعارات — مرفوضة",
+    "screenshot-adhan-settings.png": "إعدادات الأذان",
+    "screenshot-adhan-picker-fresh.png": "اختيار الأذان",
+    "screenshot-adhan-picker-selected.png": "الأذان المختار",
+    "screenshot-adhan-picker-bottom.png": "اختيار الأذان — الأسفل",
+    "screenshot-adhkar-morning.png": "أذكار الصباح",
+    "screenshot-adhkar-sections.png": "أقسام الأذكار",
+    "screenshot-adhkar-counter.png": "عدّاد الأذكار",
+    "screenshot-adhkar-after-prayer.png": "أذكار بعد الصلاة",
+    "screenshot-deeds.png": "الأعمال اليومية",
+    "screenshot-deeds-bottom.png": "الأعمال اليومية — الأسفل",
+    "screenshot-points-history.png": "سجل النقاط",
+    "screenshot-rewards-hub.png": "المكافآت",
+    "screenshot-rewards-badges.png": "الشارات",
+    "screenshot-rewards-certificates.png": "الشهادات",
+    "screenshot-rewards-frames.png": "إطارات الملف",
+    "screenshot-greeting-cards.png": "بطاقات التهنئة",
+    "screenshot-family-hub.png": "العائلة",
+    "screenshot-friends-empty.png": "الأصدقاء — فارغ",
+    "screenshot-friends-offline.png": "الأصدقاء",
+    "screenshot-groups-empty.png": "المجموعات — فارغة",
+    "screenshot-gifts-empty.png": "الهدايا — فارغة",
+    "screenshot-chat-list-empty.png": "المحادثات — فارغة",
+    "screenshot-chats-signed-in.png": "المحادثات — مسجّل الدخول",
+    "screenshot-session-signin.png": "تسجيل الدخول",
+    "screenshot-account-tab.png": "تبويب الحساب",
+    "screenshot-account-tab-bottom.png": "تبويب الحساب — الأسفل",
+    "screenshot-account-email.png": "الحساب — البريد",
+    "screenshot-account-signed-in.png": "الحساب — مسجّل الدخول",
+    "screenshot-identity.png": "الهوية",
+    "screenshot-identity-signed-in.png": "الهوية — مسجّل الدخول",
+    "screenshot-assistant-no-session.png": "المساعد",
+    "screenshot-kids-page.png": "وضع الأطفال",
+    "screenshot-kids-reciter.png": "وضع الأطفال — القارئ",
+    "screenshot-kids-repeat-after-me.png": "وضع الأطفال — ردد معي",
+    "screenshot-listening.png": "الاستماع",
+    "screenshot-backup.png": "النسخ الاحتياطي",
+    "screenshot-about-credits.png": "عن التطبيق والمصادر",
+    "screenshot-location-before.png": "الموقع — قبل",
+    "screenshot-location-after.png": "الموقع — بعد",
+    "screenshot-fixed-clock-home.png": "الرئيسية — ساعة ثابتة",
+    "screenshot-fixed-clock-home-qena.png": "الرئيسية — ساعة ثابتة في قنا",
+    "screenshot-fixed-clock-prayer-qena.png": "المواقيت — ساعة ثابتة في قنا",
+    "screenshot-push-poll-notification.png": "إشعار الاستفتاء",
+}
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def norm_ts(value: str | None) -> str:
+    """Accept an ISO stamp (with or without zone) or epoch seconds; return UTC ISO."""
+    if not value:
+        return utc_now()
+    v = str(value).strip()
+    if v.isdigit():
+        return datetime.fromtimestamp(int(v), timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)
+    return d.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def label_for(path: str) -> str:
+    name = os.path.basename(path).lower()
+    if name in LABELS:
+        return LABELS[name]
+    # A resized or prefixed copy (seed-screenshot-home.png, home.png) still matches.
+    for key in sorted(LABELS, key=len, reverse=True):
+        if name.endswith(key) or key in name:
+            return LABELS[key]
+    return os.path.splitext(name)[0].replace("screenshot-", "").replace("-", " ")
+
+
+def load_manifest() -> list[dict]:
+    if not os.path.exists(MANIFEST):
+        return []
+    try:
+        with open(MANIFEST, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (json.JSONDecodeError, OSError):
+        return []
+    frames = data.get("frames") if isinstance(data, dict) else data
+    return frames if isinstance(frames, list) else []
+
+
+def write_manifest(frames: list[dict]) -> None:
+    os.makedirs(LIVE_DIR, exist_ok=True)
+    payload = {"updated": utc_now(), "note": "newest frame first", "frames": frames}
+    with open(MANIFEST, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+
+
+def cmd_frame(args: argparse.Namespace) -> int:
+    os.makedirs(FRAMES_DIR, exist_ok=True)
+    frames = load_manifest()
+    added = 0
+    for src in args.images:
+        if not os.path.exists(src):
+            print(f"skip (missing): {src}", file=sys.stderr)
+            continue
+        ts = norm_ts(args.ts) if args.ts else datetime.fromtimestamp(
+            os.path.getmtime(src), timezone.utc
+        ).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        sha = (args.commit or "").strip()
+        tag = (sha[:7] if sha else "nosha")
+        stamp = ts.replace("-", "").replace(":", "")
+        name = f"{stamp}-{tag}-{os.path.basename(src)}"
+        dest = os.path.join(FRAMES_DIR, name)
+        shutil.copyfile(src, dest)
+        entry = {
+            "file": f"frames/{name}",
+            "ts": ts,
+            "label": args.label or label_for(src),
+            "commit": sha[:7] if sha else "",
+            "version": args.version or "",
+            "run": args.run or "",
+            "run_url": args.run_url or (
+                f"https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/{args.run}" if args.run else ""
+            ),
+            "branch": args.branch or "",
+        }
+        frames = [f for f in frames if f.get("file") != entry["file"]]
+        frames.append(entry)
+        added += 1
+
+    frames.sort(key=lambda f: f.get("ts", ""), reverse=True)
+    keep, drop = frames[:MAX_FRAMES], frames[MAX_FRAMES:]
+    for f in drop:
+        p = os.path.join(LIVE_DIR, f.get("file", ""))
+        if os.path.isfile(p):
+            os.remove(p)
+    write_manifest(keep)
+    print(f"published {added} frame(s); manifest holds {len(keep)}")
+    if not any(f.get("commit") for f in keep):
+        print("warning: no frame carries a commit, the page will flag them as بدون إصدار", file=sys.stderr)
+    return 0
+
+
+def cmd_log(args: argparse.Namespace) -> int:
+    os.makedirs(LIVE_DIR, exist_ok=True)
+    entry = {
+        "ts": norm_ts(args.ts),
+        "state": args.state,
+        "event": args.event,
+        "ar": args.text,
+    }
+    if args.commit:
+        entry["commit"] = args.commit[:7]
+    if args.version:
+        entry["version"] = args.version
+    if args.run:
+        entry["run"] = args.run
+    lines = []
+    if os.path.exists(STATUS):
+        with open(STATUS, encoding="utf-8") as fh:
+            lines = [ln for ln in fh.read().splitlines() if ln.strip()]
+    lines.append(json.dumps(entry, ensure_ascii=False))
+    lines = lines[-MAX_LOG_LINES:]
+    with open(STATUS, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print(f"logged: {entry['event']} / {entry['state']} — {args.text}")
+    return 0
+
+
+def git(args: list[str]) -> int:
+    return subprocess.call(["git", *args])
+
+
+def push(message: str) -> int:
+    git(["add", LIVE_DIR])
+    if git(["diff", "--cached", "--quiet"]) == 0:
+        print("nothing to commit")
+        return 0
+    if git(["commit", "-m", message]) != 0:
+        return 1
+    # [skip ci] keeps this commit from starting a build of its own.
+    for attempt in range(3):
+        if git(["push"]) == 0:
+            return 0
+        git(["pull", "--rebase", "--autostash"])
+    return 1
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Feed the RAMADAN+ live page (docs/live/).")
+    ap.add_argument("--push", action="store_true", help="git commit + push docs/live afterwards")
+    ap.add_argument("--message", default="", help="commit message when --push is used")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    f = sub.add_parser("frame", help="publish one or more screenshots")
+    f.add_argument("images", nargs="+")
+    f.add_argument("--label", default="", help="Arabic label (defaults to the built-in name map)")
+    f.add_argument("--commit", default="")
+    f.add_argument("--version", default="")
+    f.add_argument("--run", default="")
+    f.add_argument("--run-url", dest="run_url", default="")
+    f.add_argument("--branch", default="")
+    f.add_argument("--ts", default="", help="capture time (ISO 8601); defaults to the file's mtime")
+    f.set_defaults(func=cmd_frame)
+
+    lg = sub.add_parser("log", help="append one activity line")
+    lg.add_argument("text")
+    lg.add_argument("--event", default="note")
+    lg.add_argument("--state", default="running", choices=["running", "idle"])
+    lg.add_argument("--commit", default="")
+    lg.add_argument("--version", default="")
+    lg.add_argument("--run", default="")
+    lg.add_argument("--ts", default="")
+    lg.set_defaults(func=cmd_log)
+
+    args = ap.parse_args()
+    rc = args.func(args)
+    if rc == 0 and args.push:
+        rc = push(args.message or f"live: {args.cmd} update [skip ci]")
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

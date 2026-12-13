@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="robots" content="noindex">
+<title>رمضان بلس — الشاشة الحيّة</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#131a23; --panel2:#0f151d; --line:#22303f;
+    --tx:#e8eef5; --tx2:#9fb0c2; --tx3:#6d7f92;
+    --green:#2fbf71; --amber:#f0a92b; --red:#e2564a; --blue:#4a90e2; --gold:#d8b25a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--tx)}
+  body{
+    font-family:"Segoe UI","Noto Kufi Arabic",Tahoma,system-ui,-apple-system,"Helvetica Neue",sans-serif;
+    -webkit-text-size-adjust:100%;
+    line-height:1.55;
+    padding:0 0 env(safe-area-inset-bottom);
+  }
+  a{color:var(--blue);text-decoration:none}
+  .wrap{max-width:560px;margin:0 auto;padding:0 12px 28px}
+
+  header{position:sticky;top:0;z-index:10;background:rgba(11,15,20,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .hrow{max-width:560px;margin:0 auto;padding:10px 12px;display:flex;align-items:center;gap:10px}
+  .hrow h1{font-size:16px;margin:0;font-weight:700;letter-spacing:0}
+  .hrow .sub{font-size:11px;color:var(--tx3);margin-top:1px}
+  .brand{flex:1;min-width:0}
+  .nav2{padding-top:0;padding-bottom:8px;gap:16px;font-size:12.5px}
+  .nav2 a{color:var(--tx2)}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;
+        padding:5px 10px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--tx3);flex:none}
+  .pill.run{color:#8ff0b8;border-color:#1e5c3c;background:#0d2018}
+  .pill.run .dot{background:var(--green);animation:pulse 1.8s ease-in-out infinite}
+  .pill.idle{color:var(--tx2)}
+  .pill.unk{color:#ffd18a;border-color:#5a4318;background:#1d1608}
+  .pill.unk .dot{background:var(--amber)}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+
+  .banner{margin:12px 0 0;border:1px solid var(--line);border-radius:14px;padding:11px 13px;background:var(--panel2);font-size:13px}
+  .banner b{font-weight:700}
+  .banner.run{border-color:#1e5c3c;background:#0b1a13}
+  .banner.unk{border-color:#5a4318;background:#1a1408}
+  .banner .small{display:block;color:var(--tx2);font-size:12px;margin-top:3px}
+
+  h2{font-size:13px;color:var(--tx2);font-weight:700;margin:20px 0 8px;display:flex;align-items:center;gap:8px}
+  h2 .count{font-weight:400;color:var(--tx3);font-size:11.5px}
+
+  .frameCard{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel)}
+  .shot{position:relative;background:#05080b;display:flex;justify-content:center}
+  .shot img{display:block;width:100%;height:auto;background:#05080b}
+  .shot .empty{padding:44px 16px;text-align:center;color:var(--tx3);font-size:13px}
+  .ribbon{position:absolute;top:10px;inset-inline-start:10px;background:rgba(226,86,74,.94);color:#fff;
+          font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:8px}
+  .ribbon.old{background:rgba(240,169,43,.94);color:#241a02}
+  .cap{padding:10px 12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+  .cap .lbl{font-weight:700;font-size:15px;flex:0 0 100%}
+  .cap .when{margin-inline-start:auto}
+  .badge{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;padding:2px 7px;border-radius:6px;
+         background:#1b2532;border:1px solid var(--line);color:#bcd0e4;direction:ltr}
+  .badge.warn{background:#2a1f0a;border-color:#5a4318;color:#ffd18a}
+  .cap .when{font-size:12px;color:var(--tx2);direction:rtl}
+  .meta{display:flex;flex-wrap:wrap;gap:6px 10px;padding:0 12px 11px;font-size:11.5px;color:var(--tx3)}
+
+  .strip{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .strip::-webkit-scrollbar{display:none}
+  .thumb{flex:none;width:88px;border:2px solid transparent;border-radius:11px;overflow:hidden;background:var(--panel);
+         padding:0;cursor:pointer;text-align:center}
+  .thumb img{width:100%;height:150px;object-fit:cover;object-position:top center;display:block;opacity:.9}
+  .thumb .t{font-size:10.5px;color:var(--tx3);padding:4px 2px;direction:rtl}
+  .thumb.sel{border-color:var(--gold)}
+  .thumb.sel .t{color:var(--gold)}
+
+  .log{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+  .item{display:flex;gap:9px;padding:10px 12px;border-bottom:1px solid #1a2430}
+  .item:last-child{border-bottom:0}
+  .item .k{width:7px;height:7px;border-radius:50%;margin-top:7px;flex:none;background:var(--tx3)}
+  .k.ok{background:var(--green)} .k.err{background:var(--red)} .k.warn{background:var(--amber)} .k.info{background:var(--blue)}
+  .item .body{flex:1;min-width:0}
+  .item .txt{font-size:13.5px;word-wrap:break-word}
+  .item .m{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:3px;font-size:11px;color:var(--tx3)}
+  .item .m .tm{direction:ltr;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
+  .item.fresh{background:#0f1a14}
+
+  .emptyBox{border:1px dashed var(--line);border-radius:14px;padding:20px 14px;text-align:center;color:var(--tx2);font-size:13px}
+  .path{display:inline-block;margin-top:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+        direction:ltr;background:#0c141c;border:1px solid var(--line);border-radius:7px;padding:3px 8px;color:#9fd2ff}
+
+  footer{margin-top:22px;font-size:11.5px;color:var(--tx3);text-align:center;line-height:1.9}
+  footer .links{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-bottom:6px}
+  .netwarn{margin:10px 0 0;border:1px solid #5a4318;background:#1a1408;color:#ffd18a;border-radius:12px;
+           padding:9px 12px;font-size:12px;display:none}
+  .netwarn.on{display:block}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="brand">
+      <h1>رمضان بلس — الشاشة الحيّة</h1>
+      <div class="sub">التطبيق وهو يُبنى، لحظة بلحظة</div>
+    </div>
+    <div id="pill" class="pill idle"><span class="dot"></span><span id="pillTxt">جارٍ التحقق…</span></div>
+  </div>
+  <div class="hrow nav2">
+    <a href="#frame">الإطار</a>
+    <a href="#logh">السجل</a>
+    <a href="#strip-h">اللقطات</a>
+  </div>
+</header>
+
+<div class="wrap">
+  <div id="banner" class="banner idle">جارٍ تحميل الحالة…</div>
+  <div id="netwarn" class="netwarn">تعذّر جلب تحديث من GitHub. المعروض أدناه قد يكون قديماً.</div>
+
+  <h2 id="frame">آخر إطار <span id="frameCount" class="count"></span></h2>
+  <div class="frameCard">
+    <div class="shot" id="shot">
+      <div class="empty" id="shotEmpty">لا توجد لقطات بعد.<br>مكان اللقطات في المستودع:
+        <span class="path">docs/live/frames/</span></div>
+    </div>
+    <div class="cap" id="cap" style="display:none">
+      <div class="lbl" id="capLbl"></div>
+      <span class="badge" id="capCommit"></span>
+      <span class="badge" id="capVersion" style="display:none"></span>
+      <div class="when" id="capWhen"></div>
+    </div>
+    <div class="meta" id="capMeta" style="display:none"></div>
+  </div>
+
+  <h2 id="strip-h">آخر اللقطات <span class="count">(اضغط لتكبير لقطة قديمة)</span></h2>
+  <div class="strip" id="strip"></div>
+
+  <h2 id="logh">سجل البناء <span class="count" id="logCount"></span></h2>
+  <div class="log" id="log">
+    <div class="item"><div class="k"></div><div class="body"><div class="txt">جارٍ تحميل السجل…</div></div></div>
+  </div>
+
+  <footer>
+    <div class="links">
+      <a href="https://github.com/qwaszxcvb349-arch/ramadan-plus" target="_blank" rel="noopener">المستودع</a>
+      <a href="https://github.com/qwaszxcvb349-arch/ramadan-plus/actions" target="_blank" rel="noopener">تشغيلات البناء</a>
+      <a href="https://github.com/qwaszxcvb349-arch/ramadan-plus/blob/main/docs/live/README.md" target="_blank" rel="noopener">طريقة التغذية</a>
+    </div>
+    <div>تتحدث الصفحة تلقائياً كل 8 ثوانٍ · <span id="lastPoll">—</span></div>
+    <div>كل الأوقات بتوقيت القاهرة</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var POLL_MS = 8000;
+  var RUN_STALE_MS = 12 * 60 * 1000;    // a "running" line older than this is no longer trusted
+  var FRAME_STALE_MS = 45 * 60 * 1000;  // a newest frame older than this is called old on the page
+  var MAX_FRAMES = 40;
+  var MAX_LOG = 60;
+
+  var state = { frames: [], log: [], selected: 0, lastOk: 0, failed: false };
+
+  function $(id){ return document.getElementById(id); }
+
+  function pad(n){ return n < 10 ? "0" + n : "" + n; }
+
+  // Cairo time, 24h, Latin digits (clearer for times), Arabic month names.
+  var MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+  function cairo(d){
+    // Shift the instant into Cairo wall-clock by formatting parts in that zone.
+    var f = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Cairo", year:"numeric", month:"numeric", day:"numeric",
+      hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false
+    });
+    var p = {};
+    f.formatToParts(d).forEach(function(x){ p[x.type] = x.value; });
+    return { y:+p.year, mo:+p.month, d:+p.day, h:+p.hour === 24 ? 0 : +p.hour, mi:+p.minute, s:+p.second };
+  }
+  function hhmm(d){ var c = cairo(d); return pad(c.h) + ":" + pad(c.mi); }
+  function hhmmss(d){ var c = cairo(d); return pad(c.h) + ":" + pad(c.mi) + ":" + pad(c.s); }
+  function dayMonth(d){ var c = cairo(d); return c.d + " " + MONTHS[c.mo - 1]; }
+  function fullStamp(d){ var c = cairo(d); return dayMonth(d) + " — " + pad(c.h) + ":" + pad(c.mi); }
+
+  function ago(ms){
+    if (ms < 0) ms = 0;
+    var s = Math.floor(ms/1000), m = Math.floor(s/60), h = Math.floor(m/60), d = Math.floor(h/24);
+    if (s < 45) return "الآن";
+    if (m < 60) return "منذ " + m + " دقيقة";
+    if (h < 24) return "منذ " + h + " ساعة";
+    return "منذ " + d + " يوم";
+  }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function parseTs(v){
+    if (v == null) return null;
+    if (typeof v === "number") return new Date(v * (v < 1e12 ? 1000 : 1));
+    var s = String(v).trim();
+    if (/^\d+$/.test(s)) return parseTs(+s);
+    // Treat a bare "2026-12-13 13:38:02" as UTC so every reader agrees.
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(s)) s = s.replace(" ", "T") + "Z";
+    var d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function bust(path){ return path + (path.indexOf("?") < 0 ? "?" : "&") + "t=" + Date.now(); }
+  function getJSON(path){
+    return fetch(bust(path), {cache:"no-store"}).then(function(r){
+      if (!r.ok){ var e = new Error(path + " HTTP " + r.status); e.status = r.status; throw e; }
+      return r.json();
+    });
+  }
+  function getText(path){
+    return fetch(bust(path), {cache:"no-store"}).then(function(r){
+      if (!r.ok){ var e = new Error(path + " HTTP " + r.status); e.status = r.status; throw e; }
+      return r.text();
+    });
+  }
+
+  // ---- data ---------------------------------------------------------------
+  function loadFrames(){
+    return getJSON("frames.json").then(function(j){
+      var list = Array.isArray(j) ? j : (j && j.frames) || [];
+      return list.map(function(f){
+        return {
+          file: f.file || f.path || "",
+          ts: parseTs(f.ts || f.time || f.captured_at),
+          label: f.label || f.name || "",
+          commit: f.commit || f.sha || "",
+          version: f.version || "",
+          run: f.run || f.run_id || "",
+          branch: f.branch || "",
+          runUrl: f.run_url || (f.run ? "https://github.com/qwaszxcvb349-arch/ramadan-plus/actions/runs/" + f.run : "")
+        };
+      }).filter(function(f){ return f.file; })
+        .sort(function(a,b){ return (b.ts ? b.ts.getTime() : 0) - (a.ts ? a.ts.getTime() : 0); })
+        .slice(0, MAX_FRAMES);
+    });
+  }
+  function loadLog(){
+    return getText("status.jsonl").then(function(txt){
+      var out = [];
+      txt.split(/\r?\n/).forEach(function(line){
+        line = line.trim();
+        if (!line || line.charAt(0) !== "{") return;
+        var o;
+        try { o = JSON.parse(line); } catch(e){ return; }
+        o._ts = parseTs(o.ts || o.time);
+        out.push(o);
+      });
+      out.sort(function(a,b){ return (a._ts ? a._ts.getTime() : 0) - (b._ts ? b._ts.getTime() : 0); });
+      return out.slice(-MAX_LOG);
+    });
+  }
+
+  // ---- render -------------------------------------------------------------
+  function setState(cls, text){
+    var p = $("pill");
+    p.className = "pill " + cls;
+    $("pillTxt").textContent = text;
+  }
+
+  function renderBanner(){
+    var b = $("banner");
+    var now = Date.now();
+    var newest = state.log.length ? state.log[state.log.length - 1] : null;
+    if (!newest || !newest._ts){
+      b.className = "banner idle";
+      b.innerHTML = "<b>لا يوجد سجل بناء بعد.</b><span class=\"small\">الصفحة تعرض ما يُكتب في الملفين:<br><span class=\"path\">docs/live/status.jsonl</span> <span class=\"path\">docs/live/frames.json</span></span>";
+      setState("idle", "لا سجل");
+      return;
+    }
+    var age = now - newest._ts.getTime();
+    var isRunning = String(newest.state || "").toLowerCase() === "running";
+    if (isRunning && age <= RUN_STALE_MS){
+      b.className = "banner run";
+      b.innerHTML = "<b>البناء يعمل الآن.</b><span class=\"small\">آخر سطر في السجل " + esc(ago(age)) + " — " + esc(hhmmss(newest._ts)) + " بتوقيت القاهرة.</span>";
+      setState("run", "يعمل الآن");
+    } else if (isRunning){
+      b.className = "banner unk";
+      b.innerHTML = "<b>لا نعرف إن كان البناء ما زال يعمل.</b><span class=\"small\">آخر سطر يقول إنه يعمل، لكنه مكتوب " + esc(ago(age)) + " (" + esc(fullStamp(newest._ts)) + "). لم يصل تحديث بعده، فقد يكون توقف.</span>";
+      setState("unk", "غير مؤكد");
+    } else {
+      b.className = "banner idle";
+      b.innerHTML = "<b>السجل لا يقول إن هناك بناءً جارياً الآن.</b><span class=\"small\">آخر سطر مكتوب " + esc(ago(age)) + " — " + esc(fullStamp(newest._ts)) + ". هذا ما يقوله السجل، وليس كل ما يحدث في المستودع.</span>";
+      setState("idle", "لا بناء جارٍ");
+    }
+  }
+
+  function frameAgeNote(f){
+    if (!f.ts) return {cls:"warn", text:"بدون وقت"};
+    var age = Date.now() - f.ts.getTime();
+    if (age > FRAME_STALE_MS) return {cls:"old", text:"قديم — " + ago(age)};
+    return null;
+  }
+
+  function renderMain(){
+    var sel = state.selected || 0;
+    var f = state.frames[sel];
+    var shot = $("shot");
+    if (!f){
+      shot.innerHTML = "<div class=\"empty\">لا توجد لقطات بعد.<br>مكان اللقطات في المستودع: <span class=\"path\">docs/live/frames/</span></div>";
+      $("cap").style.display = "none";
+      $("capMeta").style.display = "none";
+      $("frameCount").textContent = "";
+      return;
+    }
+    var isNewest = sel === 0;
+    var note = frameAgeNote(f);
+    shot.innerHTML =
+      "<a href=\"" + esc(f.file) + "\" target=\"_blank\" rel=\"noopener\"><img id=\"shotImg\" alt=\"" + esc(f.label || "إطار من التطبيق") + "\" src=\"" + esc(bust(f.file)) + "\"></a>" +
+      (!isNewest ? "<div class=\"ribbon old\">لقطة قديمة — ليست الأحدث</div>"
+                 : (note ? "<div class=\"ribbon old\">" + esc(note.text) + "</div>" : ""));
+    var img = $("shotImg");
+    img.addEventListener("error", function(){
+      shot.innerHTML = "<div class=\"empty\">تعذّر تحميل هذه الصورة من المستودع.<br><span class=\"path\">" + esc(f.file) + "</span></div>";
+    });
+
+    $("cap").style.display = "flex";
+    $("capLbl").textContent = f.label || f.file.split("/").pop();
+    var commitEl = $("capCommit");
+    if (f.commit){ commitEl.textContent = f.commit.slice(0,7); commitEl.className = "badge"; commitEl.style.display = ""; }
+    else { commitEl.textContent = "بدون إصدار"; commitEl.className = "badge warn"; commitEl.style.display = ""; }
+    var verEl = $("capVersion");
+    if (f.version){ verEl.textContent = f.version; verEl.style.display = ""; } else { verEl.style.display = "none"; }
+    $("capWhen").textContent = f.ts ? fullStamp(f.ts) : "بدون وقت";
+
+    var meta = [];
+    meta.push("مأخوذ " + (f.ts ? esc(ago(Date.now() - f.ts.getTime())) : "—"));
+    if (note && isNewest) meta.push("<span style=\"color:#ffd18a\">هذه اللقطة ليست مباشرة</span>");
+    if (f.branch) meta.push("فرع " + esc(f.branch));
+    if (f.run) meta.push("<a href=\"" + esc(f.runUrl) + "\" target=\"_blank\" rel=\"noopener\">تشغيل #" + esc(f.run) + "</a>");
+    if (f.file) meta.push("<span class=\"badge\">" + esc(f.file.split("/").pop()) + "</span>");
+    $("capMeta").innerHTML = meta.join(" · ");
+    $("capMeta").style.display = "flex";
+    $("frameCount").textContent = state.frames.length ? "(" + state.frames.length + " لقطة)" : "";
+  }
+
+  function renderStrip(){
+    var el = $("strip");
+    if (!state.frames.length){ el.innerHTML = ""; return; }
+    el.innerHTML = state.frames.map(function(f, i){
+      var t = f.ts ? hhmm(f.ts) : "--:--";
+      return "<button class=\"thumb" + (i === state.selected ? " sel" : "") + "\" data-i=\"" + i + "\">" +
+             "<img loading=\"lazy\" src=\"" + esc(bust(f.file)) + "\" alt=\"\">" +
+             "<div class=\"t\">" + esc(t) + (f.commit ? " · " + esc(f.commit.slice(0,7)) : "") + "</div></button>";
+    }).join("");
+    Array.prototype.forEach.call(el.querySelectorAll(".thumb"), function(b){
+      b.addEventListener("click", function(){
+        state.selected = +b.getAttribute("data-i");
+        renderMain(); renderStrip();
+        document.getElementById("shot").scrollIntoView({behavior:"smooth", block:"center"});
+      });
+    });
+  }
+
+  function kindOf(o){
+    var e = String(o.event || "").toLowerCase();
+    if (o.level) return String(o.level).toLowerCase();
+    if (e.indexOf("fail") >= 0 || e.indexOf("error") >= 0 || e.indexOf("break") >= 0) return "err";
+    if (e.indexOf("pass") >= 0 || e.indexOf("done") >= 0 || e.indexOf("ok") >= 0 || e.indexOf("compiled") >= 0) return "ok";
+    if (e.indexOf("warn") >= 0 || e.indexOf("stale") >= 0) return "warn";
+    return "info";
+  }
+
+  function renderLog(){
+    var el = $("log");
+    if (!state.log.length){
+      el.innerHTML = "<div class=\"item\"><div class=\"k\"></div><div class=\"body\"><div class=\"txt\">" +
+        "لا يوجد سجل بعد. يُكتب السجل في <span class=\"path\">docs/live/status.jsonl</span> — سطر JSON لكل حدث.</div></div></div>";
+      $("logCount").textContent = "";
+      return;
+    }
+    var rows = state.log.slice().reverse();
+    var newestTs = state.log[state.log.length - 1]._ts;
+    el.innerHTML = rows.map(function(o){
+      var ts = o._ts;
+      var k = kindOf(o);
+      var txt = o.ar || o.text || o.message || o.event || "";
+      var m = [];
+      m.push("<span class=\"tm\">" + (ts ? esc(hhmm(ts)) : "--:--") + "</span>");
+      if (ts) m.push("<span>" + esc(dayMonth(ts)) + "</span>");
+      if (o.commit) m.push("<span class=\"badge\">" + esc(String(o.commit).slice(0,7)) + "</span>");
+      if (o.version) m.push("<span class=\"badge\">" + esc(o.version) + "</span>");
+      if (String(o.state||"").toLowerCase() === "running") m.push("<span>يعمل</span>");
+      var fresh = ts && newestTs && Math.abs(ts.getTime() - newestTs.getTime()) < 60000;
+      return "<div class=\"item" + (fresh ? " fresh" : "") + "\"><div class=\"k " + k + "\"></div>" +
+             "<div class=\"body\"><div class=\"txt\">" + esc(txt) + "</div>" +
+             "<div class=\"m\">" + m.join("") + "</div></div></div>";
+    }).join("");
+    $("logCount").textContent = "(" + state.log.length + ")";
+  }
+
+  function renderAll(){ renderBanner(); renderMain(); renderStrip(); renderLog(); }
+
+  // ---- polling ------------------------------------------------------------
+  var busy = false;
+  function poll(){
+    if (busy || document.hidden) return;
+    busy = true;
+    var prevNewest = state.frames.length && state.frames[0].ts ? state.frames[0].ts.getTime() : 0;
+    var prevSelFile = state.frames[state.selected] ? state.frames[state.selected].file : null;
+
+    function tolerate(p, empty){
+      return p.catch(function(e){ if (e && e.status === 404) return empty; throw e; });
+    }
+    Promise.all([
+      tolerate(loadFrames(), []).catch(function(){ return null; }),
+      tolerate(loadLog(), []).catch(function(){ return null; })
+    ]).then(function(res){
+      var frames = res[0], log = res[1];
+      var ok = false;
+      if (frames){ state.frames = frames; ok = true; }
+      if (log){ state.log = log; ok = true; }
+      state.failed = !ok;
+      if (ok) state.lastOk = Date.now();
+
+      // Keep the user's selected frame selected, unless a brand-new frame arrived
+      // while they were looking at the newest one (then follow the newest).
+      if (frames){
+        var newest = frames.length && frames[0].ts ? frames[0].ts.getTime() : 0;
+        if (!prevSelFile || state.selected === 0 || newest !== prevNewest){
+          if (state.selected === 0 || !prevSelFile) state.selected = 0;
+        }
+        var idx = -1;
+        for (var i = 0; i < frames.length; i++) if (frames[i].file === prevSelFile) { idx = i; break; }
+        if (idx >= 0) state.selected = idx;
+        else if (state.selected >= frames.length) state.selected = 0;
+      }
+      $("netwarn").className = "netwarn" + (state.failed ? " on" : "");
+      $("lastPoll").textContent = "آخر تحديث " + hhmmss(new Date());
+      renderAll();
+    }).then(function(){ busy = false; }, function(){ busy = false; });
+  }
+
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) poll(); });
+  poll();
+  setInterval(poll, POLL_MS);
+  setInterval(renderBanner, 20000); // keep "منذ …" and the stale banner honest without refetching
+})();
+</script>
+</body>
+</html>

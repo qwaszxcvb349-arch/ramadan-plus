@@ -1,0 +1,129 @@
+name: live-frames
+
+# Feeds the live page in docs/live/ with the screenshots a device run just took.
+#
+# When a "ci" run finishes, this job downloads that run's emulator-screenshots
+# artifact, publishes the newest frames with the run's commit, appends one line to
+# the activity log, and pushes to main. GitHub Pages then republishes the page.
+#
+# It is deliberately a separate workflow: ci.yml is checked against its promised
+# layout by scripts/check-ci-config.py, and this job must not change that.
+#
+# The commit carries [skip ci] so publishing frames never starts another build.
+
+on:
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+# One publisher at a time; a later run waits instead of racing the same files.
+concurrency:
+  group: live-frames
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Publishing a frame pushes a commit; [skip ci] keeps ci from running on it,
+    # and this guard keeps this workflow from reacting to such a commit twice.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      !contains(github.event.workflow_run.head_commit.message, '[skip ci]')
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Find this run's screenshots
+        id: find
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          R="${{ github.repository }}"
+          RID="${{ github.event.workflow_run.id }}"
+          if [ -n "$RID" ]; then
+            ART=$(gh api "repos/$R/actions/runs/$RID/artifacts" \
+                  --jq '[.artifacts[] | select(.name=="emulator-screenshots" and .expired==false)][0].id // empty')
+          else
+            ART=$(gh api "repos/$R/actions/artifacts?per_page=50" \
+                  --jq '[.artifacts[] | select(.name=="emulator-screenshots" and .expired==false)][0].id // empty')
+          fi
+          if [ -z "$ART" ]; then
+            echo "no emulator-screenshots artifact - a build-only run, nothing to publish"
+            echo "found=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          RUN=$(gh api "repos/$R/actions/artifacts/$ART" --jq '.workflow_run.id')
+          SHA=$(gh api "repos/$R/actions/artifacts/$ART" --jq '.workflow_run.head_sha')
+          BR=$(gh api "repos/$R/actions/artifacts/$ART" --jq '.workflow_run.head_branch')
+          echo "artifact=$ART run=$RUN sha=$SHA branch=$BR"
+          {
+            echo "found=1"
+            echo "artifact=$ART"
+            echo "run=$RUN"
+            echo "sha=$SHA"
+            echo "branch=$BR"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download the screenshots
+        if: steps.find.outputs.found == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/shots
+          gh api "repos/${{ github.repository }}/actions/artifacts/${{ steps.find.outputs.artifact }}/zip" > /tmp/shots.zip
+          unzip -o -q /tmp/shots.zip -d /tmp/shots
+          echo "png files: $(ls /tmp/shots/screenshot-*.png 2>/dev/null | wc -l)"
+
+      - name: Publish the newest frames
+        if: steps.find.outputs.found == '1'
+        env:
+          SHA: ${{ steps.find.outputs.sha }}
+          RUN: ${{ steps.find.outputs.run }}
+          BRANCH: ${{ steps.find.outputs.branch }}
+        run: |
+          set -euo pipefail
+          SHA7="${SHA:0:7}"
+          mapfile -t SHOTS < <(ls -t /tmp/shots/screenshot-*.png 2>/dev/null | head -8 || true)
+          if [ "${#SHOTS[@]}" -eq 0 ]; then
+            echo "the artifact has no screenshots"
+            python3 scripts/live/publish.py log "تشغيل الجهاز على نسخة $SHA7 انتهى بدون لقطات" \
+              --event device_run --state idle --commit "$SHA7" --run "$RUN"
+          else
+            python3 scripts/live/publish.py frame "${SHOTS[@]}" \
+              --commit "$SHA7" --run "$RUN" --branch "$BRANCH"
+            python3 scripts/live/publish.py log "تشغيل الجهاز على نسخة $SHA7: نُشرت ${#SHOTS[@]} لقطة جديدة" \
+              --event device_run --state idle --commit "$SHA7" --run "$RUN"
+          fi
+
+      - name: Commit and push
+        if: steps.find.outputs.found == '1'
+        run: |
+          set -euo pipefail
+          git config user.name "live-frames"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/live
+          if git diff --cached --quiet; then
+            echo "nothing new to publish"
+            exit 0
+          fi
+          git commit -m "live: frames from run ${{ steps.find.outputs.run }} (${{ steps.find.outputs.sha }}) [skip ci]"
+          for attempt in 1 2 3; do
+            if git push; then
+              echo "pushed"
+              exit 0
+            fi
+            git pull --rebase --autostash || true
+            sleep 3
+          done
+          echo "could not push after 3 attempts" >&2
+          exit 1
