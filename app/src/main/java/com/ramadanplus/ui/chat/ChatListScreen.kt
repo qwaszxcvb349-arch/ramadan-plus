@@ -5,7 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -150,9 +154,10 @@ fun ChatListContent(
             modifier = Modifier.fillMaxWidth().padding(top = Space.screen),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // The approved frame draws «المحادثات» alone and lets the list start right under it;
+            // the sentence that used to sit here pushed the first conversation down the page.
             ScreenHeading(
                 title = ChatFormat.LIST_TITLE,
-                subtitle = ChatFormat.LIST_SUBTITLE,
                 modifier = Modifier.weight(1f),
             )
             if (onOpenContacts != null) {
@@ -260,14 +265,30 @@ fun ChatListContent(
         // Searching every conversation, from the list. The server searches all of them in one call
         // and does the membership filtering itself, so there is no limit to disclose here.
         var query by remember { mutableStateOf("") }
-        OutlinedTextField(
+        // The frame draws the search as a grey pill with the magnifier in it, not as a box with a
+        // border: same field, same contract, the shape the design approved.
+        TextField(
             value = query,
             onValueChange = { text ->
                 query = text
                 if (text.isBlank()) onClearSearch() else onSearchAll(text)
             },
-            placeholder = { Text(ChatFormat.SEARCH_ALL_HINT) },
+            placeholder = { Text("بحث") },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             singleLine = true,
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
             modifier = Modifier.fillMaxWidth().testTag("chat_all_search_field"),
         )
         if (search !is ChatAllSearchUiState.Idle) {
