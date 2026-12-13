@@ -1269,55 +1269,32 @@ cat evidence-adhan-store.xml || true
 # Light writes on purpose: two accounts, one friendship, one conversation, two messages, all on a
 # throwaway address that is never reused.
 API_BASE="https://ramadan-plus-backend.hmoo-al-king.workers.dev/v1"
-SESSION_STAMP=$(date +%s)
-SESSION_EMAIL="preview-$SESSION_STAMP@example.com"
-SESSION_PASS="Preview2345$SESSION_STAMP"
-FRIEND_NAME="صديق تجريبي"
-SELF_NAME="أحمد تجريبي"
 
-register_account() {
-  curl -s -m 30 -X POST "$API_BASE/auth/email/register" \
-    -H 'Content-Type: application/json' \
-    -d "{\"device_id\":\"$1\",\"email\":\"$2\",\"password\":\"$SESSION_PASS\",\"display_name\":\"$3\"}"
-}
+# The capture fixture, not a real account. scripts/capture-fixture.sh creates one fixed demo
+# account (demo@ramadan.plus), four invented contacts, a group, messages, an image, a voice note, a
+# status and a call-log row, and declares every chat capture synthetic in capture-manifest.json -
+# which is what lets the public page publish those frames unblurred instead of dropping them.
+#
+# The old version of this block made a fresh throwaway account on every run. That account's email
+# and its friend's address ended up in the pixels of every signed-in frame, so the page had to blur
+# them, and blurring took the layout with them.
+source scripts/capture-fixture.sh
+capture_fixture_seed
 
+# The names the rest of this script uses. The fixture made them; these are just the handles.
+TOKEN_A="${DEMO_TOKEN:-}"
+USER_A="${DEMO_USER_ID:-}"
+TOKEN_B="${FRIEND_TOKEN:-}"
+USER_B="${FRIEND_USER_ID:-}"
+CONVERSATION="${FRIEND_CONVERSATION:-}"
 {
-  echo "--- creating the two accounts on $API_BASE ---"
-  ACCOUNT_A=$(register_account "preview-a-$SESSION_STAMP" "$SESSION_EMAIL" "$SELF_NAME")
-  ACCOUNT_B=$(register_account "preview-b-$SESSION_STAMP" "friend-$SESSION_STAMP@example.com" "$FRIEND_NAME")
-  TOKEN_A=$(echo "$ACCOUNT_A" | jq -r '.tokens.access_token // empty')
-  TOKEN_B=$(echo "$ACCOUNT_B" | jq -r '.tokens.access_token // empty')
-  USER_A=$(echo "$ACCOUNT_A" | jq -r '.user.id // empty')
-  USER_B=$(echo "$ACCOUNT_B" | jq -r '.user.id // empty')
+  echo "--- the demo session on $API_BASE ---"
   echo "account_a=$([ -n "$TOKEN_A" ] && echo yes || echo no) account_b=$([ -n "$TOKEN_B" ] && echo yes || echo no) user_b=$USER_B"
+  echo "conversation=$CONVERSATION"
 } > evidence-session-setup.txt 2>&1 || true
 cat evidence-session-setup.txt || true
 
-if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
-  {
-    REQUEST_ID=$(curl -s -m 20 -X POST "$API_BASE/friends/requests" \
-      -H "Authorization: Bearer $TOKEN_A" -H 'Content-Type: application/json' \
-      -d "{\"user_id\":\"$USER_B\"}" | jq -r '.id // empty')
-    echo "friend_request=$REQUEST_ID"
-    curl -s -m 20 -o /dev/null -X POST "$API_BASE/friends/requests/$REQUEST_ID/accept" \
-      -H "Authorization: Bearer $TOKEN_B"
-    CONVERSATION=$(curl -s -m 20 -X POST "$API_BASE/conversations/direct" \
-      -H "Authorization: Bearer $TOKEN_A" -H 'Content-Type: application/json' \
-      -d "{\"user_id\":\"$USER_B\"}" | jq -r '.id // empty')
-    echo "conversation=$CONVERSATION"
-    if [ -n "$CONVERSATION" ]; then
-      # From the friend, so the list has an unread count and the thread has two sides to draw.
-      curl -s -m 20 -o /dev/null -X POST "$API_BASE/conversations/$CONVERSATION/messages" \
-        -H "Authorization: Bearer $TOKEN_B" -H 'Content-Type: application/json' \
-        -d "{\"client_id\":\"preview-b-1-$SESSION_STAMP\",\"type\":\"text\",\"body\":\"السلام عليكم، جرب الرسائل\"}"
-      curl -s -m 20 -o /dev/null -X POST "$API_BASE/conversations/$CONVERSATION/messages" \
-        -H "Authorization: Bearer $TOKEN_A" -H 'Content-Type: application/json' \
-        -d "{\"client_id\":\"preview-a-1-$SESSION_STAMP\",\"type\":\"text\",\"body\":\"وعليكم السلام، وصلت\"}"
-      echo "messages=2"
-    fi
-  } > evidence-session-conversation.txt 2>&1 || true
-  cat evidence-session-conversation.txt || true
-
+if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
   # Signing in on the device, through the screen a person uses - not by writing a token into the
   # app's preferences, which would photograph a state no tap can reach.
   back_to_account_tab || true

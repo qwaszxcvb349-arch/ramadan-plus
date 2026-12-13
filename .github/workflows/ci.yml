@@ -301,6 +301,9 @@ jobs:
             MISMATCH-*.png
             screen-*.txt
             evidence-*.txt
+            # The capture step's own declaration that its chat captures show invented people and
+            # content. The live page publishes those frames unblurred only when this file says so.
+            capture-manifest.json
             frames-*.txt
             verify-manifest/**
             logcat.txt
