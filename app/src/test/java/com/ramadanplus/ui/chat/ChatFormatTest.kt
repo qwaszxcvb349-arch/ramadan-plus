@@ -3,6 +3,7 @@ package com.ramadanplus.ui.chat
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
+import com.ramadanplus.data.json.Json
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.model.MessageSystem
 import com.ramadanplus.data.model.PublicUser
@@ -126,7 +127,7 @@ class ChatFormatTest {
 
     @Test
     fun `the caller's rights are read off the conversation, and a direct chat has none`() {
-        val groupJson = JsonValue.parse(
+        val groupJson = Json.parse(
             """
             {"id":"cnv_9","type":"group","group_id":"grp_1","group":{"id":"grp_1","name":"عيلة"},
              "unread_count":0,"my_last_read_seq":0,"created_at":"2026-12-13T09:00:00Z",
@@ -141,7 +142,7 @@ class ChatFormatTest {
         assertEquals("member", group.groupPermissions?.myRole)
         assertFalse("the effective right is what closes the composer", group.canPost)
 
-        val directJson = JsonValue.parse(
+        val directJson = Json.parse(
             """
             {"id":"cnv_1","type":"direct","group_permissions":null,"unread_count":0,
              "my_last_read_seq":0,"created_at":"2026-12-13T09:00:00Z"}
@@ -177,7 +178,7 @@ class ChatFormatTest {
 
     @Test
     fun `a system message is read from metadata, not from a sender it does not have`() {
-        val json = JsonValue.parse(
+        val json = Json.parse(
             """
             {"id":"msg_9","conversation_id":"cnv_1","seq":12,"type":"system","body":null,
              "sender":null,"state":"sent","created_at":"2026-12-13T09:00:00Z","deleted_at":null,

@@ -2,6 +2,7 @@ package com.ramadanplus.data
 
 import com.ramadanplus.data.fake.InMemoryBackend
 import com.ramadanplus.data.model.DeviceInfo
+import com.ramadanplus.data.model.JoinOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -132,7 +133,9 @@ class InMemoryFriendsAndGroupsTest {
         assertEquals("not_found", groups.members(group.id).errorCode())
         assertEquals("not_found", groups.join("WRONG1").errorCode())
 
-        val joined = groups.join(group.joinCode!!).value()
+        // join answers with the outcome, not the group: the group is what a Joined carries, and a
+        // Pending outcome has none because the person is not in yet.
+        val joined = (groups.join(group.joinCode!!).value() as JoinOutcome.Joined).group
         assertEquals("member", joined.myRole)
         assertEquals(2, joined.memberCount)
         assertEquals("conflict", groups.join(group.joinCode!!).errorCode())

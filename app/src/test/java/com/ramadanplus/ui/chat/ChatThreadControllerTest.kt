@@ -64,7 +64,7 @@ class ChatThreadControllerTest {
         val group = (backend.groups.create("عيلة") as DataResult.Success).value
         backend.signInAs(sara.id)
         (backend.groups.join(group.joinCode!!) as DataResult.Success)
-        val groupConversation = (backend.groups.groupConversation(group.id) as DataResult.Success).value
+        val groupConversation = (backend.chat.groupConversation(group.id) as DataResult.Success).value
         conversationId = groupConversation.id
 
         backend.signInAs(ahmed.id)
@@ -98,7 +98,7 @@ class ChatThreadControllerTest {
         val group = (backend.groups.create("عيلة") as DataResult.Success).value
         backend.signInAs(sara.id)
         (backend.groups.join(group.joinCode!!) as DataResult.Success)
-        val groupConversation = (backend.groups.groupConversation(group.id) as DataResult.Success).value
+        val groupConversation = (backend.chat.groupConversation(group.id) as DataResult.Success).value
         conversationId = groupConversation.id
 
         backend.signInAs(ahmed.id)
@@ -127,7 +127,7 @@ class ChatThreadControllerTest {
         val group = (backend.groups.create("عيلة") as DataResult.Success).value
         backend.signInAs(sara.id)
         (backend.groups.join(group.joinCode!!) as DataResult.Success)
-        val groupConversation = (backend.groups.groupConversation(group.id) as DataResult.Success).value
+        val groupConversation = (backend.chat.groupConversation(group.id) as DataResult.Success).value
         conversationId = groupConversation.id
 
         backend.signInAs(ahmed.id)
