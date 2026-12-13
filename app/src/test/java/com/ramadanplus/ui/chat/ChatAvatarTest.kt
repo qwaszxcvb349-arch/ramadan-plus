@@ -20,19 +20,16 @@ class ChatAvatarTest {
     }
 
     @Test
-    fun `two words yield the first letter of each`() {
-        assertEquals("أم", ChatFormat.initials("أحمد محمد"))
-    }
-
-    @Test
-    fun `more than two words yield only the first two initials`() {
-        assertEquals("أم", ChatFormat.initials("أحمد محمد علي"))
+    fun `a full name yields one letter, not two`() {
+        // The disc is 32.dp and the frame draws one letter: two initials sat on top of each other.
+        assertEquals("أ", ChatFormat.initials("أحمد محمد"))
+        assertEquals("أ", ChatFormat.initials("أحمد محمد علي"))
     }
 
     @Test
     fun `extra spaces are ignored`() {
         assertEquals("س", ChatFormat.initials("   سارة   "))
-        assertEquals("أم", ChatFormat.initials("  أحمد   محمد  "))
+        assertEquals("أ", ChatFormat.initials("  أحمد   محمد  "))
     }
 
     @Test

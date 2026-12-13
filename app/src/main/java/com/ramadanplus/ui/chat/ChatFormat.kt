@@ -127,13 +127,15 @@ object ChatFormat {
      * they beat an empty space where a person's face should be.
      */
     fun initials(displayName: String): String {
-        val letters = displayName
+        // One letter, as the approved frame draws it. Two initials in a 32.dp disc sat on top of
+        // each other and read as a smudge - "صديق تجريبي" came out as «صت» and neither letter was
+        // legible at row size.
+        val letter = displayName
             .split(Regex("\\s+"))
-            .asSequence()
-            .filter { it.isNotEmpty() }
-            .take(2)
-            .joinToString("") { it.first().toString() }
-        return letters.ifEmpty { "؟" }
+            .firstOrNull { it.isNotEmpty() }
+            ?.first()
+            ?.toString()
+        return letter ?: "؟"
     }
 
     /**
