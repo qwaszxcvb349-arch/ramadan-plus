@@ -41,4 +41,7 @@ object SizeScale {
     const val playerSliderHeight = 28
     const val medallion = 32
     const val medallionLarge = 56
+
+    /** The star in a section divider: small enough to read as a full stop, not as a badge. */
+    const val starSmall = 12
 }
