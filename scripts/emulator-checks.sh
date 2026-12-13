@@ -1056,6 +1056,143 @@ adb shell run-as com.ramadanplus cat /data/data/com.ramadanplus/shared_prefs/adh
   > evidence-adhan-store.xml || true
 cat evidence-adhan-store.xml || true
 
+# --- A real session, created from the runner ------------------------------------------------
+#
+# Everything above this line photographs the app with no account: empty lists, a guest card, screens
+# that say "sign in". Those pictures cannot show whether a chat row, a thread or an identity screen
+# draws correctly, because with no session there is nothing in them. This block creates two real
+# accounts through the deployed API, signs the app in as one of them, has the other send a message,
+# and photographs what a person with a session actually sees.
+#
+# Light writes on purpose: two accounts, one friendship, one conversation, two messages, all on a
+# throwaway address that is never reused.
+API_BASE="https://ramadan-plus-backend.hmoo-al-king.workers.dev/v1"
+SESSION_STAMP=$(date +%s)
+SESSION_EMAIL="preview-$SESSION_STAMP@example.com"
+SESSION_PASS="Preview2345$SESSION_STAMP"
+FRIEND_NAME="صديق تجريبي"
+SELF_NAME="أحمد تجريبي"
+
+register_account() {
+  curl -s -m 30 -X POST "$API_BASE/auth/email/register" \
+    -H 'Content-Type: application/json' \
+    -d "{\"device_id\":\"$1\",\"email\":\"$2\",\"password\":\"$SESSION_PASS\",\"display_name\":\"$3\"}"
+}
+
+{
+  echo "--- creating the two accounts on $API_BASE ---"
+  ACCOUNT_A=$(register_account "preview-a-$SESSION_STAMP" "$SESSION_EMAIL" "$SELF_NAME")
+  ACCOUNT_B=$(register_account "preview-b-$SESSION_STAMP" "friend-$SESSION_STAMP@example.com" "$FRIEND_NAME")
+  TOKEN_A=$(echo "$ACCOUNT_A" | jq -r '.tokens.access_token // empty')
+  TOKEN_B=$(echo "$ACCOUNT_B" | jq -r '.tokens.access_token // empty')
+  USER_B=$(echo "$ACCOUNT_B" | jq -r '.user.id // empty')
+  echo "account_a=$([ -n "$TOKEN_A" ] && echo yes || echo no) account_b=$([ -n "$TOKEN_B" ] && echo yes || echo no) user_b=$USER_B"
+} > evidence-session-setup.txt 2>&1 || true
+cat evidence-session-setup.txt || true
+
+if [ -n "${TOKEN_A:-}" ] && [ -n "${TOKEN_B:-}" ] && [ -n "${USER_B:-}" ]; then
+  {
+    REQUEST_ID=$(curl -s -m 20 -X POST "$API_BASE/friends/requests" \
+      -H "Authorization: Bearer $TOKEN_A" -H 'Content-Type: application/json' \
+      -d "{\"user_id\":\"$USER_B\"}" | jq -r '.id // empty')
+    echo "friend_request=$REQUEST_ID"
+    curl -s -m 20 -o /dev/null -X POST "$API_BASE/friends/requests/$REQUEST_ID/accept" \
+      -H "Authorization: Bearer $TOKEN_B"
+    CONVERSATION=$(curl -s -m 20 -X POST "$API_BASE/conversations/direct" \
+      -H "Authorization: Bearer $TOKEN_A" -H 'Content-Type: application/json' \
+      -d "{\"user_id\":\"$USER_B\"}" | jq -r '.id // empty')
+    echo "conversation=$CONVERSATION"
+    if [ -n "$CONVERSATION" ]; then
+      # From the friend, so the list has an unread count and the thread has two sides to draw.
+      curl -s -m 20 -o /dev/null -X POST "$API_BASE/conversations/$CONVERSATION/messages" \
+        -H "Authorization: Bearer $TOKEN_B" -H 'Content-Type: application/json' \
+        -d "{\"client_id\":\"preview-b-1-$SESSION_STAMP\",\"type\":\"text\",\"body\":\"السلام عليكم، جرب الرسائل\"}"
+      curl -s -m 20 -o /dev/null -X POST "$API_BASE/conversations/$CONVERSATION/messages" \
+        -H "Authorization: Bearer $TOKEN_A" -H 'Content-Type: application/json' \
+        -d "{\"client_id\":\"preview-a-1-$SESSION_STAMP\",\"type\":\"text\",\"body\":\"وعليكم السلام، وصلت\"}"
+      echo "messages=2"
+    fi
+  } > evidence-session-conversation.txt 2>&1 || true
+  cat evidence-session-conversation.txt || true
+
+  # Signing in on the device, through the screen a person uses - not by writing a token into the
+  # app's preferences, which would photograph a state no tap can reach.
+  back_to_account_tab || true
+  if tap_text_scrolled "حساب بالبريد الإلكتروني"; then
+    sleep 2
+    tap_text_scrolled "البريد الإلكتروني" || true
+    adb shell input text "$SESSION_EMAIL" || true
+    sleep 1
+    tap_text_scrolled "كلمة السر" || true
+    adb shell input text "$SESSION_PASS" || true
+    sleep 1
+    tap_text_scrolled "عندي حساب بالفعل" || true
+    sleep 6
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20 \
+      > evidence-session-signin.txt || true
+    adb exec-out screencap -p > screenshot-session-signin.png
+    adb shell input keyevent 4 || true
+    sleep 3
+  else
+    echo "--- session: the email row never came on screen ---" > evidence-session-signin.txt
+  fi
+
+  # The account tab with a session: the identity line, the signed-in state.
+  back_to_account_tab || true
+  adb exec-out screencap -p > screenshot-account-signed-in.png
+  {
+    echo "--- the account tab with a session ---"
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
+  } > evidence-account-signed-in.txt 2>&1 || true
+  cat evidence-account-signed-in.txt || true
+
+  # The chat list with a real conversation in it, and the thread behind it.
+  if tap_text_scrolled "المحادثات"; then
+    sleep 4
+    adb exec-out screencap -p > screenshot-chats-signed-in.png
+    {
+      echo "--- the chat list with a session ---"
+      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+      adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
+    } > evidence-chats-signed-in.txt 2>&1 || true
+    cat evidence-chats-signed-in.txt || true
+    if tap_text_scrolled "$FRIEND_NAME"; then
+      sleep 4
+      adb exec-out screencap -p > screenshot-chat-thread-signed-in.png
+      {
+        echo "--- the thread with two messages in it ---"
+        adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+        adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -24
+      } > evidence-chat-thread-signed-in.txt 2>&1 || true
+      cat evidence-chat-thread-signed-in.txt || true
+      adb shell input keyevent 4 || true
+      sleep 2
+    fi
+    adb shell input keyevent 4 || true
+    sleep 2
+  fi
+
+  # The identity screen with a session: the avatar picker only exists for a real account.
+  back_to_account_tab || true
+  if tap_text_scrolled "اسم المستخدم وكود الصديق"; then
+    sleep 4
+    adb exec-out screencap -p > screenshot-identity-signed-in.png
+    {
+      echo "--- the identity screen with a session ---"
+      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+      adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
+    } > evidence-identity-signed-in.txt 2>&1 || true
+    cat evidence-identity-signed-in.txt || true
+    adb shell input keyevent 4 || true
+    sleep 2
+  fi
+else
+  echo "--- session: no account could be created from the runner, the signed-in frames are absent ---" \
+    > evidence-session-setup.txt
+fi
+
 # The last word, and a gate: a build that cannot be installed over the published one must not pass
 # as green. It runs here rather than at the check itself so every screenshot above is still taken
 # and uploaded - the run that says NOT PROVEN is the run whose pictures show what happened.
