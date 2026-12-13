@@ -79,11 +79,18 @@ object ZakatAlFitr {
         data class Invalid(val reasonAr: String) : Result
     }
 
-    /** Parses what the person typed: digits, and the Arabic decimal separator, and nothing else. */
+    /**
+     * Parses what the person typed: digits, and the Arabic decimal separator, and nothing else.
+     *
+     * Arabic-Indic digits (٠-٩) and their Persian cousins (۰-۹) are digits, not letters. An Arabic
+     * keyboard produces them by default, so refusing them meant a person typing the amount his own
+     * authority announced saw nothing calculated at all - which is the defect this fixes.
+     */
     fun parseAmountMinor(text: String): Long? {
-        val cleaned = text.trim()
+        val cleaned = normalizeDigits(text.trim())
             .replace('٫', '.')
             .replace(",", "")
+            .replace("\u066C", "")
         if (cleaned.isEmpty()) return null
         if (cleaned.any { it !in '0'..'9' && it != '.' }) return null
         val parts = cleaned.split('.')
@@ -92,6 +99,17 @@ object ZakatAlFitr {
         val fraction = if (parts.size == 2) parts[1].padEnd(2, '0').take(2) else "00"
         val cents = fraction.toLongOrNull() ?: return null
         return whole * 100 + cents
+    }
+
+    /** Arabic-Indic and Persian digits to ASCII, so one parser reads every keyboard. */
+    fun normalizeDigits(text: String): String = buildString {
+        for (character in text) {
+            when (character) {
+                in '\u0660'..'\u0669' -> append('0' + (character - '\u0660'))
+                in '\u06F0'..'\u06F9' -> append('0' + (character - '\u06F0'))
+                else -> append(character)
+            }
+        }
     }
 
     fun total(people: Int, perPersonMinor: Long?): Result = when {

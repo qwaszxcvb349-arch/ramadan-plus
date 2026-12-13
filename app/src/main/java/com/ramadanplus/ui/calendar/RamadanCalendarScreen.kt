@@ -1,5 +1,6 @@
 package com.ramadanplus.ui.calendar
 
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.Space
@@ -169,6 +171,7 @@ private fun ZakatCard() {
             onValueChange = { amountText = it },
             label = { Text("المبلغ للفرد") },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = Space.xs)

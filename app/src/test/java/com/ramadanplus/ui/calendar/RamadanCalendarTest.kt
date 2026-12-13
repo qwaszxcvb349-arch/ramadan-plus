@@ -97,7 +97,13 @@ class RamadanCalendarTest {
         assertEquals(3550L, ZakatAlFitr.parseAmountMinor("35٫50"))
         assertEquals(3500L, ZakatAlFitr.parseAmountMinor(" 35.00 "))
         assertEquals(1_000_000L, ZakatAlFitr.parseAmountMinor("10,000"))
-        assertNull("letters are not an amount", ZakatAlFitr.parseAmountMinor("٣٥"))
+        // An Arabic keyboard types these, so they are the most likely thing a person enters. The
+        // calculator used to refuse them and show nothing, which read as "it does not calculate".
+        assertEquals(3500L, ZakatAlFitr.parseAmountMinor("٣٥"))
+        assertEquals(3550L, ZakatAlFitr.parseAmountMinor("٣٥٫٥"))
+        assertEquals(3500L, ZakatAlFitr.parseAmountMinor("۳۵"))
+        assertEquals(1_000_000L, ZakatAlFitr.parseAmountMinor("١٠٬٠٠٠"))
+        assertNull("letters are not an amount", ZakatAlFitr.parseAmountMinor("ثلاثة"))
         assertNull(ZakatAlFitr.parseAmountMinor(""))
         assertNull(ZakatAlFitr.parseAmountMinor("35.5.5"))
     }
