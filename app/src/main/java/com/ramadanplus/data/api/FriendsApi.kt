@@ -53,6 +53,20 @@ interface FriendsApi {
     suspend fun block(userId: String): DataResult<Unit> =
         DataResult.Failure(com.ramadanplus.data.DataError.NotConfigured("POST /blocks"))
 
+    /**
+     * `GET /blocks`: who this account has blocked.
+     *
+     * Verified against the deployed service on 13 December 2026: it answers `200` with
+     * `{"items": [...], "next_cursor": null}`. Blocking without this list is a trap, because a block
+     * that cannot be seen cannot be undone.
+     */
+    suspend fun blocked(cursor: String? = null): DataResult<Page<PublicUser>> =
+        DataResult.Failure(com.ramadanplus.data.DataError.NotConfigured("GET /blocks"))
+
+    /** `DELETE /blocks/{user_id}`: lifts a block. Verified today: answers `204`. */
+    suspend fun unblock(userId: String): DataResult<Unit> =
+        DataResult.Failure(com.ramadanplus.data.DataError.NotConfigured("DELETE /blocks/{user_id}"))
+
     /** `POST /reports`; the server rate-limits reports and returns an opaque receipt. */
     suspend fun report(report: CreateReport): DataResult<ReportReceipt> =
         DataResult.Failure(com.ramadanplus.data.DataError.NotConfigured("POST /reports"))

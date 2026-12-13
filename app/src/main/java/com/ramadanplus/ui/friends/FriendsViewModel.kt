@@ -105,6 +105,8 @@ class FriendsViewModel(
 
     fun block(userId: String, displayName: String) = act("block:$userId") { controller.block(userId, displayName) }
 
+    fun unblock(userId: String, displayName: String) = act("unblock:$userId") { controller.unblock(userId, displayName) }
+
     fun reportUser(userId: String, reason: ReportReason, note: String?) {
         viewModelScope.launch {
             _state.value = _state.value.copy(busy = "report:$userId")

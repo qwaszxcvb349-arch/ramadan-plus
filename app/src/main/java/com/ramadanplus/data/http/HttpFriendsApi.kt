@@ -20,6 +20,8 @@ class HttpFriendsApi(private val client: ApiClient) : FriendsApi {
     private val social = HttpSocialFriends(client)
 
     override suspend fun block(userId: String) = social.block(userId)
+    override suspend fun blocked(cursor: String?) = social.blocked()
+    override suspend fun unblock(userId: String) = social.unblock(userId)
     override suspend fun report(report: CreateReport) = social.report(report)
     override suspend fun shareConversations() = social.shareConversations()
     override suspend fun shareToConversation(conversationId: String, payload: FriendsSharePayload) =

@@ -19,6 +19,16 @@ internal class HttpSocialFriends(private val client: com.ramadanplus.data.net.Ap
         return client.post("/blocks", jsonObject("user_id" to jsonString(userId))) { Unit }
     }
 
+    suspend fun blocked(): DataResult<com.ramadanplus.data.model.Page<com.ramadanplus.data.model.PublicUser>> =
+        client.get("/blocks") { json ->
+            com.ramadanplus.data.model.Page.read(json) { com.ramadanplus.data.model.PublicUser.read(it) }
+        }
+
+    suspend fun unblock(userId: String): DataResult<Unit> {
+        badPathId(userId, "user id")?.let { return DataResult.Failure(it) }
+        return client.delete("/blocks/$userId")
+    }
+
     suspend fun shareConversations() = client.get("/conversations") { json ->
         com.ramadanplus.data.model.Page.read(json) { Conversation.read(it) }
     }

@@ -147,6 +147,40 @@ class FriendsControllerTest {
     }
 
     @Test
+    fun aBlockIsVisibleAndCanBeLifted() = runBlocking {
+        val session = signedIn()
+        val mona = session.backend.addAccount("منى", username = "mona")
+        session.backend.befriend(session.meId, mona.id)
+        session.controller.block(mona.id, mona.displayName)
+
+        // Blocking used to be a one-way door: nothing listed who was blocked and nothing could lift
+        // it. The list is the way back.
+        val afterBlock = session.controller.load()
+        assertEquals(listOf(mona.id), afterBlock.view.blocked.map { it.id })
+
+        val lifted = session.controller.unblock(mona.id, mona.displayName)
+        assertFalse(lifted.failed)
+        assertTrue("the block is gone on the server", "${session.meId}|${mona.id}" !in session.backend.blockedUsers)
+        assertTrue("and it is gone from the list the screen draws", lifted.view.blocked.isEmpty())
+        assertTrue(
+            "the confirmation says the friendship does not come back by itself",
+            lifted.messageAr!!.contains("الصداقة مش راجعة"),
+        )
+        assertTrue("a lifted block is not a friendship", lifted.view.friends.isEmpty())
+    }
+
+    @Test
+    fun liftingABlockThatIsNotThereIsReportedRatherThanSilentlyIgnored() = runBlocking {
+        val session = signedIn()
+        val mona = session.backend.addAccount("منى", username = "mona")
+
+        val lifted = session.controller.unblock(mona.id, mona.displayName)
+
+        assertTrue(lifted.failed)
+        assertFalse(lifted.messageAr.isNullOrBlank())
+    }
+
+    @Test
     fun sharingUsesOnlyAConversationThePersonAlreadyHasAndSendsTypedKhatma() = runBlocking {
         val session = signedIn()
         val empty = session.controller.shareConversations()

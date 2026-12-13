@@ -111,6 +111,21 @@ internal class InMemoryFriendsApi(private val backend: InMemoryBackend) : Friend
         DataResult.Success(Page(people, nextCursor = null))
     }
 
+    override suspend fun blocked(cursor: String?): DataResult<Page<PublicUser>> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        val people = backend.blockedUsers
+            .filter { it.startsWith("$me|") }
+            .mapNotNull { backend.publicUser(it.substringAfter("|")) }
+        DataResult.Success(Page(people, nextCursor = null))
+    }
+
+    override suspend fun unblock(userId: String): DataResult<Unit> = synchronized(backend.lock) {
+        val me = backend.meOrNull() ?: return@synchronized unauthorized()
+        if ("$me|$userId" !in backend.blockedUsers) return@synchronized notFound("block")
+        backend.blockedUsers -= "$me|$userId"
+        DataResult.Success(Unit)
+    }
+
     override suspend fun remove(userId: String): DataResult<Unit> = synchronized(backend.lock) {
         val me = backend.meOrNull() ?: return@synchronized unauthorized()
         if (!backend.areFriends(me, userId)) return@synchronized notFound("friendship")

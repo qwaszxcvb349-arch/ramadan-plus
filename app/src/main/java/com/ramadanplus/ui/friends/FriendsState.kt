@@ -30,11 +30,14 @@ data class FriendsView(
     val friends: List<PublicUser> = emptyList(),
     val incoming: List<FriendRequest> = emptyList(),
     val outgoing: List<FriendRequest> = emptyList(),
+    /** People this account has blocked. A block that cannot be seen cannot be undone. */
+    val blocked: List<PublicUser> = emptyList(),
     val problemAr: String? = null,
 ) {
     /** True only when the server really answered and there was nobody to show. */
     val isEmpty: Boolean
-        get() = problemAr == null && friends.isEmpty() && incoming.isEmpty() && outgoing.isEmpty()
+        get() = problemAr == null && friends.isEmpty() && incoming.isEmpty() && outgoing.isEmpty() &&
+            blocked.isEmpty()
 
     val hasRequests: Boolean get() = incoming.isNotEmpty() || outgoing.isNotEmpty()
 }
@@ -76,8 +79,9 @@ class FriendsController(private val friends: FriendsApi) {
         val people = friends.friends()
         val incoming = friends.requests(incoming = true)
         val outgoing = friends.requests(incoming = false)
+        val blocked = friends.blocked()
 
-        val failure = firstFailure(people, incoming, outgoing)
+        val failure = firstFailure(people, incoming, outgoing, blocked)
         if (failure != null) {
             return FriendsUpdate(view = FriendsView(problemAr = loadProblemAr(failure)), failed = true)
         }
@@ -86,6 +90,7 @@ class FriendsController(private val friends: FriendsApi) {
                 friends = people.items(),
                 incoming = incoming.items().filter { it.isPending },
                 outgoing = outgoing.items().filter { it.isPending },
+                blocked = blocked.items(),
             ),
         )
     }
@@ -184,6 +189,20 @@ class FriendsController(private val friends: FriendsApi) {
             return FriendsUpdate(FriendsView(), actionProblemAr(result.error), failed = true)
         }
         return load().copy(messageAr = "حظرت $displayName. أُزيلت الصداقة وأي طلب معلّق بينكما.")
+    }
+
+    /**
+     * Lifts a block. The server drops the block and nothing else: the friendship is not restored, so
+     * the screen says what to do next rather than implying the two are friends again.
+     */
+    suspend fun unblock(userId: String, displayName: String): FriendsUpdate {
+        val result = friends.unblock(userId)
+        if (result is DataResult.Failure) {
+            return FriendsUpdate(FriendsView(), actionProblemAr(result.error), failed = true)
+        }
+        return load().copy(
+            messageAr = "رفعت الحظر عن $displayName. الصداقة مش راجعة لوحدها؛ ابعتله طلب صداقة لو عايز.",
+        )
     }
 
     suspend fun reportUser(userId: String, reason: ReportReason, note: String?): DataResult<ReportReceipt> =

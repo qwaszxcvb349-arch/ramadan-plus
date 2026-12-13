@@ -242,6 +242,33 @@ fun FriendsScreen(
             }
         }
 
+        // --- who I have blocked -------------------------------------------------------------
+        if (state.view.blocked.isNotEmpty()) {
+            item { SectionHeading(text = "المحظورون", modifier = Modifier.padding(top = Space.section)) }
+            item {
+                Text(
+                    text = "الحظر بيمنع الرسائل والصداقة. تقدر ترفعه في أي وقت من هنا.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = Space.xs).testTag("friends_blocked_help"),
+                )
+            }
+            items(state.view.blocked, key = { "blocked-" + it.id }) { person ->
+                RamadanCard(modifier = Modifier.fillMaxWidth().testTag("friends_blocked_" + person.id)) {
+                    Text(
+                        text = person.displayName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    TextButton(
+                        onClick = { model.unblock(person.id, person.displayName) },
+                        enabled = state.busy == null,
+                        modifier = Modifier.testTag("friends_unblock_" + person.id),
+                    ) { Text("إلغاء الحظر") }
+                }
+            }
+        }
+
         // --- nothing at all -----------------------------------------------------------------
         if (state.view.isEmpty && !state.loading) {
             item {
