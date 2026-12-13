@@ -414,11 +414,16 @@ private fun ChatRowTitle(title: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChatAvatar(title: String, conversationId: String, avatarUrl: String?) {
+fun ChatAvatar(
+    title: String,
+    conversationId: String,
+    avatarUrl: String?,
+    size: androidx.compose.ui.unit.Dp = ChatSurface.listAvatar,
+) {
     Box(
         modifier = Modifier
             // A size, not a gap: Sizes.medallion is the 32 the scale already uses for a small disc.
-            .size(ChatSurface.listAvatar)
+            .size(size)
             .clip(CircleShape)
             .background(ChatSurface.listAvatarFill)
             .testTag("chat_avatar_$conversationId"),

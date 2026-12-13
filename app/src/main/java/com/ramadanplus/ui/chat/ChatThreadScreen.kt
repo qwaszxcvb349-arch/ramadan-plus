@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -183,34 +185,62 @@ fun ChatThreadContent(
         modifier = modifier.fillMaxSize().testTag("screen_chat_thread"),
         verticalArrangement = Arrangement.spacedBy(Space.s),
     ) {
+        // §4: the header is not a bar - the conversation's own wall paper shows through, and the
+        // controls float on it as glass circles. The back control, the picture and the name sit at
+        // the leading edge; the search and the older-messages control are 38dp circles at the
+        // trailing one. There is no call capsule because this app has no calls: drawing two circles
+        // that open nothing would be the half-built look he is complaining about.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen, vertical = Space.s),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ChatSurface.headerHeight)
+                .padding(horizontal = ChatSurface.headerInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = state.title.ifBlank { ChatFormat.UNKNOWN_TITLE },
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+            GlassCircle(diameter = ChatSurface.headerGlassCircle, tag = "chat_back") {
+                Text("›", style = TextStyle(fontSize = 20.sp), color = chatColors().primaryText)
+            }
+            Spacer(Modifier.width(ChatSurface.composerGapCamera))
+            ChatAvatar(
+                title = state.title.ifBlank { ChatFormat.UNKNOWN_TITLE },
+                conversationId = state.conversationId,
+                avatarUrl = state.avatarUrl,
+                size = ChatSurface.headerAvatar,
             )
-            TextButton(
+            Column(modifier = Modifier.weight(1f).padding(horizontal = ChatSurface.composerGapCamera)) {
+                Text(
+                    text = state.title.ifBlank { ChatFormat.UNKNOWN_TITLE },
+                    style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                    color = chatColors().primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = if (state.peerTyping) ChatFormat.TYPING else "",
+                    style = TextStyle(fontSize = ChatSurface.headerSubtitle),
+                    color = chatColors().secondaryText,
+                    maxLines = 1,
+                )
+            }
+            GlassCircle(
+                diameter = ChatSurface.headerGlassCircle,
+                tag = "chat_search_toggle",
                 onClick = if (state.search.open) onSearchClose else onSearchOpen,
-                modifier = Modifier.testTag("chat_search_toggle"),
             ) {
                 Text(
-                    text = if (state.search.open) ChatFormat.SEARCH_CLOSE else ChatFormat.SEARCH,
-                    style = MaterialTheme.typography.labelMedium,
+                    text = if (state.search.open) "✕" else "⌕",
+                    style = TextStyle(fontSize = 17.sp),
+                    color = chatColors().primaryText,
                 )
             }
             if (state.hasOlder) {
-                TextButton(
-                    onClick = onLoadOlder,
-                    enabled = !state.loadingOlder,
-                    modifier = Modifier.testTag("chat_load_older"),
+                Spacer(Modifier.width(ChatSurface.composerGapPlus))
+                GlassCircle(
+                    diameter = ChatSurface.headerGlassCircle,
+                    tag = "chat_load_older",
+                    onClick = { if (!state.loadingOlder) onLoadOlder() },
                 ) {
-                    Text(ChatFormat.LOAD_OLDER, style = MaterialTheme.typography.labelMedium)
+                    Text("↑", style = TextStyle(fontSize = 17.sp), color = chatColors().primaryText)
                 }
             }
         }

@@ -133,6 +133,12 @@ object ChatSurface {
     val headerHeight: Dp = 56.dp
     val headerGlassCircle: Dp = 38.dp
     val headerAvatar: Dp = 45.dp
+
+    /** §4: the circles sit 8 from the screen edge. */
+    val headerInset: Dp = 8.dp
+
+    /** §4: the line under the name is 12.5 in Arabic. */
+    val headerSubtitle = 12.5.sp
 }
 
 /**
@@ -358,6 +364,34 @@ private fun CircleControl(
             .size(diameter)
             .background(color = if (enabled) fill else fill.copy(alpha = 0.5f), shape = CircleShape)
             .clickable(enabled = enabled, onClick = onClick)
+            .testTag(tag),
+    ) {
+        content()
+    }
+}
+
+/**
+ * §4: one of the header's floating controls - a 38dp glass circle with the pane's own fill and
+ * hairline. It draws nothing else: what goes inside is the caller's, so a search glyph and a back
+ * chevron are the same control.
+ */
+@Composable
+fun GlassCircle(
+    diameter: Dp,
+    tag: String,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val colors = chatColors()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(diameter)
+            .background(
+                color = colors.primaryText.copy(alpha = if (isSystemInDarkTheme()) 0.10f else 0.72f),
+                shape = CircleShape,
+            )
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .testTag(tag),
     ) {
         content()
