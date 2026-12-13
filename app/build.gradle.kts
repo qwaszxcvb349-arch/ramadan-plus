@@ -81,7 +81,10 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("preview")
             applicationIdSuffix = ""
-            versionNameSuffix = "-debug"
+            // No "-debug" suffix: this debug build is the preview a person installs, and the version
+            // it reports about itself has to be the version on the release link. The suffix made the
+            // APK say 0.14-debug while the file said 0.14, which is the same class of lie as 0.13
+            // calling itself 0.6.0-preview.
         }
         release {
             isMinifyEnabled = false
