@@ -5,6 +5,7 @@ import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
 import com.ramadanplus.data.json.jsonArray
 import com.ramadanplus.data.json.jsonLong
+import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
@@ -183,4 +184,26 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
         badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
         return client.delete("/conversations/$conversationId")
     }
+
+    override suspend fun setSettings(
+        conversationId: String,
+        muted: Boolean?,
+        archived: Boolean?,
+        pinned: Boolean?,
+    ): DataResult<Conversation> {
+        badPathId(conversationId, "conversation id")?.let { return DataResult.Failure(it) }
+        val body = jsonObject(
+            "muted" to muted?.let { JsonValue.Bool(it) },
+            "archived" to archived?.let { JsonValue.Bool(it) },
+            "pinned" to pinned?.let { JsonValue.Bool(it) },
+        )
+        return client.patch("/conversations/$conversationId/settings", body) { json ->
+            Conversation.read(json)
+        }
+    }
+
+    override suspend fun archivedConversations(cursor: String?): DataResult<Page<Conversation>> =
+        client.get("/conversations", mapOf("archived" to "1", "cursor" to cursor)) { json ->
+            Page.read(json) { Conversation.read(it) }
+        }
 }

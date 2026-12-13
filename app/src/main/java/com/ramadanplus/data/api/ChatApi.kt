@@ -124,6 +124,22 @@ interface ChatApi {
     suspend fun deleteConversation(conversationId: String): DataResult<Unit> =
         DataResult.Failure(DataError.NotConfigured("DELETE /conversations/{id}"))
 
+    /**
+     * `PATCH /conversations/{id}/settings`: mute, archive and pin in one call. An omitted field keeps
+     * its value, so a screen that only flips mute does not silently unarchive the conversation.
+     */
+    suspend fun setSettings(
+        conversationId: String,
+        muted: Boolean? = null,
+        archived: Boolean? = null,
+        pinned: Boolean? = null,
+    ): DataResult<Conversation> =
+        DataResult.Failure(DataError.NotConfigured("PATCH /conversations/{id}/settings"))
+
+    /** `GET /conversations?archived=1`: the archived section, which the default list leaves out. */
+    suspend fun archivedConversations(cursor: String? = null): DataResult<Page<Conversation>> =
+        DataResult.Failure(DataError.NotConfigured("GET /conversations?archived=1"))
+
     companion object {
         const val DEFAULT_PAGE_SIZE = 50
         const val MAX_PAGE_SIZE = 100

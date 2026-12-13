@@ -341,6 +341,10 @@ data class Conversation(
     val myLastReadSeq: Long,
     val lastMessage: Message?,
     val createdAt: String?,
+    /** Persisted on the server per account, and read back from the row rather than remembered. */
+    val muted: Boolean = false,
+    val archived: Boolean = false,
+    val pinned: Boolean = false,
 ) {
     val isGroup: Boolean get() = type == "group"
 
@@ -352,6 +356,9 @@ data class Conversation(
             groupName = json.objectOrNull("group")?.string("name"),
             peer = json.nested("peer")?.let { PublicUser.read(it) },
             unreadCount = json.int("unread_count"),
+            muted = json.boolean("muted", fallback = false),
+            archived = json.boolean("archived", fallback = false),
+            pinned = json.boolean("pinned", fallback = false),
             myLastReadSeq = json.long("my_last_read_seq"),
             lastMessage = json.nested("last_message")?.let { Message.read(it) },
             createdAt = json.string("created_at"),
