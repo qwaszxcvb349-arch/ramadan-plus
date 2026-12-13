@@ -50,26 +50,34 @@
   h2 .count{font-weight:400;color:var(--tx3);font-size:11.5px}
 
   .frameCard{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel)}
-  .shot{position:relative;background:#05080b;display:flex;justify-content:center}
-  .shot img{display:block;width:100%;height:auto;background:#05080b}
-  .shot .empty{padding:44px 16px;text-align:center;color:var(--tx3);font-size:13px}
-  .ribbon{position:absolute;top:10px;inset-inline-start:10px;background:rgba(226,86,74,.94);color:#fff;
-          font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:8px}
-  .ribbon.old{background:rgba(240,169,43,.94);color:#241a02}
+  /* The picture's own box: fixed to the emulator's shape so the page never jumps
+     while a frame is loading or retrying. */
+  .shot{position:relative;background:#05080b;aspect-ratio:1080/2400;display:flex;align-items:center;justify-content:center}
+  .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#05080b;
+            opacity:0;transition:opacity .25s ease}
+  .shot img.on{opacity:1}
+  .shot .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+            padding:24px;text-align:center;color:var(--tx3);font-size:12.5px;line-height:1.9}
+  .shot .ph b{display:block;color:var(--tx2);font-weight:600;font-size:13px}
+  .shot .ph .retry{margin-top:10px;background:#1b2532;color:var(--tx);border:1px solid var(--line);
+                   border-radius:9px;padding:7px 14px;font-size:12.5px;font-family:inherit}
+  .shot .ribbon{position:absolute;top:10px;inset-inline-start:10px;background:rgba(240,169,43,.94);color:#241a02;
+          font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:8px;z-index:2}
   .cap{padding:10px 12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
   .cap .lbl{font-weight:700;font-size:15px;flex:0 0 100%}
-  .cap .when{margin-inline-start:auto}
+  .cap .when{margin-inline-start:auto;font-size:12px;color:var(--tx2)}
   .badge{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;padding:2px 7px;border-radius:6px;
          background:#1b2532;border:1px solid var(--line);color:#bcd0e4;direction:ltr}
   .badge.warn{background:#2a1f0a;border-color:#5a4318;color:#ffd18a}
-  .cap .when{font-size:12px;color:var(--tx2);direction:rtl}
   .meta{display:flex;flex-wrap:wrap;gap:6px 10px;padding:0 12px 11px;font-size:11.5px;color:var(--tx3)}
 
   .strip{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .strip::-webkit-scrollbar{display:none}
-  .thumb{flex:none;width:88px;border:2px solid transparent;border-radius:11px;overflow:hidden;background:var(--panel);
+  .thumb{flex:none;width:88px;border:2px solid transparent;border-radius:11px;overflow:hidden;background:#101822;
          padding:0;cursor:pointer;text-align:center}
-  .thumb img{width:100%;height:150px;object-fit:cover;object-position:top center;display:block;opacity:.9}
+  .thumb .im{position:relative;width:100%;height:150px;background:#0d141c}
+  .thumb img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block;opacity:0;transition:opacity .2s}
+  .thumb img.on{opacity:.92}
   .thumb .t{font-size:10.5px;color:var(--tx3);padding:4px 2px;direction:rtl}
   .thumb.sel{border-color:var(--gold)}
   .thumb.sel .t{color:var(--gold)}
@@ -85,7 +93,6 @@
   .item .m .tm{direction:ltr;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
   .item.fresh{background:#0f1a14}
 
-  .emptyBox{border:1px dashed var(--line);border-radius:14px;padding:20px 14px;text-align:center;color:var(--tx2);font-size:13px}
   .path{display:inline-block;margin-top:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
         direction:ltr;background:#0c141c;border:1px solid var(--line);border-radius:7px;padding:3px 8px;color:#9fd2ff}
 
@@ -119,7 +126,7 @@
   <h2 id="frame">آخر إطار <span id="frameCount" class="count"></span></h2>
   <div class="frameCard">
     <div class="shot" id="shot">
-      <div class="empty" id="shotEmpty">لا توجد لقطات بعد.<br>مكان اللقطات في المستودع:
+      <div class="ph" id="shotEmpty">لا توجد لقطات بعد.<br>مكان اللقطات في المستودع:
         <span class="path">docs/live/frames/</span></div>
     </div>
     <div class="cap" id="cap" style="display:none">
@@ -158,17 +165,19 @@
   var FRAME_STALE_MS = 45 * 60 * 1000;  // a newest frame older than this is called old on the page
   var MAX_FRAMES = 40;
   var MAX_LOG = 60;
+  // A picture can 404 for a few seconds while GitHub Pages is still publishing the
+  // commit that added it. Wait, retry, and only then say anything.
+  var RETRY_MAIN = [2000, 4000];
+  var RETRY_THUMB = [1500, 3000];
 
   var state = { frames: [], log: [], selected: 0, lastOk: 0, failed: false };
+  var mainKey = null, stripKey = null, logKey = null;
 
   function $(id){ return document.getElementById(id); }
-
   function pad(n){ return n < 10 ? "0" + n : "" + n; }
 
-  // Cairo time, 24h, Latin digits (clearer for times), Arabic month names.
   var MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
   function cairo(d){
-    // Shift the instant into Cairo wall-clock by formatting parts in that zone.
     var f = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Africa/Cairo", year:"numeric", month:"numeric", day:"numeric",
       hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false
@@ -200,12 +209,17 @@
     if (typeof v === "number") return new Date(v * (v < 1e12 ? 1000 : 1));
     var s = String(v).trim();
     if (/^\d+$/.test(s)) return parseTs(+s);
-    // Treat a bare "2026-12-13 13:38:02" as UTC so every reader agrees.
     if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(s)) s = s.replace(" ", "T") + "Z";
     var d = new Date(s);
     return isNaN(d.getTime()) ? null : d;
   }
   function bust(path){ return path + (path.indexOf("?") < 0 ? "?" : "&") + "t=" + Date.now(); }
+  // Pictures get a version that only changes when the frame changes, so the browser
+  // can keep them cached instead of re-downloading every poll.
+  function frameUrl(f){
+    var v = f.ts ? f.ts.getTime() : 0;
+    return f.file + (f.file.indexOf("?") < 0 ? "?" : "&") + "v=" + v;
+  }
   function getJSON(path){
     return fetch(bust(path), {cache:"no-store"}).then(function(r){
       if (!r.ok){ var e = new Error(path + " HTTP " + r.status); e.status = r.status; throw e; }
@@ -217,6 +231,22 @@
       if (!r.ok){ var e = new Error(path + " HTTP " + r.status); e.status = r.status; throw e; }
       return r.text();
     });
+  }
+
+  // ---- loading an image, with patience -----------------------------------
+  function loadImage(img, url, retries, onGiveUp){
+    var attempt = 0;
+    img.onload = function(){ img.classList.add("on"); };
+    img.onerror = function(){
+      if (attempt < retries.length){
+        var wait = retries[attempt++];
+        setTimeout(function(){ img.src = url + "&r=" + attempt; }, wait);
+        return;
+      }
+      img.onerror = null;
+      if (onGiveUp) onGiveUp();
+    };
+    img.src = url;
   }
 
   // ---- data ---------------------------------------------------------------
@@ -255,74 +285,91 @@
     });
   }
 
-  // ---- render -------------------------------------------------------------
+  // ---- state banner -------------------------------------------------------
   function setState(cls, text){
-    var p = $("pill");
-    p.className = "pill " + cls;
+    $("pill").className = "pill " + cls;
     $("pillTxt").textContent = text;
   }
 
   function renderBanner(){
     var b = $("banner");
-    var now = Date.now();
     var newest = state.log.length ? state.log[state.log.length - 1] : null;
     if (!newest || !newest._ts){
       b.className = "banner idle";
-      b.innerHTML = "<b>لا يوجد سجل بناء بعد.</b><span class=\"small\">الصفحة تعرض ما يُكتب في الملفين:<br><span class=\"path\">docs/live/status.jsonl</span> <span class=\"path\">docs/live/frames.json</span></span>";
+      b.innerHTML = "<b>لا يوجد سجل بناء بعد.</b><span class=\"small\">الصفحة تعرض ما يُكتب في الملفين:<br>" +
+        "<span class=\"path\">docs/live/status.jsonl</span> <span class=\"path\">docs/live/frames.json</span></span>";
       setState("idle", "لا سجل");
       return;
     }
-    var age = now - newest._ts.getTime();
+    var age = Date.now() - newest._ts.getTime();
     var isRunning = String(newest.state || "").toLowerCase() === "running";
     if (isRunning && age <= RUN_STALE_MS){
       b.className = "banner run";
-      b.innerHTML = "<b>البناء يعمل الآن.</b><span class=\"small\">آخر سطر في السجل " + esc(ago(age)) + " — " + esc(hhmmss(newest._ts)) + " بتوقيت القاهرة.</span>";
+      b.innerHTML = "<b>البناء يعمل الآن.</b><span class=\"small\">آخر سطر في السجل " + esc(ago(age)) +
+        " — " + esc(hhmmss(newest._ts)) + " بتوقيت القاهرة.</span>";
       setState("run", "يعمل الآن");
     } else if (isRunning){
       b.className = "banner unk";
-      b.innerHTML = "<b>لا نعرف إن كان البناء ما زال يعمل.</b><span class=\"small\">آخر سطر يقول إنه يعمل، لكنه مكتوب " + esc(ago(age)) + " (" + esc(fullStamp(newest._ts)) + "). لم يصل تحديث بعده، فقد يكون توقف.</span>";
+      b.innerHTML = "<b>لا نعرف إن كان البناء ما زال يعمل.</b><span class=\"small\">آخر سطر يقول إنه يعمل، لكنه مكتوب " +
+        esc(ago(age)) + " (" + esc(fullStamp(newest._ts)) + "). لم يصل تحديث بعده، فقد يكون توقف.</span>";
       setState("unk", "غير مؤكد");
     } else {
       b.className = "banner idle";
-      b.innerHTML = "<b>السجل لا يقول إن هناك بناءً جارياً الآن.</b><span class=\"small\">آخر سطر مكتوب " + esc(ago(age)) + " — " + esc(fullStamp(newest._ts)) + ". هذا ما يقوله السجل، وليس كل ما يحدث في المستودع.</span>";
+      b.innerHTML = "<b>السجل لا يقول إن هناك بناءً جارياً الآن.</b><span class=\"small\">آخر سطر مكتوب " +
+        esc(ago(age)) + " — " + esc(fullStamp(newest._ts)) + ". هذا ما يقوله السجل، وليس كل ما يحدث في المستودع.</span>";
       setState("idle", "لا بناء جارٍ");
     }
   }
 
+  // ---- the big picture ----------------------------------------------------
   function frameAgeNote(f){
-    if (!f.ts) return {cls:"warn", text:"بدون وقت"};
+    if (!f.ts) return { text: "بدون وقت" };
     var age = Date.now() - f.ts.getTime();
-    if (age > FRAME_STALE_MS) return {cls:"old", text:"قديم — " + ago(age)};
+    if (age > FRAME_STALE_MS) return { text: "قديم — " + ago(age) };
     return null;
   }
 
-  function renderMain(){
-    var sel = state.selected || 0;
-    var f = state.frames[sel];
+  function renderMain(force){
+    var f = state.frames[state.selected || 0];
+    var key = f ? (f.file + "|" + (f.ts ? f.ts.getTime() : 0) + "|" + state.selected) : "none";
+    if (!force && key === mainKey) return;
+    mainKey = key;
+
     var shot = $("shot");
     if (!f){
-      shot.innerHTML = "<div class=\"empty\">لا توجد لقطات بعد.<br>مكان اللقطات في المستودع: <span class=\"path\">docs/live/frames/</span></div>";
+      shot.innerHTML = "<div class=\"ph\">لا توجد لقطات بعد.<br>مكان اللقطات في المستودع: " +
+        "<span class=\"path\">docs/live/frames/</span></div>";
       $("cap").style.display = "none";
       $("capMeta").style.display = "none";
       $("frameCount").textContent = "";
       return;
     }
-    var isNewest = sel === 0;
+
+    var isNewest = state.selected === 0;
     var note = frameAgeNote(f);
-    shot.innerHTML =
-      "<a href=\"" + esc(f.file) + "\" target=\"_blank\" rel=\"noopener\"><img id=\"shotImg\" alt=\"" + esc(f.label || "إطار من التطبيق") + "\" src=\"" + esc(bust(f.file)) + "\"></a>" +
-      (!isNewest ? "<div class=\"ribbon old\">لقطة قديمة — ليست الأحدث</div>"
-                 : (note ? "<div class=\"ribbon old\">" + esc(note.text) + "</div>" : ""));
+    var ribbon = (!isNewest)
+      ? "<div class=\"ribbon\">لقطة قديمة — ليست الأحدث</div>"
+      : (note ? "<div class=\"ribbon\">" + esc(note.text) + "</div>" : "");
+
+    shot.innerHTML = ribbon +
+      "<div class=\"ph\" id=\"shotPh\"><span>جارٍ تحميل الإطار…</span></div>" +
+      "<img id=\"shotImg\" alt=\"" + esc(f.label || "إطار من التطبيق") + "\">";
+
     var img = $("shotImg");
-    img.addEventListener("error", function(){
-      shot.innerHTML = "<div class=\"empty\">تعذّر تحميل هذه الصورة من المستودع.<br><span class=\"path\">" + esc(f.file) + "</span></div>";
+    loadImage(img, frameUrl(f), RETRY_MAIN, function(){
+      var ph = $("shotPh");
+      if (!ph) return;
+      ph.innerHTML = "<span><b>الصورة لم تظهر بعد.</b>قد يكون النشر على GitHub Pages ما زال جارياً — " +
+        "عادةً يأخذ أقل من دقيقة.<br><button class=\"retry\" id=\"shotRetry\">حاول الآن</button></span>";
+      var btn = $("shotRetry");
+      if (btn) btn.onclick = function(){ renderMain(true); };
     });
 
     $("cap").style.display = "flex";
     $("capLbl").textContent = f.label || f.file.split("/").pop();
     var commitEl = $("capCommit");
-    if (f.commit){ commitEl.textContent = f.commit.slice(0,7); commitEl.className = "badge"; commitEl.style.display = ""; }
-    else { commitEl.textContent = "بدون إصدار"; commitEl.className = "badge warn"; commitEl.style.display = ""; }
+    if (f.commit){ commitEl.textContent = f.commit.slice(0,7); commitEl.className = "badge"; }
+    else { commitEl.textContent = "بدون إصدار"; commitEl.className = "badge warn"; }
     var verEl = $("capVersion");
     if (f.version){ verEl.textContent = f.version; verEl.style.display = ""; } else { verEl.style.display = "none"; }
     $("capWhen").textContent = f.ts ? fullStamp(f.ts) : "بدون وقت";
@@ -332,30 +379,40 @@
     if (note && isNewest) meta.push("<span style=\"color:#ffd18a\">هذه اللقطة ليست مباشرة</span>");
     if (f.branch) meta.push("فرع " + esc(f.branch));
     if (f.run) meta.push("<a href=\"" + esc(f.runUrl) + "\" target=\"_blank\" rel=\"noopener\">تشغيل #" + esc(f.run) + "</a>");
-    if (f.file) meta.push("<span class=\"badge\">" + esc(f.file.split("/").pop()) + "</span>");
     $("capMeta").innerHTML = meta.join(" · ");
     $("capMeta").style.display = "flex";
     $("frameCount").textContent = state.frames.length ? "(" + state.frames.length + " لقطة)" : "";
   }
 
+  // ---- the strip ----------------------------------------------------------
   function renderStrip(){
     var el = $("strip");
+    var key = state.frames.map(function(f){ return f.file; }).join("|") + "#" + state.selected;
+    if (key === stripKey) return;
+    stripKey = key;
     if (!state.frames.length){ el.innerHTML = ""; return; }
+
     el.innerHTML = state.frames.map(function(f, i){
       var t = f.ts ? hhmm(f.ts) : "--:--";
       return "<button class=\"thumb" + (i === state.selected ? " sel" : "") + "\" data-i=\"" + i + "\">" +
-             "<img loading=\"lazy\" src=\"" + esc(bust(f.file)) + "\" alt=\"\">" +
+             "<div class=\"im\"><img alt=\"\" data-src=\"" + esc(frameUrl(f)) + "\"></div>" +
              "<div class=\"t\">" + esc(t) + (f.commit ? " · " + esc(f.commit.slice(0,7)) : "") + "</div></button>";
     }).join("");
+
+    Array.prototype.forEach.call(el.querySelectorAll(".thumb img"), function(img){
+      // A thumbnail that will not load just stays a quiet empty box: no broken icon.
+      loadImage(img, img.getAttribute("data-src"), RETRY_THUMB, function(){ img.style.visibility = "hidden"; });
+    });
     Array.prototype.forEach.call(el.querySelectorAll(".thumb"), function(b){
       b.addEventListener("click", function(){
         state.selected = +b.getAttribute("data-i");
-        renderMain(); renderStrip();
+        renderMain(true); renderStrip();
         document.getElementById("shot").scrollIntoView({behavior:"smooth", block:"center"});
       });
     });
   }
 
+  // ---- the log ------------------------------------------------------------
   function kindOf(o){
     var e = String(o.event || "").toLowerCase();
     if (o.level) return String(o.level).toLowerCase();
@@ -367,17 +424,20 @@
 
   function renderLog(){
     var el = $("log");
+    var newestTs = state.log.length ? state.log[state.log.length - 1]._ts : null;
+    var key = state.log.length + "|" + (newestTs ? newestTs.getTime() : 0) + "|" +
+              (state.log.length ? String(state.log[state.log.length - 1].ar || "") : "");
+    if (key === logKey) return;
+    logKey = key;
+
     if (!state.log.length){
       el.innerHTML = "<div class=\"item\"><div class=\"k\"></div><div class=\"body\"><div class=\"txt\">" +
         "لا يوجد سجل بعد. يُكتب السجل في <span class=\"path\">docs/live/status.jsonl</span> — سطر JSON لكل حدث.</div></div></div>";
       $("logCount").textContent = "";
       return;
     }
-    var rows = state.log.slice().reverse();
-    var newestTs = state.log[state.log.length - 1]._ts;
-    el.innerHTML = rows.map(function(o){
-      var ts = o._ts;
-      var k = kindOf(o);
+    el.innerHTML = state.log.slice().reverse().map(function(o){
+      var ts = o._ts, k = kindOf(o);
       var txt = o.ar || o.text || o.message || o.event || "";
       var m = [];
       m.push("<span class=\"tm\">" + (ts ? esc(hhmm(ts)) : "--:--") + "</span>");
@@ -393,14 +453,15 @@
     $("logCount").textContent = "(" + state.log.length + ")";
   }
 
-  function renderAll(){ renderBanner(); renderMain(); renderStrip(); renderLog(); }
+  function renderAll(forceMain){
+    renderBanner(); renderMain(forceMain); renderStrip(); renderLog();
+  }
 
   // ---- polling ------------------------------------------------------------
   var busy = false;
   function poll(){
     if (busy || document.hidden) return;
     busy = true;
-    var prevNewest = state.frames.length && state.frames[0].ts ? state.frames[0].ts.getTime() : 0;
     var prevSelFile = state.frames[state.selected] ? state.frames[state.selected].file : null;
 
     function tolerate(p, empty){
@@ -417,21 +478,17 @@
       state.failed = !ok;
       if (ok) state.lastOk = Date.now();
 
-      // Keep the user's selected frame selected, unless a brand-new frame arrived
-      // while they were looking at the newest one (then follow the newest).
       if (frames){
-        var newest = frames.length && frames[0].ts ? frames[0].ts.getTime() : 0;
-        if (!prevSelFile || state.selected === 0 || newest !== prevNewest){
-          if (state.selected === 0 || !prevSelFile) state.selected = 0;
-        }
+        // Keep the frame the user is looking at selected; follow the newest only
+        // while they are looking at the newest.
         var idx = -1;
         for (var i = 0; i < frames.length; i++) if (frames[i].file === prevSelFile) { idx = i; break; }
-        if (idx >= 0) state.selected = idx;
-        else if (state.selected >= frames.length) state.selected = 0;
+        if (state.selected === 0 || idx < 0) state.selected = 0;
+        else state.selected = idx;
       }
       $("netwarn").className = "netwarn" + (state.failed ? " on" : "");
       $("lastPoll").textContent = "آخر تحديث " + hhmmss(new Date());
-      renderAll();
+      renderAll(false);
     }).then(function(){ busy = false; }, function(){ busy = false; });
   }
 
