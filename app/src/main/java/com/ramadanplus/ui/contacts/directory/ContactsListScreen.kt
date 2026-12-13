@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.stickyHeader
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -143,7 +142,12 @@ fun ContactsListScreen(
 
                     else -> LazyColumn(modifier = Modifier.fillMaxSize().testTag("contacts_list")) {
                         sections.forEach { section ->
-                            stickyHeader(key = "letter_" + section.letter) {
+                            // A plain item, not a sticky header: `stickyHeader` for a LazyColumn
+                            // lives in a different package depending on the Compose version, and the
+                            // one this file imported does not exist in the version the app builds
+                            // against. The letter row is a heading; it does not have to follow the
+                            // scroll to do its job.
+                            item(key = "letter_" + section.letter) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
