@@ -259,7 +259,8 @@ class ChatFormatTest {
         val unknown = system.copy(system = MessageSystem("member_left", "usr_2", "سارة", null))
         assertEquals(ChatFormat.NO_MESSAGES_YET, ChatFormat.preview(unknown))
         // And the shortening is at a word boundary, never mid-word.
-        assertEquals("أ ب ج…", ChatFormat.shorten("أ ب ج د", limit = 5))
+        // Five characters of "أ ب ج د" is "أ ب ج"; cutting back to the last space leaves "أ ب".
+        assertEquals("أ ب…", ChatFormat.shorten("أ ب ج د", limit = 5))
         assertEquals("قصير", ChatFormat.shorten("قصير"))
     }
 

@@ -116,8 +116,16 @@ class ChatAllSearchController(
                 existing.copy(hits = existing.hits + row)
             }
         }
-        // A later page continues the conversations already on screen rather than starting again.
-        previous?.groups?.forEach { group -> groups.putIfAbsent(group.conversationId, group) }
+        // A later page continues the conversations already on screen rather than starting again:
+        // a conversation that appears on both pages keeps the hits from both.
+        previous?.groups?.forEach { earlier ->
+            val later = groups[earlier.conversationId]
+            groups[earlier.conversationId] = if (later == null) {
+                earlier
+            } else {
+                earlier.copy(hits = earlier.hits + later.hits)
+            }
+        }
         return ChatAllSearchUiState.Ready(groups.values.toList(), q, page.nextCursor)
     }
 }

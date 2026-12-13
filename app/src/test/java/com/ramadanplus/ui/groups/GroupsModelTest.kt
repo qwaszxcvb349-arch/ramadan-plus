@@ -35,9 +35,19 @@ class GroupsModelTest {
     private val groups = backend.groups
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
-    private fun signInAsAhmed() = backend.addAccount("أحمد", username = "ahmed_92").also { backend.signInAs(it.id) }
+    /**
+     * One account per test, signed in again on each call.
+     *
+     * These used to create a fresh account every time, so a test that signed out and back in got a
+     * different person with the same name - a stranger to the group it had just made, which is why
+     * a reload came back empty. A test that needs a second person asks for a different one by name.
+     */
+    private val ahmed by lazy { backend.addAccount("أحمد", username = "ahmed_92") }
+    private val sara by lazy { backend.addAccount("سارة", username = "sara_1") }
 
-    private fun signInAsSara() = backend.addAccount("سارة", username = "sara_1").also { backend.signInAs(it.id) }
+    private fun signInAsAhmed() = ahmed.also { backend.signInAs(it.id) }
+
+    private fun signInAsSara() = sara.also { backend.signInAs(it.id) }
 
     /**
      * Counts the calls that reach the API, and can answer every one of them with a chosen failure.

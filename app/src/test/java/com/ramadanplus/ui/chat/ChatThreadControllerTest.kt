@@ -35,7 +35,18 @@ class ChatThreadControllerTest {
     private val ahmed = backend.addAccount("أحمد")
     private val sara = backend.addAccount("سارة")
 
+    /**
+     * Client ids, one per send.
+     *
+     * A test that sends more messages than there are ids listed here gets a generated one rather
+     * than an empty deque: the ids only have to be distinct, and a test should not fail on the
+     * size of its own helper.
+     */
     private val clientIds = ArrayDeque(listOf("client-1", "client-2", "client-3", "client-4"))
+    private var generatedIds = 0
+
+    private fun nextClientId(): String =
+        clientIds.removeFirstOrNull() ?: "client-auto-${++generatedIds}"
     private lateinit var conversationId: String
 
     private fun controller(api: ChatApi = chat) = ChatThreadController(
@@ -43,7 +54,7 @@ class ChatThreadControllerTest {
         conversationId = conversationId,
         myUserId = ahmed.id,
         zone = cairo,
-        newClientId = { clientIds.removeFirst() },
+        newClientId = { nextClientId() },
         clock = { now },
     )
 
@@ -76,7 +87,7 @@ class ChatThreadControllerTest {
             conversationId = conversationId,
             myUserId = sara.id,
             zone = cairo,
-            newClientId = { clientIds.removeFirst() },
+            newClientId = { nextClientId() },
             clock = { now },
         )
         val loaded = model.load()
@@ -109,7 +120,7 @@ class ChatThreadControllerTest {
             conversationId = conversationId,
             myUserId = ahmed.id,
             zone = cairo,
-            newClientId = { clientIds.removeFirst() },
+            newClientId = { nextClientId() },
             clock = { now },
         )
         val state = owner.load()
@@ -137,7 +148,7 @@ class ChatThreadControllerTest {
             conversationId = conversationId,
             myUserId = ahmed.id,
             zone = cairo,
-            newClientId = { clientIds.removeFirst() },
+            newClientId = { nextClientId() },
             clock = { now },
         )
         model.load()
