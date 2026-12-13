@@ -146,6 +146,9 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
+    // The shell's own menu and header need glyphs the core set does not carry (reply, forward,
+    // copy, pin, video). R8 strips the unused ones from a release build.
+    implementation(libs.compose.material.icons.extended)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
