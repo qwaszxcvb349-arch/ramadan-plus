@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.ramadanplus.ui.text.naskhFamily
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -279,7 +280,9 @@ private fun DuaBlock(card: DuaCard) {
     HomeBlock(tag = "home_dua", title = card.titleAr) {
         Text(
             text = card.textAr,
-            style = MaterialTheme.typography.bodyLarge,
+            // A duaa is set in Naskh; it is one of the two places the design keeps the calligraphic
+            // face for, and the only place on this screen that holds a paragraph of scripture.
+            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = naskhFamily()),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(

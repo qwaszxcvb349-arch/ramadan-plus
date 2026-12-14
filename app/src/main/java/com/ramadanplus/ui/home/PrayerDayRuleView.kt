@@ -22,6 +22,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ramadanplus.ui.text.naskhFamily
 
 /**
  * The day as one rule: the five prayers as dots, the current moment as a tick between them, and the
@@ -109,13 +110,20 @@ fun NextPrayerLine(
     Column(modifier = modifier.fillMaxWidth().testTag("home_next_prayer_line")) {
         Text(
             text = nameAr,
-            style = MaterialTheme.typography.titleMedium,
+            // A prayer's name is set in Naskh, the rest of the app in the system sans: that split is
+            // the design, and it is what makes the name read as a name rather than a label.
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = naskhFamily()),
             color = accent,
             modifier = Modifier.testTag("home_next_prayer_name"),
         )
         Text(
             text = timeAr,
-            style = TextStyle(fontSize = 52.sp, fontWeight = FontWeight.Light, letterSpacing = 1.sp),
+            style = TextStyle(
+                fontSize = 52.sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = 1.sp,
+                fontFamily = naskhFamily(),
+            ),
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(top = 2.dp).testTag("home_next_prayer_time"),
         )
