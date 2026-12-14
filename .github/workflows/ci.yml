@@ -337,6 +337,10 @@ jobs:
           # not a reason to lose every frame the run took, and certainly not a reason to block an
           # install. Set to 1 once the walk has come back clean on a run we have read.
           VERIFY_ENFORCE: 0
+          # The signup walk: open, tap واتساب, the number, the six digits on screen, enter them, the
+          # messaging UI. It signs in as the fixed test number in scripts/emulator-checks.sh, never
+          # as Ahmed's - his account is his, and an emulator must not be bound to it.
+          SIGNUP_WALK: 1
           # And it does not run at all on a release cut: the cut run exists to photograph the app and
           # prove the install, and ten minutes of walking is time it does not need. Set to 1 on a
           # deliberate run when the walk is the thing being judged.

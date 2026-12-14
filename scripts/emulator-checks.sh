@@ -1680,6 +1680,106 @@ else
   echo "every capture saved under the name its step expected"
 fi
 
+# --- The walk Ahmed will do tonight -----------------------------------------
+#
+# open -> tap واتساب -> the number -> the six digits on screen -> enter them -> the messaging UI.
+# No other row in this file walks the signup: every one of them assumes an account already exists,
+# which is why a broken door could sit in a green run. Off unless SIGNUP_WALK=1, because the start
+# route creates a real account on the deployed service: the number it types is a decision, not a
+# constant to bury in a script.
+signup_walk() {
+  NAME="signup-walk"
+  # The walk's own identity, fixed so every run signs into the same test account instead of minting
+  # a new one: +20 19 9999 9999. 019 is not an Egyptian mobile prefix (the mobile ranges are 010,
+  # 011, 012 and 015), so no real person can own this number and no real person can be messaged by
+  # it. The deployed route answers it with 200 code_undelivered and creates a real account, checked
+  # on 14 December 2026. His own number is never used here: his account is his.
+  NUMBER="${SIGNUP_WALK_NUMBER:-+201999999999}"
+  if [ -z "$NUMBER" ]; then
+    echo "--- $NAME: SIGNUP_WALK_NUMBER is empty, so the walk is skipped and nothing is claimed ---"
+    return 1
+  fi
+  adb shell pm clear com.ramadanplus >/dev/null 2>&1 || true
+  adb shell am start -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
+  sleep 7
+  adb exec-out screencap -p > "screenshot-$NAME-1-home.png"
+  capture_words > "evidence-$NAME-1-home.txt" 2>&1 || true
+  echo "--- $NAME 1: the app opened on the religious home ---"
+  cat "evidence-$NAME-1-home.txt" 2>/dev/null | head -6 || true
+
+  # The door: the mode tab, signed out.
+  if ! tap_text "واتساب"; then
+    echo "--- $NAME: the واتساب tab was not on the bar; the walk stops here ---"
+    return 1
+  fi
+  sleep 5
+  adb exec-out screencap -p > "screenshot-$NAME-2-door.png"
+  capture_words > "evidence-$NAME-2-door.txt" 2>&1 || true
+  echo "--- $NAME 2: tapping واتساب while signed out ---"
+  cat "evidence-$NAME-2-door.txt" 2>/dev/null | head -10 || true
+
+  # The number.
+  if ! tap_tag "phone_field"; then
+    echo "--- $NAME: there was no phone field after the door; the walk stops here ---"
+    return 1
+  fi
+  adb shell input text "$NUMBER" || true
+  sleep 2
+  adb exec-out screencap -p > "screenshot-$NAME-3-number.png"
+  capture_words > "evidence-$NAME-3-number.txt" 2>&1 || true
+  echo "--- $NAME 3: the number typed into the field ---"
+  cat "evidence-$NAME-3-number.txt" 2>/dev/null | head -10 || true
+
+  if ! tap_text "متابعة"; then
+    echo "--- $NAME: no متابعة button to send the number; the walk stops here ---"
+    return 1
+  fi
+  sleep 8
+  adb exec-out screencap -p > "screenshot-$NAME-4-code.png"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup.xml || true
+  tr '<' '\n' < /tmp/ui_signup.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-4-code.txt" || true
+  echo "--- $NAME 4: the code screen ---"
+  head -14 "evidence-$NAME-4-code.txt" 2>/dev/null || true
+
+  # The digits the service returned, read off the screen rather than out of a log.
+  CODE=$(grep -oE '^[0-9]{6}$' "evidence-$NAME-4-code.txt" | head -1)
+  if [ -z "$CODE" ]; then
+    echo "--- $NAME: no six-digit code was on the screen, so there is nothing to enter. The walk stops here. ---"
+    return 1
+  fi
+  echo "--- $NAME: the screen shows the six digits, entering them ---"
+
+  if ! tap_tag "otp_field"; then
+    echo "--- $NAME: the code field was not there to type into; the walk stops here ---"
+    return 1
+  fi
+  adb shell input text "$CODE" || true
+  sleep 2
+  if ! tap_text "متابعة"; then
+    echo "--- $NAME: no متابعة button under the code; the walk stops here ---"
+    return 1
+  fi
+  sleep 9
+  adb exec-out screencap -p > "screenshot-$NAME-5-after-code.png"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup2.xml || true
+  tr '<' '\n' < /tmp/ui_signup2.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-5-after-code.txt" || true
+  echo "--- $NAME 5: after the code ---"
+  head -14 "evidence-$NAME-5-after-code.txt" 2>/dev/null || true
+
+  if grep -qF "المحادثات" "evidence-$NAME-5-after-code.txt"; then
+    echo "--- $NAME: PASS - the code was accepted and the messaging UI is on screen ---"
+    return 0
+  fi
+  echo "--- $NAME: the messaging UI did not appear after the code; see screenshot-$NAME-5-after-code.png ---"
+  return 1
+}
+
+if [ "${SIGNUP_WALK:-0}" = "1" ]; then
+  if signup_walk; then :; else VERIFY_RC=1; fi
+fi
+
 echo "--- verification walk ---"
 cat verify-manifest/summary.txt 2>/dev/null || true
 cat verify-manifest/FAILURES.txt 2>/dev/null || true
