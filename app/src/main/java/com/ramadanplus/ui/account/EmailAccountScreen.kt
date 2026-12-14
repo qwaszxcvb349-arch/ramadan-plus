@@ -187,7 +187,7 @@ class EmailAccountViewModel(
 
 /** The screen: one form, two buttons, and the server's answer in words. */
 @Composable
-fun EmailAccountScreen(onBack: () -> Unit) {
+fun EmailAccountScreen(onBack: () -> Unit, onCreateAccount: (() -> Unit)? = null) {
     val context = LocalContext.current
     val viewModel: EmailAccountViewModel = viewModel(
         factory = EmailAccountViewModel.factory(
@@ -349,11 +349,22 @@ fun EmailAccountScreen(onBack: () -> Unit) {
         // is recovering a password there is no password field on it, so these two would have sent an
         // empty one - the buttons stay out of the way until they go back to signing in.
         if (!recovering) {
+            // One account for both sides, his word «اتصال ذاتي»: the button no longer creates a
+            // second identity here. It opens the one signup flow (number, then email, then code), and
+            // the religious side reads the same session the moment that flow finishes.
             Button(
-                onClick = { viewModel.submit(register = true, email, password, displayName) },
+                onClick = { if (onCreateAccount != null) onCreateAccount() else viewModel.submit(register = true, email, password, displayName) },
                 enabled = !state.busy,
                 modifier = Modifier.fillMaxWidth().testTag("email_register"),
-            ) { Text("أنشئ حساب") }
+            ) { Text("سجّل حساب جديد برقمك") }
+            if (onCreateAccount != null) {
+                Text(
+                    text = "حساب واحد للتطبيق كله: نفس الحساب بيفتح جانب رمضان وجانب الرسائل.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp).testTag("email_one_account_note"),
+                )
+            }
             TextButton(
                 onClick = { viewModel.submit(register = false, email, password, displayName) },
                 enabled = !state.busy,

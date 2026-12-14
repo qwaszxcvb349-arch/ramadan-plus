@@ -941,7 +941,12 @@ fun RamadanPlusApp(
                 com.ramadanplus.ui.account.IdentityScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.EmailAccount) {
-                com.ramadanplus.ui.account.EmailAccountScreen(onBack = { navController.popBackStack() })
+                com.ramadanplus.ui.account.EmailAccountScreen(
+                    onBack = { navController.popBackStack() },
+                    onCreateAccount = {
+                        navController.navigate(Routes.Onboarding) { launchSingleTop = true }
+                    },
+                )
             }
             composable(Routes.Backup) {
                 com.ramadanplus.ui.backup.BackupScreen(onBack = { navController.popBackStack() })
