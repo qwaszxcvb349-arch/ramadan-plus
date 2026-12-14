@@ -22,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
@@ -56,13 +59,15 @@ fun StatusComposerScreen(
     var text by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf(0) }
     val backgrounds = statusBackgrounds()
+    val ground = backgrounds[picked]
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(backgrounds[picked])
             .testTag("screen_status_composer"),
     ) {
+        // §3.2's ground: the gradient and its motif, under the whole composer.
+        StatusBackdrop(background = ground, modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier.fillMaxSize().padding(Space.screen),
             verticalArrangement = Arrangement.spacedBy(Space.stack),
@@ -124,11 +129,21 @@ fun StatusComposerScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                    backgrounds.forEachIndexed { index, colour ->
+                    // §3.2's swatches: each dot is the background it picks, gradient and all, so the
+                    // choice is made by looking at the thing rather than at a name.
+                    backgrounds.forEachIndexed { index, background ->
                         Box(
                             modifier = Modifier
                                 .size(StatusesSkin.colourDot)
-                                .background(colour, CircleShape)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(background.start, background.end),
+                                        start = Offset.Zero,
+                                        end = Offset(StatusesSkin.colourDot.value, StatusesSkin.colourDot.value),
+                                    ),
+                                    CircleShape,
+                                )
                                 .then(
                                     if (index == picked) Modifier.border(2.dp, Color.White, CircleShape) else Modifier,
                                 )
@@ -158,7 +173,7 @@ fun StatusComposerScreen(
                     ) {
                         Text(
                             text = if (busy) "…" else "➤",
-                            color = backgrounds[picked],
+                            color = ground.end,
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
@@ -206,13 +221,7 @@ private fun GlassCircle(
  * and both schemes keep working instead of a hardcoded hue that fails one of them.
  */
 @Composable
-internal fun statusBackgrounds(): List<Color> = listOf(
-    Color(RamadanPalette.NavyDeep),
-    Color(RamadanPalette.NavySurface),
-    Color(RamadanPalette.NavySurfaceHigh),
-    Color(RamadanPalette.InkPrimary),
-    Color(RamadanPalette.GoldInk),
-)
+internal fun statusBackgrounds(): List<StatusBackground> = StatusBackgrounds.ALL
 
 /** The server's cap, so a too-long status is caught on the phone rather than by a 400. */
 internal const val STATUS_MAX_TEXT = 700

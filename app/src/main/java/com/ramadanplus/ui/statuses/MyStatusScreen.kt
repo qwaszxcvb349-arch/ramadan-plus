@@ -5,11 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -217,16 +219,23 @@ fun MyStatusScreen(onBack: () -> Unit) {
 /** §٢٤ V1: the status itself on one of the app's colours, with the line that says when it goes. */
 @Composable
 private fun MyStatusCard(status: ServerStatus, media: MediaApi) {
-    val backgrounds = statusBackgrounds()
-    val colour = backgrounds[Math.floorMod(status.id.hashCode(), backgrounds.size)]
+    // The server stores no background with a status, so this phone picks one from the id and every
+    // phone that sees it picks the same one. That is a stand-in for a choice the server cannot yet
+    // carry, and it is written here rather than hidden in a hash nobody can find.
+    val ground = StatusBackgrounds.forId(status.id)
     val now = remember(status.id) { System.currentTimeMillis() }
     Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(StatusesSkin.statRadius))
+                .testTag("my_status_card"),
+        ) {
+            StatusBackdrop(background = ground, modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colour, RoundedCornerShape(StatusesSkin.statRadius))
-                .padding(horizontal = 20.dp, vertical = 28.dp)
-                .testTag("my_status_card"),
+                .padding(horizontal = 20.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
@@ -258,6 +267,7 @@ private fun MyStatusCard(status: ServerStatus, media: MediaApi) {
                     textAlign = TextAlign.Center,
                 )
             }
+        }
         }
         Text(
             text = StatusesFormat.publishedLine(status.createdAt, status.expiresAt, now),
