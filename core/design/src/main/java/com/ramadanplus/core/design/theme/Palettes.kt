@@ -78,6 +78,57 @@ data class PalettePreset(
  * `PaletteIdentityTest` compares it with [com.ramadanplus.core.design.CreamScheme] and
  * [com.ramadanplus.core.design.NightScheme] and fails on any difference.
  */
+
+/**
+ * One palette from the values a designer names, with the rest of the roles derived the same way for
+ * every preset - so a new palette is a short table and cannot quietly disagree with the others about
+ * what `secondaryContainer` means.
+ */
+private fun tokens(
+    paper: Long, surface: Long, sunk: Long, ink: Long, inkSoft: Long, hairline: Long,
+    accent: Long, onAccent: Long, accentFill: Long, accentCont: Long, onAccentCont: Long,
+    hero: Long, onHero: Long, error: Long, onError: Long, errorContainer: Long, onErrorContainer: Long,
+    dark: Boolean,
+): PaletteTokens = PaletteTokens(
+    background = paper.toInt(),
+    onBackground = ink.toInt(),
+    surface = surface.toInt(),
+    onSurface = ink.toInt(),
+    surfaceVariant = sunk.toInt(),
+    onSurfaceVariant = inkSoft.toInt(),
+    primary = accent.toInt(),
+    onPrimary = onAccent.toInt(),
+    primaryContainer = accentCont.toInt(),
+    onPrimaryContainer = onAccentCont.toInt(),
+    inversePrimary = accentFill.toInt(),
+    secondary = accentFill.toInt(),
+    onSecondary = onAccent.toInt(),
+    secondaryContainer = accentCont.toInt(),
+    onSecondaryContainer = onAccentCont.toInt(),
+    tertiary = inkSoft.toInt(),
+    onTertiary = surface.toInt(),
+    tertiaryContainer = sunk.toInt(),
+    onTertiaryContainer = ink.toInt(),
+    surfaceTint = accent.toInt(),
+    inverseSurface = hero.toInt(),
+    inverseOnSurface = onHero.toInt(),
+    error = error.toInt(),
+    onError = onError.toInt(),
+    errorContainer = errorContainer.toInt(),
+    onErrorContainer = onErrorContainer.toInt(),
+    outline = hairline.toInt(),
+    outlineVariant = hairline.toInt(),
+    scrim = 0xFF000000.toInt(),
+    surfaceBright = surface.toInt(),
+    surfaceDim = sunk.toInt(),
+    surfaceContainer = paper.toInt(),
+    surfaceContainerLow = paper.toInt(),
+    surfaceContainerLowest = surface.toInt(),
+    surfaceContainerHigh = sunk.toInt(),
+    surfaceContainerHighest = sunk.toInt(),
+    dark = dark,
+)
+
 object Palettes {
 
     val PaperAndGold = PalettePreset(
@@ -163,8 +214,86 @@ object Palettes {
         ),
     )
 
+
+    /** نخيل: the spec's own token table, mapped role for role. */
+    val Palm = PalettePreset(
+        id = "palm",
+        nameAr = "نخيل",
+        day = tokens(
+            paper = 0xFFF4F2E9, surface = 0xFFFFFEF9, sunk = 0xFFE8E6D8,
+            ink = 0xFF0E2B24, inkSoft = 0xFF4E6159, hairline = 0xFFD6D8C4,
+            accent = 0xFF2A6649, onAccent = 0xFFFFFEF9, accentFill = 0xFF3A845F,
+            accentCont = 0xFFD8EBDC, onAccentCont = 0xFF174632,
+            hero = 0xFF0F3B31, onHero = 0xFFF4F2E9,
+            error = 0xFFB3261E, onError = 0xFFFFFEF9,
+            errorContainer = 0xFFFADAD6, onErrorContainer = 0xFF5C120C,
+            dark = false,
+        ),
+        night = tokens(
+            paper = 0xFFF4F2E9, surface = 0xFFFFFEF9, sunk = 0xFFE8E6D8,
+            ink = 0xFF0E2B24, inkSoft = 0xFF4E6159, hairline = 0xFFD6D8C4,
+            accent = 0xFF2A6649, onAccent = 0xFFFFFEF9, accentFill = 0xFF3A845F,
+            accentCont = 0xFFD8EBDC, onAccentCont = 0xFF174632,
+            hero = 0xFF0F3B31, onHero = 0xFFF4F2E9,
+            error = 0xFFB3261E, onError = 0xFFF4F2E9,
+            errorContainer = 0xFFFADAD6, onErrorContainer = 0xFF5C120C,
+            dark = true,
+        ),
+    )
+
+    /** طين: the spec's own token table, mapped role for role. */
+    val Clay = PalettePreset(
+        id = "clay",
+        nameAr = "طين",
+        day = tokens(
+            paper = 0xFFF8F0E7, surface = 0xFFFFFBF6, sunk = 0xFFEDE0D1,
+            ink = 0xFF2B1722, inkSoft = 0xFF6A5560, hairline = 0xFFE5D6C6,
+            accent = 0xFF9A3D28, onAccent = 0xFFFFFBF6, accentFill = 0xFFB24D35,
+            accentCont = 0xFFF6DACB, onAccentCont = 0xFF6E2616,
+            hero = 0xFF3B1E2E, onHero = 0xFFF8F0E7,
+            error = 0xFFB3261E, onError = 0xFFFFFBF6,
+            errorContainer = 0xFFFADAD6, onErrorContainer = 0xFF5C120C,
+            dark = false,
+        ),
+        night = tokens(
+            paper = 0xFFF8F0E7, surface = 0xFFFFFBF6, sunk = 0xFFEDE0D1,
+            ink = 0xFF2B1722, inkSoft = 0xFF6A5560, hairline = 0xFFE5D6C6,
+            accent = 0xFF9A3D28, onAccent = 0xFFFFFBF6, accentFill = 0xFFB24D35,
+            accentCont = 0xFFF6DACB, onAccentCont = 0xFF6E2616,
+            hero = 0xFF3B1E2E, onHero = 0xFFF8F0E7,
+            error = 0xFFB3261E, onError = 0xFFF8F0E7,
+            errorContainer = 0xFFFADAD6, onErrorContainer = 0xFF5C120C,
+            dark = true,
+        ),
+    )
+
+    /** ليل: the spec's own token table, mapped role for role. */
+    val Night = PalettePreset(
+        id = "night",
+        nameAr = "ليل",
+        day = tokens(
+            paper = 0xFF0D1524, surface = 0xFF151F35, sunk = 0xFF1D2942,
+            ink = 0xFFEEE7D7, inkSoft = 0xFFA8B0C0, hairline = 0xFF26324D,
+            accent = 0xFFE3BE62, onAccent = 0xFF0D1524, accentFill = 0xFFD2A63C,
+            accentCont = 0xFF2E3955, onAccentCont = 0xFFF1D58A,
+            hero = 0xFF1E2D4F, onHero = 0xFFF3ECDC,
+            error = 0xFFFFB4AB, onError = 0xFF151F35,
+            errorContainer = 0xFF3A1418, onErrorContainer = 0xFFFFDAD6,
+            dark = false,
+        ),
+        night = tokens(
+            paper = 0xFF0D1524, surface = 0xFF151F35, sunk = 0xFF1D2942,
+            ink = 0xFFEEE7D7, inkSoft = 0xFFA8B0C0, hairline = 0xFF26324D,
+            accent = 0xFFE3BE62, onAccent = 0xFF0D1524, accentFill = 0xFFD2A63C,
+            accentCont = 0xFF2E3955, onAccentCont = 0xFFF1D58A,
+            hero = 0xFF1E2D4F, onHero = 0xFFF3ECDC,
+            error = 0xFFFFB4AB, onError = 0xFF0D1524,
+            errorContainer = 0xFF3A1418, onErrorContainer = 0xFFFFDAD6,
+            dark = true,
+        ),
+    )
     /** Every palette the picker offers, in the order it offers them. */
-    val all: List<PalettePreset> = listOf(PaperAndGold)
+    val all: List<PalettePreset> = listOf(PaperAndGold, Palm, Clay, Night)
 
     val default: PalettePreset = PaperAndGold
 }
