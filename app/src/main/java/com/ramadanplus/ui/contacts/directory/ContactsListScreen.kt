@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -143,7 +144,10 @@ fun ContactsListScreen(
                         tag = "contacts_list_no_match",
                     )
 
-                    else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    else -> LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = com.ramadanplus.ui.chat.ChatSurface.listBottomClearance),
+                    ) {
                         sections.forEach { section ->
                             // A plain item, not a sticky header: `stickyHeader` for a LazyColumn
                             // lives in a different package depending on the Compose version, and the

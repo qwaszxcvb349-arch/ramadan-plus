@@ -171,6 +171,8 @@ fun ModeYouScreen(
             ModeYouRow("تسجيل الخروج", "mode_you_signout", { askingToSignOut = true })
         }
         Spacer(Modifier.height(Space.xxl))
+        // The same clearance the other four tabs keep, so the last row can finish above the bar.
+        Spacer(Modifier.height(ChatSurface.listBottomClearance))
     }
 
     if (askingToSignOut) {

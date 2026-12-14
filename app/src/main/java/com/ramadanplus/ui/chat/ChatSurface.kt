@@ -134,6 +134,16 @@ object ChatSurface {
     // ---- the conversation list's row (doc §8) ------------------------------
 
     /** §8: a row is 72 tall, with the picture 48 at 16 from the edge. */
+    /**
+     * The room a scrolling tab's list keeps under its last row.
+     *
+     * Main saw the last call row sliced by the bottom bar in the 0.19 frame: a partial row and a cut
+     * avatar arc above the bar. The Scaffold already keeps the content above the bar, but a list that
+     * ends flush against that edge leaves its final row clipped while it is being scrolled. This is
+     * the clearance that lets the last row finish above the edge instead.
+     */
+    val listBottomClearance: Dp = 12.dp
+
     val listRowHeight: Dp = 72.dp
     val listRowEdge: Dp = 16.dp
     val listAvatar: Dp = 48.dp

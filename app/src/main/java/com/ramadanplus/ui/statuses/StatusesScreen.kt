@@ -111,6 +111,7 @@ fun StatusesScreen(onBack: () -> Unit, onOpenMyStatus: () -> Unit = {}) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .padding(bottom = com.ramadanplus.ui.chat.ChatSurface.listBottomClearance)
             .padding(Space.screen)
             .testTag("screen_statuses"),
         verticalArrangement = Arrangement.spacedBy(Space.stack),

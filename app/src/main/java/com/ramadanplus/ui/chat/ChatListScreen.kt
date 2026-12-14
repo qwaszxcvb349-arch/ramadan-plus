@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -398,6 +399,7 @@ fun ChatListContent(
                     // The list takes the height that is left. Without the weight it measures as tall
                     // as its content inside a Column and runs under the bottom bar.
                     modifier = Modifier.fillMaxSize().weight(1f).testTag("chat_list_rows"),
+                    contentPadding = PaddingValues(bottom = ChatSurface.listBottomClearance),
                 ) {
                     itemsIndexed(state.rows, key = { _, row -> row.conversationId }) { index, row ->
                         ChatListRow(row = row, onOpenThread = onOpenThread, onLongPress = { actionFor = row })

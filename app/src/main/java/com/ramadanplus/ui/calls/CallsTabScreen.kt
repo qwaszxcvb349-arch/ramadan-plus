@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.ramadanplus.ui.chat.ChatSurface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Info
@@ -86,6 +87,7 @@ fun CallsTabScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .padding(bottom = ChatSurface.listBottomClearance)
             .padding(Space.screen)
             .testTag("screen_calls"),
         verticalArrangement = Arrangement.spacedBy(Space.stack),
