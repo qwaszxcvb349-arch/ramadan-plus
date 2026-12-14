@@ -3,6 +3,7 @@ package com.ramadanplus
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -66,7 +67,13 @@ class ModeSwitchTest {
     fun theModeLandsOnTheChatsTab() {
         rule.onNodeWithTag("tab_whatsapp").performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("screen_chat_list").assertExists()
+        // A guest session is not an account, so on a test phone with no phone account the door opens
+        // the signup flow, not a conversation list. Before 14 December it opened the list for a
+        // guest, and the walk photographed «لا محادثات بعد» on a phone that had never signed in.
+        // With a phone account the same tap lands on the chats tab, which the walk proves on a
+        // device; this test asserts the rule that holds without one.
+        rule.onNodeWithText("إنشاء حساب").assertExists()
+        rule.onNodeWithTag("screen_chat_list").assertDoesNotExist()
     }
 
     @Test
