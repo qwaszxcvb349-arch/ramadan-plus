@@ -23,6 +23,13 @@ enum class ChatBubbleStyle(val id: String) {
 
     /** X2: «مربع» — 4 and no tail. */
     SQUARE("square"),
+
+    /**
+     * The messaging spec's §1.3 silhouette: no tail at all, and the shape comes from one squared
+     * corner on the sender's spine (4) against 18 everywhere else. It is a choice rather than the
+     * default, because the default is the WhatsApp bubble Ahmed's reference shows.
+     */
+    LEDGER("ledger"),
     ;
 
     companion object {

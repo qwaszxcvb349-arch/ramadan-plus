@@ -45,6 +45,7 @@ fun chatBubbleShape(mine: Boolean, style: ChatBubbleStyle): Shape = when (style)
     ChatBubbleStyle.WHATSAPP -> ChatBubbleShape(mine = mine)
     ChatBubbleStyle.ROUND -> TailedBubbleShape(mine = mine, radius = ROUND_RADIUS, tail = BubbleTail.ROUNDED)
     ChatBubbleStyle.SQUARE -> TailedBubbleShape(mine = mine, radius = SQUARE_RADIUS, tail = BubbleTail.NONE)
+    ChatBubbleStyle.LEDGER -> BubbleRadii.single(mine)
 }
 
 /**
@@ -106,4 +107,54 @@ private class TailedBubbleShape(
 
         return Outline.Generic(path)
     }
+}
+
+/**
+ * The radii of the tail-free bubble, as four numbers rather than a drawing (messaging spec §1.3).
+ *
+ * Written in the order Compose takes them for a right-to-left row: top-start, top-end, bottom-end,
+ * bottom-start. The one square corner is on the sender's spine - the side the bubble hangs from -
+ * which is what gives the silhouette a direction without a tail to break on pictures and voice bars.
+ *
+ * Positions in a cluster are here and tested, because they are the part that goes wrong quietly; the
+ * thread currently draws every bubble as [single] until it can tell which bubble follows which.
+ */
+object BubbleRadii {
+    const val ROUND = 18f
+    const val SPINE = 4f
+
+    /** Where a bubble sits in a run of one sender's messages. */
+    enum class Position { SINGLE, FIRST, MIDDLE, LAST }
+
+    /**
+     * The four radii, top-start, top-end, bottom-end, bottom-start, as plain numbers so a test can
+     * read them without a screen.
+     */
+    fun corners(position: Position, mine: Boolean): List<Float> {
+        val round = ROUND
+        val spine = SPINE
+        // The spine is the bottom-start corner on my side and the bottom-end on theirs; a run squares
+        // the spine corners it touches.
+        return when (position) {
+            Position.SINGLE -> if (mine) listOf(round, round, round, spine) else listOf(round, round, spine, round)
+            Position.FIRST -> if (mine) listOf(round, round, round, spine) else listOf(round, round, spine, round)
+            Position.MIDDLE -> if (mine) listOf(spine, round, round, spine) else listOf(round, spine, spine, round)
+            Position.LAST -> if (mine) listOf(spine, round, round, round) else listOf(round, spine, round, round)
+        }
+    }
+
+    fun shape(position: Position, mine: Boolean): CornerBasedShape {
+        val (topStart, topEnd, bottomEnd, bottomStart) = corners(position, mine)
+        return RoundedCornerShape(
+            topStart = topStart.dp,
+            topEnd = topEnd.dp,
+            bottomEnd = bottomEnd.dp,
+            bottomStart = bottomStart.dp,
+        )
+    }
+
+    fun single(mine: Boolean): CornerBasedShape = shape(Position.SINGLE, mine)
+    fun first(mine: Boolean): CornerBasedShape = shape(Position.FIRST, mine)
+    fun middle(mine: Boolean): CornerBasedShape = shape(Position.MIDDLE, mine)
+    fun last(mine: Boolean): CornerBasedShape = shape(Position.LAST, mine)
 }

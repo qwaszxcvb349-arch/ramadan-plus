@@ -72,6 +72,7 @@ class ChatCustomisationCopy(val arabic: Boolean) {
 
     fun bubbleName(style: ChatBubbleStyle): String = when (style) {
         ChatBubbleStyle.WHATSAPP -> if (arabic) "واتساب" else "WhatsApp"
+        ChatBubbleStyle.LEDGER -> if (arabic) "بلا ذيل" else "No tail"
         ChatBubbleStyle.ROUND -> if (arabic) "مدوّر" else "Round"
         ChatBubbleStyle.SQUARE -> if (arabic) "مربع" else "Square"
     }
