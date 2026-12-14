@@ -538,6 +538,10 @@ shot prayer-times
 # anything scrolls.
 tap_text "تغيير" || true
 sleep 2
+# The picker has to be opened first: the 21:07 run tapped «قنا» on a screen where no list was open,
+# so the tap found nothing and the timetable went on drawing its needs-a-place state.
+tap_tag "prayer_city_change" || tap_text "تغيير المدينة" || tap_text "اختار مدينتك" || tap_tag "prayer_city" || true
+sleep 2
 shot prayer-cities
 # The city is tapped by its own tag, and the result is checked: the 19:18 run tapped the word «قنا»
 # in the list, nothing took, and the timetable went on to draw its honest "needs a place" state -
@@ -1863,11 +1867,13 @@ signup_walk() {
   fi
   walk_step 4 "send the number and reach the code screen (the six digits are shown)" PASS
 
-  # The six boxes are the field; `otp_field` is a 1dp divider under them, which is why the tap on it
-  # found a tag and typed nothing. The first box takes focus and the rest follow.
-  if ! tap_tag "otp_box_0"; then
-    if ! tap_tag "otp_field"; then
-      walk_step 5 "enter the code" "FAIL - neither a code box nor the field under it could be tapped"
+  # The six boxes are the field; `otp_field` is a 1dp divider under them and `otp_box_0` is a Box
+  # that publishes no resource id, so neither tap landed and the step typed nothing. The first box is
+  # tapped where the frame draws it - the rightmost of the six in RTL, in the band above the hint -
+  # and the tags are kept as fallbacks for a layout that moves.
+  if ! tap_at 967 667; then
+    if ! tap_tag "otp_box_0" && ! tap_tag "otp_field"; then
+      walk_step 5 "enter the code" "FAIL - the code boxes could not be tapped"
       return 1
     fi
   fi
