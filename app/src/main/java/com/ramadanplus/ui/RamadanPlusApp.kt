@@ -435,8 +435,13 @@ fun RamadanPlusApp(
         floatingActionButton = {
             val onChatList = currentRoute?.hierarchy?.any { it.route == Routes.ChatList } == true
             if (onChatList) {
+                // His order, 14 December: the + is the way in by number. It opens the number sheet
+                // rather than جهات الاتصال, which lists only people the service already matched.
+                var showNewChat by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(false)
+                }
                 androidx.compose.material3.FloatingActionButton(
-                    onClick = { navController.navigate(Routes.ContactsList) { launchSingleTop = true } },
+                    onClick = { showNewChat = true },
                     // A circle, not Material's rounded square: the silhouette is how a new-chat
                     // control is recognised, and he asked for the button a messaging app draws.
                     shape = androidx.compose.foundation.shape.CircleShape,
@@ -448,6 +453,20 @@ fun RamadanPlusApp(
                         imageVector = Icons.Outlined.Add,
                         contentDescription = "محادثة جديدة",
                     )
+                }
+                if (showNewChat) {
+                    androidx.compose.ui.window.Dialog(onDismissRequest = { showNewChat = false }) {
+                        com.ramadanplus.ui.chat.NewChatByNumberSheet(
+                            lookup = { e164 -> AppDeps.data(appContext).chat.lookupByPhone(e164) },
+                            onOpenConversation = { userId ->
+                                showNewChat = false
+                                navController.navigate(Routes.chatWithUser(userId)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onDismiss = { showNewChat = false },
+                        )
+                    }
                 }
             }
         },
