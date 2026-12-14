@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -105,8 +108,14 @@ fun ChatVoice(
     playing: Boolean,
     enabled: Boolean,
     onToggle: () -> Unit,
+    /** How far the note has been heard, 0 to 1. Zero when it has never played. */
+    progress: Float = 0f,
+    /** §1.4's speed pill's value, one of 1, 1.5, 2. */
+    speed: Float = 1f,
+    onCycleSpeed: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val night = isSystemInDarkTheme()
     val colors = chatColors()
     Row(
         modifier = modifier
@@ -142,21 +151,33 @@ fun ChatVoice(
                 val gap = ChatSurface.voiceBarGap.toPx()
                 val step = barW + gap
                 val level = size.height * 0.22f
-                val barColor = colors.secondaryText
+                // §1.4: the bars that have been heard take the played colour and the rest keep the
+                // unplayed one, so the row shows where the sound is without inventing a waveform.
+                val heard = VoicePlayback.playedBars(progress, ChatSurface.voiceBarCount)
                 for (i in 0 until ChatSurface.voiceBarCount) {
                     val x = i * step
                     if (x + barW > size.width) break
                     drawRect(
-                        color = if (playing && i == 0) colors.action else barColor,
+                        color = if (i < heard) {
+                            VoicePlayback.playedColor(night)
+                        } else {
+                            VoicePlayback.unplayedColor(night)
+                        },
                         topLeft = Offset(x, (size.height - level) / 2f),
                         size = Size(barW, level),
                     )
                 }
-                // The play head: a 12 dot at the start of the wave until the note is played.
+                // The head sits where the sound is; before anything is played the row keeps its
+                // resting dot at the start instead, so a silent note does not look like it is playing.
+                val head = VoicePlayback.headOffset(progress, size.width)
+                val dotRadius = ChatSurface.voiceDot.toPx() / 2f
                 drawCircle(
-                    color = colors.action,
-                    radius = ChatSurface.voiceDot.toPx() / 2f,
-                    center = Offset(ChatSurface.voiceDot.toPx() / 2f, size.height / 2f),
+                    color = VoicePlayback.playedColor(night),
+                    radius = dotRadius,
+                    center = Offset(
+                        (head ?: dotRadius).coerceIn(dotRadius, size.width - dotRadius),
+                        size.height / 2f,
+                    ),
                 )
             }
             Row(
@@ -176,7 +197,29 @@ fun ChatVoice(
                 )
             }
         }
-        Spacer(Modifier.width(Space.xs))
+        // §1.4's speed pill: 38x24 inside a 44dp touch target, cycling ١× · ١٫٥× · ٢×.
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(44.dp)
+                .clickable(enabled = enabled, onClick = onCycleSpeed)
+                .testTag("chat_voice_speed_${bubble.key}"),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(width = 38.dp, height = 24.dp)
+                    .background(colors.action.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                    .border(1.dp, colors.action, RoundedCornerShape(12.dp)),
+            ) {
+                Text(
+                    text = VoicePlayback.speedLabel(speed),
+                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                    color = colors.action,
+                )
+            }
+        }
+        Spacer(Modifier.width(Space.xxs))
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier

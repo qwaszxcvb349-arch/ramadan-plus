@@ -128,6 +128,30 @@ class VoiceNotePlayer(private val context: Context) {
         }
     }
 
+    /**
+     * How far through the note playback is, from 0 to 1, or 0 when nothing is playing.
+     *
+     * The row draws its played bars from this. A player that has not prepared yet answers 0 rather
+     * than guessing, so the wave does not jump to the middle and back on the first frame.
+     */
+    fun progress(): Float {
+        val active = player ?: return 0f
+        return try {
+            val total = active.duration
+            if (total <= 0) 0f else (active.currentPosition.toFloat() / total).coerceIn(0f, 1f)
+        } catch (_: IllegalStateException) {
+            0f
+        }
+    }
+
+    /** §1.4's speed pill. Takes effect on the note being heard, which is the one being looked at. */
+    fun setSpeed(speed: Float) {
+        val active = player ?: return
+        runCatching {
+            active.playbackParams = active.playbackParams.setSpeed(speed)
+        }
+    }
+
     fun stop() {
         val active = player
         player = null

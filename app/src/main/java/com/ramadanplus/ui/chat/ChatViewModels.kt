@@ -397,6 +397,20 @@ class ChatThreadViewModel(
         _recording.value = recorder.start()
     }
 
+    /** §1.4's speed pill's value. One note plays at a time, so one speed is enough. */
+    private val _voiceSpeed = androidx.compose.runtime.mutableStateOf(1f)
+    val voiceSpeed: Float get() = _voiceSpeed.value
+
+    /** The next of §1.4's three speeds, applied to the note being heard. */
+    fun cycleVoiceSpeed() {
+        val next = com.ramadanplus.ui.chat.VoicePlayback.next(_voiceSpeed.value)
+        _voiceSpeed.value = next
+        player?.setSpeed(next)
+    }
+
+    /** Where the note being heard has reached, for the row's played bars. */
+    fun voiceProgress(): Float = player?.progress() ?: 0f
+
     /** Plays a voice note, or stops the one already playing. */
     fun playVoice(bubble: ChatBubble) {
         val player = player ?: return
@@ -407,7 +421,10 @@ class ChatThreadViewModel(
         }
         val local = bubble.localBytes
         if (local != null) {
-            if (player.play(bubble.key, local) { _playingKey.value = null }) _playingKey.value = bubble.key
+            if (player.play(bubble.key, local) { _playingKey.value = null }) {
+                player.setSpeed(_voiceSpeed.value)
+                _playingKey.value = bubble.key
+            }
             return
         }
         val url = bubble.mediaUrl ?: return
@@ -415,6 +432,7 @@ class ChatThreadViewModel(
             val bytes = media.download(url)
             if (bytes is DataResult.Success) {
                 if (player.play(bubble.key, bytes.value) { _playingKey.value = null }) {
+                    player.setSpeed(_voiceSpeed.value)
                     _playingKey.value = bubble.key
                 }
             }

@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.clickable
@@ -52,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -170,6 +172,9 @@ fun ChatThreadScreen(
         recording = recording,
         playingKey = playingKey,
         onPlayVoice = viewModel::playVoice,
+        voiceProgress = viewModel::voiceProgress,
+        voiceSpeed = viewModel.voiceSpeed,
+        onCycleVoiceSpeed = viewModel::cycleVoiceSpeed,
         onPin = viewModel::pin,
         onUnpin = viewModel::unpin,
         onOpenCalls = onOpenCalls,
@@ -210,6 +215,10 @@ fun ChatThreadContent(
     recording: Boolean = false,
     playingKey: String? = null,
     onPlayVoice: (ChatBubble) -> Unit = {},
+    /** Where the note being heard has reached, read while it plays. */
+    voiceProgress: () -> Float = { 0f },
+    voiceSpeed: Float = 1f,
+    onCycleVoiceSpeed: () -> Unit = {},
     onPin: (String) -> Unit = {},
     onUnpin: (String) -> Unit = {},
     onOpenCalls: () -> Unit = {},
@@ -400,6 +409,17 @@ fun ChatThreadContent(
             }
 
             else -> {
+                // §1.4's played bars: the row needs to know how far the note has been heard, and the
+                // player is not a state holder, so this reads it four times a second while one plays
+                // and stops the moment it ends or the screen leaves.
+                var heard by remember { mutableStateOf(0f) }
+                LaunchedEffect(playingKey) {
+                    heard = 0f
+                    while (playingKey != null) {
+                        heard = voiceProgress()
+                        delay(250)
+                    }
+                }
                 // Which bubble starts, continues and ends its run, worked out in the order a person
                 // reads. The state is newest first and the list is drawn reversed, so the comparison
                 // is over the reversed list: a run's first bubble is its oldest.
@@ -440,6 +460,9 @@ fun ChatThreadContent(
                             bubble = bubble,
                             position = clusterPositions[bubble.key]
                                 ?: com.ramadanplus.ui.chat.theme.BubbleRadii.Position.SINGLE,
+                            voiceProgress = if (playingKey == bubble.key) heard else 0f,
+                            voiceSpeed = voiceSpeed,
+                            onCycleVoiceSpeed = onCycleVoiceSpeed,
                             onRetry = onRetry,
                             onLoadMedia = onLoadMedia,
                             playing = playingKey == bubble.key,
@@ -759,6 +782,9 @@ private fun bubbleMaxWidth(): Dp =
 private fun ChatBubbleRow(
     bubble: ChatBubble,
     position: com.ramadanplus.ui.chat.theme.BubbleRadii.Position,
+    voiceProgress: Float = 0f,
+    voiceSpeed: Float = 1f,
+    onCycleVoiceSpeed: () -> Unit = {},
     onRetry: (String) -> Unit,
     onLoadMedia: suspend (String) -> DataResult<ByteArray>,
     playing: Boolean,
@@ -899,6 +925,9 @@ private fun ChatBubbleRow(
                     bubble.isVoice -> ChatVoice(
                         bubble = bubble,
                         playing = playing,
+                        progress = voiceProgress,
+                        speed = voiceSpeed,
+                        onCycleSpeed = onCycleVoiceSpeed,
                         enabled = bubble.mediaUrl != null || bubble.localBytes != null,
                         onToggle = { onPlayVoice(bubble) },
                     )
