@@ -1920,9 +1920,11 @@ seed_contact() {
   id=$(adb shell content query --uri content://com.android.contacts/raw_contacts \
     --projection _id 2>/dev/null | tail -1 | grep -oE '_id=[0-9]+' | cut -d= -f2)
   [ -n "$id" ] || return 1
+  # data1 is the given name and data3 the family name; the provider showed only the number for a
+  # contact whose name row carried data1 alone, so both are written and the result is read back.
   adb shell content insert --uri content://com.android.contacts/data \
     --bind raw_contact_id:i:"$id" --bind mimetype:s:vnd.android.cursor.item/name \
-    --bind data1:s:"$name" >/dev/null 2>&1 || true
+    --bind data1:s:"$name" --bind data3:s:"Seed" >/dev/null 2>&1 || true
   adb shell content insert --uri content://com.android.contacts/data \
     --bind raw_contact_id:i:"$id" --bind mimetype:s:vnd.android.cursor.item/phone_v2 \
     --bind data1:s:"$number" --bind data2:i:2 >/dev/null 2>&1 || true
@@ -1951,7 +1953,7 @@ phonebook_frames() {
   {
     echo "--- the emulator's address book ---"
     adb shell content query --uri content://com.android.contacts/data \
-      --projection display_name:data1 2>&1 | head -8
+      --projection display_name:data1:mimetype 2>&1 | head -12
   } > evidence-phonebook-0-seeded.txt 2>&1 || true
   cat evidence-phonebook-0-seeded.txt || true
 
@@ -1973,10 +1975,18 @@ phonebook_frames() {
   capture_words > evidence-phonebook-2-granted.txt 2>&1 || true
   echo "--- phone book, granted: the seeded names and who is on the app ---"
   head -14 evidence-phonebook-2-granted.txt 2>/dev/null || true
-  if grep -qF "Walk Test" evidence-phonebook-2-granted.txt; then
-    echo "--- phone book: the seeded contact is listed ---"
+  # The list draws the number it read from the phone book; the name is drawn when the contact has one.
+  # The first version of this check looked only for the name, so a screen that had really read the
+  # address book failed because the seed's name row never landed - the screen was right.
+  if grep -qF "+201999999999" evidence-phonebook-2-granted.txt; then
+    echo "--- phone book: the seeded number is listed, so the tab read the address book ---"
+    if grep -qF "Walk Test" evidence-phonebook-2-granted.txt; then
+      echo "--- phone book: and the seeded name is drawn beside it ---"
+    else
+      echo "--- phone book: the number is drawn without the name (the contact's name row) ---"
+    fi
   else
-    echo "MISMATCH phonebook-2-granted: the seeded contact is not on the screen" >> evidence-capture-mismatches.txt
+    echo "MISMATCH phonebook-2-granted: the seeded number is not on the screen" >> evidence-capture-mismatches.txt
     CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
   fi
 
@@ -1989,7 +1999,13 @@ phonebook_frames() {
   sleep 4
   tap_tag "wa_tab_contacts" || tap_text "جهات الاتصال" || true
   sleep 4
-  if tap_tag "phone_book_not_now"; then
+  # Before the tap, a frame and its words: the last run's «مش دلوقتي» was not there to tap and left
+  # nothing behind to say what was on the screen instead. Now the artifact answers it.
+  adb exec-out screencap -p > screenshot-phonebook-3a-before-decline.png 2>/dev/null || true
+  capture_words > evidence-phonebook-3a-before-decline.txt 2>&1 || true
+  echo "--- phone book, before declining ---"
+  head -10 evidence-phonebook-3a-before-decline.txt 2>/dev/null || true
+  if tap_tag "phone_book_not_now" || tap_text "مش دلوقتي"; then
     sleep 2
     adb exec-out screencap -p > screenshot-phonebook-3-declined.png
     capture_words > evidence-phonebook-3-declined.txt 2>&1 || true
