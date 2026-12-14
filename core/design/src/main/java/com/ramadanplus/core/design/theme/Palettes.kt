@@ -279,7 +279,7 @@ object Palettes {
             hero = 0xFF1E2D4F, onHero = 0xFFF3ECDC,
             error = 0xFFFFB4AB, onError = 0xFF151F35,
             errorContainer = 0xFF3A1418, onErrorContainer = 0xFFFFDAD6,
-            dark = false,
+            dark = true,
         ),
         night = tokens(
             paper = 0xFF0D1524, surface = 0xFF151F35, sunk = 0xFF1D2942,
