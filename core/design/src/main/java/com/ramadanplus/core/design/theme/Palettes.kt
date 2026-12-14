@@ -129,6 +129,37 @@ private fun tokens(
     dark = dark,
 )
 
+
+/** An Int ARGB as the Long the token table takes. */
+private fun Int.argbLong(): Long = toLong() and 0xFFFFFFFFL
+
+/**
+ * The night half of a palette that only defines a day.
+ *
+ * Palm and clay arrive with one table each; a person who picks one still expects the app to go dark at
+ * night. So the night is the shared night ground with the *same hue*, and its lightness comes from
+ * [AccentMath] against that ground - the app owns lightness, which is the rule the picker rests on.
+ */
+private fun nightFor(dayAccent: Int): PaletteTokens {
+    val paper = 0xFF0D1524.toInt()
+    val hue = AccentMath.hueOf(dayAccent)
+    val accent = AccentMath.accentFor(hue, paper) ?: 0xFFE3BE62.toInt()
+    val fill = AccentMath.accentFor(hue, paper, AccentMath.LARGE_FLOOR) ?: accent
+    val container = AccentMath.inGamut(Oklch(0.26, 0.045, hue)) ?: 0xFF2E3955.toInt()
+    val onContainer = AccentMath.accentFor(hue, container) ?: 0xFFF1D58A.toInt()
+    return tokens(
+        paper = 0xFF0D1524, surface = 0xFF151F35, sunk = 0xFF1D2942,
+        ink = 0xFFEEE7D7, inkSoft = 0xFFA8B0C0, hairline = 0xFF26324D,
+        accent = accent.argbLong(),
+        onAccent = AccentMath.inkOn(accent, 0xFF151F35.toInt(), paper).argbLong(),
+        accentFill = fill.argbLong(), accentCont = container.argbLong(), onAccentCont = onContainer.argbLong(),
+        hero = 0xFF1E2D4F, onHero = 0xFFF3ECDC,
+        error = 0xFFFFB4AB, onError = 0xFF0D1524L,
+        errorContainer = 0xFF3A1418, onErrorContainer = 0xFFFFDAD6,
+        dark = true,
+    )
+}
+
 object Palettes {
 
     val PaperAndGold = PalettePreset(
@@ -229,16 +260,7 @@ object Palettes {
             errorContainer = 0xFFFADAD6, onErrorContainer = 0xFF5C120C,
             dark = false,
         ),
-        night = tokens(
-            paper = 0xFFF4F2E9, surface = 0xFFFFFEF9, sunk = 0xFFE8E6D8,
-            ink = 0xFF0E2B24, inkSoft = 0xFF4E6159, hairline = 0xFFD6D8C4,
-            accent = 0xFF2A6649, onAccent = 0xFFFFFEF9, accentFill = 0xFF3A845F,
-            accentCont = 0xFFD8EBDC, onAccentCont = 0xFF174632,
-            hero = 0xFF0F3B31, onHero = 0xFFF4F2E9,
-            error = 0xFFB3261E, onError = 0xFFF4F2E9,
-            errorContainer = 0xFFFADAD6, onErrorContainer = 0xFF5C120C,
-            dark = true,
-        ),
+        night = nightFor(0xFF2A6649.toInt()),
     )
 
     /** طين: the spec's own token table, mapped role for role. */
@@ -255,16 +277,7 @@ object Palettes {
             errorContainer = 0xFFFADAD6, onErrorContainer = 0xFF5C120C,
             dark = false,
         ),
-        night = tokens(
-            paper = 0xFFF8F0E7, surface = 0xFFFFFBF6, sunk = 0xFFEDE0D1,
-            ink = 0xFF2B1722, inkSoft = 0xFF6A5560, hairline = 0xFFE5D6C6,
-            accent = 0xFF9A3D28, onAccent = 0xFFFFFBF6, accentFill = 0xFFB24D35,
-            accentCont = 0xFFF6DACB, onAccentCont = 0xFF6E2616,
-            hero = 0xFF3B1E2E, onHero = 0xFFF8F0E7,
-            error = 0xFFB3261E, onError = 0xFFF8F0E7,
-            errorContainer = 0xFFFADAD6, onErrorContainer = 0xFF5C120C,
-            dark = true,
-        ),
+        night = nightFor(0xFF9A3D28.toInt()),
     )
 
     /** ليل: the spec's own token table, mapped role for role. */
