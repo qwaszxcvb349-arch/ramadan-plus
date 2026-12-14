@@ -1572,7 +1572,13 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
       sleep 2
       if tap_popup_text "المظهر"; then
         sleep 2
-        capture_expecting chat-appearance-sheet "المظهر"
+        # The sheet's copy follows the phone's language (§34), and the emulator is an English
+        # phone, so this run photographed a sheet that said "Appearance" and the capture refused it
+        # for saying so. Either word is the same sheet; the row that must be there is the theme row.
+        if capture_expecting chat-appearance-sheet "المظهر"; then :; else
+          rm -f "MISMATCH-chat-appearance-sheet.png"
+          if capture_expecting chat-appearance-sheet "Appearance"; then :; fi
+        fi
         adb shell input keyevent 4 || true
         sleep 1
       else

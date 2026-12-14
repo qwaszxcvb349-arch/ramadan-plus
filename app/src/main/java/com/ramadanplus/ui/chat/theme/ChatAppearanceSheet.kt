@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -262,8 +261,8 @@ private fun SectionLabel(text: String, chat: ChatColors) {
  * §36's rule, drawn: the knob is on the end when the switch is on, in Arabic and in English.
  *
  * A Material switch mirrors with the paragraph, so in Arabic "on" would put the knob on the start
- * and read as "off" to anyone who has used either direction. This one places its thumb with
- * [absoluteOffset], which ignores the layout direction, and that is the whole point of it existing.
+ * and read as "off" to anyone who has used either direction. This one pins its own layout to
+ * left-to-right, so "on" is the same physical side in both languages.
  */
 @Composable
 private fun ChatAppearanceSwitch(
@@ -276,21 +275,31 @@ private fun ChatAppearanceSwitch(
     val width = 46.dp
     val height = 28.dp
     val thumb = 24.dp
-    Box(
-        modifier = Modifier
-            .size(width = width, height = height)
-            .clip(RoundedCornerShape(height / 2))
-            .background(if (checked) fill else track)
-            .clickable { onCheckedChange(!checked) }
-            .testTag(tag),
+    // The whole switch is pinned to a left-to-right layout so the knob's side is the same in Arabic
+    // and in English, which is the rule this control exists for. Placing the thumb with an absolute
+    // offset instead drew it past the track's edge on the 22:41 device frame and the clip cut it into
+    // a crescent; aligning it inside a box that is told to read LTR keeps the same rule and the
+    // geometry in one coordinate system.
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
     ) {
         Box(
             modifier = Modifier
-                .absoluteOffset(x = if (checked) width - thumb - 2.dp else 2.dp, y = 2.dp)
-                .size(thumb)
-                .clip(CircleShape)
-                .background(Color.White),
-        )
+                .size(width = width, height = height)
+                .clip(RoundedCornerShape(height / 2))
+                .background(if (checked) fill else track)
+                .clickable { onCheckedChange(!checked) }
+                .padding(2.dp)
+                .testTag(tag),
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
+                    .size(thumb)
+                    .clip(CircleShape)
+                    .background(Color.White),
+            )
+        }
     }
 }
 
