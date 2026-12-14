@@ -10,14 +10,30 @@
 
 | الحكم | العدد | النسبة |
 | --- | --- | --- |
-| مبني ومُتحقَّق على جهاز | 45 | 11.4% |
-| مبني في الكود، مش مُتحقَّق على جهاز | 84 | 21.2% |
-| جزئي | 40 | 10.1% |
-| غائب | 168 | 42.4% |
-| لسه ما اتفحصش | 59 | 14.9% |
+| مبني ومُتحقَّق على جهاز | 55 | 13.9% |
+| مبني في الكود، مش مُتحقَّق على جهاز | 100 | 25.3% |
+| جزئي | 56 | 14.1% |
+| غائب | 185 | 46.7% |
 | **الإجمالي** | **396** | **100%** |
 
 القسم الذي لم يُفحص بعد لا يُحسب غائبًا: صفوفه تقول «لسه ما اتفحصش» ويُستثناها من النسب أعلاه حتى تُفحص.
+
+## الفجوات مرتبة بأثرها على المستخدم
+
+مرتبة بما يلاحظه الشخص أولًا، لا بعدد البنود:
+
+1. **المكالمة ما بتتكلمش.** المكالمة بترن وتوصل إشارة على السوكت، ومفيش مسار صوت، فمكالمة مابتكملش (12.14، 23.8، 25.17). أول حاجة حد بيجرّبها وبتفشل.
+2. **مفيش خصوصية ولا أمان.** مفيش شاشة خصوصية أصلًا، ولا حظر ولا إبلاغ، ولا قفل تطبيق، ولا تحقق بخطوتين، ولا رسائل تختفي (القسم 15 كله 22 بند، والقسم 16 معظمه 10). ٣٢ بند غائب في حاجة الناس بتفتش عليها أول ما تدخل تطبيق مراسلة.
+3. **مفيش أجهزة مرتبطة ولا نسخة احتياطية للمحادثات ولا إدارة تخزين** (17 و18: 27 بند غائب).
+4. **الحالات نص بس.** تنشر نص وتختار لونه؛ مفيش صورة ولا كاميرا ولا فيديو ولا جمهور ولا رد على حالة (القسم 8: 34 بند، 24 منهم غائب).
+5. **القنوات والمجتمعات بذرة.** فيه شاشة إنشاء، ومفيش مشرفين ولا إعلانات ولا مجموعات فرعية ولا إدارة أعضاء (11 و9).
+6. **شريط الكتابة فيه المعرض والتسجيل بس.** مفيش كاميرا ولا مستند ولا موقع ولا جهة اتصال ولا استفتاء ولا حدث (6، و5.19–5.21).
+7. **الملف الشخصي ناقص:** مفيش تغيير صورة (الـAPI موجود)، ولا نبذة، ولا QR، ولا شاشات الإعدادات الفرعية (14).
+8. **الأحداث مش موجودة خالص** (19: 12 بند).
+9. **الملصقات لوحة بس:** مفيش حزم ولا إنشاء ولا بحث، ومفيش GIF (22).
+10. **رخيص ومؤثر:** قوائم التصفية والسحب والمفضلة مبنية في `ui/chat/list/` وموصولة بالشاشة القديمة، فالشاشة اللي بيشوفها مفيهاش تصفية (4.5–4.9، 4.20، 4.28). وصلها أرخص من بنائها.
+11. **مستوى الرسالة:** مفيش معلومات رسالة ولا تحديد متعدد، و«عرض مرة واحدة» مش متثبت (5.36، 5.37، 5.22).
+12. **تفاصيل التصميم:** مفيش هابتيك، والزجاج على الشريط بس، ومفيش عمل خاص بأحجام iPhone (1.5، 1.6، 1.9، 1.11).
 
 ## البنود، قسم بقسم
 
@@ -473,72 +489,72 @@
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 23.1 Frontend. | لسه ما اتفحصش | — |
-| 23.2 Backend. | لسه ما اتفحصش | — |
-| 23.3 Database. | لسه ما اتفحصش | — |
-| 23.4 Authentication. | لسه ما اتفحصش | — |
-| 23.5 Real-Time Messaging. | لسه ما اتفحصش | — |
-| 23.6 Media Storage. | لسه ما اتفحصش | — |
-| 23.7 Push Notifications. | لسه ما اتفحصش | — |
-| 23.8 Voice and Video Calling. | لسه ما اتفحصش | — |
-| 23.9 Device Management. | لسه ما اتفحصش | — |
-| 23.10 Security Layer. | لسه ما اتفحصش | — |
-| 23.11 تخزين الرسائل. | لسه ما اتفحصش | — |
-| 23.12 المزامنة الفورية. | لسه ما اتفحصش | — |
-| 23.13 ترتيب الرسائل. | لسه ما اتفحصش | — |
-| 23.14 تأكيد التسليم. | لسه ما اتفحصش | — |
-| 23.15 حالة القراءة. | لسه ما اتفحصش | — |
-| 23.16 المزامنة بين الأجهزة. | لسه ما اتفحصش | — |
-| 23.17 معالجة انقطاع الإنترنت. | لسه ما اتفحصش | — |
-| 23.18 إعادة إرسال العمليات التي فشلت. | لسه ما اتفحصش | — |
+| 23.1 Frontend. | مبني في الكود، مش مُتحقَّق على جهاز | Android client in Compose (app/src/main/java/com/ramadanplus) |
+| 23.2 Backend. | مبني في الكود، مش مُتحقَّق على جهاز | backend service in a Cloudflare Worker (the backend repo), reached over HTTPS |
+| 23.3 Database. | مبني في الكود، مش مُتحقَّق على جهاز | database lives in the backend repo; the client has no schema of its own |
+| 23.4 Authentication. | مبني ومُتحقَّق على جهاز | phone + OTP authentication, sessions stored on the device (session(context)) |
+| 23.5 Real-Time Messaging. | مبني ومُتحقَّق على جهاز | real-time messages over the socket (chat socket hub, fixture conversation) |
+| 23.6 Media Storage. | مبني في الكود، مش مُتحقَّق على جهاز | media upload and download (image/voice/sticker on the wire) |
+| 23.7 Push Notifications. | مبني في الكود، مش مُتحقَّق على جهاز | push registration + notification path (frame screenshot-push-poll-notification) |
+| 23.8 Voice and Video Calling. | جزئي | calls ring and signal over the socket; no audio path, no video |
+| 23.9 Device Management. | جزئي | DevicesApi.register exists and runs; no device-management screen |
+| 23.10 Security Layer. | جزئي | tokens in the app's own storage, HTTPS transport; no app lock, no 2FA |
+| 23.11 تخزين الرسائل. | مبني في الكود، مش مُتحقَّق على جهاز | messages stored on the server and cached locally per conversation |
+| 23.12 المزامنة الفورية. | مبني ومُتحقَّق على جهاز | socket delivers new messages live (ChatRealtimeHub) |
+| 23.13 ترتيب الرسائل. | مبني في الكود، مش مُتحقَّق على جهاز | messages ordered by the server's sequence (ChatBlocks ordering) |
+| 23.14 تأكيد التسليم. | مبني في الكود، مش مُتحقَّق على جهاز | delivered tick state |
+| 23.15 حالة القراءة. | مبني في الكود، مش مُتحقَّق على جهاز | read tick state |
+| 23.16 المزامنة بين الأجهزة. | غائب | no cross-device sync of read state or drafts |
+| 23.17 معالجة انقطاع الإنترنت. | مبني في الكود، مش مُتحقَّق على جهاز | socket reconnect handling in ChatRealtimeHub |
+| 23.18 إعادة إرسال العمليات التي فشلت. | جزئي | failed sends can be retried by hand; no queue that resends by itself |
 
 ### 24. تجربة الاستخدام
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 24.1 Loading States. | لسه ما اتفحصش | — |
-| 24.2 Empty States. | لسه ما اتفحصش | — |
-| 24.3 Error States. | لسه ما اتفحصش | — |
-| 24.4 Success Feedback. | لسه ما اتفحصش | — |
-| 24.5 Offline Mode. | لسه ما اتفحصش | — |
-| 24.6 Reconnection. | لسه ما اتفحصش | — |
-| 24.7 Pull to Refresh. | لسه ما اتفحصش | — |
-| 24.8 Infinite Scrolling عند الحاجة. | لسه ما اتفحصش | — |
+| 24.1 Loading States. | مبني في الكود، مش مُتحقَّق على جهاز | loading blocks on every list (ChatLoadingBlock and siblings) |
+| 24.2 Empty States. | مبني في الكود، مش مُتحقَّق على جهاز | empty states that say what is missing (chat_list_empty and siblings) |
+| 24.3 Error States. | مبني في الكود، مش مُتحقَّق على جهاز | error states with a retry (chat_list_error, statuses_failed) |
+| 24.4 Success Feedback. | جزئي | no success toast/snackbar system |
+| 24.5 Offline Mode. | جزئي | the app keeps working offline for cached data; there is no explicit offline mode |
+| 24.6 Reconnection. | مبني في الكود، مش مُتحقَّق على جهاز | socket reconnect (ChatRealtimeHub) |
+| 24.7 Pull to Refresh. | غائب | no pull-to-refresh on the lists |
+| 24.8 Infinite Scrolling عند الحاجة. | جزئي | lists page in chunks (search-more, older messages) but the chat list loads whole |
 
 ### 25. الاختبارات النهائية
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 25.1 إنشاء حساب وتسجيل الدخول. | لسه ما اتفحصش | — |
-| 25.2 تعديل الملف الشخصي. | لسه ما اتفحصش | — |
-| 25.3 بدء محادثة بين حسابين حقيقيين. | لسه ما اتفحصش | — |
-| 25.4 إرسال واستقبال الرسائل الفورية. | لسه ما اتفحصش | — |
-| 25.5 إرسال صورة وفيديو ومستند. | لسه ما اتفحصش | — |
-| 25.6 تسجيل رسالة صوتية. | لسه ما اتفحصش | — |
-| 25.7 إنشاء مجموعة. | لسه ما اتفحصش | — |
-| 25.8 إضافة عضو جديد. | لسه ما اتفحصش | — |
-| 25.9 إزالة عضو. | لسه ما اتفحصش | — |
-| 25.10 تعيين مشرف وإلغاء صلاحياته. | لسه ما اتفحصش | — |
-| 25.11 إنشاء مجتمع وإضافة مجموعات. | لسه ما اتفحصش | — |
-| 25.12 إنشاء قناة ومتابعتها وإلغاء متابعتها. | لسه ما اتفحصش | — |
-| 25.13 نشر تحديث في قناة. | لسه ما اتفحصش | — |
-| 25.14 حذف القناة بواسطة مالكها. | لسه ما اتفحصش | — |
-| 25.15 نشر حالة ومشاهدتها. | لسه ما اتفحصش | — |
-| 25.16 إعداد خصوصية الحالة. | لسه ما اتفحصش | — |
-| 25.17 إجراء مكالمة صوتية. | لسه ما اتفحصش | — |
-| 25.18 إجراء مكالمة فيديو. | لسه ما اتفحصش | — |
-| 25.19 اختبار الإشعارات. | لسه ما اتفحصش | — |
-| 25.20 حظر مستخدم والإبلاغ عنه. | لسه ما اتفحصش | — |
-| 25.21 اختبار الأجهزة المرتبطة. | لسه ما اتفحصش | — |
-| 25.22 اختبار النسخ الاحتياطي والاستعادة. | لسه ما اتفحصش | — |
-| 25.23 اختبار الوضع الداكن والفاتح. | لسه ما اتفحصش | — |
-| 25.24 اختبار الواجهة بالعربية والإنجليزية. | لسه ما اتفحصش | — |
-| 25.25 اختبار انقطاع الإنترنت وعودة الاتصال. | لسه ما اتفحصش | — |
-| 25.26 دقة التصميم. | لسه ما اتفحصش | — |
-| 25.27 اكتمال الشاشات. | لسه ما اتفحصش | — |
-| 25.28 عمل جميع الأزرار. | لسه ما اتفحصش | — |
-| 25.29 تشغيل المحادثات الحقيقية. | لسه ما اتفحصش | — |
-| 25.30 نظام المجموعات والقنوات. | لسه ما اتفحصش | — |
-| 25.31 المكالمات والحالات. | لسه ما اتفحصش | — |
-| 25.32 الخصوصية والأمان. | لسه ما اتفحصش | — |
-| 25.33 الأداء والاستقرار. | لسه ما اتفحصش | — |
+| 25.1 إنشاء حساب وتسجيل الدخول. | مبني ومُتحقَّق على جهاز | sign-in is the captured path (session-signin frame, fixture signed_in=yes) |
+| 25.2 تعديل الملف الشخصي. | غائب | profile editing is not built, so it cannot be tested |
+| 25.3 بدء محادثة بين حسابين حقيقيين. | مبني ومُتحقَّق على جهاز | two real accounts talk: fixture conversation=yes between demo user and a contact |
+| 25.4 إرسال واستقبال الرسائل الفورية. | مبني ومُتحقَّق على جهاز | live send and receive proven on the device |
+| 25.5 إرسال صورة وفيديو ومستند. | جزئي | image proven (image_upload=yes); video and documents cannot be sent (no wire types) |
+| 25.6 تسجيل رسالة صوتية. | مبني ومُتحقَّق على جهاز | voice note recorded and uploaded (voice_upload=yes) |
+| 25.7 إنشاء مجموعة. | مبني ومُتحقَّق على جهاز | group created (fixture group=yes) |
+| 25.8 إضافة عضو جديد. | غائب | no add-member action |
+| 25.9 إزالة عضو. | غائب | no remove-member action |
+| 25.10 تعيين مشرف وإلغاء صلاحياته. | غائب | no admin roles |
+| 25.11 إنشاء مجتمع وإضافة مجموعات. | غائب | no community creation proven |
+| 25.12 إنشاء قناة ومتابعتها وإلغاء متابعتها. | غائب | no channel create/follow/unfollow proven |
+| 25.13 نشر تحديث في قناة. | غائب | no posting to a channel |
+| 25.14 حذف القناة بواسطة مالكها. | غائب | no delete-channel |
+| 25.15 نشر حالة ومشاهدتها. | مبني في الكود، مش مُتحقَّق على جهاز | posting and viewing a status exists; not proven end to end |
+| 25.16 إعداد خصوصية الحالة. | غائب | no status privacy |
+| 25.17 إجراء مكالمة صوتية. | جزئي | audio call rings and signals; no audio path |
+| 25.18 إجراء مكالمة فيديو. | غائب | no video call |
+| 25.19 اختبار الإشعارات. | مبني ومُتحقَّق على جهاز | notifications proven (frame screenshot-push-poll-notification) |
+| 25.20 حظر مستخدم والإبلاغ عنه. | غائب | no block or report |
+| 25.21 اختبار الأجهزة المرتبطة. | غائب | no linked devices |
+| 25.22 اختبار النسخ الاحتياطي والاستعادة. | غائب | no chat backup/restore |
+| 25.23 اختبار الوضع الداكن والفاتح. | مبني في الكود، مش مُتحقَّق على جهاز | light and dark schemes both exist (Theme.kt, ChatModeTheme.kt) |
+| 25.24 اختبار الواجهة بالعربية والإنجليزية. | جزئي | Arabic is the app's language; the welcome screen has an English switch, the rest is Arabic only |
+| 25.25 اختبار انقطاع الإنترنت وعودة الاتصال. | غائب | no offline/reconnect test |
+| 25.26 دقة التصميم. | جزئي | design accuracy is judged per screen; the mode matches its render, the rest is unreviewed |
+| 25.27 اكتمال الشاشات. | جزئي | screens exist for the five tabs; many sub-screens do not |
+| 25.28 عمل جميع الأزرار. | جزئي | the mode's controls work; several controls elsewhere are drawn as unavailable states with their reason |
+| 25.29 تشغيل المحادثات الحقيقية. | مبني ومُتحقَّق على جهاز | real conversations run on the device |
+| 25.30 نظام المجموعات والقنوات. | جزئي | groups work; channels and communities do not |
+| 25.31 المكالمات والحالات. | جزئي | calls signal without audio; statuses exist but are not proven |
+| 25.32 الخصوصية والأمان. | غائب | no privacy or security features to test |
+| 25.33 الأداء والاستقرار. | جزئي | the suite is 35 device tests, green as of run 49198291246; no performance measurement |
