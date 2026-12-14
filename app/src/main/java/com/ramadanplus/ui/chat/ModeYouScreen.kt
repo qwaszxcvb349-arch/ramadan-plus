@@ -84,6 +84,10 @@ fun ModeYouScreen(
     val context = LocalContext.current
     // Read on every composition, not remembered: signing out and back in happens on this tab.
     val signedIn = AppDeps.session(context).signedIn()
+    // A session is not an account. The card drew «مسجل الدخول» on a guest, because this screen
+    // asked the same question the door did: are there tokens. The pill and the signup doors follow
+    // the account kind now, so a guest is told the truth - there is no account on this phone yet.
+    val phoneAccount = AppDeps.hasPhoneAccount(context)
     val identity = remember(signedIn) { IdentityCache(context).read() }
     var askingToSignOut by remember { mutableStateOf(false) }
     val chat = chatColors()
@@ -158,7 +162,7 @@ fun ModeYouScreen(
                             modifier = Modifier.padding(top = 2.dp).testTag("mode_you_line"),
                         )
                     }
-                    if (signedIn) {
+                    if (phoneAccount) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -183,7 +187,7 @@ fun ModeYouScreen(
                     }
                 }
 
-                if (!signedIn) {
+                if (!phoneAccount) {
                     // The signed-out state is its own shape: the sentence that says what an account
                     // is for, then the two doors, both of which lead into the one signup flow.
                     Text(
