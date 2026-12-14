@@ -35,7 +35,14 @@ interface PhoneAuthApi {
      * 503 (`not_configured`) means the service cannot send codes yet - the WhatsApp sender is not
      * configured - and the screen shows exactly that rather than a spinner that never ends.
      */
-    suspend fun start(e164: String, deviceId: String): DataResult<OtpSent> =
+    /**
+     * Asks for a code for [e164], with [email] as the address the code is sent to.
+     *
+     * His design, at 09:18: the number is the account and the code arrives by email, so the email is
+     * part of this call rather than a second signup. Null keeps the old shape for a build that has
+     * not been given one.
+     */
+    suspend fun start(e164: String, deviceId: String, email: String? = null): DataResult<OtpSent> =
         DataResult.Failure(DataError.NotConfigured("POST /auth/phone/start"))
 
     /** Checks [code] for [e164]. A success is a session, saved by the client that made the call. */

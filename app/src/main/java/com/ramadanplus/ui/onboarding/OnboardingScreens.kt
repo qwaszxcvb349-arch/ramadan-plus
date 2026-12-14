@@ -420,6 +420,86 @@ fun PhoneEntryScreen(
 }
 
 /**
+ * His design at 09:18: number first, then the address the code is sent to, then the code.
+ *
+ * The email is part of the same account rather than a second signup, and it can be changed later,
+ * so the screen says what it is for instead of asking for a password or a username.
+ */
+@Composable
+fun EmailEntryScreen(
+    email: String,
+    onEmailChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val complete = email.contains('@') && email.substringAfter('@').contains('.') && !email.contains(' ')
+    Column(modifier = modifier.fillMaxSize().padding(horizontal = Space.screen)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Space.l),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "‹",
+                style = TextStyle(fontSize = 28.sp),
+                color = colors.onBackground,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = Space.s)
+                    .testTag("email_back"),
+            )
+            Text(
+                text = OnboardingCopy.EMAIL_TITLE,
+                style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                color = colors.onBackground,
+                modifier = Modifier.padding(start = Space.s),
+            )
+        }
+        Spacer(Modifier.height(Space.l))
+        Text(
+            text = OnboardingCopy.EMAIL_BODY,
+            style = TextStyle(fontSize = 15.sp),
+            color = colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Space.m))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surfaceVariant),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = email,
+                onValueChange = onEmailChange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                textStyle = TextStyle(fontSize = 17.sp, color = colors.onBackground),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m).testTag("email_field"),
+                decorationBox = { field ->
+                    Box {
+                        if (email.isEmpty()) {
+                            Text(
+                                text = OnboardingCopy.EMAIL_HINT,
+                                style = TextStyle(fontSize = 17.sp),
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        field()
+                    }
+                },
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        OnboardingPrimary(OnboardingCopy.EMAIL_CTA, complete, "email_continue") { onContinue() }
+        Spacer(Modifier.height(Space.l))
+    }
+}
+
+/**
  * A screen that says one thing and offers one way on.
  *
  * Used by recovery's "the code is on its way" (frame 294), and written as its own composable rather

@@ -89,6 +89,10 @@ object OnboardingCopy {
     const val SIGN_OUT_ALL = "تسجيل الخروج من كل الأجهزة"
 
     // Frames 292-295: recovery. The question is the same number, the answer is a code.
+    const val EMAIL_TITLE = "إيميلك"
+    const val EMAIL_BODY = "كود التحقق هيوصلك على الإيميل ده. تقدر تغيّره بعدين من حسابك."
+    const val EMAIL_HINT = "name@example.com"
+    const val EMAIL_CTA = "ابعت الكود"
     const val RECOVERY_OPEN = "مش قادر تدخل؟"
     const val RECOVERY_TITLE = "استعادة الحساب"
     const val RECOVERY_BODY = "اكتب الرقم اللي على حسابك، وهنبعتله كود يرجّعك."

@@ -51,11 +51,18 @@ fun OnboardingFlowScreen(
             onCountryClick = { model.back() },
             onContinue = {
                 model.typeNumber(it)
-                model.sendCode()
+                model.toEmail()
             },
             onBack = { model.back() },
             initial = state.nationalNumber,
             onRecovery = { model.openRecovery() },
+            modifier = modifier,
+        )
+        OnboardingStep.Email -> EmailEntryScreen(
+            email = state.email,
+            onEmailChange = { model.typeEmail(it) },
+            onContinue = { model.sendCode() },
+            onBack = { model.back() },
             modifier = modifier,
         )
         OnboardingStep.Code -> OtpScreen(

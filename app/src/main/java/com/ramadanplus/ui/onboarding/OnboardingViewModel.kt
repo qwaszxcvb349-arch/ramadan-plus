@@ -30,6 +30,8 @@ data class OnboardingUiState(
     val country: PhoneCountry = PhoneCountries.fallback,
     val nationalNumber: String = "",
     val e164: String = "",
+    /** His design: the code arrives at this address, so it is asked for before the code screen. */
+    val email: String = "",
     val otp: OtpState = OtpState(),
     val busy: Boolean = false,
     /** The last failure, in the words the screen shows. Null when there is nothing wrong. */
@@ -44,7 +46,7 @@ data class OnboardingUiState(
     val profileSaved: Boolean = false,
 )
 
-enum class OnboardingStep { Welcome, Country, Phone, Code, Name, Username, Recovery, RecoverySent, Done }
+enum class OnboardingStep { Welcome, Country, Phone, Email, Code, Name, Username, Recovery, RecoverySent, Done }
 
 class OnboardingViewModel(
     private val phone: PhoneAuthApi,
@@ -102,6 +104,7 @@ class OnboardingViewModel(
             OnboardingStep.Welcome -> it
             OnboardingStep.Country -> it.copy(step = OnboardingStep.Welcome, notice = null)
             OnboardingStep.Phone -> it.copy(step = OnboardingStep.Country, notice = null)
+            OnboardingStep.Email -> it.copy(step = OnboardingStep.Phone, notice = null)
             OnboardingStep.Code -> it.copy(step = OnboardingStep.Phone, notice = null)
             OnboardingStep.Recovery -> it.copy(step = OnboardingStep.Phone, notice = null)
             OnboardingStep.RecoverySent -> it.copy(step = OnboardingStep.Recovery, notice = null)
@@ -115,13 +118,28 @@ class OnboardingViewModel(
      * Asks for a code. A refusal keeps the person on the phone step with the reason: a 503 from a
      * service that cannot send codes yet is not something a spinner can be left in front of.
      */
+    /** From the number to the email: the number is the account, the email is where the code goes. */
+    fun toEmail() {
+        val current = _state.value
+        if (!PhoneFormat.isComplete(current.country, current.nationalNumber)) return
+        _state.update {
+            it.copy(
+                e164 = PhoneFormat.e164(it.country, it.nationalNumber),
+                step = OnboardingStep.Email,
+                notice = null,
+            )
+        }
+    }
+
+    fun typeEmail(value: String) = _state.update { it.copy(email = value.trim(), notice = null) }
+
     fun sendCode() {
         val current = _state.value
         if (!PhoneFormat.isComplete(current.country, current.nationalNumber)) return
         val e164 = PhoneFormat.e164(current.country, current.nationalNumber)
         _state.update { it.copy(busy = true, notice = null, e164 = e164) }
         viewModelScope.launch {
-            when (val answer = phone.start(e164, deviceId)) {
+            when (val answer = phone.start(e164, deviceId, current.email.ifBlank { null })) {
                 is DataResult.Success -> {
                     _state.update {
                         it.copy(

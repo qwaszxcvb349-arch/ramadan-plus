@@ -33,13 +33,30 @@ class HttpPhoneAuthApi(
     private val tokens: TokenStore,
 ) : PhoneAuthApi {
 
-    override suspend fun start(e164: String, deviceId: String): DataResult<OtpSent> {
+    override suspend fun start(e164: String, deviceId: String, email: String?): DataResult<OtpSent> {
         badPhone(e164)?.let { return DataResult.Failure(it) }
+        if (email != null && !looksLikeEmail(email)) {
+            return DataResult.Failure(DataError.Validation("that is not an email address"))
+        }
         return client.post(
             "/auth/phone/start",
-            jsonObject("phone" to jsonString(e164), "device_id" to jsonString(deviceId)),
+            // The email travels with the number: one account, and the code goes to the address.
+            jsonObject(
+                *(buildList {
+                    add("phone" to jsonString(e164))
+                    add("device_id" to jsonString(deviceId))
+                    if (email != null) add("email" to jsonString(email))
+                }.toTypedArray()),
             auth = false,
         ) { json -> readSent(json) }
+    }
+
+    /** One @, something either side of it, and a dot after the @. Not a validator, a guard. */
+    private fun looksLikeEmail(value: String): Boolean {
+        val at = value.indexOf('@')
+        if (at <= 0 || at == value.length - 1) return false
+        val domain = value.substring(at + 1)
+        return domain.contains('.') && !domain.startsWith('.') && !domain.endsWith('.') && !value.contains(' ')
     }
 
     override suspend fun verify(
