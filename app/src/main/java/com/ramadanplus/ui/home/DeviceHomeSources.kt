@@ -20,6 +20,8 @@ import com.ramadanplus.ui.quran.ReadingProgressStore
 import com.ramadanplus.ui.worship.IqamaStore
 import com.ramadanplus.ui.worship.anchorFor
 import com.ramadanplus.ui.worship.iqamaMillis
+import com.ramadanplus.ui.worship.prayerClockTime
+import com.ramadanplus.ui.worship.roundUpToMinute
 import java.util.Calendar
 import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
@@ -120,8 +122,13 @@ internal class DeviceDayRule(private val context: Context) : DayRuleSource {
             at.get(Calendar.HOUR_OF_DAY) * 60 + at.get(Calendar.MINUTE)
         }
         val prayers = today.all().filter { it.name != PrayerName.SUNRISE }
+        // Rounded up to the printed minute, the way the timetable prints it. The rule used to truncate
+        // and printed ١١:٤٤ for the Dhuhr the timetable printed ١١:٤٥ - one minute apart on the same
+        // prayer, with the iqama already following the rounded time. One reading of one instant now.
         val rule = PrayerDayRule.of(
-            times = prayers.map { PrayerNames.arabic(it.name) to minuteOfDay(it.epochMillis) },
+            times = prayers.map {
+                PrayerNames.arabic(it.name) to minuteOfDay(roundUpToMinute(it.epochMillis))
+            },
             nowMinute = minuteOfDay(nowMillis),
         )
         val next = prayers.firstOrNull { it.epochMillis > nowMillis }
@@ -132,7 +139,7 @@ internal class DeviceDayRule(private val context: Context) : DayRuleSource {
         return HomeDay(
             rule = rule,
             nextNameAr = next?.let { PrayerNames.arabic(it.name) },
-            nextTimeAr = next?.let { prayer -> PrayerSlot("", minuteOfDay(prayer.epochMillis)).clockAr },
+            nextTimeAr = next?.let { prayer -> prayerClockTime(prayer.epochMillis, zone) },
             nextIqamaAr = iqamaAr?.let { "الإقامة $it" },
         )
     }

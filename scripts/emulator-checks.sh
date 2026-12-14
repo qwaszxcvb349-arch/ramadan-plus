@@ -110,6 +110,14 @@ tap_desc() {
 }
 
 
+# A tap at a device pixel, for a control that publishes neither a tag nor unique text. The number
+# field is one: its placeholder is «رقم الموبايل» and so is the screen's own title, so tapping by text
+# hit the title and typed nothing. Coordinates come from the frame, in device pixels.
+tap_at() {
+  adb shell input tap "$1" "$2"
+  sleep 2
+}
+
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   B=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep "text=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
@@ -1792,8 +1800,12 @@ signup_walk() {
     return 1
   fi
 
-  if ! tap_tag "phone_field"; then
-    walk_step 3 "type the number" "FAIL - no phone field"
+  # The field is tapped by where it is on the frame, not by a tag a BasicTextField never publishes.
+  # The field sits between the country chip and «مش قادر تدخل؟», in the upper half; a tap in the
+  # middle of that band lands in it whatever the tag is called. The typing goes to whatever holds
+  # focus, and step 3b below proves the field took the digits.
+  if ! tap_at 540 440; then
+    walk_step 3 "type the number" "FAIL - the field could not be focused"
     return 1
   fi
   adb shell input text "$DIGITS" || true
