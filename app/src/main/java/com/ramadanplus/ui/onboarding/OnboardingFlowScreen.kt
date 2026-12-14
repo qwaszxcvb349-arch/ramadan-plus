@@ -22,12 +22,18 @@ fun OnboardingFlowScreen(
     onClose: () -> Unit,
     onSignedIn: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opened from the messaging tab: start on the number, with no welcome screen in front of it. */
+    startAtPhone: Boolean = false,
 ) {
     val context = LocalContext.current
     val model: OnboardingViewModel = viewModel(
         factory = remember(context) { OnboardingViewModel.factory(context) },
     )
     val state by model.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(startAtPhone) {
+        if (startAtPhone) model.startAtPhone()
+    }
 
     // A verified code is a session, so the flow ends itself: nothing here shows a "done" screen that
     // a person has to dismiss.

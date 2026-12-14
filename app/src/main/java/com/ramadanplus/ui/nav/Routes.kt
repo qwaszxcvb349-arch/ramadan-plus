@@ -26,6 +26,15 @@ object Routes {
     /** The accounts flow: welcome, country, phone, code. One destination, four steps. */
     const val Onboarding = "onboarding"
 
+    /**
+     * The same flow, opened on the number field.
+     *
+     * The messaging tab opens here (main, 14 December): tapping واتساب must say "sign in with your
+     * number", and in his design the number is the account, so signing in and creating one are the
+     * same action - a welcome screen with two doors invents a distinction the app does not make.
+     */
+    const val OnboardingPhone = "onboarding/phone"
+
     const val ContactsList = "contacts"
 
     /** A conversation's media, links and documents. `{conversationId}` is the argument. */

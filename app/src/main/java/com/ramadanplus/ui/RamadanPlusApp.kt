@@ -425,7 +425,9 @@ fun RamadanPlusApp(
                             if (signedIn) {
                                 com.ramadanplus.ui.nav.WhatsAppTab.landing.route
                             } else {
-                                Routes.Onboarding
+                                // The number, not a welcome screen: tapping the messaging tab has
+                                // to say "sign in with your number", and the number is the account.
+                                Routes.OnboardingPhone
                             },
                         ) { launchSingleTop = true }
                     },
@@ -789,6 +791,13 @@ fun RamadanPlusApp(
                 com.ramadanplus.ui.onboarding.OnboardingFlowScreen(
                     onClose = { navController.popBackStack() },
                     onSignedIn = { navController.popBackStack() },
+                )
+            }
+            composable(Routes.OnboardingPhone) {
+                com.ramadanplus.ui.onboarding.OnboardingFlowScreen(
+                    onClose = { navController.popBackStack() },
+                    onSignedIn = { navController.popBackStack() },
+                    startAtPhone = true,
                 )
             }
             // The contacts directory: every person, in letter sections, with the actions sheet.

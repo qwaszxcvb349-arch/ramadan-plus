@@ -91,6 +91,15 @@ class OnboardingViewModel(
         it.copy(step = OnboardingStep.Phone, notice = null)
     }
 
+    /**
+     * Opens the flow on the number field instead of the welcome screen.
+     *
+     * Only from the welcome step: a flow already in progress is never pushed backwards by this.
+     */
+    fun startAtPhone() = _state.update {
+        if (it.step == OnboardingStep.Welcome) it.copy(step = OnboardingStep.Phone, notice = null) else it
+    }
+
     fun pickCountry(country: PhoneCountry) = _state.update {
         it.copy(country = country, nationalNumber = "", step = OnboardingStep.Phone, notice = null)
     }
