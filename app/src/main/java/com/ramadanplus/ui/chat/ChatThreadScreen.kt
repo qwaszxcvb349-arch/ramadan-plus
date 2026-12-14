@@ -509,6 +509,35 @@ fun ChatThreadContent(
                     ) { Text("إلغاء") }
                 }
             }
+            // §3.1's jump chip: 36dp tall, 18dp radius, a hairline of the accent, at the RTL end above
+            // the composer. It appears only when the thread holds a message that names the reader, and
+            // it goes to the earliest of them, which is the one they have to read first.
+            earliestMention?.let { index ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, chatColors().action),
+                        modifier = Modifier
+                            .height(36.dp)
+                            .clickable {
+                                contentScope.launch { bubbleList.animateScrollToItem(index) }
+                            }
+                            .testTag("chat_mention_jump"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = Space.s)) {
+                            Text(
+                                text = ChatFormat.MENTION_JUMP,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = chatColors().primaryText,
+                            )
+                        }
+                    }
+                }
+            }
             Composer(
                 state = state,
                 onDraftChange = onDraftChange,
@@ -1024,35 +1053,6 @@ private fun Composer(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = Space.xs).testTag("chat_composer_locked"),
             )
-        }
-        // §3.1's jump chip: 36dp tall, 18dp radius, a hairline of the accent, at the RTL end above the
-        // composer. It appears only when the thread holds a message that names the reader, and it goes
-        // to the earliest of them, which is the one they have to read first.
-        earliestMention?.let { index ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, chatColors().action),
-                    modifier = Modifier
-                        .height(36.dp)
-                        .clickable {
-                            contentScope.launch { bubbleList.animateScrollToItem(index) }
-                        }
-                        .testTag("chat_mention_jump"),
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = Space.s)) {
-                        Text(
-                            text = ChatFormat.MENTION_JUMP,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = chatColors().primaryText,
-                        )
-                    }
-                }
-            }
         }
         ChatComposerRow(
             state = state,
