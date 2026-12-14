@@ -1877,11 +1877,92 @@ signup_walk() {
   return 1
 }
 
+# --- The phone book on a real device -----------------------------------------
+#
+# The emulator's address book is empty, so a phone-book frame with nothing in it would prove
+# nothing. Two contacts are seeded first: the walk's own number, which IS on the service, and a
+# number nobody owns. Then the permission card is photographed before granting, the granted list
+# after, and the declined path after a revoke.
+seed_contact() {
+  local name="$1" number="$2" id
+  adb shell content insert --uri content://com.android.contacts/raw_contacts \
+    --bind account_type:s: --bind account_name:s: >/dev/null 2>&1 || true
+  id=$(adb shell content query --uri content://com.android.contacts/raw_contacts \
+    --projection _id 2>/dev/null | tail -1 | grep -oE '_id=[0-9]+' | cut -d= -f2)
+  [ -n "$id" ] || return 1
+  adb shell content insert --uri content://com.android.contacts/data \
+    --bind raw_contact_id:i:"$id" --bind mimetype:s:vnd.android.cursor.item/name \
+    --bind data1:s:"$name" >/dev/null 2>&1 || true
+  adb shell content insert --uri content://com.android.contacts/data \
+    --bind raw_contact_id:i:"$id" --bind mimetype:s:vnd.android.cursor.item/phone_v2 \
+    --bind data1:s:"$number" --bind data2:i:2 >/dev/null 2>&1 || true
+}
+
+phonebook_frames() {
+  seed_contact "Walk Test" "+201999999999" || echo "--- the first contact could not be seeded ---"
+  seed_contact "Not On App" "+201000000001" || echo "--- the second contact could not be seeded ---"
+
+  # The card before any permission is given: what the tab says when it has to ask.
+  adb shell pm revoke com.ramadanplus android.permission.READ_CONTACTS >/dev/null 2>&1 || true
+  adb shell am force-stop com.ramadanplus >/dev/null 2>&1 || true
+  adb shell am start -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
+  sleep 7
+  tap_tag "tab_whatsapp" || tap_text "واتساب" || true
+  sleep 4
+  tap_tag "wa_tab_contacts" || tap_text "جهات الاتصال" || true
+  sleep 4
+  adb exec-out screencap -p > screenshot-phonebook-1-ask.png
+  capture_words > evidence-phonebook-1-ask.txt 2>&1 || true
+  echo "--- phone book, before the permission ---"
+  head -8 evidence-phonebook-1-ask.txt 2>/dev/null || true
+
+  # Granted, as a person grants it.
+  adb shell pm grant com.ramadanplus android.permission.READ_CONTACTS >/dev/null 2>&1 || true
+  adb shell am force-stop com.ramadanplus >/dev/null 2>&1 || true
+  adb shell am start -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
+  sleep 7
+  tap_tag "tab_whatsapp" || tap_text "واتساب" || true
+  sleep 4
+  tap_tag "wa_tab_contacts" || tap_text "جهات الاتصال" || true
+  sleep 7
+  adb exec-out screencap -p > screenshot-phonebook-2-granted.png
+  capture_words > evidence-phonebook-2-granted.txt 2>&1 || true
+  echo "--- phone book, granted: the seeded names and who is on the app ---"
+  head -14 evidence-phonebook-2-granted.txt 2>/dev/null || true
+  if grep -qF "Walk Test" evidence-phonebook-2-granted.txt; then
+    echo "--- phone book: the seeded contact is listed ---"
+  else
+    echo "MISMATCH phonebook-2-granted: the seeded contact is not on the screen" >> evidence-capture-mismatches.txt
+    CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+  fi
+
+  # Declined: the card closes and the tab keeps working.
+  adb shell pm revoke com.ramadanplus android.permission.READ_CONTACTS >/dev/null 2>&1 || true
+  adb shell am force-stop com.ramadanplus >/dev/null 2>&1 || true
+  adb shell am start -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
+  sleep 7
+  tap_tag "tab_whatsapp" || tap_text "واتساب" || true
+  sleep 4
+  tap_tag "wa_tab_contacts" || tap_text "جهات الاتصال" || true
+  sleep 4
+  if tap_tag "phone_book_not_now"; then
+    sleep 2
+    adb exec-out screencap -p > screenshot-phonebook-3-declined.png
+    capture_words > evidence-phonebook-3-declined.txt 2>&1 || true
+    echo "--- phone book, declined: the card closed and the tab stayed ---"
+    head -8 evidence-phonebook-3-declined.txt 2>/dev/null || true
+  else
+    echo "MISMATCH phonebook-3-declined: there was no «مش دلوقتي» on the card" >> evidence-capture-mismatches.txt
+    CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+  fi
+}
+
 if [ "${SIGNUP_WALK:-0}" = "1" ]; then
   if signup_walk; then WALK_OK=1; else WALK_OK=0; VERIFY_RC=1; fi
   # Per step, not one verdict: a step that silently did nothing must show up as its own line.
   echo "--- signup walk, step by step ---"
   cat evidence-signup-walk-steps.txt 2>/dev/null || echo "no steps were recorded"
+  phonebook_frames
 
   # The tabs again, now that the account is real and its list has a row in it.
   #
