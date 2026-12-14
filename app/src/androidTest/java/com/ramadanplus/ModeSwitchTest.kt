@@ -72,7 +72,9 @@ class ModeSwitchTest {
         // guest, and the walk photographed «لا محادثات بعد» on a phone that had never signed in.
         // With a phone account the same tap lands on the chats tab, which the walk proves on a
         // device; this test asserts the rule that holds without one.
-        rule.onNodeWithText("إنشاء حساب").assertExists()
+        // The door opens on the number field itself: signing in and creating an account are the
+        // same action here, because the number is the account.
+        rule.onNodeWithTag("phone_field").assertExists()
         rule.onNodeWithTag("screen_chat_list").assertDoesNotExist()
     }
 
