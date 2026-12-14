@@ -77,6 +77,7 @@ fun ChatListScreen(
     onOpenInvites: () -> Unit = {},
     onOpenNewContact: () -> Unit = {},
     onOpenContacts: (() -> Unit)? = null,
+    onWhatsAppPaper: Boolean = false,
 ) {
     val context = LocalContext.current
     val viewModel: ChatListViewModel = viewModel(factory = ChatListViewModel.Factory(context))
@@ -91,6 +92,7 @@ fun ChatListScreen(
         onOpenInvites = onOpenInvites,
         onOpenNewContact = onOpenNewContact,
         onOpenContacts = onOpenContacts,
+        onWhatsAppPaper = onWhatsAppPaper,
         onSearchAll = viewModel::searchAll,
         onSearchMore = viewModel::searchMore,
         onClearSearch = viewModel::clearSearch,
@@ -128,6 +130,8 @@ fun ChatListContent(
      * Null keeps the screen usable where there is nothing to open.
      */
     onOpenContacts: (() -> Unit)? = null,
+    /** True when this list is drawn on the messaging mode's own paper, which has its own greys. */
+    onWhatsAppPaper: Boolean = false,
     modifier: Modifier = Modifier,
     archived: ChatListUiState? = null,
     onToggleArchived: () -> Unit = {},
@@ -247,6 +251,11 @@ fun ChatListContent(
         // Searching every conversation, from the list. The server searches all of them in one call
         // and does the membership filtering itself, so there is no limit to disclose here.
         var query by remember { mutableStateOf("") }
+        val searchPill = when {
+            !onWhatsAppPaper -> MaterialTheme.colorScheme.surfaceVariant
+            androidx.compose.foundation.isSystemInDarkTheme() -> Color(0xFF202C33)
+            else -> Color(0xFFF0F2F5)
+        }
         // The frame draws the search as a grey pill with the magnifier in it, not as a box with a
         // border: same field, same contract, the shape the design approved.
         TextField(
@@ -266,8 +275,11 @@ fun ChatListContent(
             singleLine = true,
             shape = CircleShape,
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                // On the mode's paper the pill is the grey the reference draws, not the app's cream
+                // line: a beige pill on a white page is the one thing that still read as "not
+                // WhatsApp" in a device frame.
+                focusedContainerColor = searchPill,
+                unfocusedContainerColor = searchPill,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
             ),

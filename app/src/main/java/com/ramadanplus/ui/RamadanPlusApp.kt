@@ -794,6 +794,7 @@ fun RamadanPlusApp(
                     onOpenContacts = {
                         navController.navigate(Routes.ContactsList) { launchSingleTop = true }
                     },
+                    onWhatsAppPaper = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp,
                     onOpenNewContact = {
                         navController.navigate(Routes.NewContact) { launchSingleTop = true }
                     },
