@@ -84,21 +84,20 @@ fun OnboardingFlowScreen(
             modifier = modifier,
         )
         // The door out of a locked account, on the screen where a person discovers they are locked.
-        OnboardingStep.Recovery -> Column(modifier = modifier.fillMaxSize()) {
-            PhoneEntryScreen(
-                country = state.country,
-                onCountryClick = { model.back() },
-                onContinue = {
-                    model.typeNumber(it)
-                    model.sendRecovery()
-                },
-                onBack = { model.back() },
-                initial = state.nationalNumber,
-                title = OnboardingCopy.RECOVERY_TITLE,
-                cta = OnboardingCopy.RECOVERY_CTA,
-                tagPrefix = "recovery",
-            )
-        }
+        OnboardingStep.Recovery -> PhoneEntryScreen(
+            country = state.country,
+            onCountryClick = { model.back() },
+            onContinue = {
+                model.typeNumber(it)
+                model.sendRecovery()
+            },
+            onBack = { model.back() },
+            initial = state.nationalNumber,
+            title = OnboardingCopy.RECOVERY_TITLE,
+            cta = OnboardingCopy.RECOVERY_CTA,
+            tagPrefix = "recovery",
+            modifier = modifier,
+        )
         OnboardingStep.RecoverySent -> OnboardingNoticeScreen(
             title = OnboardingCopy.RECOVERY_SENT_TITLE,
             body = OnboardingCopy.RECOVERY_SENT_BODY,
