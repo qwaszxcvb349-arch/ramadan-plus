@@ -98,6 +98,9 @@ object Routes {
      * stay as it is for the religious side.
      */
     const val ModeYou = "mode/you"
+
+    /** The About page as a route, so the mode's settings list can open it like any other screen. */
+    const val AboutCredits = "about/credits"
     const val ChatThreadPattern = "chats/{conversationId}"
     const val ChatWithUserPattern = "chats/with/{userId}"
 

@@ -16,7 +16,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.ExitToApp
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -39,34 +54,40 @@ import com.ramadanplus.ui.account.IdentityCache
 import com.ramadanplus.ui.nav.AppDeps
 
 /**
- * The mode's own «حسابي»: a profile row and a short list of settings, the way a messaging app draws
- * it, instead of the religious account screen.
+ * The mode's «حسابي».
  *
- * Main's words, after comparing the two side by side: the religious account tab is "a long
- * explanatory paragraph, «حسابك / متعلق بحساب على الموبايل ده / احذف حسابي», then gold chevron rows",
- * and it is "the single biggest mismatch in the mode". The religious screen stays exactly as it is
- * for the religious side; this is the mode's own.
+ * Structure follows the redesign spec main sent at 09:19 - the account card first with its state,
+ * then sections grouped by what a row does, and two separate signed-in and signed-out states.
+ * Everything else follows this app: the palette is the mode's own (white page, green action, grey
+ * secondary) because the spec's navy and gold belong to the religious identity, and a row is drawn
+ * only when it leads somewhere that exists.
  *
- * Two rules are kept from the rest of the project: a row is drawn only when it leads somewhere that
- * exists, and a signed-out tab says there is no account yet and offers the way to make one, rather
- * than telling a person who never signed in that their session expired.
+ * Two spec items are deliberately absent, and the reasons are the tree's:
+ *  - the loading state: the account is read from this phone's own storage, so there is no wait to
+ *    draw a spinner for, and a spinner that flashes for one frame is worse than none;
+ *  - the points and level rows: there is no points read on this screen yet, and a row showing a
+ *    zero it has not loaded is the "shows zero while loading" the spec itself forbids.
  */
 @Composable
 fun ModeYouScreen(
     onOpenAccountInfo: () -> Unit,
-    onOpenNotifications: () -> Unit,
+    onOpenEmailAccount: () -> Unit,
+    onOpenPhoneAccount: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenRewards: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenAbout: () -> Unit,
     onOpenSignup: () -> Unit,
     onSignOut: (allDevices: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    // Read on every composition, not remembered: signing out and back in happens on this tab, and a
-    // remembered answer would keep drawing a profile for an account that has already ended.
+    // Read on every composition, not remembered: signing out and back in happens on this tab.
     val signedIn = AppDeps.session(context).signedIn()
     val identity = remember(signedIn) { IdentityCache(context).read() }
     var askingToSignOut by remember { mutableStateOf(false) }
     val chat = chatColors()
+    val accent = chat.action
 
     Column(
         modifier = modifier
@@ -81,97 +102,141 @@ fun ModeYouScreen(
             modifier = Modifier.padding(start = Space.screen, end = Space.screen, top = Space.l),
         )
 
-        // The profile row: picture, name, and the one line that identifies the account to a friend.
-        Row(
+        // The account card, and the whole point of the redesign: who you are, first, in one place,
+        // with the state written on it instead of implied by rows further down.
+        ElevatedCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = signedIn, onClick = onOpenAccountInfo)
-                .padding(horizontal = Space.screen, vertical = Space.l)
-                .testTag("mode_you_profile"),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = Space.m, vertical = Space.s)
+                .testTag("mode_you_card"),
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(ChatSurface.listAvatarFill),
-            ) {
-                Text(
-                    text = ChatFormat.initials(identity?.displayName ?: ""),
-                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
-                    color = androidx.compose.ui.graphics.Color.White,
-                )
-            }
-            Spacer(Modifier.size(Space.m))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (signedIn) (identity?.displayName ?: "حسابك") else "لسه مفيش حساب",
-                    style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.testTag("mode_you_name"),
-                )
-                Text(
-                    text = when {
-                        !signedIn -> "سجّل رقمك، وسجل دخولك، وتقدر تكلم أي حد عنده التطبيق."
-                        identity?.friendCode != null -> "كود الصديق ${identity.friendCode}"
-                        identity?.username != null -> "@${identity.username}"
-                        else -> "الحساب جاهز على الموبايل ده"
-                    },
-                    style = TextStyle(fontSize = 14.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Space.xxs).testTag("mode_you_line"),
-                )
-            }
-        }
+            Column(modifier = Modifier.padding(Space.m)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(ChatSurface.listAvatarFill),
+                    ) {
+                        if (signedIn && identity?.displayName != null) {
+                            Text(
+                                text = ChatFormat.initials(identity.displayName),
+                                style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+                                color = Color.White,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.size(Space.m))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (signedIn) {
+                                identity?.displayName ?: "حسابك"
+                            } else {
+                                "أنت غير مسجل الدخول"
+                            },
+                            style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.testTag("mode_you_name"),
+                        )
+                        Text(
+                            text = when {
+                                !signedIn -> "اعمل حساب بالمصري: رقمك، وبعده إيميلك، وبعده الكود."
+                                identity?.friendCode != null -> "كود الصديق ${identity.friendCode}"
+                                identity?.username != null -> "@${identity.username}"
+                                else -> "الحساب جاهز على الموبايل ده"
+                            },
+                            style = TextStyle(fontSize = 14.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp).testTag("mode_you_line"),
+                        )
+                    }
+                    if (signedIn) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(accent.copy(alpha = 0.14f))
+                                .padding(horizontal = Space.s, vertical = 4.dp)
+                                .testTag("mode_you_state"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "مسجل الدخول",
+                                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                color = accent,
+                                modifier = Modifier.padding(start = 4.dp),
+                            )
+                        }
+                    }
+                }
 
-        if (!signedIn) {
-            // The honest signed-out state: no account has ever existed on this phone, so the door is
-            // signup, not "sign in again".
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Space.screen)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(Space.m)
-                    .testTag("mode_you_no_account"),
-            ) {
-                Column {
+                if (!signedIn) {
+                    // The signed-out state is its own shape: the sentence that says what an account
+                    // is for, then the two doors, both of which lead into the one signup flow.
                     Text(
-                        text = "مفيش حساب على الموبايل ده لسه",
-                        style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "اكتب رقمك، وهيوصلك كود، وبعدها تقدر تحادث أي حد عنده التطبيق.",
+                        text = "مفيش حساب على الموبايل ده لسه. حساب واحد بيفتح جانب رمضان وجانب الرسائل.",
                         style = TextStyle(fontSize = 14.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = Space.xxs),
+                        modifier = Modifier.padding(top = Space.m).testTag("mode_you_no_account"),
                     )
-                    Text(
-                        text = "سجّل حسابك",
-                        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                        color = chat.action,
-                        modifier = Modifier
-                            .padding(top = Space.s)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onOpenSignup)
-                            .testTag("mode_you_signup"),
+                    ModeYouButton(
+                        label = "إنشاء حساب جديد",
+                        tag = "mode_you_signup",
+                        filled = true,
+                        onClick = onOpenSignup,
+                    )
+                    ModeYouButton(
+                        label = "الدخول برقم الموبايل",
+                        tag = "mode_you_signin",
+                        filled = false,
+                        onClick = onOpenPhoneAccount,
                     )
                 }
             }
-            Spacer(Modifier.height(Space.l))
         }
 
-        ModeYouRow("الحساب", "mode_you_account", onOpenAccountInfo)
-        ModeYouRow("الإشعارات", "mode_you_notifications", onOpenNotifications)
-        ModeYouRow("النسخ الاحتياطي", "mode_you_backup", onOpenBackup)
-        if (signedIn) {
-            ModeYouRow("تسجيل الخروج", "mode_you_signout", { askingToSignOut = true })
+        ModeYouSection("إدارة الحساب") {
+            ModeYouRow("اسم المستخدم وكود الصديق", "mode_you_identity", Icons.Outlined.Person, onOpenAccountInfo)
+            ModeYouRow("حساب بالبريد الإلكتروني", "mode_you_email", Icons.Outlined.Email, onOpenEmailAccount)
+            ModeYouRow("حساب برقم الموبايل", "mode_you_phone", Icons.Outlined.Phone, onOpenPhoneAccount)
+            ModeYouRow("نسخة احتياطية", "mode_you_backup", Icons.Outlined.Backup, onOpenBackup)
+            ModeYouRow("المكافآت والنقاط", "mode_you_rewards", Icons.Outlined.Star, onOpenRewards)
         }
+
+        ModeYouSection("المحادثات") {
+            ModeYouRow("الإشعارات", "mode_you_notifications", Icons.Outlined.Notifications, onOpenNotifications)
+        }
+
+        ModeYouSection("عن التطبيق") {
+            ModeYouRow("عن التطبيق والمصادر", "mode_you_about", Icons.Outlined.Info, onOpenAbout)
+        }
+
+        if (signedIn) {
+            ModeYouSection("الخروج") {
+                ModeYouRow(
+                    label = "تسجيل الخروج",
+                    tag = "mode_you_signout",
+                    icon = Icons.Outlined.ExitToApp,
+                    onClick = { askingToSignOut = true },
+                    danger = true,
+                )
+            }
+        }
+
         Spacer(Modifier.height(Space.xxl))
-        // The same clearance the other four tabs keep, so the last row can finish above the bar.
         Spacer(Modifier.height(ChatSurface.listBottomClearance))
     }
 
@@ -199,9 +264,33 @@ fun ModeYouScreen(
     }
 }
 
-/** One settings row: a label and a chevron, no card, the way the reference draws the list. */
+/** A small caps section label, the way the reference groups settings. */
 @Composable
-private fun ModeYouRow(label: String, tag: String, onClick: () -> Unit) {
+private fun ModeYouSection(title: String, content: @Composable () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = Space.l)) {
+        Text(
+            text = title,
+            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = Space.screen, end = Space.screen, bottom = Space.xs),
+        )
+        content()
+    }
+}
+
+/**
+ * One row: icon, label, chevron. The icon is the action's colour when the row does something that
+ * changes the account (signing out) and the secondary grey when it opens a screen.
+ */
+@Composable
+private fun ModeYouRow(
+    label: String,
+    tag: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    danger: Boolean = false,
+) {
+    val tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -211,15 +300,42 @@ private fun ModeYouRow(label: String, tag: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = label,
-            style = TextStyle(fontSize = 16.sp),
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            Text(
+                text = label,
+                style = TextStyle(fontSize = 16.sp),
+                color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(start = Space.m),
+            )
+        }
         Text(
             text = "‹",
             style = TextStyle(fontSize = 20.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The account card's two buttons: one filled for the main road, one outlined for the second. */
+@Composable
+private fun ModeYouButton(label: String, tag: String, filled: Boolean, onClick: () -> Unit) {
+    val accent = chatColors().action
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Space.s)
+            .height(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (filled) accent else MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .testTag(tag),
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+            color = if (filled) Color.White else MaterialTheme.colorScheme.onSurface,
         )
     }
 }
