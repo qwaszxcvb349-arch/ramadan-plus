@@ -10,11 +10,11 @@
 
 | الحكم | العدد | النسبة |
 | --- | --- | --- |
-| مبني ومُتحقَّق على جهاز | 35 | 8.8% |
-| مبني في الكود، مش مُتحقَّق على جهاز | 69 | 17.4% |
-| جزئي | 27 | 6.8% |
-| غائب | 77 | 19.4% |
-| لسه ما اتفحصش | 188 | 47.5% |
+| مبني ومُتحقَّق على جهاز | 41 | 10.4% |
+| مبني في الكود، مش مُتحقَّق على جهاز | 78 | 19.7% |
+| جزئي | 30 | 7.6% |
+| غائب | 91 | 23.0% |
+| لسه ما اتفحصش | 156 | 39.4% |
 | **الإجمالي** | **396** | **100%** |
 
 القسم الذي لم يُفحص بعد لا يُحسب غائبًا: صفوفه تقول «لسه ما اتفحصش» ويُستثناها من النسب أعلاه حتى تُفحص.
@@ -294,43 +294,43 @@
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 13.1 قائمة الأسماء. | لسه ما اتفحصش | — |
-| 13.2 الصور الشخصية. | لسه ما اتفحصش | — |
-| 13.3 البحث. | لسه ما اتفحصش | — |
-| 13.4 جهات الاتصال الموجودة على التطبيق. | لسه ما اتفحصش | — |
-| 13.5 دعوة جهات اتصال جديدة. | لسه ما اتفحصش | — |
-| 13.6 إضافة جهة اتصال. | لسه ما اتفحصش | — |
-| 13.7 تعديل جهة اتصال. | لسه ما اتفحصش | — |
-| 13.8 بدء محادثة. | لسه ما اتفحصش | — |
-| 13.9 بدء مكالمة صوتية. | لسه ما اتفحصش | — |
-| 13.10 بدء مكالمة فيديو. | لسه ما اتفحصش | — |
-| 13.11 عرض معلومات الاتصال. | لسه ما اتفحصش | — |
+| 13.1 قائمة الأسماء. | مبني ومُتحقَّق على جهاز | names list (frame mode-wa_tab_contacts, four contacts) |
+| 13.2 الصور الشخصية. | مبني ومُتحقَّق على جهاز | avatar discs with initials in the list |
+| 13.3 البحث. | مبني ومُتحقَّق على جهاز | search field tag contacts_list_search |
+| 13.4 جهات الاتصال الموجودة على التطبيق. | مبني ومُتحقَّق على جهاز | «على التطبيق» marker on each contact (frame mode-wa_tab_contacts) |
+| 13.5 دعوة جهات اتصال جديدة. | غائب | no invite-a-contact action |
+| 13.6 إضافة جهة اتصال. | مبني في الكود، مش مُتحقَّق على جهاز | Routes.NewContact + NewContactScreen |
+| 13.7 تعديل جهة اتصال. | غائب | no edit-contact |
+| 13.8 بدء محادثة. | مبني ومُتحقَّق على جهاز | a contact opens their chat (onOpenChat) |
+| 13.9 بدء مكالمة صوتية. | جزئي | the call rows in the contact sheet are drawn as unavailable states with the reason (ContactsListScreen.kt:66) |
+| 13.10 بدء مكالمة فيديو. | غائب | no video call |
+| 13.11 عرض معلومات الاتصال. | مبني في الكود، مش مُتحقَّق على جهاز | contact info sheet (ContactActionsSheet) |
 
 ### 14. الملف الشخصي You
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 14.1 صورة المستخدم. | لسه ما اتفحصش | — |
-| 14.2 الاسم. | لسه ما اتفحصش | — |
-| 14.3 اسم المستخدم. | لسه ما اتفحصش | — |
-| 14.4 رقم الهاتف. | لسه ما اتفحصش | — |
-| 14.5 About. | لسه ما اتفحصش | — |
-| 14.6 QR Code الشخصي. | لسه ما اتفحصش | — |
-| 14.7 تعديل الملف الشخصي. | لسه ما اتفحصش | — |
-| 14.8 تغيير الصورة. | لسه ما اتفحصش | — |
-| 14.9 تغيير الاسم. | لسه ما اتفحصش | — |
-| 14.10 تغيير النبذة. | لسه ما اتفحصش | — |
-| 14.11 مشاركة الحساب. | لسه ما اتفحصش | — |
-| 14.12 Account. | لسه ما اتفحصش | — |
-| 14.13 Privacy. | لسه ما اتفحصش | — |
-| 14.14 Chats. | لسه ما اتفحصش | — |
-| 14.15 Notifications. | لسه ما اتفحصش | — |
-| 14.16 Storage and Data. | لسه ما اتفحصش | — |
-| 14.17 Linked Devices. | لسه ما اتفحصش | — |
-| 14.18 Appearance. | لسه ما اتفحصش | — |
-| 14.19 Language. | لسه ما اتفحصش | — |
-| 14.20 Help. | لسه ما اتفحصش | — |
-| 14.21 About. | لسه ما اتفحصش | — |
+| 14.1 صورة المستخدم. | مبني في الكود، مش مُتحقَّق على جهاز | avatar on the account tab (AccountScreenContent), no photo upload from here |
+| 14.2 الاسم. | مبني ومُتحقَّق على جهاز | name on the account tab (frame mode-wa_tab_you) |
+| 14.3 اسم المستخدم. | مبني في الكود، مش مُتحقَّق على جهاز | username row (tag from the onboarding flow's result) |
+| 14.4 رقم الهاتف. | مبني في الكود، مش مُتحقَّق على جهاز | phone row on the account tab |
+| 14.5 About. | غائب | no About/bio editing |
+| 14.6 QR Code الشخصي. | غائب | no profile QR |
+| 14.7 تعديل الملف الشخصي. | جزئي | profile edit exists for the display name only (PATCH /me: name and bio) |
+| 14.8 تغيير الصورة. | غائب | no photo change (setAvatar exists, no screen) |
+| 14.9 تغيير الاسم. | جزئي | name edit through PATCH /me |
+| 14.10 تغيير النبذة. | غائب | no bio edit screen |
+| 14.11 مشاركة الحساب. | غائب | no share-account action |
+| 14.12 Account. | مبني في الكود، مش مُتحقَّق على جهاز | Account section on the tab |
+| 14.13 Privacy. | غائب | no Privacy settings screen |
+| 14.14 Chats. | غائب | no Chats settings screen |
+| 14.15 Notifications. | مبني في الكود، مش مُتحقَّق على جهاز | notifications: the in-app notifications screen and the push settings, not a settings row |
+| 14.16 Storage and Data. | غائب | no Storage and Data screen |
+| 14.17 Linked Devices. | غائب | no Linked Devices screen |
+| 14.18 Appearance. | مبني في الكود، مش مُتحقَّق على جهاز | appearance: the chat appearance sheet (frame screenshot-chat-appearance-sheet path) |
+| 14.19 Language. | غائب | no language setting (the welcome screen has a language switch, the settings do not) |
+| 14.20 Help. | غائب | no Help screen |
+| 14.21 About. | مبني في الكود، مش مُتحقَّق على جهاز | About page (AboutPage.Credits/Privacy/Terms, AboutScreen) |
 
 ### 15. إعدادات الخصوصية Privacy
 
