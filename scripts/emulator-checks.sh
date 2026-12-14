@@ -539,9 +539,26 @@ shot prayer-times
 tap_text "تغيير" || true
 sleep 2
 shot prayer-cities
-tap_text "قنا" || true
+# The city is tapped by its own tag, and the result is checked: the 19:18 run tapped the word «قنا»
+# in the list, nothing took, and the timetable went on to draw its honest "needs a place" state -
+# which the authority check then reported as a timetable that drew no clock. A fixture that silently
+# does nothing turns into a false failure three steps later, so this one says whether it landed.
+if tap_tag "city_qena"; then
+  echo "--- city: picked قنا by its tag ---"
+elif tap_text "قنا"; then
+  echo "--- city: picked قنا by its word (the tag was not there) ---"
+else
+  echo "MISMATCH prayer-city: neither the tag nor the word for قنا could be tapped" >> evidence-capture-mismatches.txt
+  CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+fi
 sleep 3
 shot prayer-qena
+capture_words > /tmp/prayer-city-state.txt 2>&1 || true
+if grep -qF "محتاجة مكانك" /tmp/prayer-city-state.txt; then
+  echo "--- city: the timetable still says it needs a place, so the authority check below cannot compare ---"
+  echo "MISMATCH prayer-city: the city did not take, the timetable drew its needs-a-place state" >> evidence-capture-mismatches.txt
+  CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+fi
 # The owner's first complaint, closed on the device rather than in a unit test: the times the app
 # itself drew for Qena, read back from the screen, against AlAdhan's published times for the same
 # day at the same coordinates with the Egyptian General Authority method. Both sets go into the
