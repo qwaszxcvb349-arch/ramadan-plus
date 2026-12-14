@@ -38,15 +38,16 @@ class HttpPhoneAuthApi(
         if (email != null && !looksLikeEmail(email)) {
             return DataResult.Failure(DataError.Validation("that is not an email address"))
         }
+        // The email travels with the number: one account, and the code goes to the address. It is
+        // left out entirely when there is none, rather than sent as null.
+        val fields = mutableListOf<Pair<String, JsonValue?>>(
+            "phone" to jsonString(e164),
+            "device_id" to jsonString(deviceId),
+        )
+        if (email != null) fields.add("email" to jsonString(email))
         return client.post(
             "/auth/phone/start",
-            // The email travels with the number: one account, and the code goes to the address.
-            jsonObject(
-                *(buildList {
-                    add("phone" to jsonString(e164))
-                    add("device_id" to jsonString(deviceId))
-                    if (email != null) add("email" to jsonString(email))
-                }.toTypedArray()),
+            jsonObject(*fields.toTypedArray()),
             auth = false,
         ) { json -> readSent(json) }
     }
