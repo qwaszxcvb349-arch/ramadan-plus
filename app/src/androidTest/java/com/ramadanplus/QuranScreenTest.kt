@@ -68,7 +68,7 @@ class QuranScreenTest {
         rule.waitUntil(timeoutMillis = 5_000) {
             rule.onAllNodesWithTag("page_picker_open")
                 .fetchSemanticsNodes()
-                .any { node -> node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == null }
+                .any { node -> !node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled) }
         }
         rule.onNodeWithTag("page_picker_open").performClick()
         rule.waitUntil(timeoutMillis = 5_000) {
