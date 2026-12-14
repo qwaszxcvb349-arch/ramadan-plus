@@ -20,8 +20,21 @@ import com.ramadanplus.ui.chat.ChatColors
  * on a phone in day mode gets the night bubble.
  */
 fun ChatColors.themed(customisation: ChatCustomisation, night: Boolean): ChatColors {
-    val bubble = ChatContrast.bubbleFor(customisation.accent, night)?.let { Color(it) } ?: outgoing
-    return copy(
+    // §1.2 first: the theme replaces the canvas, the two bubbles and both text colours together, so
+    // a parchment thread never keeps one bubble from the WhatsApp palette it started life in.
+    val palette = ChatMessageThemes.palette(customisation.theme, night)
+    val base = copy(
+        wallpaper = palette.canvas,
+        incoming = palette.incoming,
+        outgoing = palette.outgoing,
+        primaryText = palette.primaryText,
+        secondaryText = palette.secondaryText,
+        tertiaryText = palette.secondaryText,
+    )
+    // Then §14's accent, which is allowed to change the outgoing bubble only while it is not the
+    // default: the default bubble is the theme's own, and that is the point of having themes.
+    val bubble = ChatContrast.bubbleFor(customisation.accent, night)?.let { Color(it) } ?: base.outgoing
+    return base.copy(
         outgoing = bubble,
         action = customisation.accent.color,
     )

@@ -26,6 +26,7 @@ class ChatCustomisationStore(context: Context) {
         night = prefs.getBoolean(KEY_NIGHT, false),
         accent = ChatAccent.parse(prefs.getString(KEY_ACCENT, null)),
         bubble = ChatBubbleStyle.byId(prefs.getString(KEY_BUBBLE, null)),
+        theme = ChatMessageTheme.byId(prefs.getString(KEY_THEME, null)),
     )
 
     fun save(customisation: ChatCustomisation) {
@@ -34,6 +35,7 @@ class ChatCustomisationStore(context: Context) {
             .putBoolean(KEY_NIGHT, customisation.night)
             .putString(KEY_ACCENT, customisation.accent.encode())
             .putString(KEY_BUBBLE, customisation.bubble.id)
+            .putString(KEY_THEME, customisation.theme.id)
             .apply()
     }
 
@@ -45,6 +47,7 @@ class ChatCustomisationStore(context: Context) {
         private const val KEY_NIGHT = "appearance_night"
         private const val KEY_ACCENT = "appearance_accent"
         private const val KEY_BUBBLE = "appearance_bubble"
+        private const val KEY_THEME = "appearance_theme"
     }
 }
 

@@ -52,6 +52,8 @@ data class ChatCustomisation(
     val night: Boolean = false,
     val accent: ChatAccent = ChatAccent.Default,
     val bubble: ChatBubbleStyle = ChatBubbleStyle.WHATSAPP,
+    /** §1.2's four message themes. Global; a per-chat override is the next step and lives elsewhere. */
+    val theme: ChatMessageTheme = ChatMessageTheme.Default,
 ) {
     /** The theme this draws in, given what the phone reports. */
     fun isNight(systemNight: Boolean): Boolean = if (followSystem) systemNight else night
