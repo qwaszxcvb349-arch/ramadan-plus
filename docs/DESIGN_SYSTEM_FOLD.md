@@ -33,8 +33,15 @@ Layout, type scale, radii, one dark hero per screen, and Quran and du'a text alw
   relies on them.
 - Prayer names, du'a and hadith: **Amiri** (OFL 1.1). Already shipped at `assets/fonts/`, licence
   beside it, applied to the home line, the timetable and the adhan settings.
-- Quran text in the reader: **Amiri Quran** (OFL 1.1). The reader currently ships
-  KFGQPC Uthmanic Hafs; its redistribution terms have to be checked before it stays.
+- Quran text in the reader: the reader keeps **KFGQPC Uthmanic Hafs**, not Amiri Quran, because the
+  page imitates the printed book and that is the print face. Its licence is settled and recorded in
+  `docs/DECISIONS.md`: it was read from the font file's own name table (IDs 0 and 13), it grants
+  free use, copying and distribution provided the font is not sold, modified or altered, and the app
+  ships the bytes unmodified with the licence text beside them
+  (`core/quran/src/main/assets/fonts/UthmanicHafs-LICENSE.txt`). The one reading that is mine and not
+  the licence's words - that unmodified redistribution inside a free app is not "reproduction" - is
+  already flagged for Ahmed. Amiri Quran is therefore not needed, and Amiri (already shipped) covers
+  du'a, hadith and prayer names.
 - Letter-spacing 0 everywhere (tracking breaks Arabic joining). Line height 1.9-2.0 for text with
   tashkeel, 1.6 body, 1.15-1.2 numerals. System font scale honoured but capped: 1.3x body, 1.15x the
   hero time, 1.15x tab labels.
