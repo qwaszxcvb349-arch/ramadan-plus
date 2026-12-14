@@ -239,7 +239,7 @@ fun AccountScreen(
     onOpenEmailAccount: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenOnboarding: () -> Unit = {},
-    onSignOut: () -> Unit = {},
+    onSignOut: (allDevices: Boolean) -> Unit = {},
 ) {
     var page by remember { mutableStateOf<AboutPage?>(null) }
     // Read on every composition rather than remembered: signing out and back in happens on this tab,
