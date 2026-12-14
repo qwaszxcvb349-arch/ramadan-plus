@@ -1744,8 +1744,15 @@ signup_walk() {
   : > "$STEPS"
   walk_step() { echo "$1 | $2 | $3" >> "$STEPS"; echo "--- $NAME step $1: $2 - $3 ---"; }
 
-  adb shell pm clear com.ramadanplus >/dev/null 2>&1 || true
-  adb shell am start -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
+  CLEARED=$(adb shell pm clear com.ramadanplus 2>&1 | tr -d '\r')
+  echo "--- pm clear: ${CLEARED:-no answer} ---"
+  if [ "${CLEARED:-}" != "Success" ]; then
+    walk_step 0 "clear the app's data so the walk starts signed out" "FAIL - pm clear said ${CLEARED:-nothing}"
+    return 1
+  fi
+  # -S stops the app first: without it the activity can restore the screen the previous run left
+  # open, which is how a walk that meant to start on the home photographed the identity screen.
+  adb shell am start -S -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
   sleep 7
   adb exec-out screencap -p > "screenshot-$NAME-1-home.png"
   capture_words > "evidence-$NAME-1-home.txt" 2>&1 || true
