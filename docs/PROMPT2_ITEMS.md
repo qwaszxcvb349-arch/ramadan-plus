@@ -10,11 +10,11 @@
 
 | الحكم | العدد | النسبة |
 | --- | --- | --- |
-| مبني ومُتحقَّق على جهاز | 14 | 3.5% |
-| مبني في الكود، مش مُتحقَّق على جهاز | 4 | 1.0% |
-| جزئي | 6 | 1.5% |
-| غائب | 5 | 1.3% |
-| لسه ما اتفحصش | 367 | 92.7% |
+| مبني ومُتحقَّق على جهاز | 26 | 6.6% |
+| مبني في الكود، مش مُتحقَّق على جهاز | 17 | 4.3% |
+| جزئي | 15 | 3.8% |
+| غائب | 8 | 2.0% |
+| لسه ما اتفحصش | 330 | 83.3% |
 | **الإجمالي** | **396** | **100%** |
 
 القسم الذي لم يُفحص بعد لا يُحسب غائبًا: صفوفه تقول «لسه ما اتفحصش» ويُستثناها من النسب أعلاه حتى تُفحص.
@@ -70,43 +70,43 @@
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 4.1 عنوان Chats. | لسه ما اتفحصش | — |
-| 4.2 زر الكاميرا. | لسه ما اتفحصش | — |
-| 4.3 زر إنشاء محادثة جديدة. | لسه ما اتفحصش | — |
-| 4.4 مربع بحث. | لسه ما اتفحصش | — |
-| 4.5 أزرار تصفية المحادثات. | لسه ما اتفحصش | — |
-| 4.6 All — الكل. | لسه ما اتفحصش | — |
-| 4.7 Unread — غير المقروءة. | لسه ما اتفحصش | — |
-| 4.8 Groups — المجموعات. | لسه ما اتفحصش | — |
-| 4.9 Favorites — المفضلة. | لسه ما اتفحصش | — |
-| 4.10 Archived — المؤرشفة. | لسه ما اتفحصش | — |
-| 4.11 الصورة الشخصية. | لسه ما اتفحصش | — |
-| 4.12 اسم المستخدم. | لسه ما اتفحصش | — |
-| 4.13 آخر رسالة. | لسه ما اتفحصش | — |
-| 4.14 وقت آخر رسالة. | لسه ما اتفحصش | — |
-| 4.15 عدد الرسائل غير المقروءة. | لسه ما اتفحصش | — |
-| 4.16 حالة الرسالة الأخيرة. | لسه ما اتفحصش | — |
-| 4.17 علامة التثبيت. | لسه ما اتفحصش | — |
-| 4.18 علامة كتم الإشعارات عند تفعيلها. | لسه ما اتفحصش | — |
-| 4.19 فتح المحادثة. | لسه ما اتفحصش | — |
-| 4.20 السحب يمينًا ويسارًا. | لسه ما اتفحصش | — |
-| 4.21 تثبيت المحادثة. | لسه ما اتفحصش | — |
-| 4.22 إلغاء التثبيت. | لسه ما اتفحصش | — |
-| 4.23 أرشفة المحادثة. | لسه ما اتفحصش | — |
-| 4.24 إلغاء الأرشفة. | لسه ما اتفحصش | — |
-| 4.25 كتم الإشعارات. | لسه ما اتفحصش | — |
-| 4.26 تحديد المحادثة كمقروءة أو غير مقروءة. | لسه ما اتفحصش | — |
-| 4.27 حذف المحادثة. | لسه ما اتفحصش | — |
-| 4.28 إضافتها للمفضلة. | لسه ما اتفحصش | — |
-| 4.29 نقلها إلى قائمة مخصصة. | لسه ما اتفحصش | — |
-| 4.30 البحث داخل المحادثة. | لسه ما اتفحصش | — |
-| 4.31 قائمة جهات الاتصال. | لسه ما اتفحصش | — |
-| 4.32 حقل البحث. | لسه ما اتفحصش | — |
-| 4.33 New Contact. | لسه ما اتفحصش | — |
-| 4.34 New Group. | لسه ما اتفحصش | — |
-| 4.35 New Community. | لسه ما اتفحصش | — |
-| 4.36 New Broadcast. | لسه ما اتفحصش | — |
-| 4.37 إمكانية بدء محادثة مع رقم أو اسم مستخدم. | لسه ما اتفحصش | — |
+| 4.1 عنوان Chats. | مبني ومُتحقَّق على جهاز | ChatFormat.LIST_TITLE «المحادثات» (frame mode-chats) |
+| 4.2 زر الكاميرا. | غائب | no camera button: ChatSurface.kt:358 says so and the composer takes pictures from the gallery |
+| 4.3 زر إنشاء محادثة جديدة. | مبني ومُتحقَّق على جهاز | green new-chat disc, tag chat_list_new_chat (frame mode-chats) |
+| 4.4 مربع بحث. | مبني ومُتحقَّق على جهاز | grey search pill, tag chat_all_search_field (frame mode-chats) |
+| 4.5 أزرار تصفية المحادثات. | جزئي | ChatFilter entries exist in ui/chat/list/ChatListModels.kt but the routed list (ui/chat/ChatListScreen.kt) draws only the المؤرشفة toggle |
+| 4.6 All — الكل. | جزئي | ChatFilter.All in ui/chat/list, not drawn on the routed list |
+| 4.7 Unread — غير المقروءة. | جزئي | ChatFilter.Unread in ui/chat/list, not drawn on the routed list |
+| 4.8 Groups — المجموعات. | جزئي | ChatFilter.Groups in ui/chat/list, not drawn on the routed list |
+| 4.9 Favorites — المفضلة. | جزئي | ChatFilter.Favorites in ui/chat/list, not drawn on the routed list |
+| 4.10 Archived — المؤرشفة. | مبني ومُتحقَّق على جهاز | المؤرشفة toggle, tag chat_archived_toggle (frame mode-chats) |
+| 4.11 الصورة الشخصية. | مبني ومُتحقَّق على جهاز | ChatAvatar in the row (frame mode-chats, picture on the right) |
+| 4.12 اسم المستخدم. | مبني ومُتحقَّق على جهاز | ChatRowTitle in the row |
+| 4.13 آخر رسالة. | مبني ومُتحقَّق على جهاز | row preview line |
+| 4.14 وقت آخر رسالة. | مبني ومُتحقَّق على جهاز | row time label |
+| 4.15 عدد الرسائل غير المقروءة. | مبني ومُتحقَّق على جهاز | UnreadBadge, green count (frame mode-chats) |
+| 4.16 حالة الرسالة الأخيرة. | جزئي | no last-message tick drawn in the row; ticks exist inside the thread |
+| 4.17 علامة التثبيت. | مبني في الكود، مش مُتحقَّق على جهاز | pinned mark chat_row_pinned_* in ChatListScreen.kt, no frame yet |
+| 4.18 علامة كتم الإشعارات عند تفعيلها. | مبني في الكود، مش مُتحقَّق على جهاز | muted mark chat_row_muted_* in ChatListScreen.kt, no frame yet |
+| 4.19 فتح المحادثة. | مبني ومُتحقَّق على جهاز | row tap opens the thread (chat_row_* -> onOpenThread) |
+| 4.20 السحب يمينًا ويسارًا. | جزئي | SwipeableChatRow exists in ui/chat/list/ChatListScreen.kt, not wired to the routed list |
+| 4.21 تثبيت المحادثة. | مبني في الكود، مش مُتحقَّق على جهاز | pin from the row menu -> ChatListViewModel.setSettings(pinned) |
+| 4.22 إلغاء التثبيت. | مبني في الكود، مش مُتحقَّق على جهاز | same call with pinned = false |
+| 4.23 أرشفة المحادثة. | مبني في الكود، مش مُتحقَّق على جهاز | archive from the row menu -> setSettings(archived = true) |
+| 4.24 إلغاء الأرشفة. | مبني في الكود، مش مُتحقَّق على جهاز | unarchive -> setSettings(archived = false) |
+| 4.25 كتم الإشعارات. | مبني في الكود، مش مُتحقَّق على جهاز | mute -> setSettings(muted = true) |
+| 4.26 تحديد المحادثة كمقروءة أو غير مقروءة. | مبني في الكود، مش مُتحقَّق على جهاز | mark unread -> ChatListViewModel.markUnread |
+| 4.27 حذف المحادثة. | مبني في الكود، مش مُتحقَّق على جهاز | delete with a confirmation -> ChatListViewModel.delete |
+| 4.28 إضافتها للمفضلة. | جزئي | a Favorites filter exists in ui/chat/list; no per-chat favourite action on the routed list |
+| 4.29 نقلها إلى قائمة مخصصة. | غائب | no custom lists |
+| 4.30 البحث داخل المحادثة. | مبني في الكود، مش مُتحقَّق على جهاز | in-thread search (ChatSearchAll + thread search state), no frame yet |
+| 4.31 قائمة جهات الاتصال. | مبني ومُتحقَّق على جهاز | جهات الاتصال (frame mode-wa_tab_contacts) |
+| 4.32 حقل البحث. | مبني ومُتحقَّق على جهاز | contacts search field, tag contacts_list_search |
+| 4.33 New Contact. | مبني في الكود، مش مُتحقَّق على جهاز | Routes.NewContact + NewContactScreen, no frame yet |
+| 4.34 New Group. | مبني في الكود، مش مُتحقَّق على جهاز | new group flow: GroupsScreen Steps Pick/Name (frames 228/229 per its own comment), not photographed yet |
+| 4.35 New Community. | مبني في الكود، مش مُتحقَّق على جهاز | Routes.NewCommunity exists, no frame yet |
+| 4.36 New Broadcast. | غائب | no broadcast list anywhere |
+| 4.37 إمكانية بدء محادثة مع رقم أو اسم مستخدم. | جزئي | a contact opens a chat; starting from a raw number or a username is not built |
 
 ### 5. المحادثة الفردية Individual Chat
 
