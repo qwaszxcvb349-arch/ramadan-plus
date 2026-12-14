@@ -69,7 +69,9 @@ data class PrayerSlot(val name: String, val minuteOfDay: Int) {
         get() {
             val hour = minuteOfDay / 60
             val minute = minuteOfDay % 60
-            return HomeFormat.arabicDigits(hour.toString().padStart(2, '0')) + ":" +
-                HomeFormat.arabicDigits(minute.toString().padStart(2, '0'))
+            // arabicDigits takes an Int; the padding is done on the number, not on a string, so a
+            // leading zero survives the conversion.
+            return HomeFormat.arabicDigits(hour).padStart(2, '٠') + ":" +
+                HomeFormat.arabicDigits(minute).padStart(2, '٠')
         }
 }
