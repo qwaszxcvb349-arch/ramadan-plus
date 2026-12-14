@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.ramadanplus.core.prayer.PrayerName
 import com.ramadanplus.prayer.AdhanScheduler
 import com.ramadanplus.prayer.PrayerNames
+import com.ramadanplus.ui.text.naskhFamily
 
 /**
  * The adhan settings: one master switch, then a choice per prayer.
@@ -157,7 +158,8 @@ private fun PrayerChoiceRow(
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
         Text(
             text = PrayerNames.arabic(prayer),
-            style = MaterialTheme.typography.bodyLarge,
+            // The prayer's name, in Naskh, the same as on the home line and the timetable.
+            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = naskhFamily()),
             color = if (enabled) {
                 MaterialTheme.colorScheme.onBackground
             } else {
