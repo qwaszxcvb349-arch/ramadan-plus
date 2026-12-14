@@ -54,6 +54,9 @@ object ChatFormat {
 
     /** The @ list: its heading, and what it says when no member's name matches. */
     const val MENTION_TITLE = "الإشارة إلى عضو"
+
+    /** §3.1's chip: there is a message in this thread that names the reader. */
+    const val MENTION_JUMP = "إشارة لك"
     const val MENTION_EMPTY = "لا يوجد عضو بهذا الاسم"
     const val SEND = "إرسال"
     const val SENDING = "جارٍ الإرسال"

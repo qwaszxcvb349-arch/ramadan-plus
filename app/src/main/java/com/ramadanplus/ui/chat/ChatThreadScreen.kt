@@ -239,6 +239,15 @@ fun ChatThreadContent(
     var actionFor by remember { mutableStateOf<ChatBubble?>(null) }
     var pendingForwardText by remember { mutableStateOf<String?>(null) }
     var replyingTo by remember { mutableStateOf<ChatBubble?>(null) }
+    // §3.1's jump chip needs the list, and the list is drawn below: one state, held here so the chip
+    // and the thread scroll the same list rather than two that agree by luck.
+    val bubbleList = rememberLazyListState()
+    val contentScope = rememberCoroutineScope()
+    // The bubbles are newest first, so the earliest message that names the reader is the last one
+    // that does. That is where the chip scrolls: the first mention they have not read past.
+    val earliestMention = remember(state.bubbles) {
+        state.bubbles.indexOfLast { it.mentionsMe }.takeIf { it >= 0 }
+    }
     val clipboard = LocalClipboardManager.current
     Column(
         modifier = modifier.fillMaxSize().testTag("screen_chat_thread"),
@@ -439,7 +448,7 @@ fun ChatThreadContent(
                     .weight(1f)
                     .background(wallpaper.brush(isSystemInDarkTheme()))
                     .testTag("chat_bubbles"),
-                state = rememberLazyListState(),
+                state = bubbleList,
                 reverseLayout = true,
                 contentPadding = PaddingValues(
                     horizontal = ChatSurface.bubbleEdge,
@@ -1015,6 +1024,35 @@ private fun Composer(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = Space.xs).testTag("chat_composer_locked"),
             )
+        }
+        // §3.1's jump chip: 36dp tall, 18dp radius, a hairline of the accent, at the RTL end above the
+        // composer. It appears only when the thread holds a message that names the reader, and it goes
+        // to the earliest of them, which is the one they have to read first.
+        earliestMention?.let { index ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, chatColors().action),
+                    modifier = Modifier
+                        .height(36.dp)
+                        .clickable {
+                            contentScope.launch { bubbleList.animateScrollToItem(index) }
+                        }
+                        .testTag("chat_mention_jump"),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = Space.s)) {
+                        Text(
+                            text = ChatFormat.MENTION_JUMP,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = chatColors().primaryText,
+                        )
+                    }
+                }
+            }
         }
         ChatComposerRow(
             state = state,

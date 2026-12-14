@@ -24,6 +24,15 @@ object ChatMentions {
     private const val MARKER_CHAR = '@'
 
     /**
+     * §3.1's second trigger: the fullwidth ＠ an Arabic keyboard produces.
+     *
+     * It looks like an @ and a person means it as one, so a keyboard that emits U+FF20 has to open the
+     * same list. Leaving it out made the mention silently not work on those keyboards, which reads as
+     * the feature being broken rather than the character being wrong.
+     */
+    private const val FULLWIDTH_MARKER_CHAR = '\uFF20'
+
+    /**
      * What is being typed after an @, or null when no mention is open.
      *
      * The token is open while it runs to the end of the text with no space in it, and the @ has to
@@ -42,7 +51,7 @@ object ChatMentions {
             // A space ends the token: once a name is picked the list closes, and it does not
             // reopen on the name it just inserted.
             if (character.isWhitespace()) return null
-            if (character == MARKER_CHAR) {
+            if (character == MARKER_CHAR || character == FULLWIDTH_MARKER_CHAR) {
                 if (index == 0) return index
                 return if (draft[index - 1].isWhitespace()) index else null
             }
