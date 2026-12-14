@@ -43,6 +43,7 @@ import com.ramadanplus.ui.assistant.AssistantScreen
 import com.ramadanplus.ui.duas.DuaScreen
 import com.ramadanplus.ui.chat.ChatListScreen
 import com.ramadanplus.ui.notifications.NotificationsScreen
+import com.ramadanplus.ui.chat.ChatModeTheme
 import com.ramadanplus.ui.chat.ChatSurface
 import com.ramadanplus.ui.chat.chatColors
 import com.ramadanplus.ui.chat.ChatThreadScreen
@@ -460,6 +461,7 @@ fun RamadanPlusApp(
             composable(TopDestination.Worship.route) { WorshipScreen() }
             composable(TopDestination.Challenges.route) { ChallengesScreen() }
             composable(TopDestination.Account.route) {
+                ChatModeTheme(enabled = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
                 AccountScreen(
                     onOpenAssistant = {
                         navController.navigate(Routes.Assistant) { launchSingleTop = true }
@@ -493,7 +495,8 @@ fun RamadanPlusApp(
                         }
                     },
                 )
-            }
+            
+                }}
             // The assistant sits outside the five tabs: it is reached from the account tab and it
             // is the only feature here that needs a session, which the screen itself reports.
             composable(Routes.Assistant) {
@@ -526,13 +529,15 @@ fun RamadanPlusApp(
             // الحالات: a status for a day, read from the server's own endpoints - the tray, the
             // rings and the expiry are all its answers, and the phone only marks what was opened.
             composable(Routes.Statuses) {
+                ChatModeTheme(enabled = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
                 com.ramadanplus.ui.statuses.StatusesScreen(
                     onBack = { navController.popBackStack() },
                     onOpenMyStatus = {
                         navController.navigate(Routes.MyStatus) { launchSingleTop = true }
                     },
                 )
-            }
+            
+                }}
             composable(Routes.MyStatus) {
                 com.ramadanplus.ui.statuses.MyStatusScreen(onBack = { navController.popBackStack() })
             }
@@ -619,6 +624,7 @@ fun RamadanPlusApp(
                 )
             }
             composable(Routes.Calls) {
+                ChatModeTheme(enabled = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
                 com.ramadanplus.ui.calls.CallsTabScreen(
                     onBack = { navController.popBackStack() },
                     gateway = androidx.compose.runtime.remember(appContext) {
@@ -631,7 +637,8 @@ fun RamadanPlusApp(
                         navController.navigate(Routes.callDetails(info.id)) { launchSingleTop = true }
                     },
                 )
-            }
+            
+                }}
             composable(Routes.NewCall) {
                 com.ramadanplus.ui.calls.NewCallScreen(
                     onBack = { navController.popBackStack() },
@@ -750,6 +757,7 @@ fun RamadanPlusApp(
             // It is the Contacts slot of the messaging bar, and it is also reachable from the chat
             // list's menu, so it is a destination of its own rather than a sheet.
             composable(Routes.ContactsList) {
+                ChatModeTheme(enabled = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
                 com.ramadanplus.ui.contacts.directory.ContactsListScreen(
                     onBack = { navController.popBackStack() },
                     onOpenChat = { userId ->
@@ -760,7 +768,8 @@ fun RamadanPlusApp(
                     },
                     onOpenFriends = { navController.navigate(Routes.Friends) { launchSingleTop = true } },
                 )
-            }
+            
+                }}
             // A conversation's media, links and documents. The screen pages the conversation's own
             // messages and filters them on the phone, because the contract has no media route; it
             // says how many messages it read and offers to read older ones.
@@ -777,6 +786,7 @@ fun RamadanPlusApp(
                 )
             }
             composable(Routes.ChatList) {
+                ChatModeTheme(enabled = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
                 ChatListScreen(
                     onOpenThread = { conversationId ->
                         navController.navigate(Routes.chatThread(conversationId)) { launchSingleTop = true }
@@ -799,7 +809,8 @@ fun RamadanPlusApp(
                         navController.navigate(Routes.NewContact) { launchSingleTop = true }
                     },
                 )
-            }
+            
+                }}
             // §19: the in-app notifications screen. Its own route, so closing it returns to whatever
             // was underneath rather than to the list by hand.
             composable(Routes.Notifications) {
