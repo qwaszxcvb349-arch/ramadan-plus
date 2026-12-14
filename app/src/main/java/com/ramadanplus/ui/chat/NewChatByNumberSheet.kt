@@ -37,6 +37,14 @@ fun NewChatByNumberSheet(
     lookup: suspend (String) -> DataResult<LookupPerson>,
     onOpenConversation: (String) -> Unit,
     onDismiss: () -> Unit,
+    /**
+     * The sheet's other two doors (spec §2.4). Null means the caller has nowhere to send them, and
+     * then the row is not drawn: a creation row that opens nothing is the dead control this app does
+     * not ship. A «حلقة قرآن» row is in the spec and is not here, because a circle is not an object
+     * this build has.
+     */
+    onNewGroup: (() -> Unit)? = null,
+    onOpenContacts: (() -> Unit)? = null,
 ) {
     var typed by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -49,7 +57,19 @@ fun NewChatByNumberSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(text = "محادثة جديدة", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
-            Text(text = "اكتب رقم الموبايل اللي عايز تكلمه.")
+            if (onNewGroup != null) {
+                TextButton(
+                    onClick = { onNewGroup() },
+                    modifier = Modifier.fillMaxWidth().testTag("new_chat_group"),
+                ) { Text("محادثة جماعية جديدة") }
+            }
+            if (onOpenContacts != null) {
+                TextButton(
+                    onClick = { onOpenContacts() },
+                    modifier = Modifier.fillMaxWidth().testTag("new_chat_contacts"),
+                ) { Text("جهات الاتصال") }
+            }
+            Text(text = "أو اكتب رقم الموبايل اللي عايز تكلمه.")
             OutlinedTextField(
                 value = typed,
                 onValueChange = {

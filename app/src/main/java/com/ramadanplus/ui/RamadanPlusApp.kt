@@ -476,6 +476,17 @@ fun RamadanPlusApp(
                                 }
                             },
                             onDismiss = { showNewChat = false },
+                            // The two doors the sheet carries besides the number: a group to create,
+                            // and the directory. Both already exist as screens, so neither row is a
+                            // promise the app cannot keep.
+                            onNewGroup = {
+                                showNewChat = false
+                                navController.navigate(Routes.Groups) { launchSingleTop = true }
+                            },
+                            onOpenContacts = {
+                                showNewChat = false
+                                navController.navigate(Routes.ContactsList) { launchSingleTop = true }
+                            },
                         )
                     }
                 }
