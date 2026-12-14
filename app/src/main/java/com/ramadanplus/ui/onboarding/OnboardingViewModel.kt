@@ -42,7 +42,7 @@ data class OnboardingUiState(
     val profileSaved: Boolean = false,
 )
 
-enum class OnboardingStep { Welcome, Country, Phone, Code, Name, Username, Done }
+enum class OnboardingStep { Welcome, Country, Phone, Code, Name, Username, Recovery, RecoverySent, Done }
 
 class OnboardingViewModel(
     private val phone: PhoneAuthApi,
@@ -59,6 +59,34 @@ class OnboardingViewModel(
 
     fun signInInstead() = _state.update { it.copy(step = OnboardingStep.Country, notice = null) }
 
+    /**
+     * Frames 292-295: recovery. The same number field as signing in, because it is the same number;
+     * what changes is which route is called and what the screen says afterwards.
+     */
+    fun openRecovery() = _state.update { it.copy(step = OnboardingStep.Recovery, notice = null) }
+
+    fun sendRecovery() {
+        val current = _state.value
+        if (!PhoneFormat.isComplete(current.country, current.nationalNumber)) return
+        val e164 = PhoneFormat.e164(current.country, current.nationalNumber)
+        _state.update { it.copy(busy = true, notice = null, e164 = e164) }
+        viewModelScope.launch {
+            when (val answer = phone.startRecovery(e164, deviceId)) {
+                is DataResult.Success -> _state.update {
+                    it.copy(busy = false, step = OnboardingStep.RecoverySent, notice = null)
+                }
+                is DataResult.Failure -> _state.update {
+                    it.copy(busy = false, notice = failureText(answer.error))
+                }
+            }
+        }
+    }
+
+    /** Leaving the sent screen goes back to signing in: the code arrives there, not here. */
+    fun leaveRecovery() = _state.update {
+        it.copy(step = OnboardingStep.Phone, notice = null)
+    }
+
     fun pickCountry(country: PhoneCountry) = _state.update {
         it.copy(country = country, nationalNumber = "", step = OnboardingStep.Phone, notice = null)
     }
@@ -73,6 +101,8 @@ class OnboardingViewModel(
             OnboardingStep.Country -> it.copy(step = OnboardingStep.Welcome, notice = null)
             OnboardingStep.Phone -> it.copy(step = OnboardingStep.Country, notice = null)
             OnboardingStep.Code -> it.copy(step = OnboardingStep.Phone, notice = null)
+            OnboardingStep.Recovery -> it.copy(step = OnboardingStep.Phone, notice = null)
+            OnboardingStep.RecoverySent -> it.copy(step = OnboardingStep.Recovery, notice = null)
             OnboardingStep.Name -> it.copy(step = OnboardingStep.Code, notice = null)
             OnboardingStep.Username -> it.copy(step = OnboardingStep.Name, notice = null)
             OnboardingStep.Done -> it

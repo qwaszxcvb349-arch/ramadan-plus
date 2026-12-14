@@ -87,6 +87,15 @@ object OnboardingCopy {
 
     const val SIGN_OUT_THIS_DEVICE = "تسجيل الخروج من الجهاز ده"
     const val SIGN_OUT_ALL = "تسجيل الخروج من كل الأجهزة"
+
+    // Frames 292-295: recovery. The question is the same number, the answer is a code.
+    const val RECOVERY_OPEN = "مش قادر تدخل؟"
+    const val RECOVERY_TITLE = "استعادة الحساب"
+    const val RECOVERY_BODY = "اكتب الرقم اللي على حسابك، وهنبعتله كود يرجّعك."
+    const val RECOVERY_CTA = "ابعت كود الاستعادة"
+    const val RECOVERY_SENT_TITLE = "الكود في السكة"
+    const val RECOVERY_SENT_BODY = "لو الرقم ده على حساب، هيوصله كود. ارجع لشاشة الدخول واكتبه هناك."
+    const val RECOVERY_SENT_BACK = "رجوع للدخول"
     const val CHANGE_NUMBER_ROW = "تغيير الرقم"
     const val RECOVERY = "استرجاع الحساب"
 }

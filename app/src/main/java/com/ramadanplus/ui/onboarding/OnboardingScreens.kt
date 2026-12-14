@@ -298,8 +298,18 @@ fun PhoneEntryScreen(
     onContinue: (String) -> Unit,
     onBack: () -> Unit,
     initial: String = "",
+    /**
+     * Recovery asks for the same number on the same kind of screen, so it reuses this one instead of
+     * growing a second copy that drifts: the title, the button and the tags are what change.
+     */
+    title: String = OnboardingCopy.PHONE_TITLE,
+    cta: String = OnboardingCopy.CONTINUE,
+    tagPrefix: String = "",
+    /** The door out of a locked account, drawn only where it can lead somewhere. */
+    onRecovery: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val tag: (String) -> String = { base -> if (tagPrefix.isEmpty()) base else "${tagPrefix}_$base" }
     val colors = MaterialTheme.colorScheme
     var raw by remember { mutableStateOf(initial) }
     var touched by remember { mutableStateOf(false) }
@@ -321,7 +331,7 @@ fun PhoneEntryScreen(
                     .testTag("onboarding_back"),
             )
             Text(
-                text = OnboardingCopy.PHONE_TITLE,
+                text = title,
                 style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
                 color = colors.onBackground,
                 modifier = Modifier.padding(start = Space.s),
@@ -335,7 +345,7 @@ fun PhoneEntryScreen(
                     .clip(RoundedCornerShape(14.dp))
                     .clickable(onClick = onCountryClick)
                     .padding(horizontal = Space.m, vertical = Space.m)
-                    .testTag("phone_country"),
+                    .testTag(tag("phone_country")),
             ) {
                 Text(
                     text = country.iso,
@@ -362,7 +372,7 @@ fun PhoneEntryScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     textStyle = TextStyle(fontSize = 18.sp, color = colors.onBackground),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m).testTag("phone_field"),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m).testTag(tag("phone_field")),
                     decorationBox = { field ->
                         Box {
                             if (shown.isEmpty()) {
@@ -388,10 +398,67 @@ fun PhoneEntryScreen(
             )
         }
         Spacer(Modifier.weight(1f))
-        OnboardingPrimary(OnboardingCopy.CONTINUE, complete, "phone_continue") {
+        if (onRecovery != null) {
+            Text(
+                text = OnboardingCopy.RECOVERY_OPEN,
+                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                color = colors.primary,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onRecovery)
+                    .padding(horizontal = Space.m, vertical = Space.s)
+                    .testTag("phone_recovery_open"),
+            )
+            Spacer(Modifier.height(Space.xs))
+        }
+        OnboardingPrimary(cta, complete, tag("phone_continue")) {
             onContinue(PhoneFormat.e164(country, raw))
         }
         Spacer(Modifier.height(Space.l))
+    }
+}
+
+/**
+ * A screen that says one thing and offers one way on.
+ *
+ * Used by recovery's "the code is on its way" (frame 294), and written as its own composable rather
+ * than a bare Text so the next notice - the photo step's, the contacts step's - is one call and not a
+ * third layout that looks almost like the other two.
+ */
+@Composable
+fun OnboardingNoticeScreen(
+    title: String,
+    body: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    tag: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = Space.screen)
+            .testTag("screen_$tag"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = title,
+            style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+            color = colors.onBackground,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(Space.m))
+        Text(
+            text = body,
+            style = TextStyle(fontSize = 15.sp),
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(Space.xl))
+        OnboardingPrimary(actionLabel, enabled = true, tag = "${tag}_action") { onAction() }
     }
 }
 
