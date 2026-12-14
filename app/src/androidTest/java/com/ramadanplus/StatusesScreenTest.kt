@@ -1,10 +1,12 @@
 package com.ramadanplus
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -31,9 +33,15 @@ class StatusesScreenTest {
             rule.onAllNodesWithTag("home_friends_open").fetchSemanticsNodes().isNotEmpty()
         }
         rule.onNodeWithTag("home_friends_open").performScrollTo().performClick()
+        // The card is item 2 of the friends list, and a lazy list only composes what is on screen.
+        // The last run timed out here waiting for a card that existed one scroll below the fold -
+        // the screen was right and the check was wrong. Scroll the list to the node instead of
+        // waiting for the node to appear on its own.
         rule.waitUntil(timeoutMillis = 20_000) {
-            rule.onAllNodesWithTag("friends_open_statuses").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithTag("friends_screen").fetchSemanticsNodes().isNotEmpty()
         }
+        rule.onNodeWithTag("friends_screen")
+            .performScrollToNode(hasTestTag("friends_open_statuses"))
         rule.onNodeWithTag("friends_open_statuses").performScrollTo().performClick()
         rule.waitUntil(timeoutMillis = 20_000) {
             rule.onAllNodesWithTag("screen_statuses").fetchSemanticsNodes().isNotEmpty()
