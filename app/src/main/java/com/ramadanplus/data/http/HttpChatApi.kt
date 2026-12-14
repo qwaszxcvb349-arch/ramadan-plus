@@ -3,6 +3,7 @@ package com.ramadanplus.data.http
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ChatApi
+import com.ramadanplus.data.api.LookupPerson
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.boolean
@@ -11,6 +12,7 @@ import com.ramadanplus.data.json.jsonLong
 import com.ramadanplus.data.json.jsonNumber
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
+import com.ramadanplus.data.json.requiredString
 import com.ramadanplus.data.json.string
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
@@ -37,6 +39,25 @@ class HttpChatApi(private val client: ApiClient) : ChatApi {
         badPathId(userId, "user id")?.let { return DataResult.Failure(it) }
         return client.post("/conversations/direct", jsonObject("user_id" to jsonString(userId))) { json ->
             Conversation.read(json)
+        }
+    }
+
+    /**
+     * `POST /users/lookup` with the number as the body. Nothing is inferred from the response: an
+     * absent user id is a failure, not an empty person.
+     */
+    override suspend fun lookupByPhone(e164: String): DataResult<LookupPerson> {
+        if (e164.length < 8 || !e164.startsWith("+") || e164.drop(1).any { !it.isDigit() }) {
+            return DataResult.Failure(DataError.Validation("a phone number must be in E.164 form"))
+        }
+        return client.post("/users/lookup", jsonObject("phone" to jsonString(e164))) { json ->
+            LookupPerson(
+                // Required, so a response without one is malformed rather than an empty person.
+                userId = json.requiredString("user_id"),
+                displayName = json.string("display_name"),
+                isSelf = json.boolean("is_self"),
+                isFriend = json.boolean("is_friend"),
+            )
         }
     }
 

@@ -25,6 +25,18 @@ import com.ramadanplus.data.model.SearchHitMessage
  */
 interface ChatApi {
 
+    /**
+     * `POST /users/lookup`: the person behind one exact E.164 number.
+     *
+     * The route is mounted on the deployed worker and answers 401 without a session, so it is a
+     * session route and not a public directory. A number that is not on the service answers 404,
+     * and so does a blocked or suspended account, which is deliberate: the route cannot be walked
+     * to learn who exists. That is why the failure to show a person is "no account with this
+     * number", never a different sentence for a blocked one.
+     */
+    suspend fun lookupByPhone(e164: String): DataResult<LookupPerson> =
+        DataResult.Failure(DataError.NotConfigured("POST /users/lookup"))
+
     /** `POST /conversations/direct`: idempotent, and `forbidden` unless the two are friends. */
     suspend fun directConversation(userId: String): DataResult<Conversation>
 
@@ -240,3 +252,18 @@ interface ChatApi {
         const val MAX_DELIVERED_IDS = 200
     }
 }
+
+/**
+ * One person, as `POST /users/lookup` names them.
+ *
+ * [isSelf] is the number that owns the session: messaging it is a real conversation with yourself,
+ * which the server supports and which the walk in `scripts/emulator-checks.sh` uses as its first
+ * send. [isFriend] says whether the friends list already holds them; it does not gate a direct
+ * conversation on the current server.
+ */
+data class LookupPerson(
+    val userId: String,
+    val displayName: String?,
+    val isSelf: Boolean,
+    val isFriend: Boolean,
+)
