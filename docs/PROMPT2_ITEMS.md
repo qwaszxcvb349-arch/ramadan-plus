@@ -10,11 +10,11 @@
 
 | الحكم | العدد | النسبة |
 | --- | --- | --- |
-| مبني ومُتحقَّق على جهاز | 26 | 6.6% |
-| مبني في الكود، مش مُتحقَّق على جهاز | 17 | 4.3% |
-| جزئي | 15 | 3.8% |
-| غائب | 8 | 2.0% |
-| لسه ما اتفحصش | 330 | 83.3% |
+| مبني ومُتحقَّق على جهاز | 31 | 7.8% |
+| مبني في الكود، مش مُتحقَّق على جهاز | 42 | 10.6% |
+| جزئي | 22 | 5.6% |
+| غائب | 24 | 6.1% |
+| لسه ما اتفحصش | 277 | 69.9% |
 | **الإجمالي** | **396** | **100%** |
 
 القسم الذي لم يُفحص بعد لا يُحسب غائبًا: صفوفه تقول «لسه ما اتفحصش» ويُستثناها من النسب أعلاه حتى تُفحص.
@@ -112,69 +112,69 @@
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 5.1 زر العودة. | لسه ما اتفحصش | — |
-| 5.2 صورة الطرف الآخر. | لسه ما اتفحصش | — |
-| 5.3 الاسم. | لسه ما اتفحصش | — |
-| 5.4 حالة Online أو Last Seen وفق إعدادات الخصوصية. | لسه ما اتفحصش | — |
-| 5.5 زر مكالمة صوتية. | لسه ما اتفحصش | — |
-| 5.6 زر مكالمة فيديو. | لسه ما اتفحصش | — |
-| 5.7 رسائل نصية. | لسه ما اتفحصش | — |
-| 5.8 صور. | لسه ما اتفحصش | — |
-| 5.9 فيديوهات. | لسه ما اتفحصش | — |
-| 5.10 ملفات. | لسه ما اتفحصش | — |
-| 5.11 مستندات PDF. | لسه ما اتفحصش | — |
-| 5.12 تسجيلات صوتية. | لسه ما اتفحصش | — |
-| 5.13 رسائل صوتية قصيرة. | لسه ما اتفحصش | — |
-| 5.14 ملصقات Stickers. | لسه ما اتفحصش | — |
-| 5.15 صور GIF. | لسه ما اتفحصش | — |
-| 5.16 روابط. | لسه ما اتفحصش | — |
-| 5.17 مواقع جغرافية. | لسه ما اتفحصش | — |
-| 5.18 مشاركة الموقع المباشر. | لسه ما اتفحصش | — |
-| 5.19 بطاقات جهات الاتصال. | لسه ما اتفحصش | — |
-| 5.20 استطلاعات الرأي. | لسه ما اتفحصش | — |
-| 5.21 الأحداث. | لسه ما اتفحصش | — |
-| 5.22 رسائل عرض مرة واحدة View Once. | لسه ما اتفحصش | — |
-| 5.23 Sending. | لسه ما اتفحصش | — |
-| 5.24 Sent. | لسه ما اتفحصش | — |
-| 5.25 Delivered. | لسه ما اتفحصش | — |
-| 5.26 Read. | لسه ما اتفحصش | — |
-| 5.27 Failed. | لسه ما اتفحصش | — |
-| 5.28 Reply. | لسه ما اتفحصش | — |
-| 5.29 Forward. | لسه ما اتفحصش | — |
-| 5.30 Copy. | لسه ما اتفحصش | — |
-| 5.31 React. | لسه ما اتفحصش | — |
-| 5.32 Star. | لسه ما اتفحصش | — |
-| 5.33 Pin. | لسه ما اتفحصش | — |
-| 5.34 Edit. | لسه ما اتفحصش | — |
-| 5.35 Delete. | لسه ما اتفحصش | — |
-| 5.36 Message Info. | لسه ما اتفحصش | — |
-| 5.37 Select Multiple. | لسه ما اتفحصش | — |
+| 5.1 زر العودة. | مبني في الكود، مش مُتحقَّق على جهاز | back control in the thread header (ChatThreadScreen.kt), no frame yet |
+| 5.2 صورة الطرف الآخر. | مبني في الكود، مش مُتحقَّق على جهاز | peer avatar in the thread header |
+| 5.3 الاسم. | مبني في الكود، مش مُتحقَّق على جهاز | peer name in the thread header |
+| 5.4 حالة Online أو Last Seen وفق إعدادات الخصوصية. | جزئي | presence text exists in the thread header; Online/Last Seen is not gated by a privacy setting (no privacy screen) |
+| 5.5 زر مكالمة صوتية. | جزئي | call button opens the call screens; there is no audio path, so a call cannot be completed |
+| 5.6 زر مكالمة فيديو. | غائب | no video call |
+| 5.7 رسائل نصية. | مبني ومُتحقَّق على جهاز | text messages send and arrive (fixture conversation, frames of the thread) |
+| 5.8 صور. | مبني في الكود، مش مُتحقَّق على جهاز | image messages: attachment sheet + ChatMediaBubble, fixture proves image_upload=yes |
+| 5.9 فيديوهات. | مبني في الكود، مش مُتحقَّق على جهاز | video messages through ChatMediaBubble |
+| 5.10 ملفات. | مبني في الكود، مش مُتحقَّق على جهاز | file messages through ChatMediaBubble |
+| 5.11 مستندات PDF. | مبني في الكود، مش مُتحقَّق على جهاز | PDF documents through the same media path |
+| 5.12 تسجيلات صوتية. | مبني ومُتحقَّق على جهاز | voice notes record and upload (fixture voice_upload=yes) |
+| 5.13 رسائل صوتية قصيرة. | مبني ومُتحقَّق على جهاز | short voice messages, same recorder |
+| 5.14 ملصقات Stickers. | مبني في الكود، مش مُتحقَّق على جهاز | sticker panel exists (frame screenshot-chat-sticker-panel), sending a sticker not proven |
+| 5.15 صور GIF. | جزئي | GIF appears in the media spec; no GIF picker |
+| 5.16 روابط. | مبني في الكود، مش مُتحقَّق على جهاز | link previews in ChatBlocks |
+| 5.17 مواقع جغرافية. | جزئي | location sharing is present in a chat surface; no location message proven |
+| 5.18 مشاركة الموقع المباشر. | غائب | no live location |
+| 5.19 بطاقات جهات الاتصال. | غائب | no contact cards |
+| 5.20 استطلاعات الرأي. | غائب | no polls in the composer (the scorecard names polls as an unbuilt composer item) |
+| 5.21 الأحداث. | غائب | no events |
+| 5.22 رسائل عرض مرة واحدة View Once. | جزئي | view-once appears in the media spec; not proven end to end |
+| 5.23 Sending. | مبني في الكود، مش مُتحقَّق على جهاز | sending state on the message |
+| 5.24 Sent. | مبني في الكود، مش مُتحقَّق على جهاز | sent state |
+| 5.25 Delivered. | مبني في الكود، مش مُتحقَّق على جهاز | delivered state |
+| 5.26 Read. | مبني في الكود، مش مُتحقَّق على جهاز | read state (tick colour) |
+| 5.27 Failed. | مبني في الكود، مش مُتحقَّق على جهاز | failed state with retry |
+| 5.28 Reply. | مبني في الكود، مش مُتحقَّق على جهاز | reply from the message action sheet |
+| 5.29 Forward. | مبني في الكود، مش مُتحقَّق على جهاز | forward |
+| 5.30 Copy. | مبني في الكود، مش مُتحقَّق على جهاز | copy |
+| 5.31 React. | مبني في الكود، مش مُتحقَّق على جهاز | react with an emoji |
+| 5.32 Star. | مبني في الكود، مش مُتحقَّق على جهاز | star a message |
+| 5.33 Pin. | مبني في الكود، مش مُتحقَّق على جهاز | pin a message in the thread |
+| 5.34 Edit. | مبني في الكود، مش مُتحقَّق على جهاز | edit a message |
+| 5.35 Delete. | مبني في الكود، مش مُتحقَّق على جهاز | delete a message (for me) |
+| 5.36 Message Info. | غائب | no message info screen |
+| 5.37 Select Multiple. | غائب | no multi-select in the thread |
 
 ### 6. شريط كتابة الرسائل
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 6.1 Photos. | لسه ما اتفحصش | — |
-| 6.2 Camera. | لسه ما اتفحصش | — |
-| 6.3 Location. | لسه ما اتفحصش | — |
-| 6.4 Document. | لسه ما اتفحصش | — |
-| 6.5 Contact. | لسه ما اتفحصش | — |
-| 6.6 Poll. | لسه ما اتفحصش | — |
-| 6.7 Event. | لسه ما اتفحصش | — |
+| 6.1 Photos. | مبني في الكود، مش مُتحقَّق على جهاز | Gallery cell opens the system picker (attachments/AttachmentSheet.kt), fixture image_upload=yes |
+| 6.2 Camera. | غائب | Camera cell exists but is drawn unavailable: the server has no camera path (AttachmentCells.kt:29) |
+| 6.3 Location. | غائب | no location on the server, cell drawn unavailable (AttachmentCells.kt:44) |
+| 6.4 Document. | غائب | Document cell drawn unavailable: sendMedia accepts image/voice/sticker only (AttachmentCells.kt:25) |
+| 6.5 Contact. | غائب | no contact-book upload |
+| 6.6 Poll. | غائب | no polls |
+| 6.7 Event. | غائب | no events |
 
 ### 7. الرسائل الصوتية
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 7.1 بدء التسجيل بالضغط المطول. | لسه ما اتفحصش | — |
-| 7.2 السحب لإلغاء التسجيل. | لسه ما اتفحصش | — |
-| 7.3 تثبيت التسجيل أثناء العمل. | لسه ما اتفحصش | — |
-| 7.4 تشغيل الرسالة وإيقافها. | لسه ما اتفحصش | — |
-| 7.5 تغيير سرعة التشغيل. | لسه ما اتفحصش | — |
-| 7.6 عرض الموجة الصوتية. | لسه ما اتفحصش | — |
-| 7.7 عرض مدة التسجيل. | لسه ما اتفحصش | — |
-| 7.8 تمييز الرسائل التي تم الاستماع إليها. | لسه ما اتفحصش | — |
-| 7.9 دعم إرسال التسجيلات الصوتية والملفات الصوتية. | لسه ما اتفحصش | — |
+| 7.1 بدء التسجيل بالضغط المطول. | مبني ومُتحقَّق على جهاز | hold to record: recorder in VoiceNotes.kt, frame screenshot-chat-thread-recording |
+| 7.2 السحب لإلغاء التسجيل. | جزئي | cancel while recording is wired to the mic gesture; slide-to-cancel not proven |
+| 7.3 تثبيت التسجيل أثناء العمل. | غائب | no lock while recording |
+| 7.4 تشغيل الرسالة وإيقافها. | مبني في الكود، مش مُتحقَّق على جهاز | play/pause of a voice message (VoiceNotes playback state) |
+| 7.5 تغيير سرعة التشغيل. | غائب | no playback speed control |
+| 7.6 عرض الموجة الصوتية. | جزئي | a waveform is drawn in the voice bubble; not proven against a real recording |
+| 7.7 عرض مدة التسجيل. | مبني ومُتحقَّق على جهاز | recording duration is captured (RecordedVoice.durationMs) and shown |
+| 7.8 تمييز الرسائل التي تم الاستماع إليها. | غائب | no listened/unlistened marking |
+| 7.9 دعم إرسال التسجيلات الصوتية والملفات الصوتية. | مبني في الكود، مش مُتحقَّق على جهاز | voice notes send; audio files as documents cannot (no document type on the wire) |
 
 ### 8. الحالات Updates / Status
 
