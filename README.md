@@ -18,7 +18,7 @@ An Arabic-first Ramadan companion for Android: a Quran reader with three modes, 
 
 ## Branch status
 
-`main` is the line these docs describe. The preview APKs linked in the releases are built from `nav/screens`, which is ahead of `main`: it adds accounts, friends, groups, chat, gifts, statuses, calls and a WhatsApp-styled mode, and it carries 1,379 tests to this branch's 408. The two lines need merging. If you are reading the code to judge it, read `main` for the Quran, prayer, adhan, adhkar, deeds and points work, which is complete and tested here.
+`main` is the line these docs describe. The preview APKs linked in the releases are built from `nav/screens`, which is ahead of `main`: it adds accounts, friends, groups, chat, gifts, statuses, calls and a WhatsApp-styled mode, and it carries 1,379 tests to this branch's 408 (counted 14 December 2026). The two lines need merging. If you are reading the code to judge it, read `main` for the Quran, prayer, adhan, adhkar, deeds and points work, which is complete and tested here.
 
 ## What is not done
 
