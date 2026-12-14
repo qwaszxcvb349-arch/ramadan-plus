@@ -80,10 +80,19 @@ class AccentMathTest {
 
     @Test
     fun theInkOnAnAccentIsTheOneThatCanBeRead() {
-        val yellow = AccentMath.accentFor(95.0, cream)!!
-        assertEquals(0xFF111111.toInt(), AccentMath.inkOn(yellow))
-        val deepBlue = AccentMath.accentFor(265.0, cream)!!
-        assertEquals(0xFFFFFFFF.toInt(), AccentMath.inkOn(deepBlue))
+        // An accent derived for text on cream is dark, so the readable ink on it is the light one -
+        // the first version of this test expected dark ink on a "yellow" accent that came back
+        // olive, which was the test being wrong about what an accent on cream is. What the rule
+        // promises is the better of the two, whichever that is.
+        for (hue in 0 until 360 step 30) {
+            val accent = AccentMath.accentFor(hue.toDouble(), cream)!!
+            val ink = AccentMath.inkOn(accent)
+            val other = if (ink == 0xFFFFFFFF.toInt()) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
+            assertTrue(
+                "hue $hue: the chosen ink is not the more readable one",
+                AccentMath.contrast(ink, accent) >= AccentMath.contrast(other, accent),
+            )
+        }
     }
 
     @Test
