@@ -1901,8 +1901,13 @@ signup_walk() {
   fi
   adb shell input text "$CODE" || true
   sleep 2
-  if ! tap_text "متابعة"; then
-    walk_step 5 "enter the code" "FAIL - no متابعة under the code"
+  # The frame after typing, so the next run proves the digits landed in the boxes instead of only
+  # proving that a tap happened. The 22:41 run failed this step one line later, on a word.
+  adb exec-out screencap -p > "screenshot-$NAME-5-typed.png"
+  # The control under the code is «تأكيد», not «متابعة»: «متابعة» is the button on the number screen
+  # one step earlier, and the 22:41 run looked for it here and failed a screen that was right.
+  if ! tap_text "تأكيد" && ! tap_text "متابعة"; then
+    walk_step 5 "enter the code" "FAIL - neither تأكيد nor متابعة under the code"
     return 1
   fi
   sleep 9
