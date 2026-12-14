@@ -28,14 +28,12 @@ object BubbleCluster {
      */
     fun positions(entries: List<Entry>): List<BubbleRadii.Position> {
         if (entries.isEmpty()) return emptyList()
-        val sameAsPrevious = entries.indices.map { i ->
-            i > 0 && entries[i].mine == entries[i - 1].mine &&
-                (entries[i].sentAtMillis - entries[i - 1].sentAtMillis) in 0..SAME_RUN_MS
-        }
-        val sameAsNext = entries.indices.map { i ->
-            i < entries.lastIndex && entries[i].mine == entries[i + 1].mine &&
-                (entries[i + 1].sentAtMillis - entries[i].sentAtMillis) in 0..SAME_RUN_MS
-        }
+        // A gap of two minutes or less keeps the run; so does any negative gap. Only a positive gap
+        // longer than two minutes breaks it, which is why this is `<=` and not a range check.
+        fun together(a: Entry, b: Entry) =
+            a.mine == b.mine && (b.sentAtMillis - a.sentAtMillis) <= SAME_RUN_MS
+        val sameAsPrevious = entries.indices.map { i -> i > 0 && together(entries[i - 1], entries[i]) }
+        val sameAsNext = entries.indices.map { i -> i < entries.lastIndex && together(entries[i], entries[i + 1]) }
         return entries.indices.map { i ->
             when {
                 sameAsPrevious[i] && sameAsNext[i] -> BubbleRadii.Position.MIDDLE
