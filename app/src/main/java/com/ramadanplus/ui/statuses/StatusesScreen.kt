@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -422,6 +423,26 @@ private fun StatusViewer(
     onDelete: () -> Unit,
     onClose: () -> Unit,
 ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        // §3.2's tap zones, drawn behind the viewer so the buttons on top still get their own taps:
+        // the right half is next and the left half is previous, the same sides in both languages.
+        // They are placed first in the row so the right half is the row's start in RTL.
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable { onNext() }
+                    .testTag("status_zone_next"),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable { onPrevious() }
+                    .testTag("status_zone_previous"),
+            )
+        }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -601,5 +622,6 @@ private fun StatusViewer(
                 Text(if (position >= total - 1) "خلص" else "التالي")
             }
         }
+    }
     }
 }
