@@ -144,9 +144,19 @@ object ChatSurface {
      */
     val listBottomClearance: Dp = 12.dp
 
-    val listRowHeight: Dp = 72.dp
+    /** §2.1 of the messaging spec: 76 tall, picture 50, 16 from the edge. */
+    val listRowHeight: Dp = 76.dp
     val listRowEdge: Dp = 16.dp
-    val listAvatar: Dp = 48.dp
+    val listAvatar: Dp = 50.dp
+
+    // ---- the chat list's filters (spec §2.2) --------------------------------
+    /** Stadium chips, 32 tall, 11 inside, label 13 medium, 6 apart. */
+    val filterHeight: Dp = 32.dp
+    val filterRadius: Dp = 16.dp
+    val filterPad: Dp = 11.dp
+    val filterGap: Dp = 6.dp
+    val filterLabel = 13.sp
+    val filterBorder: Dp = 1.25.dp
 
     /** §8: 12 between the picture and the text. */
     val listRowGap: Dp = 12.dp

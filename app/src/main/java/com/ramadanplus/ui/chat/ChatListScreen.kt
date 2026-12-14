@@ -110,6 +110,77 @@ fun ChatListScreen(
     )
 }
 
+/**
+ * The chat list's filters (spec §2.2).
+ *
+ * Three, not five. المفضلة and حلقات are in the spec, and neither has anything behind it in this
+ * build: a conversation has no favourite flag, and there is no circle object at all. A chip that
+ * narrows to an empty list on every phone is a control that does nothing, so they are left out
+ * rather than drawn as decoration. When either exists in the data, its chip is one line here.
+ */
+enum class ChatListFilter(val labelAr: String, val tag: String) {
+    All("الكل", "chat_filter_all"),
+    Unread("غير مقروءة", "chat_filter_unread"),
+    Groups("المجموعات", "chat_filter_groups"),
+    ;
+
+    fun accepts(row: ChatRow): Boolean = when (this) {
+        All -> true
+        Unread -> row.unreadCount > 0
+        Groups -> row.isGroup
+    }
+}
+
+
+/**
+ * The filter chips, drawn to the spec's §2.2 numbers: a 32dp stadium, 11 inside, label 13 medium,
+ * 6 apart. The selected one carries the accent border and tint; the rest are plain text on the bar's
+ * own surface, which is the difference between "this is on" and "this is available".
+ */
+@Composable
+private fun ChatFilterRow(selected: ChatListFilter, onSelect: (ChatListFilter) -> Unit) {
+    val chat = chatColors()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Space.s, bottom = Space.xs)
+            .testTag("chat_filters"),
+        horizontalArrangement = Arrangement.spacedBy(ChatSurface.filterGap),
+    ) {
+        ChatListFilter.entries.forEach { option ->
+            val on = option == selected
+            Box(
+                modifier = Modifier
+                    .height(ChatSurface.filterHeight)
+                    .clip(RoundedCornerShape(ChatSurface.filterRadius))
+                    .background(if (on) chat.action.copy(alpha = 0.16f) else Color.Transparent)
+                    .then(
+                        if (on) {
+                            Modifier.border(
+                                width = ChatSurface.filterBorder,
+                                color = chat.action,
+                                shape = RoundedCornerShape(ChatSurface.filterRadius),
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable { onSelect(option) }
+                    .padding(horizontal = ChatSurface.filterPad)
+                    .testTag(option.tag),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = option.labelAr,
+                    style = TextStyle(fontSize = ChatSurface.filterLabel, fontWeight = FontWeight.Medium),
+                    color = if (on) chat.action else ChatSurface.tabInactive,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 /** The same screen without the view model, so it can be drawn from a fixed state. */
 @Composable
 fun ChatListContent(
@@ -144,6 +215,7 @@ fun ChatListContent(
 ) {
     var actionFor by remember { mutableStateOf<ChatRow?>(null) }
     var pendingDelete by remember { mutableStateOf<ChatRow?>(null) }
+    var filter by remember { mutableStateOf(ChatListFilter.All) }
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = Space.screen).testTag("screen_chat_list"),
         verticalArrangement = Arrangement.spacedBy(Space.section),
@@ -395,15 +467,37 @@ fun ChatListContent(
                                 .testTag("chat_list_notice"),
                         )
                     }
+                ChatFilterRow(selected = filter, onSelect = { filter = it })
+                val visible = state.rows.filter { filter.accepts(it) }
+                if (visible.isEmpty()) {
+                    // The spec's empty state for a filter: the line, and the way back to everything.
+                    // It is drawn only when the list really is empty under this filter, so a
+                    // conversation that exists is never hidden behind a stale chip.
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = Space.section),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "لا توجد محادثات هنا",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = chatColors().secondaryText,
+                            modifier = Modifier.testTag("chat_filter_empty"),
+                        )
+                        TextButton(
+                            onClick = { filter = ChatListFilter.All },
+                            modifier = Modifier.testTag("chat_filter_show_all"),
+                        ) { Text("عرض الكل") }
+                    }
+                }
                 LazyColumn(
                     // The list takes the height that is left. Without the weight it measures as tall
                     // as its content inside a Column and runs under the bottom bar.
                     modifier = Modifier.fillMaxSize().weight(1f).testTag("chat_list_rows"),
                     contentPadding = PaddingValues(bottom = ChatSurface.listBottomClearance),
                 ) {
-                    itemsIndexed(state.rows, key = { _, row -> row.conversationId }) { index, row ->
+                    itemsIndexed(visible, key = { _, row -> row.conversationId }) { index, row ->
                         ChatListRow(row = row, onOpenThread = onOpenThread, onLongPress = { actionFor = row })
-                        if (index != state.rows.lastIndex) {
+                        if (index != visible.lastIndex) {
                             HairlineRule(
                                 modifier = Modifier.padding(horizontal = Space.card),
                                 color = CreamLine,
