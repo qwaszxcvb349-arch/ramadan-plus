@@ -22,7 +22,7 @@ enum class WhatsAppTab(val route: String, val labelAr: String, val tag: String) 
     Calls(Routes.Calls, "المكالمات", "wa_tab_calls"),
     Contacts(Routes.ContactsList, "جهات الاتصال", "wa_tab_contacts"),
     Chats(Routes.ChatList, "المحادثات", "wa_tab_chats"),
-    You(TopDestination.Account.route, "حسابي", "wa_tab_you"),
+    You(Routes.ModeYou, "حسابي", "wa_tab_you"),
     ;
 
     companion object {

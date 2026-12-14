@@ -91,6 +91,13 @@ object Routes {
 
     /** §19: every conversation's notifications in one screen, opened from the chat list. */
     const val Notifications = "notifications"
+
+    /**
+     * The mode's own «حسابي». A separate route, not the religious account tab: main compared the two
+     * against WhatsApp and the religious screen is the biggest mismatch in the mode, and it has to
+     * stay as it is for the religious side.
+     */
+    const val ModeYou = "mode/you"
     const val ChatThreadPattern = "chats/{conversationId}"
     const val ChatWithUserPattern = "chats/with/{userId}"
 

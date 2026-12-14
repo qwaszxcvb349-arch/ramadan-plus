@@ -44,6 +44,7 @@ import com.ramadanplus.ui.duas.DuaScreen
 import com.ramadanplus.ui.chat.ChatListScreen
 import com.ramadanplus.ui.notifications.NotificationsScreen
 import com.ramadanplus.ui.chat.ChatModeTheme
+import com.ramadanplus.ui.chat.ModeYouScreen
 import com.ramadanplus.ui.chat.ChatSurface
 import com.ramadanplus.ui.chat.chatColors
 import com.ramadanplus.ui.chat.ChatThreadScreen
@@ -760,6 +761,32 @@ fun RamadanPlusApp(
             // The contacts directory: every person, in letter sections, with the actions sheet.
             // It is the Contacts slot of the messaging bar, and it is also reachable from the chat
             // list's menu, so it is a destination of its own rather than a sheet.
+            // The mode's own «حسابي»: a profile row and a short settings list, not the religious
+            // account screen. Wrapped in the mode's palette like the other mode screens.
+            composable(Routes.ModeYou) {
+                ChatModeTheme(enabled = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
+                    ModeYouScreen(
+                        onOpenAccountInfo = {
+                            navController.navigate(Routes.EmailAccount) { launchSingleTop = true }
+                        },
+                        onOpenNotifications = {
+                            navController.navigate(Routes.Notifications) { launchSingleTop = true }
+                        },
+                        onOpenBackup = {
+                            navController.navigate(Routes.Backup) { launchSingleTop = true }
+                        },
+                        onOpenSignup = {
+                            navController.navigate(Routes.Onboarding) { launchSingleTop = true }
+                        },
+                        onSignOut = { allDevices: Boolean ->
+                            scope.launch {
+                                AppDeps.signOut(appContext, allDevices)
+                                navController.navigate(Routes.ModeYou) { launchSingleTop = true }
+                            }
+                        },
+                    )
+                }
+            }
             composable(Routes.ContactsList) {
                 ChatModeTheme(enabled = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
                 com.ramadanplus.ui.contacts.directory.ContactsListScreen(
