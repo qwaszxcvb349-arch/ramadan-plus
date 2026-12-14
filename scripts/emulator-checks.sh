@@ -1768,11 +1768,18 @@ signup_walk() {
   echo "--- $NAME 5: after the code ---"
   head -14 "evidence-$NAME-5-after-code.txt" 2>/dev/null || true
 
-  if grep -qF "المحادثات" "evidence-$NAME-5-after-code.txt"; then
-    echo "--- $NAME: PASS - the code was accepted and the messaging UI is on screen ---"
+  # Landing, checked by what is gone as much as by what is there: المحادثات is also on the tab bar,
+  # so finding that word alone would pass while the phone screen was still on top. The phone field
+  # leaving the hierarchy is the part that cannot be true before the code is accepted.
+  if grep -qF "phone_field" /tmp/ui_signup2.xml; then
+    echo "--- $NAME: the phone field is still on screen after the code, so the walk never left sign-in ---"
+    return 1
+  fi
+  if grep -qE "chat_list|chat_list_new_chat" /tmp/ui_signup2.xml; then
+    echo "--- $NAME: PASS - the code was accepted and the conversation list is on screen ---"
     return 0
   fi
-  echo "--- $NAME: the messaging UI did not appear after the code; see screenshot-$NAME-5-after-code.png ---"
+  echo "--- $NAME: the sign-in screen is gone but no conversation list appeared; see screenshot-$NAME-5-after-code.png ---"
   return 1
 }
 
