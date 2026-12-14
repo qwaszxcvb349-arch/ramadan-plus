@@ -27,7 +27,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,6 +100,11 @@ object ChatSurface {
 
     /** §16: the "+" circle is 30, the pill 33 tall with a 17 radius. */
     val composerPlus: Dp = 30.dp
+    /**
+     * The pill's height and radius now come from §1.5 through [ComposerPillGeometry]: 48dp at one
+     * line growing to 136dp, 24dp radius tightening to 20. These two are kept as the old §16 values
+     * for anything that still asks for them, and the composer no longer does.
+     */
     val composerPillHeight: Dp = 33.dp
     val composerPillRadius: Dp = 17.dp
 
@@ -396,6 +404,12 @@ fun ChatComposerRow(
     onToggleStickers: () -> Unit = {},
 ) {
     val colors = chatColors()
+    // §1.5: the pill is one line tall until the text wraps, the radius tightens when it does, and the
+    // border is the accent while the field has focus. The numbers are in ComposerPillGeometry.
+    val lines = ComposerPillGeometry.lineCount(state.draft)
+    val pillHeight = ComposerPillGeometry.height(lines)
+    val pillRadius = ComposerPillGeometry.radius(lines)
+    var fieldFocused by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -418,18 +432,22 @@ fun ChatComposerRow(
         Spacer(Modifier.width(ChatSurface.composerGapPlus))
         Surface(
             color = colors.chrome,
-            shape = RoundedCornerShape(ChatSurface.composerPillRadius),
-            border = if (isSystemInDarkTheme()) null else BorderStroke(Space.hairline, ChatSurface.composerFieldBorderLight),
+            shape = RoundedCornerShape(pillRadius),
+            border = when {
+                fieldFocused -> BorderStroke(ComposerPillGeometry.FOCUS_BORDER, colors.action)
+                isSystemInDarkTheme() -> null
+                else -> BorderStroke(Space.hairline, ChatSurface.composerFieldBorderLight)
+            },
             modifier = Modifier
                 .weight(1f)
-                .height(ChatSurface.composerPillHeight)
+                .height(pillHeight)
                 // §4's light comes from above: the shadow is cast under the pill, and the highlight
                 // sits on its top edge. The first version drew the light the other way round - the
                 // rim read brighter along the bottom - which is the "lit from below" Ahmed saw in
                 // the 13 December frame.
                 .shadow(
                     elevation = ChatSurface.composerPillLift,
-                    shape = RoundedCornerShape(ChatSurface.composerPillRadius),
+                    shape = RoundedCornerShape(pillRadius),
                     clip = false,
                 )
                 .drawWithContent {
@@ -453,8 +471,12 @@ fun ChatComposerRow(
                         lineHeight = ChatSurface.bubbleLineHeight,
                         color = colors.primaryText,
                     ),
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp).testTag("chat_draft"),
+                    maxLines = ComposerPillGeometry.MAX_LINES,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 20.dp)
+                        .onFocusChanged { fieldFocused = it.isFocused }
+                        .testTag("chat_draft"),
                     // §6: the hint is 16. It is drawn as the field's own placeholder rather than as
                     // a text behind it, because the screen-reader hierarchy is what the capture
                     // harness reads: a hint that exists only in pixels is a hint nobody's dump shows.
