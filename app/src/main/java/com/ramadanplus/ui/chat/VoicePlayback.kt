@@ -16,10 +16,17 @@ object VoicePlayback {
     /** §1.4's three speeds, in the order the pill cycles them. */
     val SPEEDS: List<Float> = listOf(1f, 1.5f, 2f)
 
-    /** The speed after this one, wrapping back to ١× after ٢×. */
+    /**
+     * The speed after this one, wrapping back to ١× after ٢×.
+     *
+     * A value that is none of the three counts as ١×, so the first tap on a pill left at some other
+     * number moves to ١٫٥×. Treating it as "before ١×" instead made that first tap a control that did
+     * nothing, which is the kind of no-op a person reads as a broken button.
+     */
     fun next(speed: Float): Float {
         val at = SPEEDS.indexOfFirst { kotlin.math.abs(it - speed) < 0.001f }
-        return SPEEDS[(if (at < 0) 0 else at + 1) % SPEEDS.size]
+        val from = if (at < 0) 0 else at
+        return SPEEDS[(from + 1) % SPEEDS.size]
     }
 
     /**
