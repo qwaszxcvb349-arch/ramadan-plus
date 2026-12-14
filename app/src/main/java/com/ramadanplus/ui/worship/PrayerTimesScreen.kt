@@ -412,9 +412,12 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
                 // Counted to the minute the card prints, not to the raw instant: the raw Asr is
                 // 14:39:24, the card says ١٤:٤٠, and a countdown that reached zero at 14:39:24 would
                 // read ٠ while the time beside it still looked 36 seconds away.
-                lineAr = next?.let { "يتبقى ${formatCountdown(millisUntil(roundUpToMinute(it.atMillis), now))}" },
+                // Two deadlines in one card, so each says which one it is: the first counts to the
+                // adhan, the second to the iqama. They differ by the iqama offset, and two bare
+                // numbers ten minutes apart read as one of them being wrong.
+                lineAr = next?.let { "باقي على الأذان ${formatCountdown(millisUntil(roundUpToMinute(it.atMillis), now))}" },
                 secondaryAr = iqamaNext?.let {
-                    "إقامة ${PrayerNames.arabic(it.name)} ${clockTime(it.atMillis)} · بعد ${formatCountdown(millisUntil(it.atMillis, now))}"
+                    "الإقامة ${PrayerNames.arabic(it.name)} ${clockTime(it.atMillis)} · باقي عليها ${formatCountdown(millisUntil(it.atMillis, now))}"
                 },
                 modifier = Modifier
                     .padding(vertical = Space.sm)
@@ -446,11 +449,11 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    // أنت هنا, not الآن: the marker means the day has reached this row, and the
-                    // last row it can land on is الشروق, which is not a prayer and is not happening
-                    // at the moment the person is looking. أنت هنا says where they are without
-                    // claiming anything is taking place.
-                    text = PrayerNames.arabic(prayer.name) + if (isCurrent) " · أنت هنا" else "",
+                    // The «أنت هنا» marker is gone, on main's report of 14 December: it landed on
+                    // الشروق for most of the day, and sunrise is not a prayer, so the screen told a
+                    // person they were somewhere they were not. A row is a time, not a position;
+                    // the next prayer is already the row drawn in the accent colour.
+                    text = PrayerNames.arabic(prayer.name),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                 )
