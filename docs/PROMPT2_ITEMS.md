@@ -10,11 +10,11 @@
 
 | الحكم | العدد | النسبة |
 | --- | --- | --- |
-| مبني ومُتحقَّق على جهاز | 41 | 10.4% |
+| مبني ومُتحقَّق على جهاز | 42 | 10.6% |
 | مبني في الكود، مش مُتحقَّق على جهاز | 78 | 19.7% |
-| جزئي | 30 | 7.6% |
-| غائب | 91 | 23.0% |
-| لسه ما اتفحصش | 156 | 39.4% |
+| جزئي | 34 | 8.6% |
+| غائب | 145 | 36.6% |
+| لسه ما اتفحصش | 97 | 24.5% |
 | **الإجمالي** | **396** | **100%** |
 
 القسم الذي لم يُفحص بعد لا يُحسب غائبًا: صفوفه تقول «لسه ما اتفحصش» ويُستثناها من النسب أعلاه حتى تُفحص.
@@ -336,80 +336,80 @@
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 15.1 Last Seen. | لسه ما اتفحصش | — |
-| 15.2 Online Status. | لسه ما اتفحصش | — |
-| 15.3 Profile Photo. | لسه ما اتفحصش | — |
-| 15.4 About. | لسه ما اتفحصش | — |
-| 15.5 Status. | لسه ما اتفحصش | — |
-| 15.6 Read Receipts. | لسه ما اتفحصش | — |
-| 15.7 Groups Permissions. | لسه ما اتفحصش | — |
-| 15.8 Blocked Contacts. | لسه ما اتفحصش | — |
-| 15.9 Live Location. | لسه ما اتفحصش | — |
-| 15.10 App Lock. | لسه ما اتفحصش | — |
-| 15.11 Chat Lock. | لسه ما اتفحصش | — |
-| 15.12 Disappearing Messages. | لسه ما اتفحصش | — |
-| 15.13 Default Message Timer. | لسه ما اتفحصش | — |
-| 15.14 Silence Unknown Callers. | لسه ما اتفحصش | — |
-| 15.15 Everyone. | لسه ما اتفحصش | — |
-| 15.16 My Contacts. | لسه ما اتفحصش | — |
-| 15.17 My Contacts Except. | لسه ما اتفحصش | — |
-| 15.18 Nobody. | لسه ما اتفحصش | — |
-| 15.19 الحسابات. | لسه ما اتفحصش | — |
-| 15.20 الرسائل. | لسه ما اتفحصش | — |
-| 15.21 المجموعات. | لسه ما اتفحصش | — |
-| 15.22 القنوات. | لسه ما اتفحصش | — |
+| 15.1 Last Seen. | غائب | no Privacy settings screen |
+| 15.2 Online Status. | غائب | no Privacy settings screen |
+| 15.3 Profile Photo. | غائب | no Privacy settings screen |
+| 15.4 About. | غائب | no Privacy settings screen |
+| 15.5 Status. | غائب | no Privacy settings screen |
+| 15.6 Read Receipts. | غائب | no read-receipts setting |
+| 15.7 Groups Permissions. | غائب | no group permission setting |
+| 15.8 Blocked Contacts. | غائب | no blocked contacts list |
+| 15.9 Live Location. | غائب | no live location, so no setting |
+| 15.10 App Lock. | غائب | no app lock |
+| 15.11 Chat Lock. | غائب | no chat lock |
+| 15.12 Disappearing Messages. | غائب | no disappearing messages |
+| 15.13 Default Message Timer. | غائب | no default timer |
+| 15.14 Silence Unknown Callers. | غائب | no silence-unknown-callers |
+| 15.15 Everyone. | غائب | no audience setting (Everyone) |
+| 15.16 My Contacts. | غائب | no audience setting (My Contacts) |
+| 15.17 My Contacts Except. | غائب | no audience setting (My Contacts Except) |
+| 15.18 Nobody. | غائب | no audience setting (Nobody) |
+| 15.19 الحسابات. | غائب | no per-category privacy for accounts |
+| 15.20 الرسائل. | غائب | no per-category privacy for messages |
+| 15.21 المجموعات. | غائب | no per-category privacy for groups |
+| 15.22 القنوات. | غائب | no per-category privacy for channels |
 
 ### 16. الأمان Account Security
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 16.1 Two-Step Verification. | لسه ما اتفحصش | — |
-| 16.2 Passkeys. | لسه ما اتفحصش | — |
-| 16.3 التحقق برمز OTP. | لسه ما اتفحصش | — |
-| 16.4 تسجيل الدخول الآمن. | لسه ما اتفحصش | — |
-| 16.5 التنبيه عند تسجيل جهاز جديد. | لسه ما اتفحصش | — |
-| 16.6 إدارة الأجهزة المتصلة. | لسه ما اتفحصش | — |
-| 16.7 تسجيل الخروج من الأجهزة. | لسه ما اتفحصش | — |
-| 16.8 قفل التطبيق باستخدام Face ID أو البصمة وفق دعم الجهاز. | لسه ما اتفحصش | — |
-| 16.9 قفل المحادثات. | لسه ما اتفحصش | — |
-| 16.10 تشفير النسخ الاحتياطية. | لسه ما اتفحصش | — |
+| 16.1 Two-Step Verification. | غائب | no two-step verification |
+| 16.2 Passkeys. | غائب | no passkeys |
+| 16.3 التحقق برمز OTP. | مبني ومُتحقَّق على جهاز | OTP verification exists and is the sign-in path (OnboardingViewModel.confirmCode) |
+| 16.4 تسجيل الدخول الآمن. | جزئي | phone + OTP sign-in; no separate secure-login setting |
+| 16.5 التنبيه عند تسجيل جهاز جديد. | غائب | no new-device alert |
+| 16.6 إدارة الأجهزة المتصلة. | غائب | DevicesApi.list exists; no screen shows the devices |
+| 16.7 تسجيل الخروج من الأجهزة. | جزئي | sign-out from all devices is wired (accounts.logout(all_devices)); there is no per-device list to choose from |
+| 16.8 قفل التطبيق باستخدام Face ID أو البصمة وفق دعم الجهاز. | غائب | no biometric app lock |
+| 16.9 قفل المحادثات. | غائب | no chat lock |
+| 16.10 تشفير النسخ الاحتياطية. | غائب | no encrypted backup |
 
 ### 17. الأجهزة المرتبطة Linked Devices
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 17.1 اسم الجهاز. | لسه ما اتفحصش | — |
-| 17.2 نوع الجهاز. | لسه ما اتفحصش | — |
-| 17.3 آخر نشاط. | لسه ما اتفحصش | — |
-| 17.4 تاريخ الربط. | لسه ما اتفحصش | — |
-| 17.5 حالة الاتصال. | لسه ما اتفحصش | — |
-| 17.6 ربط جهاز جديد. | لسه ما اتفحصش | — |
-| 17.7 عرض QR Code. | لسه ما اتفحصش | — |
-| 17.8 مسح QR. | لسه ما اتفحصش | — |
-| 17.9 ربط باستخدام رمز عند دعمه. | لسه ما اتفحصش | — |
-| 17.10 إزالة جهاز. | لسه ما اتفحصش | — |
-| 17.11 تسجيل الخروج من جهاز معين. | لسه ما اتفحصش | — |
-| 17.12 التنبيه عند وجود جهاز غير معروف. | لسه ما اتفحصش | — |
+| 17.1 اسم الجهاز. | غائب | no Linked Devices screen (DevicesApi.list is unused in ui/) |
+| 17.2 نوع الجهاز. | غائب | no Linked Devices screen |
+| 17.3 آخر نشاط. | غائب | no Linked Devices screen |
+| 17.4 تاريخ الربط. | غائب | no Linked Devices screen |
+| 17.5 حالة الاتصال. | غائب | no Linked Devices screen |
+| 17.6 ربط جهاز جديد. | غائب | no link-a-device flow |
+| 17.7 عرض QR Code. | غائب | no QR display |
+| 17.8 مسح QR. | غائب | no QR scan |
+| 17.9 ربط باستخدام رمز عند دعمه. | غائب | no pairing code |
+| 17.10 إزالة جهاز. | غائب | no remove-device action |
+| 17.11 تسجيل الخروج من جهاز معين. | غائب | no per-device sign-out |
+| 17.12 التنبيه عند وجود جهاز غير معروف. | غائب | no unknown-device alert |
 
 ### 18. إدارة المحادثات والملفات والتخزين
 
 | البند | الحكم | الدليل |
 | --- | --- | --- |
-| 18.1 إجمالي مساحة التخزين المستخدمة. | لسه ما اتفحصش | — |
-| 18.2 مساحة الصور. | لسه ما اتفحصش | — |
-| 18.3 مساحة الفيديوهات. | لسه ما اتفحصش | — |
-| 18.4 مساحة المستندات. | لسه ما اتفحصش | — |
-| 18.5 أكبر المحادثات استهلاكًا للمساحة. | لسه ما اتفحصش | — |
-| 18.6 عرض الملفات حسب النوع. | لسه ما اتفحصش | — |
-| 18.7 حذف الملفات المحددة. | لسه ما اتفحصش | — |
-| 18.8 حذف الوسائط دون حذف سجل المحادثة. | لسه ما اتفحصش | — |
-| 18.9 تنظيف الملفات غير الضرورية. | لسه ما اتفحصش | — |
-| 18.10 Chat Backup. | لسه ما اتفحصش | — |
-| 18.11 Backup Now. | لسه ما اتفحصش | — |
-| 18.12 Auto Backup. | لسه ما اتفحصش | — |
-| 18.13 اختيار تكرار النسخ الاحتياطي. | لسه ما اتفحصش | — |
-| 18.14 تشفير النسخ الاحتياطية. | لسه ما اتفحصش | — |
-| 18.15 استعادة النسخة الاحتياطية. | لسه ما اتفحصش | — |
+| 18.1 إجمالي مساحة التخزين المستخدمة. | غائب | no storage screen |
+| 18.2 مساحة الصور. | غائب | no storage screen |
+| 18.3 مساحة الفيديوهات. | غائب | no storage screen |
+| 18.4 مساحة المستندات. | غائب | no storage screen |
+| 18.5 أكبر المحادثات استهلاكًا للمساحة. | غائب | no storage screen |
+| 18.6 عرض الملفات حسب النوع. | غائب | no files-by-type view |
+| 18.7 حذف الملفات المحددة. | غائب | no deleting selected files |
+| 18.8 حذف الوسائط دون حذف سجل المحادثة. | غائب | no media-only delete |
+| 18.9 تنظيف الملفات غير الضرورية. | غائب | no cleanup |
+| 18.10 Chat Backup. | جزئي | the app has its own backup screen (Routes.Backup), which backs up app data, not chat history |
+| 18.11 Backup Now. | جزئي | Backup Now exists for the app's own backup |
+| 18.12 Auto Backup. | غائب | no auto-backup of chats |
+| 18.13 اختيار تكرار النسخ الاحتياطي. | غائب | no backup frequency |
+| 18.14 تشفير النسخ الاحتياطية. | غائب | no encrypted backup |
+| 18.15 استعادة النسخة الاحتياطية. | غائب | no restore of a chat backup |
 
 ### 19. الأحداث Events
 
