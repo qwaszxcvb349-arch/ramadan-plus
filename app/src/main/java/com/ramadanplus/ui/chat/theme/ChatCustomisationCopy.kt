@@ -30,6 +30,16 @@ class ChatCustomisationCopy(val arabic: Boolean) {
     val night: String get() = if (arabic) "ليلي" else "Night"
     val day: String get() = if (arabic) "نهاري" else "Day"
 
+    // ---- the message theme (§1.2) ------------------------------------------
+    val messageTheme: String get() = if (arabic) "ثيم الرسايل" else "Message theme"
+
+    fun messageThemeName(theme: ChatMessageTheme): String = when (theme) {
+        ChatMessageTheme.PARCHMENT -> if (arabic) "ورق المصحف" else "Parchment"
+        ChatMessageTheme.NIGHT_VIGIL -> if (arabic) "ليلة القدر" else "Night Vigil"
+        ChatMessageTheme.OLIVE -> if (arabic) "زيتون الأندلس" else "Andalusian Olive"
+        ChatMessageTheme.INK -> if (arabic) "حبر الخطاط" else "Calligrapher's Ink"
+    }
+
     // ---- the accent (X1, X4) ------------------------------------------------
     val accent: String get() = if (arabic) "لون الأكسنت" else "Accent colour"
     val accentHint: String

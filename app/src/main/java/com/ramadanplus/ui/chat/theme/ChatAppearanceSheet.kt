@@ -149,6 +149,26 @@ fun ChatAppearancePanel(
                 )
             }
 
+            // ---- §1.2: the message theme --------------------------------------
+            SectionLabel(text = copy.messageTheme, chat = chat)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = Space.xs),
+                horizontalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                for (theme in ChatMessageTheme.entries) {
+                    MessageThemeCard(
+                        copy = copy,
+                        theme = theme,
+                        night = night,
+                        selected = theme == customisation.theme,
+                        chat = chat,
+                        tag = "chat_appearance_message_theme_" + theme.id,
+                        onClick = { onChange(customisation.copy(theme = theme)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
             // ---- X1/X4: the accent --------------------------------------------
             SectionLabel(text = copy.accent, chat = chat)
             Text(
@@ -484,6 +504,75 @@ private fun BubblePill(text: String, bubble: Long, isNight: Boolean) {
  */
 private fun offeredShapes(accent: ChatAccent, night: Boolean): List<ChatBubbleStyle> =
     if (ChatContrast.bubbleFor(accent, night) == null) emptyList() else ChatBubbleStyle.entries.toList()
+
+/**
+ * §1.2's themes, each drawn as the thing it is: a canvas with one bubble of each kind on it.
+ *
+ * The swatch uses the palette's own colours in the mode the sheet is drawn in, so the choice is made
+ * against what the thread will look like now, not against a picture of a light theme on a night
+ * screen. Four fit in one row because the names are short and the swatch is the label's equal.
+ */
+@Composable
+private fun MessageThemeCard(
+    copy: ChatCustomisationCopy,
+    theme: ChatMessageTheme,
+    night: Boolean,
+    selected: Boolean,
+    chat: ChatColors,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = ChatMessageThemes.palette(theme, night)
+    Column(
+        modifier = modifier
+            .clickable(onClick = onClick)
+            .padding(Space.xxs)
+            .testTag(tag),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.canvas)
+                .then(
+                    if (selected) {
+                        Modifier.border(2.dp, chat.action, RoundedCornerShape(12.dp))
+                    } else {
+                        Modifier.border(1.dp, chat.secondaryText.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                    },
+                )
+                .padding(6.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(
+                    modifier = Modifier
+                        .width(34.dp)
+                        .height(12.dp)
+                        .background(palette.incoming, RoundedCornerShape(4.dp))
+                        .align(Alignment.Start),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(28.dp)
+                        .height(12.dp)
+                        .background(palette.outgoing, RoundedCornerShape(4.dp))
+                        .align(Alignment.End),
+                )
+            }
+        }
+        Text(
+            text = copy.messageThemeName(theme),
+            style = TextStyle(
+                fontSize = ChatSurface.metaSize,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+            color = chat.primaryText,
+            modifier = Modifier.padding(top = Space.xxs),
+        )
+    }
+}
 
 /** One shape, drawn with the real silhouette and the bubble the accent derives. */
 @Composable
