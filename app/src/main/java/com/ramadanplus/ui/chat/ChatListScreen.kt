@@ -61,6 +61,20 @@ import com.ramadanplus.core.design.InkPrimary
 import com.ramadanplus.core.design.ScreenHeading
 import com.ramadanplus.core.design.Sizes
 import com.ramadanplus.core.design.Space
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.MarkEmailUnread
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * RAMADAN CHAT: the conversations this person is in.
@@ -131,6 +145,90 @@ enum class ChatListFilter(val labelAr: String, val tag: String) {
     }
 }
 
+
+
+/**
+ * A chat row you can drag (spec §2.3): two detents each way, the action runs on release, and a drag
+ * that stops short springs back and does nothing.
+ *
+ * The decision is [ChatSwipeGeometry]'s, which is tested on its own; this only moves the row and
+ * paints the colour behind it. The row keeps its own click and long-press, because the drag only
+ * takes over once the finger has moved horizontally.
+ */
+@Composable
+private fun SwipeableChatRow(
+    row: ChatRow,
+    onOpenThread: (String) -> Unit,
+    onLongPress: (() -> Unit)?,
+    onAction: (ChatSwipeAction) -> Unit,
+) {
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val travel = remember(row.conversationId) { Animatable(0f) }
+    val towardStart = ChatRowSwipe.first
+    val towardEnd = ChatRowSwipe.second
+    val action = ChatSwipeGeometry.actionFor(travel.value, towardStart, towardEnd)
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        if (action != ChatSwipeAction.None) {
+            // The colour and the word say what will happen, so the release is never a surprise.
+            val (tint, label, icon) = when (action) {
+                ChatSwipeAction.Archive -> Triple(chatColors().secondaryText, "أرشفة", Icons.Outlined.Archive)
+                ChatSwipeAction.Mute -> Triple(chatColors().tertiaryText, "كتم", Icons.Outlined.NotificationsOff)
+                ChatSwipeAction.Unread -> Triple(chatColors().action, "غير مقروء", Icons.Outlined.MarkEmailUnread)
+                ChatSwipeAction.Pin -> Triple(chatColors().secondaryText, "تثبيت", Icons.Outlined.PushPin)
+                ChatSwipeAction.None -> Triple(chatColors().chrome, "", Icons.Outlined.Archive)
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(horizontal = 8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(tint),
+                contentAlignment = if (travel.value > 0f) Alignment.CenterStart else Alignment.CenterEnd,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(travel.value.dp.roundToPx(), 0) }
+                .pointerInput(row.conversationId) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            val chosen = ChatSwipeGeometry.actionFor(travel.value, towardStart, towardEnd)
+                            if (chosen != ChatSwipeAction.None) onAction(chosen)
+                            scope.launch {
+                                travel.animateTo(0f, tween(ChatSwipeGeometry.SNAP_BACK_MS))
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch { travel.animateTo(0f, tween(ChatSwipeGeometry.SNAP_BACK_MS)) }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            val next = (travel.value + dragAmount / density.density)
+                                .coerceIn(-ChatSwipeGeometry.MAX_TRAVEL, ChatSwipeGeometry.MAX_TRAVEL)
+                            scope.launch { travel.snapTo(next) }
+                        },
+                    )
+                },
+        ) {
+            ChatListRow(row = row, onOpenThread = onOpenThread, onLongPress = onLongPress)
+        }
+    }
+}
 
 /**
  * The filter chips, drawn to the spec's §2.2 numbers: a 32dp stadium, 11 inside, label 13 medium,
@@ -397,7 +495,22 @@ fun ChatListContent(
                             modifier = Modifier.testTag("chat_archived_empty"),
                         )
                         is ChatListUiState.Ready -> for (row in section.rows) {
-                            ChatListRow(row = row, onOpenThread = onOpenThread, onLongPress = { actionFor = row })
+                            SwipeableChatRow(
+                            row = row,
+                            onOpenThread = onOpenThread,
+                            onLongPress = { actionFor = row },
+                            onAction = { swiped ->
+                                // The same calls the row's own action sheet makes, so a swipe and a
+                                // long-press cannot disagree about what archiving means.
+                                when (swiped) {
+                                    ChatSwipeAction.Archive -> onArchive(row.conversationId, true)
+                                    ChatSwipeAction.Mute -> onMute(row.conversationId, true)
+                                    ChatSwipeAction.Unread -> onMarkUnread(row.conversationId)
+                                    ChatSwipeAction.Pin -> onPin(row.conversationId, true)
+                                    ChatSwipeAction.None -> Unit
+                                }
+                            },
+                        )
                             HairlineRule(
                                 modifier = Modifier.padding(horizontal = Space.card),
                                 color = CreamLine,
