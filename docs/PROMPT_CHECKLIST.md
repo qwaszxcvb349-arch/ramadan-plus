@@ -71,7 +71,8 @@ row I have not earned, and should be treated as ❓.
 | 3.8 | النقاط، المستوى، الأوسمة، الشهادات، الإنجازات | 🟡 | Points, level, badges, certificates and the achievements they stand for now exist as real screens, reached from the account tab row «المكافآت والنقاط» (`ui/rewards/`), and every number on them is the server's. What is still short of the row: the account tab does not draw them beside the profile itself, and the profile editor (avatar, name, username, bio) is not drawn yet - that half is the accounts stream's. |
 | 3.9 | التحقق من Username قبل الاعتماد | ✅ | Server 409 handling in `HttpAccountsApi`. |
 | 3.10 | كود صداقة تلقائي | ✅ | `friend_code` on the account, drawn on the account tab. |
-| 3.11 | رقم الهاتف غير إلزامي وغير مكشوف | ✅ | No phone field on any account path. |
+| 3.11أ | رقم الهاتف **غير مكشوف** لأي مستخدم تاني | ✅ | `PublicProfile` في `data/model/Models.kt:87` معرّف بـ«اللي الناس تقدر تشوفه: أبدًا إيميل ولا رقم ولا إعدادات»، ومفيش أي موضع في `ui/` بيرسم رقم شخص تاني: الأرقام اللي بتظهر على الشاشة هي رقم المستخدم نفسه في التسجيل والاستعادة (واحد بس)، واللي بيكتبه هو في `NewContactScreen` و`NewChatByNumberSheet`. مراجَعة 14 ديسمبر 2026 على الهيد `90a3662`. |
+| 3.11ب | رقم الهاتف **غير إلزامي** لإنشاء حساب | 🟡 تغيّر بقراره | البند ده اتنقض بتعليماته هو، 14 ديسمبر: «Signup is phone number first» والرقم بقى هو الحساب وطريق الدخول للجانبين. العميل بيعمل كده دلوقتي (`ui/onboarding`: رقم ثم كود، و`POST /auth/phone/start`). مش بنبني دخول بالإيميل بس عشان نرضّي سطر من برومبت أقدم، ومش بنشيل السطر من غير ما يتكتب إنه اتغيّر وليه. |
 
 ## Phase 4 — Quran
 
