@@ -28,6 +28,15 @@
          permission declared twice is a lint failure rather than extra safety. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!--
+        The phone book, for the جهات الاتصال tab: in WhatsApp that tab IS the address book, and his
+        reference is iPhone WhatsApp. Requested when he opens that tab and not before - never at
+        launch and never at sign-in - with a line on the screen saying what it is for before the
+        system prompt appears, and the tab works without it (main, 14 December). Only hashed numbers
+        ever leave the phone: the raw number is not sent anywhere.
+    -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
     <!-- The phone's own speech recogniser and voice are services in other packages, and Android 11
          hides an installed app from an intent unless the intent is named here. Without these the
          microphone button finds nothing on a current phone. -->
