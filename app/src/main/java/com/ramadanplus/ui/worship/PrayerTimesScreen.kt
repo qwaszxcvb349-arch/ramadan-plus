@@ -76,6 +76,10 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.delay
 import com.ramadanplus.ui.text.naskhFamily
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
 
 /**
  * The prayer times screen: the Hijri date, today's five times for the city, the next one counting
@@ -307,11 +311,28 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
                 // instants printed on the device's clock, and this line says so instead of leaving
                 // a two-hour gap for the person to puzzle over.
             }
-            Text(
-                text = "تغيير",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            // A control, not a word: at labelLarge in a corner it was a 40dp-wide tap target and
+            // read as text. It now carries a 48dp height, a hairline edge and real padding, which
+            // is the smallest thing that still looks like something you can press.
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(24.dp),
+                    )
+                    .padding(horizontal = 16.dp)
+                    .testTag("prayer_city_change"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "تغيير المدينة",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
 
         // Above the timetable, in the error colour: a zone that does not match the city shifts every

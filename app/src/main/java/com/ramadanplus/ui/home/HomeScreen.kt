@@ -21,10 +21,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.CardDefaults
@@ -826,14 +826,14 @@ private fun DayGrid(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DayTile(
                 tag = "home_deed_row",
-                icon = Icons.Filled.CheckCircle,
+                icon = Icons.Outlined.TaskAlt,
                 title = deedTitle,
                 value = deedValue,
                 modifier = Modifier.weight(1f),
             )
             DayTile(
                 tag = "home_khatma_row",
-                icon = Icons.Filled.List,
+                icon = Icons.AutoMirrored.Outlined.MenuBook,
                 title = "الختمة",
                 value = khatmaValue,
                 modifier = Modifier.weight(1f),
@@ -842,7 +842,7 @@ private fun DayGrid(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DayTile(
                 tag = "home_points_row",
-                icon = Icons.Filled.Star,
+                icon = Icons.Outlined.EmojiEvents,
                 title = "النقاط",
                 value = pointsValue,
                 modifier = Modifier.weight(1f),

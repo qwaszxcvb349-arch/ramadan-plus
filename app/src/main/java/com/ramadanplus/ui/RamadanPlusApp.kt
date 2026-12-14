@@ -7,7 +7,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Face
-import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.List
 import androidx.compose.material.icons.outlined.Person
@@ -196,7 +196,9 @@ private fun iconFor(destination: TopDestination): ImageVector = when (destinatio
     TopDestination.Challenges -> Icons.Outlined.CheckCircle
     TopDestination.Account -> Icons.Outlined.Person
     TopDestination.Friends -> Icons.Outlined.Face
-    TopDestination.Assistant -> Icons.Outlined.Favorite
+    // Not the heart: the adhkar row on the home screen uses a heart for dhikr, and one glyph cannot
+    // mean two different things on the same app. The assistant gets the robot face.
+    TopDestination.Assistant -> Icons.Outlined.SmartToy
 }
 
 /** The icon for a route the WhatsApp bar shows, which is not a [TopDestination]. */
