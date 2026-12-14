@@ -1781,7 +1781,11 @@ signup_walk() {
   fi
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup0.xml || true
-  if grep -qF "phone_field" /tmp/ui_signup0.xml || grep -qF "الرقم" "evidence-$NAME-2b-signin.txt" "evidence-$NAME-2-door.txt"; then
+  # Written from the frame that proved the door works (14 December): the screen says «رقم الموبايل»,
+  # «مش قادر تدخل؟» and «متابعة». The earlier check looked for the word «الرقم» and for the
+  # phone_field tag, and a BasicTextField publishes no tag - so it failed a screen that was right.
+  if grep -qF "رقم الموبايل" "evidence-$NAME-2-door.txt" "evidence-$NAME-2b-signin.txt" 2>/dev/null \
+    || grep -qF "متابعة" "evidence-$NAME-2-door.txt" "evidence-$NAME-2b-signin.txt" 2>/dev/null; then
     walk_step 2 "tap واتساب while signed out opens the number screen" PASS
   else
     walk_step 2 "tap واتساب while signed out opens the number screen" "FAIL - the number screen did not appear"
@@ -1930,8 +1934,22 @@ phonebook_frames() {
   echo "--- phone book, before the permission ---"
   head -8 evidence-phonebook-1-ask.txt 2>/dev/null || true
 
+  # Is the seeding real? Asked before the tab opens, so the next report can say whether the address
+  # book was empty or the tab failed to read it, instead of guessing between the two.
+  {
+    echo "--- the emulator's address book ---"
+    adb shell content query --uri content://com.android.contacts/data \
+      --projection display_name:data1 2>&1 | head -8
+  } > evidence-phonebook-0-seeded.txt 2>&1 || true
+  cat evidence-phonebook-0-seeded.txt || true
+
   # Granted, as a person grants it.
   adb shell pm grant com.ramadanplus android.permission.READ_CONTACTS >/dev/null 2>&1 || true
+  {
+    echo "--- READ_CONTACTS after the grant ---"
+    adb shell dumpsys package com.ramadanplus 2>/dev/null | grep -i "READ_CONTACTS" | head -4
+  } > evidence-phonebook-0-grant.txt 2>&1 || true
+  cat evidence-phonebook-0-grant.txt || true
   adb shell am force-stop com.ramadanplus >/dev/null 2>&1 || true
   adb shell am start -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
   sleep 7

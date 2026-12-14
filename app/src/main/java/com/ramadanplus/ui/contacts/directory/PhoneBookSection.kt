@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -85,24 +89,33 @@ fun PhoneBookSection(
 
     if (!granted) {
         if (declined) return
-        Column(
-            modifier = modifier.fillMaxWidth().padding(top = 4.dp).testTag("phone_book_ask"),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+        // A card with an edge, and one filled action: the ask is the screen's main job while it is
+        // up, and two plain text links read as part of the empty state behind them (main, 14 Dec).
+        Card(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)
+                .testTag("phone_book_ask"),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            Text(
-                text = "جهات اتصالك على الموبايل تظهر هنا. عشان نقراها محتاجين إذن منك، " +
-                    "والأرقام مش بتخرج من التليفون.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "جهات اتصالك على الموبايل تظهر هنا. عشان نقراها محتاجين إذن منك، " +
+                        "والأرقام مش بتخرج من التليفون.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
                     onClick = { ask.launch(Manifest.permission.READ_CONTACTS) },
-                    modifier = Modifier.testTag("phone_book_allow"),
+                    modifier = Modifier.fillMaxWidth().testTag("phone_book_allow"),
                 ) { Text("اسمح بالوصول") }
                 TextButton(
                     onClick = { declined = true },
-                    modifier = Modifier.testTag("phone_book_not_now"),
+                    modifier = Modifier.fillMaxWidth().testTag("phone_book_not_now"),
                 ) { Text("مش دلوقتي") }
             }
         }

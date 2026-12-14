@@ -337,6 +337,16 @@ fun PhoneEntryScreen(
                 modifier = Modifier.padding(start = Space.s),
             )
         }
+        Spacer(Modifier.height(Space.s))
+        // The one thing this screen has to say and did not: the number is the account, for both
+        // halves of the app (main, 14 December). It sits directly under the title, above the field,
+        // so the field, the line and the button read as one column instead of a field alone in space.
+        Text(
+            text = "رقمك بيفتح جانب رمضان وجانب الرسائل — حساب واحد، ومش بيتشاف لحد.",
+            style = TextStyle(fontSize = 14.sp),
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.xs).testTag("phone_one_account"),
+        )
         Spacer(Modifier.height(Space.l))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -397,7 +407,9 @@ fun PhoneEntryScreen(
                 modifier = Modifier.testTag("phone_error"),
             )
         }
-        Spacer(Modifier.weight(1f))
+        // No weight here: a spacer that ate the screen put «متابعة» at the bottom edge and left a
+        // screenful of nothing between it and the field, which reads as an unfinished screen.
+        Spacer(Modifier.height(Space.xl))
         if (onRecovery != null) {
             Text(
                 text = OnboardingCopy.RECOVERY_OPEN,
