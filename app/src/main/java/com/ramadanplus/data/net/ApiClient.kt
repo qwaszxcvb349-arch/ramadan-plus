@@ -261,7 +261,9 @@ class ApiClient(
 
         when (result) {
             is DataResult.Success -> {
-                tokens.save(result.value)
+                // A refresh mints new tokens for the same account, so it keeps the kind the session
+                // already had instead of dropping back to unknown.
+                tokens.save(result.value.copy(accountKind = current.accountKind))
                 DataResult.Success(Unit)
             }
             is DataResult.Failure -> {

@@ -29,12 +29,27 @@ import com.ramadanplus.data.json.string
  * written to a file. [toString] redacts them so an accidental interpolation into a log line or a
  * crash report cannot leak a live session.
  */
+/** The kinds of session this app can hold. A session that predates this is unknown, not a phone. */
+const val ACCOUNT_KIND_PHONE = "phone"
+const val ACCOUNT_KIND_EMAIL = "email"
+const val ACCOUNT_KIND_GUEST = "guest"
+
 data class Tokens(
     val accessToken: String,
     val accessExpiresAt: String,
     val refreshToken: String,
     val refreshExpiresAt: String,
     val tokenType: String = "Bearer",
+    /**
+     * What kind of account this session belongs to: `phone`, `email` or `guest`.
+     *
+     * Added on 14 December because the app could not answer a question it asked constantly - "is
+     * this person signed in?" - with anything better than "are there tokens". A guest session has
+     * tokens, so the messaging door opened straight into a conversation list for someone who had
+     * never signed in, and the account card told that guest «مسجل الدخول». Empty means a session
+     * saved before this field existed; it is treated as unknown, never as a phone account.
+     */
+    val accountKind: String = "",
 ) {
     override fun toString(): String =
         "Tokens(accessToken=<redacted>, refreshToken=<redacted>, type=$tokenType, accessExpiresAt=$accessExpiresAt)"
@@ -46,6 +61,8 @@ data class Tokens(
             refreshToken = json.requiredString("refresh_token"),
             refreshExpiresAt = json.string("refresh_expires_at") ?: "",
             tokenType = json.string("token_type") ?: "Bearer",
+            // The server does not send this yet; the caller that knows what it just created sets it.
+            accountKind = json.string("account_kind") ?: "",
         )
     }
 }

@@ -413,7 +413,10 @@ fun RamadanPlusApp(
                         com.ramadanplus.ui.nav.AppModeStore.write(appContext, appMode)
                         // His first-run flow: tapping واتساب with no account shows sign-in by phone
                         // number, and signing in lands straight in the messaging UI.
-                        val signedIn = AppDeps.session(appContext).signedIn()
+                        // A guest session is not an account. Before 14 December this asked
+                        // signedIn(), a guest answered yes, and the door opened a conversation
+                        // list for someone who had never signed in.
+                        val signedIn = AppDeps.hasPhoneAccount(appContext)
                         navController.navigate(
                             if (signedIn) {
                                 com.ramadanplus.ui.nav.WhatsAppTab.landing.route

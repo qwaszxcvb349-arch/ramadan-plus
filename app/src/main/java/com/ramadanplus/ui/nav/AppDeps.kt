@@ -375,6 +375,15 @@ class SessionStore(internal val tokens: TokenStore) {
     fun signedIn(): Boolean = tokens.read() != null
 
     /**
+     * Whether this phone holds a phone account, which is the only thing the messaging door may
+     * open on. A guest session has tokens and is not an account: the walk on 14 December cleared
+     * the app's data, tapped واتساب, and landed in a conversation list as a guest because the door
+     * asked [signedIn] and a guest answered yes.
+     */
+    fun hasPhoneAccount(context: Context): Boolean =
+        session(context).tokens.read()?.accountKind == com.ramadanplus.data.model.ACCOUNT_KIND_PHONE
+
+    /**
      * Drops the session on this phone. The caller is responsible for telling the server first
      * (`accounts.logout`); the tokens are cleared whether or not the server answers, because a
      * session that cannot be ended is worse than a request that failed.

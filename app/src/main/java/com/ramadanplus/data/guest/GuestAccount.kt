@@ -2,6 +2,9 @@ package com.ramadanplus.data.guest
 
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.model.ACCOUNT_KIND_EMAIL
+import com.ramadanplus.data.model.ACCOUNT_KIND_GUEST
+import com.ramadanplus.data.model.ACCOUNT_KIND_PHONE
 import com.ramadanplus.data.model.AuthSession
 import com.ramadanplus.data.model.DeviceInfo
 import com.ramadanplus.data.net.TokenStore
@@ -166,7 +169,7 @@ class GuestAccount(
         flags.write(ATTEMPTING)
         return when (val result = create(device())) {
             is DataResult.Success -> {
-                tokens.save(result.value.tokens)
+                tokens.save(result.value.tokens.copy(accountKind = ACCOUNT_KIND_GUEST))
                 flags.write(CREATED)
                 GuestOutcome.Created
             }

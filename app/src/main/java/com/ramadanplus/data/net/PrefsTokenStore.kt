@@ -28,6 +28,7 @@ class PrefsTokenStore(context: Context) : TokenStore {
             accessExpiresAt = prefs.getString(KEY_ACCESS_EXPIRES, "") ?: "",
             refreshToken = refresh,
             refreshExpiresAt = prefs.getString(KEY_REFRESH_EXPIRES, "") ?: "",
+            accountKind = prefs.getString(KEY_ACCOUNT_KIND, "") ?: "",
         )
     }
 
@@ -37,6 +38,7 @@ class PrefsTokenStore(context: Context) : TokenStore {
             .putString(KEY_ACCESS_EXPIRES, tokens.accessExpiresAt)
             .putString(KEY_REFRESH, tokens.refreshToken)
             .putString(KEY_REFRESH_EXPIRES, tokens.refreshExpiresAt)
+            .putString(KEY_ACCOUNT_KIND, tokens.accountKind)
             .apply()
         // Every way a session begins - email sign-up, email sign-in, Google, a recovered account, a
         // guest account, a refreshed token - ends here. This is the one place that can hand the push
@@ -60,5 +62,6 @@ class PrefsTokenStore(context: Context) : TokenStore {
         const val KEY_ACCESS_EXPIRES = "access_expires_at"
         const val KEY_REFRESH = "refresh_token"
         const val KEY_REFRESH_EXPIRES = "refresh_expires_at"
+        const val KEY_ACCOUNT_KIND = "account_kind"
     }
 }

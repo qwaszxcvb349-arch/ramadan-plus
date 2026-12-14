@@ -12,6 +12,9 @@ import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.json.objectOrNull
 import com.ramadanplus.data.json.string
+import com.ramadanplus.data.model.ACCOUNT_KIND_EMAIL
+import com.ramadanplus.data.model.ACCOUNT_KIND_GUEST
+import com.ramadanplus.data.model.ACCOUNT_KIND_PHONE
 import com.ramadanplus.data.model.AuthSession
 import com.ramadanplus.data.net.ApiClient
 import com.ramadanplus.data.net.TokenStore
@@ -159,7 +162,7 @@ class HttpPhoneAuthApi(
             AuthSession.read(json)
         }) {
             is DataResult.Success -> {
-                tokens.save(result.value.tokens)
+                tokens.save(result.value.tokens.copy(accountKind = ACCOUNT_KIND_PHONE))
                 result
             }
             is DataResult.Failure -> result
