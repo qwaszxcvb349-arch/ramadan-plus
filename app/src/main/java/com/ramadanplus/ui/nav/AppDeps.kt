@@ -240,8 +240,11 @@ object AppDeps {
      * make a fresh guest. Nothing on the server is deleted - that is `deleteAccount`, on its own
      * screen, behind its own confirmation.
      */
-    suspend fun signOut(context: Context) {
-        data(context).accounts.logout(allDevices = false)
+    suspend fun signOut(context: Context, allDevices: Boolean = false) {
+        // The reference draws both doors (frames 296 and 297): out of this phone, or out of every
+        // phone the account is signed in on. The second one matters when a number is changed or a
+        // phone is lost, and it was the only option missing.
+        data(context).accounts.logout(allDevices = allDevices)
         session(context).clear()
         guestAccount(context).forgetGuestFlag()
     }

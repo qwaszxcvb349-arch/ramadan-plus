@@ -481,12 +481,12 @@ fun RamadanPlusApp(
                     onOpenEmailAccount = { navController.navigate(Routes.EmailAccount) { launchSingleTop = true } },
                     onOpenOnboarding = { navController.navigate(Routes.Onboarding) { launchSingleTop = true } },
                     onOpenBackup = { navController.navigate(Routes.Backup) { launchSingleTop = true } },
-                    onSignOut = {
+                    onSignOut = { allDevices: Boolean ->
                         // The server is told first, inside AppDeps.signOut; the tokens are cleared
                         // whether or not it answers, and the tab is left on the home screen rather
                         // than on a page that belongs to an account that has just ended.
                         scope.launch {
-                            AppDeps.signOut(appContext)
+                            AppDeps.signOut(appContext, allDevices)
                             navController.navigate(TopDestination.Home.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true

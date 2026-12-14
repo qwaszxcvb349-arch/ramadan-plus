@@ -15,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import com.ramadanplus.core.design.Space
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -280,7 +281,7 @@ fun AccountScreenContent(
      *  screen has to know about it; the app's own shell passes the real navigation. */
     onOpenOnboarding: () -> Unit = {},
     signedInAsEmail: Boolean = false,
-    onSignOut: () -> Unit = {},
+    onSignOut: (allDevices: Boolean) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -424,7 +425,7 @@ private fun AccountSection(titleAr: String, content: @Composable ColumnScope.() 
  * deleted - that is a separate screen with its own confirmation.
  */
 @Composable
-private fun SignOutRow(onSignOut: () -> Unit) {
+private fun SignOutRow(onSignOut: (allDevices: Boolean) -> Unit) {
     var asking by remember { mutableStateOf(false) }
     AccountRow(tag = "account_row_sign_out", label = "تسجيل الخروج", onClick = { asking = true })
     if (asking) {
@@ -432,19 +433,34 @@ private fun SignOutRow(onSignOut: () -> Unit) {
             onDismissRequest = { asking = false },
             title = { Text("تسجيل الخروج؟") },
             text = {
-                Text(
-                    "سيُغلق حسابك على هذا الهاتف. تقدمك في الختمة والأذكار والنقاط يبقى هنا، " +
-                        "ويمكنك الدخول بحسابك من جديد من نفس الشاشة.",
-                )
+                // Two doors, because they answer different questions. "This phone" is the everyday
+                // one and keeps the account signed in elsewhere; "every device" is what a person
+                // needs when the phone is gone or the number changed. Signing out never deletes
+                // anything: the khatma, the adhkar counters and the points stay with the account.
+                Column {
+                    Text("تقدمك في الختمة والأذكار والنقاط يبقى مع حسابك، وتقدر تدخل تاني من نفس الشاشة.")
+                    Text(
+                        "لو خرجت من كل الأجهزة، هتحتاج تدخل بكود جديد على كل واحد منهم.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Space.xs),
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
-                    onClick = { asking = false; onSignOut() },
+                    onClick = { asking = false; onSignOut(false) },
                     modifier = Modifier.testTag("account_sign_out_confirm"),
-                ) { Text("تسجيل الخروج") }
+                ) { Text("الجهاز ده") }
             },
             dismissButton = {
-                TextButton(onClick = { asking = false }) { Text("إلغاء") }
+                Column {
+                    TextButton(
+                        onClick = { asking = false; onSignOut(true) },
+                        modifier = Modifier.testTag("account_sign_out_all"),
+                    ) { Text("كل الأجهزة") }
+                    TextButton(onClick = { asking = false }) { Text("إلغاء") }
+                }
             },
         )
     }
