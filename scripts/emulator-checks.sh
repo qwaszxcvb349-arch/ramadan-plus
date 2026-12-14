@@ -1575,9 +1575,16 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
         # The sheet's copy follows the phone's language (§34), and the emulator is an English
         # phone, so this run photographed a sheet that said "Appearance" and the capture refused it
         # for saying so. Either word is the same sheet; the row that must be there is the theme row.
-        if capture_expecting chat-appearance-sheet "المظهر"; then :; else
+        # capture_expecting always exits 0 (its last command is a tee), so the retry is driven by the
+        # file it wrote rather than by its return value - the first version checked the status and the
+        # retry never ran, which is why the same MISMATCH came back on the 23:01 run.
+        capture_expecting chat-appearance-sheet "المظهر"
+        if [ -f "MISMATCH-chat-appearance-sheet.png" ]; then
           rm -f "MISMATCH-chat-appearance-sheet.png"
-          if capture_expecting chat-appearance-sheet "Appearance"; then :; fi
+          grep -v "chat-appearance-sheet" evidence-capture-mismatches.txt > /tmp/mismatch-minus.txt 2>/dev/null || true
+          mv /tmp/mismatch-minus.txt evidence-capture-mismatches.txt
+          CAPTURE_MISMATCH=$((CAPTURE_MISMATCH - 1))
+          capture_expecting chat-appearance-sheet "Appearance"
         fi
         adb shell input keyevent 4 || true
         sleep 1
@@ -1905,6 +1912,13 @@ signup_walk() {
       return 1
     fi
   fi
+  # The screen issues a fresh code every sixty seconds and clears the boxes when it does, so the code
+  # read back at step 4 can be stale by the time this step types: the 23:01 run typed 473481 into a
+  # screen that had moved on to 750745, the boxes emptied, and «تأكيد» had nothing to send. This
+  # reads the code again immediately before typing it.
+  capture_words > "evidence-$NAME-5-before-typing.txt" 2>&1 || true
+  FRESH=$(grep -oE '^[0-9]{6}$' "evidence-$NAME-5-before-typing.txt" | head -1)
+  if [ -n "$FRESH" ]; then CODE="$FRESH"; fi
   adb shell input text "$CODE" || true
   sleep 2
   # The frame after typing, so the next run proves the digits landed in the boxes instead of only
