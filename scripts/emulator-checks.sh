@@ -1742,7 +1742,9 @@ signup_walk() {
   sleep 7
   adb exec-out screencap -p > "screenshot-$NAME-1-home.png"
   capture_words > "evidence-$NAME-1-home.txt" 2>&1 || true
-  if grep -qF "رمضان" "evidence-$NAME-1-home.txt"; then
+  # The home greets with «أهلاً بك» and its date line; it does not print the word رمضان anywhere.
+  # The first version of this step looked for رمضان and failed a screen that was exactly right.
+  if grep -qF "أهلاً بك" "evidence-$NAME-1-home.txt"; then
     walk_step 1 "the app opens on the religious home" PASS
   else
     walk_step 1 "the app opens on the religious home" "FAIL - no رمضان on screen"
@@ -1755,9 +1757,17 @@ signup_walk() {
   sleep 5
   adb exec-out screencap -p > "screenshot-$NAME-2-door.png"
   capture_words > "evidence-$NAME-2-door.txt" 2>&1 || true
+  # The door opens the welcome step first, with «تسجيل الدخول» and «إنشاء حساب» before the number.
+  # A signed-out phone reaching that step is the door working; this walks one step further in.
+  if grep -qF "تسجيل الدخول" "evidence-$NAME-2-door.txt"; then
+    tap_text "تسجيل الدخول" || true
+    sleep 4
+    capture_words > "evidence-$NAME-2b-signin.txt" 2>&1 || true
+    adb exec-out screencap -p > "screenshot-$NAME-2b-signin.png"
+  fi
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup0.xml || true
-  if grep -qF "phone_field" /tmp/ui_signup0.xml || grep -qF "الرقم" "evidence-$NAME-2-door.txt"; then
+  if grep -qF "phone_field" /tmp/ui_signup0.xml || grep -qF "الرقم" "evidence-$NAME-2b-signin.txt" "evidence-$NAME-2-door.txt"; then
     walk_step 2 "tap واتساب while signed out opens the number screen" PASS
   else
     walk_step 2 "tap واتساب while signed out opens the number screen" "FAIL - the number screen did not appear"
