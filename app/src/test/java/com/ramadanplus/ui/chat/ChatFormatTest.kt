@@ -310,7 +310,12 @@ class ChatFormatTest {
         assertFalse(ChatFormat.sendErrorLabel(DataError.Validation("empty")).contains("اتصال"))
 
         assertTrue(ChatFormat.loadErrorLabel(DataError.NotConfigured("me")).contains("الخادم"))
-        assertTrue(ChatFormat.loadErrorLabel(DataError.Unauthorized("no session")).contains("الجلسة"))
+        // A phone that never signed in has no session to have expired, so the sentence says there
+        // is no account yet and never claims one ran out. Main, 14 December: he never signed in.
+        val signedOut = ChatFormat.loadErrorLabel(DataError.Unauthorized("no session"))
+        assertTrue(signedOut.contains("حساب"))
+        assertFalse(signedOut.contains("انتهت"))
+        assertFalse(signedOut.contains("الجلسة"))
         assertTrue(ChatFormat.sendErrorLabel(DataError.Transport("timeout")).contains("إعادة المحاولة"))
     }
 
