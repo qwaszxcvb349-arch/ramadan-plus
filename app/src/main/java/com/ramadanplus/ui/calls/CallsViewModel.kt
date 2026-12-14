@@ -328,7 +328,7 @@ class CallsViewModel(
             error is DataError.Forbidden -> "مش مسموح لك تعمل ده في المكالمة دي."
             error is DataError.NotFound -> "المكالمة دي مش موجودة."
             error is DataError.RateLimited -> "مكالمات كتير في وقت قصير. جرّب بعد شوية."
-            error is DataError.Unauthorized || error is DataError.TokenExpired -> "محتاج تسجّل دخول تاني."
+            error is DataError.Unauthorized || error is DataError.TokenExpired -> "لسه مفيش حساب على الموبايل ده. اعمل حساب برقمك وهتفتح المحادثات."
             error is DataError.Transport -> "مفيش اتصال بالسيرفر دلوقتي."
             // §34b: a number in an Arabic sentence is Arabic-Indic, and it is isolated so the
             // parenthesis cannot jump to the wrong end of the line in a right-to-left paragraph.

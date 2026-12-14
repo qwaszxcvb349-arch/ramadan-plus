@@ -209,7 +209,7 @@ object DirectoryCopy {
         MediaLanguage.Arabic -> when (error) {
             is DataError.Transport -> "مفيش اتصال بالإنترنت. اتأكد من الشبكة وجرّب تاني."
             is DataError.NotConfigured -> "الخادم مش متاح دلوقتي. جرّب بعد شوية."
-            is DataError.Unauthorized, is DataError.TokenExpired -> "الجلسة خلصت. سجّل الدخول من تاني."
+            is DataError.Unauthorized, is DataError.TokenExpired -> "لسه مفيش حساب على الموبايل ده. اعمل حساب برقمك وهتفتح المحادثات."
             is DataError.Forbidden -> "مالكش وصول للمحادثة دي."
             is DataError.NotFound -> "المحادثة دي مش موجودة خلاص."
             is DataError.RateLimited -> "طلبات كتير في وقت قصير. استنى شوية وجرّب."
@@ -223,7 +223,7 @@ object DirectoryCopy {
         MediaLanguage.English -> when (error) {
             is DataError.Transport -> "No internet connection. Check the network and try again."
             is DataError.NotConfigured -> "The server is not available right now. Try again later."
-            is DataError.Unauthorized, is DataError.TokenExpired -> "The session ended. Sign in again."
+            is DataError.Unauthorized, is DataError.TokenExpired -> "No account on this phone yet. Sign up with your number to open your chats."
             is DataError.Forbidden -> "You do not have access to this conversation."
             is DataError.NotFound -> "This conversation no longer exists."
             is DataError.RateLimited -> "Too many requests in a short time. Wait a moment and try again."

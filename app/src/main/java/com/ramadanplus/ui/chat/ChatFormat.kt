@@ -468,7 +468,7 @@ object ChatFormat {
         return when (error) {
             is DataError.Transport -> "لا يوجد اتصال بالإنترنت. تحقّق من الشبكة وحاول مرة أخرى."
             is DataError.NotConfigured -> "الخادم غير متاح الآن. حاول لاحقًا."
-            is DataError.Unauthorized, is DataError.TokenExpired -> "انتهت الجلسة. سجّل الدخول من جديد."
+            is DataError.Unauthorized, is DataError.TokenExpired -> "لسه مفيش حساب على الموبايل ده. اعمل حساب برقمك وهتفتح المحادثات."
             is DataError.Forbidden -> "لا يمكنك الوصول إلى هذه المحادثة."
             is DataError.NotFound -> "هذه المحادثة لم تعد موجودة."
             is DataError.RateLimited -> "طلبات كثيرة في وقت قصير. انتظر قليلًا ثم حاول."

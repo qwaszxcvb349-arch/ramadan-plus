@@ -360,7 +360,7 @@ class StatusesViewModel(
             // §34: the reason is a wire code and stays Latin; isolating it keeps the Arabic
             // sentence around it from reordering.
             is DataError.Validation -> "السيرفر رفض الحالة: \u2066" + error.reason + "\u2069"
-            is DataError.Unauthorized, is DataError.TokenExpired -> "محتاج تسجّل دخول تاني."
+            is DataError.Unauthorized, is DataError.TokenExpired -> "لسه مفيش حساب على الموبايل ده. اعمل حساب برقمك وهتفتح المحادثات."
             is DataError.NotFound -> "الحالة دي مش موجودة خلاص."
             else -> null
         }

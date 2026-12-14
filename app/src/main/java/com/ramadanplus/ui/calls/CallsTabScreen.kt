@@ -145,7 +145,9 @@ fun CallsTabScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "المكالمات مش هترن دلوقتي: الاتصال بالسيرفر مقفول.",
+                    // Main, 09:15: «الاتصال بالسيرفر مقفول» is technical noise in a person's face.
+                    // The screen still says what is true for them - no calls yet - without the reason.
+                    text = "المكالمات لسه مش شغالة.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
