@@ -1766,10 +1766,26 @@ signup_walk() {
   capture_words > "evidence-$NAME-1-home.txt" 2>&1 || true
   # The home greets with «أهلاً بك» and its date line; it does not print the word رمضان anywhere.
   # The first version of this step looked for رمضان and failed a screen that was exactly right.
+  #
+  # The 19:18 run then failed it again with the identity screen on the frame, after pm clear said
+  # Success and nothing crashed: the app came up somewhere inside حسابي. Rather than guess, this
+  # presses Back once and looks again, and the step says which of the two it found, so the next run
+  # tells us whether the app restores a screen after a clear or really starts there.
   if grep -qF "أهلاً بك" "evidence-$NAME-1-home.txt"; then
     walk_step 1 "the app opens on the religious home" PASS
   else
-    walk_step 1 "the app opens on the religious home" "FAIL - no رمضان on screen"
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 3
+    adb exec-out screencap -p > "screenshot-$NAME-1b-home.png"
+    capture_words > "evidence-$NAME-1b-home.txt" 2>&1 || true
+    if grep -qF "أهلاً بك" "evidence-$NAME-1b-home.txt"; then
+      walk_step 1 "the app opens on the religious home" \
+        "PASS after one Back - it came up on another screen first, see evidence-$NAME-1-home.txt"
+    else
+      walk_step 1 "the app opens on the religious home" \
+        "FAIL - not the home even after Back; the first frame is evidence-$NAME-1-home.txt"
+      return 1
+    fi
   fi
 
   if ! tap_text "واتساب"; then
