@@ -161,7 +161,11 @@ private fun RamadanBottomBar(whatsAppSurface: Boolean, destinations: List<Bottom
                             .clip(RoundedCornerShape(12.dp))
                             .background(
                                 if (slot.selected) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                    // The pill behind the active slot follows the bar's own surface.
+                                    // On the mode's white bar a cream pill was the last gold left on
+                                    // a messaging screen; the reference draws it in the accent green.
+                                    (if (whatsAppSurface) chatColors().action else MaterialTheme.colorScheme.primary)
+                                        .copy(alpha = 0.18f)
                                 } else {
                                     Color.Transparent
                                 },
