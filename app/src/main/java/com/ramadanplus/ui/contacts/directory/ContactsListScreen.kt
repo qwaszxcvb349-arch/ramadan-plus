@@ -108,6 +108,9 @@ fun ContactsListScreen(
                 tag = "contacts_list_search",
             )
             Spacer(modifier = Modifier.height(8.dp))
+            // The phone book first, because in WhatsApp this tab is the address book. It asks for
+            // the permission itself, on this screen only, and says no harm done if he declines.
+            PhoneBookSection(onOpenConversation = onOpenChat)
 
             // The screen's own root carries the tag in every state, not only when there are rows:
             // a screen that reports its failure still draws its root, and a test that had to know
