@@ -106,7 +106,10 @@ fun ContactsListScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            Box(modifier = Modifier.weight(1f)) {
+            // The screen's own root carries the tag in every state, not only when there are rows:
+            // a screen that reports its failure still draws its root, and a test that had to know
+            // which state the device was in to find the screen was testing the fixture, not the app.
+            Box(modifier = Modifier.weight(1f).testTag("contacts_list")) {
                 when {
                     model.loading && model.people.isEmpty() -> DirectoryNotice(
                         title = DirectoryCopy.loading(language),
@@ -140,7 +143,7 @@ fun ContactsListScreen(
                         tag = "contacts_list_no_match",
                     )
 
-                    else -> LazyColumn(modifier = Modifier.fillMaxSize().testTag("contacts_list")) {
+                    else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                         sections.forEach { section ->
                             // A plain item, not a sticky header: `stickyHeader` for a LazyColumn
                             // lives in a different package depending on the Compose version, and the
