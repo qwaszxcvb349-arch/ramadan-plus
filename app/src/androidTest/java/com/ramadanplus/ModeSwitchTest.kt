@@ -89,7 +89,11 @@ class ModeSwitchTest {
             "wa_tab_chats" to "screen_chat_list",
             "wa_tab_calls" to "screen_calls",
             "wa_tab_contacts" to "contacts_list",
-            "wa_tab_you" to "screen_account",
+            // حسابي was rebuilt on 14 December and its root tag is now screen_mode_you
+            // (ModeYouScreen.kt:96). This test went on expecting the old screen_account and failed
+            // inside a green job, because the gate read the runner's exit code instead of its
+            // summary. The tab still opens its own screen; the tag is the one the screen draws.
+            "wa_tab_you" to "screen_mode_you",
         )
         rootFor.forEach { (tab, root) ->
             rule.onNodeWithTag(tab).performClick()
