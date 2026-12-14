@@ -61,7 +61,19 @@ class QuranScreenTest {
         }
         rule.onNodeWithTag("open_mushaf_page").performClick()
         rule.onNodeWithTag("page_picker_field").performTextInput("3")
+        // The button is only enabled once the field names a page, and a click on a disabled button is
+        // a no-op: the 19:44 run then waited fifteen seconds for a page that had never been asked
+        // for. So the enabled state is asserted first, and the dialog is waited out, which turns a
+        // silent timeout into a failure that names the step it died on.
+        rule.waitUntil(timeoutMillis = 5_000) {
+            rule.onAllNodesWithTag("page_picker_open")
+                .fetchSemanticsNodes()
+                .any { node -> node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == null }
+        }
         rule.onNodeWithTag("page_picker_open").performClick()
+        rule.waitUntil(timeoutMillis = 5_000) {
+            rule.onAllNodesWithTag("page_picker_field").fetchSemanticsNodes().isEmpty()
+        }
         rule.waitUntil(timeoutMillis = 15_000) {
             rule.onAllNodesWithTag("screen_mushaf_page").fetchSemanticsNodes().isNotEmpty()
         }
