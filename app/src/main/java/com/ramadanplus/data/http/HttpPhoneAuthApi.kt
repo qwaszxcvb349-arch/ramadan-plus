@@ -149,6 +149,8 @@ class HttpPhoneAuthApi(
 
     private fun readSent(json: JsonValue): OtpSent = OtpSent(
         resendAfterSeconds = json.int("resend_after_seconds", json.int("retry_after_seconds", 60)),
+        // Only what the service actually returned: "code" or "test_code", nothing invented here.
+        testCode = json.string("code") ?: json.string("test_code"),
     )
 
     /** E.164 and nothing else: a plus, a country code and digits. */

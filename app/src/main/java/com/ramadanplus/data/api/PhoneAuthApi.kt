@@ -70,7 +70,15 @@ interface PhoneAuthApi {
 }
 
 /** `POST /auth/phone/start` answers when the next code may be asked for, and nothing else. */
-data class OtpSent(val resendAfterSeconds: Int)
+data class OtpSent(
+    val resendAfterSeconds: Int,
+    /**
+     * The code itself, when the service has no WhatsApp number to send it from and returns it
+     * instead. His instruction: a real account now, and the code shown on screen labelled as a test
+     * code until a delivery transport exists. Null means the service sent it and nothing is shown.
+     */
+    val testCode: String? = null,
+)
 
 /** The phone client of a build that has none. */
 object NoPhoneAuthApi : PhoneAuthApi

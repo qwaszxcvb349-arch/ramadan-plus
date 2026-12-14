@@ -61,6 +61,7 @@ fun OnboardingFlowScreen(
         OnboardingStep.Code -> OtpScreen(
             phonePretty = PhoneFormat.pretty(state.country, state.nationalNumber),
             state = state.otp,
+            testCode = state.testCode,
             onDigit = { model.typeDigit(it) },
             onBackspace = { model.backspace() },
             onResend = { model.resend() },

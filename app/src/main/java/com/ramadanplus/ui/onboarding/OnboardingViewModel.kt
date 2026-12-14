@@ -35,6 +35,8 @@ data class OnboardingUiState(
     /** The last failure, in the words the screen shows. Null when there is nothing wrong. */
     val notice: String? = null,
     val signedIn: Boolean = false,
+    /** The code the service returned because it has no sender yet. Null when it was sent. */
+    val testCode: String? = null,
     /** The profile step's own fields: what was typed, and what the server said about the name. */
     val displayName: String = "",
     val username: String = "",
@@ -125,6 +127,7 @@ class OnboardingViewModel(
                         it.copy(
                             busy = false,
                             step = OnboardingStep.Code,
+                            testCode = answer.value.testCode,
                             otp = OtpState(secondsLeft = answer.value.resendAfterSeconds, sending = false),
                         )
                     }
@@ -203,7 +206,10 @@ class OnboardingViewModel(
         viewModelScope.launch {
             when (val answer = accounts.updateProfile(displayName = current.displayName.trim())) {
                 is DataResult.Success -> _state.update {
-                    it.copy(busy = false, step = OnboardingStep.Username, notice = null)
+                    // His instruction: the username step is off the path for now («شيله حاليا
+                    // هنخليه بعدين»). The name is the last thing the flow asks for, and the
+                    // username screen stays in the tree for when it comes back.
+                    it.copy(busy = false, step = OnboardingStep.Done, profileSaved = true, notice = null)
                 }
                 is DataResult.Failure -> _state.update {
                     it.copy(busy = false, notice = failureText(answer.error))

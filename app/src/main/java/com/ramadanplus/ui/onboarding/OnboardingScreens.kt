@@ -478,6 +478,8 @@ fun OtpScreen(
     onConfirm: () -> Unit,
     onBack: () -> Unit,
     stepLabel: String? = null,
+    /** Shown only when the service returned a code instead of sending one. */
+    testCode: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -597,6 +599,32 @@ fun OtpScreen(
                 .padding(vertical = Space.xs)
                 .testTag("otp_resend"),
         )
+        if (testCode != null) {
+            Spacer(Modifier.height(Space.m))
+            // His words: the code is shown on screen and labelled as a test code, because the
+            // service has no WhatsApp number to send it from yet. It is the server's own code, and
+            // it disappears the moment a sender exists.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.surfaceVariant)
+                    .padding(Space.m)
+                    .testTag("otp_test_code"),
+            ) {
+                Text(
+                    text = "كود تجريبي — الخدمة لسه مش بتبعت رسائل",
+                    style = TextStyle(fontSize = 13.sp),
+                    color = colors.onSurfaceVariant,
+                )
+                Text(
+                    text = testCode,
+                    style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold),
+                    color = colors.onBackground,
+                    modifier = Modifier.padding(top = Space.xs),
+                )
+            }
+        }
         Spacer(Modifier.weight(1f))
         OnboardingPrimary(OnboardingCopy.CONFIRM, state.canConfirm, "otp_confirm") { onConfirm() }
         Spacer(Modifier.height(Space.l))
