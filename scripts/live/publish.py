@@ -127,6 +127,14 @@ LABELS = {
     "screenshot-fixed-clock-home-qena.png": "الرئيسية — ساعة ثابتة في قنا",
     "screenshot-fixed-clock-prayer-qena.png": "المواقيت — ساعة ثابتة في قنا",
     "screenshot-push-poll-notification.png": "إشعار الاستفتاء",
+    # وضع واتساب: a label per screen, because "mode chats" and "mode wa_tab_you" are file names,
+    # and the page is what he opens to judge the build.
+    "screenshot-mode-chats.png": "وضع واتساب — المحادثات",
+    "screenshot-mode-wa_tab_updates.png": "وضع واتساب — التحديثات",
+    "screenshot-mode-wa_tab_calls.png": "وضع واتساب — المكالمات",
+    "screenshot-mode-wa_tab_contacts.png": "وضع واتساب — جهات الاتصال",
+    "screenshot-mode-wa_tab_you.png": "وضع واتساب — حسابي",
+    "screenshot-mode-exit.png": "وضع واتساب — خروج رجع للجانب الديني",
 }
 
 
