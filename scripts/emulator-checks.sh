@@ -60,8 +60,21 @@ record_words() {
   } > "screen-$1.txt" 2>&1 || true
 }
 
+# The words on the screen, or nothing at all when the screen cannot be dumped.
+#
+# The old version dumped over /sdcard/ui.xml and read that file whether or not the dump worked, so a
+# failed dump - a splash screen, a window the tool cannot see - handed back the words of whatever was
+# photographed last. The 21:07 walk's step 1 failed on exactly that: the frame was the splash screen
+# and the words were حسابي's «المزيد» list from an earlier capture. The file is removed first and the
+# dump's own answer is checked, so a screen that cannot be read says nothing instead of lying.
 capture_words() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  local said
+  said=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tr -d '\r')
+  case "$said" in
+    *"UI hierchary dumped"*|*"UI hierarchy dumped"*) ;;
+    *) return 0 ;;
+  esac
   adb shell cat /sdcard/ui.xml 2>/dev/null \
     | tr '<' '\n' \
     | grep -o 'text="[^"]\+"' \
@@ -1782,9 +1795,18 @@ signup_walk() {
   # -S stops the app first: without it the activity can restore the screen the previous run left
   # open, which is how a walk that meant to start on the home photographed the identity screen.
   adb shell am start -S -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
-  sleep 7
+  # A cold start after pm clear draws the splash screen first, and the 21:07 run photographed it at
+  # seven seconds and then failed the step on a stale word list. This waits for the home's own words
+  # for up to thirty seconds and says how long it took, so a slow start is a fact in the report
+  # rather than a wrong verdict about which screen the app opens on.
+  STARTED_AT=$(date +%s)
+  for _ in $(seq 1 30); do
+    sleep 1
+    capture_words > "evidence-$NAME-1-home.txt" 2>&1 || true
+    grep -qF "أهلاً بك" "evidence-$NAME-1-home.txt" && break
+  done
+  echo "--- the home's words appeared after $(( $(date +%s) - STARTED_AT ))s ---"
   adb exec-out screencap -p > "screenshot-$NAME-1-home.png"
-  capture_words > "evidence-$NAME-1-home.txt" 2>&1 || true
   # The home greets with «أهلاً بك» and its date line; it does not print the word رمضان anywhere.
   # The first version of this step looked for رمضان and failed a screen that was exactly right.
   #
