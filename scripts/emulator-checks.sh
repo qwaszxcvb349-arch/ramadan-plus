@@ -384,9 +384,13 @@ fi
 # stays in place, marker and all, which reads exactly like a pass. So the version code the device
 # reports after the attempt has to be this build's, not the published one's.
 AAPT="$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt 2>/dev/null | head -1)"
+# The APK this job tests comes from the build job's artifact when APP_APK is set, so the install-over
+# check has to read and install THAT file. It kept pointing at app/build/outputs, which this job no
+# longer produces, and reported a signing failure on a build whose signature was fine.
+BUILT_APK="${APP_APK:-app/build/outputs/apk/debug/app-debug.apk}"
 NEW_CODE=""
 if [ -n "${AAPT:-}" ]; then
-  NEW_CODE=$("$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk 2>/dev/null \
+  NEW_CODE=$("$AAPT" dump badging "$BUILT_APK" 2>/dev/null \
     | sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p" | head -1)
 fi
 # Not /releases/latest: that endpoint only answers when a release is not marked as a prerelease,
@@ -412,7 +416,7 @@ if [ -n "${PUBLISHED_APK_URL:-}" ] && curl -fsSL -o published-preview.apk "$PUBL
   # and the device shell re-parses the result, so `sh -c mkdir -p files && echo ...` ran
   # `sh -c mkdir` with no argument ("mkdir: Needs 1 argument") and wrote no marker at all.
   adb shell "run-as com.ramadanplus sh -c 'mkdir -p files; echo install-over-proof > files/install_over_marker.txt'" >> evidence-install-over.txt 2>&1 || true
-  adb install -r app/build/outputs/apk/debug/app-debug.apk > install-over-result.txt 2>&1
+  adb install -r "$BUILT_APK" > install-over-result.txt 2>&1
   INSTALL_RC=$?
   cat install-over-result.txt >> evidence-install-over.txt
   adb shell run-as com.ramadanplus cat files/install_over_marker.txt > evidence-install-over-marker.txt 2>&1 || true
