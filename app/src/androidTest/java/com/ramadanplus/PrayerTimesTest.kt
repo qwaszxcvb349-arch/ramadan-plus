@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ramadanplus.core.prayer.PrayerName
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +31,30 @@ class PrayerTimesTest {
         PrayerName.entries.forEach { prayer ->
             rule.onNodeWithTag("prayer_time_${prayer.name}").assertExists()
         }
+    }
+
+    /**
+     * No prayer row claims to be where the person is standing.
+     *
+     * Until 14 December the row whose time had most recently passed carried «أنت هنا», and for most
+     * of the day that row was الشروق - sunrise, which is not a prayer. The screen told a person they
+     * were at a prayer that had not happened, on a row that is not a prayer at all. A row is a time,
+     * not a position: the next prayer is already drawn in the accent colour, and that is the only
+     * marker the timetable needs.
+     */
+    @Test
+    fun noPrayerRowIsMarkedAsTheCurrentPosition() {
+        rule.onNodeWithTag("tab_worship").performClick()
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithTag("screen_prayer_times").fetchSemanticsNodes().isNotEmpty()
+        }
+        PrayerName.entries.forEach { prayer ->
+            rule.onNodeWithTag("prayer_row_${prayer.name}", useUnmergedTree = true).assertExists()
+        }
+        assertTrue(
+            "no row may say أنت هنا",
+            rule.onAllNodesWithText("أنت هنا", substring = true).fetchSemanticsNodes().isEmpty(),
+        )
     }
 
     @Test
