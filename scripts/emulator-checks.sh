@@ -1695,43 +1695,54 @@ signup_walk() {
   # it. The deployed route answers it with 200 code_undelivered and creates a real account, checked
   # on 14 December 2026. His own number is never used here: his account is his.
   NUMBER="${SIGNUP_WALK_NUMBER:-+201999999999}"
-  if [ -z "$NUMBER" ]; then
-    echo "--- $NAME: SIGNUP_WALK_NUMBER is empty, so the walk is skipped and nothing is claimed ---"
-    return 1
-  fi
+  DIGITS=$(printf '%s' "$NUMBER" | tr -cd '0-9')
+  # One message, sent to the walk's own number. Latin text on purpose: `adb shell input text` cannot
+  # type Arabic, and a message the tool cannot type would make the send step untestable rather than
+  # the app wrong.
+  MESSAGE="signup walk ${SIGNUP_WALK_MARK:-1234}"
+  STEPS="evidence-$NAME-steps.txt"
+  : > "$STEPS"
+  walk_step() { echo "$1 | $2 | $3" >> "$STEPS"; echo "--- $NAME step $1: $2 - $3 ---"; }
+
   adb shell pm clear com.ramadanplus >/dev/null 2>&1 || true
   adb shell am start -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
   sleep 7
   adb exec-out screencap -p > "screenshot-$NAME-1-home.png"
   capture_words > "evidence-$NAME-1-home.txt" 2>&1 || true
-  echo "--- $NAME 1: the app opened on the religious home ---"
-  cat "evidence-$NAME-1-home.txt" 2>/dev/null | head -6 || true
+  if grep -qF "رمضان" "evidence-$NAME-1-home.txt"; then
+    walk_step 1 "the app opens on the religious home" PASS
+  else
+    walk_step 1 "the app opens on the religious home" "FAIL - no رمضان on screen"
+  fi
 
-  # The door: the mode tab, signed out.
   if ! tap_text "واتساب"; then
-    echo "--- $NAME: the واتساب tab was not on the bar; the walk stops here ---"
+    walk_step 2 "tap واتساب while signed out" "FAIL - no واتساب on the bar"
     return 1
   fi
   sleep 5
   adb exec-out screencap -p > "screenshot-$NAME-2-door.png"
   capture_words > "evidence-$NAME-2-door.txt" 2>&1 || true
-  echo "--- $NAME 2: tapping واتساب while signed out ---"
-  cat "evidence-$NAME-2-door.txt" 2>/dev/null | head -10 || true
-
-  # The number.
-  if ! tap_tag "phone_field"; then
-    echo "--- $NAME: there was no phone field after the door; the walk stops here ---"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup0.xml || true
+  if grep -qF "phone_field" /tmp/ui_signup0.xml || grep -qF "الرقم" "evidence-$NAME-2-door.txt"; then
+    walk_step 2 "tap واتساب while signed out opens the number screen" PASS
+  else
+    walk_step 2 "tap واتساب while signed out opens the number screen" "FAIL - the number screen did not appear"
     return 1
   fi
-  adb shell input text "$NUMBER" || true
+
+  if ! tap_tag "phone_field"; then
+    walk_step 3 "type the number" "FAIL - no phone field"
+    return 1
+  fi
+  adb shell input text "$DIGITS" || true
   sleep 2
   adb exec-out screencap -p > "screenshot-$NAME-3-number.png"
   capture_words > "evidence-$NAME-3-number.txt" 2>&1 || true
-  echo "--- $NAME 3: the number typed into the field ---"
-  cat "evidence-$NAME-3-number.txt" 2>/dev/null | head -10 || true
+  walk_step 3 "type the number $NUMBER" PASS
 
   if ! tap_text "متابعة"; then
-    echo "--- $NAME: no متابعة button to send the number; the walk stops here ---"
+    walk_step 4 "send the number and reach the code screen" "FAIL - no متابعة button"
     return 1
   fi
   sleep 8
@@ -1739,25 +1750,21 @@ signup_walk() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup.xml || true
   tr '<' '\n' < /tmp/ui_signup.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-4-code.txt" || true
-  echo "--- $NAME 4: the code screen ---"
-  head -14 "evidence-$NAME-4-code.txt" 2>/dev/null || true
-
-  # The digits the service returned, read off the screen rather than out of a log.
   CODE=$(grep -oE '^[0-9]{6}$' "evidence-$NAME-4-code.txt" | head -1)
   if [ -z "$CODE" ]; then
-    echo "--- $NAME: no six-digit code was on the screen, so there is nothing to enter. The walk stops here. ---"
+    walk_step 4 "send the number and reach the code screen" "FAIL - no six-digit code on the screen"
     return 1
   fi
-  echo "--- $NAME: the screen shows the six digits, entering them ---"
+  walk_step 4 "send the number and reach the code screen (the six digits are shown)" PASS
 
   if ! tap_tag "otp_field"; then
-    echo "--- $NAME: the code field was not there to type into; the walk stops here ---"
+    walk_step 5 "enter the code" "FAIL - no code field"
     return 1
   fi
   adb shell input text "$CODE" || true
   sleep 2
   if ! tap_text "متابعة"; then
-    echo "--- $NAME: no متابعة button under the code; the walk stops here ---"
+    walk_step 5 "enter the code" "FAIL - no متابعة under the code"
     return 1
   fi
   sleep 9
@@ -1765,26 +1772,73 @@ signup_walk() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup2.xml || true
   tr '<' '\n' < /tmp/ui_signup2.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-5-after-code.txt" || true
-  echo "--- $NAME 5: after the code ---"
-  head -14 "evidence-$NAME-5-after-code.txt" 2>/dev/null || true
-
   # Landing, checked by what is gone as much as by what is there: المحادثات is also on the tab bar,
-  # so finding that word alone would pass while the phone screen was still on top. The phone field
-  # leaving the hierarchy is the part that cannot be true before the code is accepted.
+  # so finding that word alone would pass while the phone screen was still on top.
   if grep -qF "phone_field" /tmp/ui_signup2.xml; then
-    echo "--- $NAME: the phone field is still on screen after the code, so the walk never left sign-in ---"
+    walk_step 5 "enter the code and land in the messaging UI" "FAIL - the phone field is still on screen"
     return 1
   fi
-  if grep -qE "chat_list|chat_list_new_chat" /tmp/ui_signup2.xml; then
-    echo "--- $NAME: PASS - the code was accepted and the conversation list is on screen ---"
+  if ! grep -qE "chat_list|chat_list_new_chat" /tmp/ui_signup2.xml; then
+    walk_step 5 "enter the code and land in the messaging UI" "FAIL - no conversation list appeared"
+    return 1
+  fi
+  walk_step 5 "enter the code and land in the messaging UI" PASS
+
+  # 6. The green + opens a conversation by number, and the message is read back off the screen.
+  if ! tap_tag "chat_list_new_chat"; then
+    walk_step 6 "open a conversation by number" "FAIL - no green + on the list"
+    return 1
+  fi
+  sleep 3
+  adb exec-out screencap -p > "screenshot-$NAME-6-new-chat.png"
+  if ! tap_tag "new_chat_number"; then
+    walk_step 6 "open a conversation by number" "FAIL - the number sheet did not open"
+    return 1
+  fi
+  adb shell input text "$DIGITS" || true
+  sleep 2
+  if ! tap_tag "new_chat_go"; then
+    walk_step 6 "open a conversation by number" "FAIL - no button to open the conversation"
+    return 1
+  fi
+  sleep 9
+  adb exec-out screencap -p > "screenshot-$NAME-7-conversation.png"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup3.xml || true
+  if ! grep -qF "chat_draft" /tmp/ui_signup3.xml; then
+    walk_step 6 "open a conversation by number" "FAIL - no composer, the conversation did not open"
+    return 1
+  fi
+  walk_step 6 "open a conversation by number" PASS
+
+  if ! tap_tag "chat_draft"; then
+    walk_step 7 "send one message" "FAIL - no draft field"
+    return 1
+  fi
+  adb shell input text "$MESSAGE" || true
+  sleep 2
+  if ! tap_tag "chat_send"; then
+    walk_step 7 "send one message" "FAIL - no send button after typing"
+    return 1
+  fi
+  sleep 9
+  adb exec-out screencap -p > "screenshot-$NAME-8-sent.png"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup4.xml || true
+  tr '<' '\n' < /tmp/ui_signup4.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-8-sent.txt" || true
+  if grep -qF "$MESSAGE" "evidence-$NAME-8-sent.txt"; then
+    walk_step 7 "send one message and read it back" PASS
     return 0
   fi
-  echo "--- $NAME: the sign-in screen is gone but no conversation list appeared; see screenshot-$NAME-5-after-code.png ---"
+  walk_step 7 "send one message and read it back" "FAIL - the message is not on the screen after sending"
   return 1
 }
 
 if [ "${SIGNUP_WALK:-0}" = "1" ]; then
   if signup_walk; then :; else VERIFY_RC=1; fi
+  # Per step, not one verdict: a step that silently did nothing must show up as its own line.
+  echo "--- signup walk, step by step ---"
+  cat evidence-signup-walk-steps.txt 2>/dev/null || echo "no steps were recorded"
 fi
 
 echo "--- verification walk ---"
