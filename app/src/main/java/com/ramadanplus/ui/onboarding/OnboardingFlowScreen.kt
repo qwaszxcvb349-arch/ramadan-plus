@@ -51,7 +51,9 @@ fun OnboardingFlowScreen(
             onCountryClick = { model.back() },
             onContinue = {
                 model.typeNumber(it)
-                model.toEmail()
+                // His first-run flow, 09:21: the number, then the code, straight into the app.
+                // The email is asked for later and attaches to this same account.
+                model.sendCode()
             },
             onBack = { model.back() },
             initial = state.nationalNumber,

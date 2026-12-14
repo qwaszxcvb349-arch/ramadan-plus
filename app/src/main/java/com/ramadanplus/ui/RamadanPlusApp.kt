@@ -411,9 +411,16 @@ fun RamadanPlusApp(
                     onClick = {
                         appMode = com.ramadanplus.ui.nav.AppMode.WhatsApp
                         com.ramadanplus.ui.nav.AppModeStore.write(appContext, appMode)
-                        navController.navigate(com.ramadanplus.ui.nav.WhatsAppTab.landing.route) {
-                            launchSingleTop = true
-                        }
+                        // His first-run flow: tapping واتساب with no account shows sign-in by phone
+                        // number, and signing in lands straight in the messaging UI.
+                        val signedIn = AppDeps.session(appContext).signedIn()
+                        navController.navigate(
+                            if (signedIn) {
+                                com.ramadanplus.ui.nav.WhatsAppTab.landing.route
+                            } else {
+                                Routes.Onboarding
+                            },
+                        ) { launchSingleTop = true }
                     },
                 ),
             )
