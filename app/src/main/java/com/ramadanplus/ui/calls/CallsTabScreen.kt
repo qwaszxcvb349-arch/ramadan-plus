@@ -231,7 +231,9 @@ fun CallsTabScreen(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             Text(
-                text = "البحث في المكالمات وإنشاء رابط مكالمة لم يُبنَ بعد.",
+                // What he cannot do, not what we have not written. «لم يُبنَ بعد» is our build
+                // talking to a person; this says the same true thing in his own terms.
+                text = "البحث في المكالمات مش متاح لسه، ورابط المكالمة كمان.",
                 fontSize = CallsSkin.rowLine,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Space.xs).testTag("calls_inert_note"),
