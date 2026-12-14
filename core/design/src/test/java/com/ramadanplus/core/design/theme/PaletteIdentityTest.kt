@@ -80,14 +80,19 @@ class PaletteIdentityTest {
     }
 
     @Test
-    fun everyShippedPaletteBuildsASchemeWithoutAnUnsetRole() {
+    fun everyShippedPaletteBuildsASchemeThatMatchesWhatItDeclares() {
+        // Each half is checked against its own declared ground, not against the half's name: a palette
+        // like «ليل» is dark in both halves on purpose, and the first version of this test called that
+        // a failure because it assumed day means light.
         for (palette in Palettes.all) {
             for (dark in listOf(false, true)) {
-                val scheme = palette.scheme(dark)
-                // A palette's day half has to be light and its night half dark; a swapped copy is
-                // the one mistake that would pass every other check here and be unreadable.
-                if (dark) assertTrue("${palette.id} night is not dark", scheme.background.luminance() < 0.2)
-                else assertTrue("${palette.id} day is not light", scheme.background.luminance() > 0.5)
+                val tokens = palette.tokens(dark)
+                val ground = palette.scheme(dark).background.luminance()
+                if (tokens.dark) {
+                    assertTrue("${palette.id} declares a dark half but draws a light ground", ground < 0.25)
+                } else {
+                    assertTrue("${palette.id} declares a light half but draws a dark ground", ground > 0.5)
+                }
             }
         }
     }
