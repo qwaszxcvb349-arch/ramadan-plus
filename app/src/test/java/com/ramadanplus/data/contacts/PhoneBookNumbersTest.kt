@@ -1,9 +1,7 @@
 package com.ramadanplus.data.contacts
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -39,19 +37,5 @@ class PhoneBookNumbersTest {
         assertNull(normalizeToE164("1234"))
         assertNull(normalizeToE164(""))
         assertNull(normalizeToE164("—"))
-    }
-
-    @Test
-    fun `the same person hashes the same way however the number was typed`() {
-        assertEquals(hashForMatch("+201012345678"), hashForMatch(normalizeToE164("0101 234 5678")!!))
-    }
-
-    @Test
-    fun `the hash is the number's digest and nothing else`() {
-        val hash = hashForMatch("+201012345678")
-        assertEquals("64 hex characters", 64, hash.length)
-        assertTrue("lowercase hex only", hash.all { it in "0123456789abcdef" })
-        assertNotEquals(hash, hashForMatch("+201012345679"))
-        assertTrue("the number itself is not in what is sent", !hash.contains("201012345678"))
     }
 }

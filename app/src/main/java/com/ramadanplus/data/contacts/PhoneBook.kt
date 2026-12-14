@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
-import java.security.MessageDigest
 
 /**
  * The phone's own address book, read only when the جهات الاتصال tab asks for it.
@@ -16,8 +15,11 @@ import java.security.MessageDigest
  *
  * - nothing is read until the permission is granted, and the permission is requested on that tab and
  *   nowhere else. [canRead] answers whether it has been granted; this class never asks for it.
- * - no raw number leaves the phone. Matching is by [hashForMatch], and that is the only form of a
- *   number this class hands to anything outside the device.
+ * - nothing leaves the phone from this class. It reads and normalises; the screen decides what to do
+ *   with a number, one tap at a time, through the single lookup the service has today. A batch match
+ *   route is being built by the backend (main, 14 December) and will take plain E.164 numbers, not
+ *   hashes: an E.164 hash is reversible by enumeration and the phone holds the plain number anyway.
+ *   Until that route exists nothing here tries to answer "who of my contacts is on the app".
  */
 class PhoneBook(
     private val context: Context,
@@ -94,20 +96,4 @@ fun normalizeToE164(raw: String, defaultDialCode: String = "20"): String? {
         digits.startsWith("0") -> "+" + defaultDialCode + digits.drop(1)
         else -> "+" + defaultDialCode + digits
     }
-}
-
-/**
- * The form a number takes when it is sent to the service to be matched.
- *
- * SHA-256, lowercase hex, over the E.164 string - the same number always hashes the same way, and
- * the service never receives the number itself. This is the only shape of a number that leaves the
- * phone.
- *
- * The convention is stated here once so there is a single place to change it: the service's route is
- * `POST /contacts/match` with `{"hashes": [...]}`, and the salt (if any) and the exact input string
- * are the backend's to confirm. Nothing in the UI depends on a match until that confirmation arrives.
- */
-fun hashForMatch(e164: String): String {
-    val digest = MessageDigest.getInstance("SHA-256").digest(e164.toByteArray(Charsets.UTF_8))
-    return digest.joinToString("") { byte -> "%02x".format(byte) }
 }
