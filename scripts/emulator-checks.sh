@@ -1863,9 +1863,13 @@ signup_walk() {
   fi
   walk_step 4 "send the number and reach the code screen (the six digits are shown)" PASS
 
-  if ! tap_tag "otp_field"; then
-    walk_step 5 "enter the code" "FAIL - no code field"
-    return 1
+  # The six boxes are the field; `otp_field` is a 1dp divider under them, which is why the tap on it
+  # found a tag and typed nothing. The first box takes focus and the rest follow.
+  if ! tap_tag "otp_box_0"; then
+    if ! tap_tag "otp_field"; then
+      walk_step 5 "enter the code" "FAIL - neither a code box nor the field under it could be tapped"
+      return 1
+    fi
   fi
   adb shell input text "$CODE" || true
   sleep 2
