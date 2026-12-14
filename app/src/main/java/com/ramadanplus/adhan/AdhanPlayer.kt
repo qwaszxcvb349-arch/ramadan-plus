@@ -164,7 +164,16 @@ class AdhanPlayer(private val context: Context) {
      * A position that moves is the only proof of playback that does not depend on the device having
      * a speaker: an emulator with no audio output still advances the position while it plays.
      */
-    val positionMillis: Int get() = player?.currentPosition ?: -1
+    // Guarded, because a MediaPlayer that has just been released or is still preparing throws
+    // IllegalStateException from currentPosition, and a reader asking "how far in are we" must not
+    // take the caller down with it. -1 is already the answer for "nothing is loaded", and it is the
+    // honest answer for "the player is in a state where it cannot say".
+    val positionMillis: Int
+        get() = try {
+            player?.currentPosition ?: -1
+        } catch (refused: IllegalStateException) {
+            -1
+        }
 
     fun play(sound: AdhanSound): Result<Unit> {
         stop()
