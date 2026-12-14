@@ -1976,7 +1976,6 @@ if [ "${SIGNUP_WALK:-0}" = "1" ]; then
   # Per step, not one verdict: a step that silently did nothing must show up as its own line.
   echo "--- signup walk, step by step ---"
   cat evidence-signup-walk-steps.txt 2>/dev/null || echo "no steps were recorded"
-  phonebook_frames
 
   # The tabs again, now that the account is real and its list has a row in it.
   #
@@ -2005,6 +2004,10 @@ if [ "${SIGNUP_WALK:-0}" = "1" ]; then
   else
     echo "no seeded frames: the walk did not reach the send, so the lists have no rows to photograph"
   fi
+  # Last, because it force-stops and relaunches the app three times to move the permission around.
+  # Running it before the seeded frames would photograph a restarted app instead of the list the
+  # walk just filled.
+  phonebook_frames
 fi
 
 echo "--- verification walk ---"
