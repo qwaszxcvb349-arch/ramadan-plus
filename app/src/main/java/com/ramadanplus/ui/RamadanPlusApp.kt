@@ -366,7 +366,11 @@ fun RamadanPlusApp(
                 } + BottomBarSlot(
                     tag = "wa_exit",
                     icon = androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ArrowBack,
-                    labelAr = "خروج",
+                    // «خروج» read as signing out, next to a real «تسجيل الخروج» row inside حسابي.
+                    // What this slot does is go back to the religious side and leave the session
+                    // alone (it sets AppMode.Religious and navigates to the religious home), so it
+                    // is named after where it goes.
+                    labelAr = "رمضان",
                     selected = false,
                     onClick = {
                         appMode = com.ramadanplus.ui.nav.AppMode.Religious

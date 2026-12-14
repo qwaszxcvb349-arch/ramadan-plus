@@ -1492,7 +1492,7 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
     # Back to the chats tab, then out through the exit control, which must land on the religious side.
     tap_slot "wa_tab_chats" "المحادثات" || true
     sleep 2
-    if tap_slot "wa_exit" "خروج"; then
+    if tap_slot "wa_exit" "رمضان"; then
       sleep 3
       capture_expecting mode-exit "الرئيسية"
     else
