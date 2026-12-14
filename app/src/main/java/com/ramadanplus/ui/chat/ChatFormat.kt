@@ -444,6 +444,9 @@ object ChatFormat {
         "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
     )
 
+    /** The instant an ISO stamp names, or null when it is not a shape this app writes or reads. */
+    fun millisOf(iso: String?): Long? = parseIso(iso)
+
     private fun parseIso(iso: String?): Long? {
         if (iso.isNullOrBlank()) return null
         for (pattern in PATTERNS) {

@@ -93,6 +93,13 @@ data class ChatBubble(
     val senderName: String,
     val senderDeleted: Boolean,
     val timeLabel: String,
+    /**
+     * When this message was sent, in epoch milliseconds, or 0 when the stamp could not be read.
+     *
+     * [timeLabel] is what the bubble prints; this is what the cluster rule compares, because the
+     * label is a rounded minute and two messages inside one minute would look simultaneous.
+     */
+    val sentAtMillis: Long = 0L,
     val state: ChatBubbleState,
     val kind: String = "text",
     val mediaUrl: String? = null,

@@ -399,7 +399,19 @@ fun ChatThreadContent(
                 )
             }
 
-            else -> LazyColumn(
+            else -> {
+                // Which bubble starts, continues and ends its run, worked out in the order a person
+                // reads. The state is newest first and the list is drawn reversed, so the comparison
+                // is over the reversed list: a run's first bubble is its oldest.
+                val clusterPositions = remember(state.bubbles) {
+                    val drawn = state.bubbles.filterNot { it.isSystem || it.systemLine != null }
+                    com.ramadanplus.ui.chat.theme.BubbleCluster
+                        .positions(drawn.reversed().map {
+                            com.ramadanplus.ui.chat.theme.BubbleCluster.Entry(it.mine, it.sentAtMillis)
+                        })
+                        .let { positions -> drawn.reversed().mapIndexed { i, b -> b.key to positions[i] }.toMap() }
+                }
+                LazyColumn(
                 // Newest first in the state, drawn from the bottom up, so the message a person
                 // just sent or received is the one at the composer and no scroll is needed.
                 modifier = Modifier
@@ -426,6 +438,8 @@ fun ChatThreadContent(
                     Column(modifier = Modifier.padding(top = extra)) {
                         ChatBubbleRow(
                             bubble = bubble,
+                            position = clusterPositions[bubble.key]
+                                ?: com.ramadanplus.ui.chat.theme.BubbleRadii.Position.SINGLE,
                             onRetry = onRetry,
                             onLoadMedia = onLoadMedia,
                             playing = playingKey == bubble.key,
@@ -433,6 +447,7 @@ fun ChatThreadContent(
                             onDeleteRequest = { bubble -> actionFor = bubble },
                         )
                     }
+                }
                 }
             }
         }
@@ -743,6 +758,7 @@ private fun bubbleMaxWidth(): Dp =
 @Composable
 private fun ChatBubbleRow(
     bubble: ChatBubble,
+    position: com.ramadanplus.ui.chat.theme.BubbleRadii.Position,
     onRetry: (String) -> Unit,
     onLoadMedia: suspend (String) -> DataResult<ByteArray>,
     playing: Boolean,
@@ -794,7 +810,7 @@ private fun ChatBubbleRow(
         Surface(
             color = container,
             contentColor = content,
-            shape = bubbleShape(bubble.mine),
+            shape = bubbleShape(bubble.mine, position),
             // Long press is where a person expects the actions on their own message. Today it holds
             // one action - delete for both sides - and the rest of the menu comes with the next step.
             // No stroke in either theme: the doc's bubble is a fill and a tail, and the outline the

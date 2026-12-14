@@ -43,11 +43,17 @@ const val WHATSAPP_RADIUS_ALT: Float = 12f
 private enum class BubbleTail { SQUARE, ROUNDED, NONE }
 
 /** The shape a bubble with this sender and this style draws with. */
-fun chatBubbleShape(mine: Boolean, style: ChatBubbleStyle): Shape = when (style) {
+fun chatBubbleShape(
+    mine: Boolean,
+    style: ChatBubbleStyle,
+    position: BubbleRadii.Position = BubbleRadii.Position.SINGLE,
+): Shape = when (style) {
     ChatBubbleStyle.WHATSAPP -> ChatBubbleShape(mine = mine)
     ChatBubbleStyle.ROUND -> TailedBubbleShape(mine = mine, radius = ROUND_RADIUS, tail = BubbleTail.ROUNDED)
     ChatBubbleStyle.SQUARE -> TailedBubbleShape(mine = mine, radius = SQUARE_RADIUS, tail = BubbleTail.NONE)
-    ChatBubbleStyle.LEDGER -> BubbleRadii.single(mine)
+    // The ledger shape is the one that reads a run: its spine corners square where a bubble touches
+    // its neighbours, so a paragraph of messages looks like one block instead of a stack of boxes.
+    ChatBubbleStyle.LEDGER -> BubbleRadii.shape(position, mine)
 }
 
 /**
@@ -118,8 +124,8 @@ private class TailedBubbleShape(
  * bottom-start. The one square corner is on the sender's spine - the side the bubble hangs from -
  * which is what gives the silhouette a direction without a tail to break on pictures and voice bars.
  *
- * Positions in a cluster are here and tested, because they are the part that goes wrong quietly; the
- * thread currently draws every bubble as [single] until it can tell which bubble follows which.
+ * Positions in a cluster are here and tested, because they are the part that goes wrong quietly. The
+ * thread works them out with [BubbleCluster] and passes one in; every other caller keeps [single].
  */
 object BubbleRadii {
     const val ROUND = 18f

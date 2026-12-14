@@ -364,9 +364,13 @@ class ChatBubbleShape(private val mine: Boolean) : Shape {
 
 /** The shape a bubble with this sender draws with. */
 @Composable
-fun bubbleShape(mine: Boolean): Shape =
+fun bubbleShape(
+    mine: Boolean,
+    position: com.ramadanplus.ui.chat.theme.BubbleRadii.Position =
+        com.ramadanplus.ui.chat.theme.BubbleRadii.Position.SINGLE,
+): Shape =
     // §14: the shape the person chose, defaulting to this surface's own 15dp WhatsApp shape.
-    com.ramadanplus.ui.chat.theme.chatBubbleShape(mine, rememberChatCustomisation().bubble)
+    com.ramadanplus.ui.chat.theme.chatBubbleShape(mine, rememberChatCustomisation().bubble, position)
 
 /**
  * The line under a conversation where a message is written.
