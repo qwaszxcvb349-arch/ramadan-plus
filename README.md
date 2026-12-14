@@ -65,6 +65,10 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 
 To install: copy the debug APK to the phone, allow installing unknown apps for the browser when Android asks, and open it. It installs over an earlier debug build.
 
+## How this was built
+
+This is visible in the commit history, so it is worth saying plainly. The project was built with heavy AI assistance. I wrote the specification, made the product and design decisions, and reviewed each build; an AI agent wrote most of the code to that specification. I can explain the design of every feature here and why the code is shaped the way it is. I am not going to claim I typed it line by line.
+
 ## Licensing notes
 
 - **Quran text:** Tanzil, bundled unmodified.
