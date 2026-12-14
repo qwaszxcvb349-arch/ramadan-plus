@@ -42,8 +42,14 @@ permissions:
 # second later used to kill that dispatch, and the dispatch came back as "cancelled", which reads
 # like the device job was never needed. It is the group that keeps them apart, not the cancel
 # expression - an expression cannot see the event of the run already waiting.
+#
+# And it keys on the commit as well, added on 14 December: without the sha, a push cancelled the
+# build of the commit before it, so commit after commit was reported as pushed and had never once
+# been compiled. That is how a phone/start call that did not compile travelled for hours as "wired".
+# With the sha in the group, a newer push cannot kill the verification of an older commit, and a
+# re-run of the same commit still replaces itself.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:

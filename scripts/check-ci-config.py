@@ -120,6 +120,11 @@ def evaluate(doc):
         f"group={group!r} does not key on the event: a push and a dispatch would share a group",
     )
     check(
+        "the workflow group carries the commit, so a push cannot cancel the verification of the one before it",
+        "github.sha" in group,
+        f"group={group!r} does not key on the commit: a push would cancel the previous commit's build",
+    )
+    check(
         "a new run still replaces its own branch's older run of the same kind",
         conc.get("cancel-in-progress") is True,
         f"cancel-in-progress={conc.get('cancel-in-progress')!r}",
