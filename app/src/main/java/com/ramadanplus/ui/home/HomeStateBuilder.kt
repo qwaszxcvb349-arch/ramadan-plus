@@ -17,6 +17,7 @@ object HomeStateBuilder {
         dateLineAr = HomeFormat.dateLine(nowMillis, zone),
         greetingAr = greeting(nowMillis, zone),
         prayer = prayerCard(nowMillis, zone, sources.prayer),
+        day = sources.dayRule.day(nowMillis),
         khatma = khatmaCard(sources.khatma),
         points = pointsCard(sources.points),
         deed = deedCard(nowMillis, sources.deed),

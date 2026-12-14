@@ -165,6 +165,8 @@ data class HomeState(
     val deed: DeedCard,
     val dua: DuaCard,
     val adhkar: AdhkarCard? = null,
+    /** The 24-hour rule and the next prayer's line, when the app can compute today's schedule. */
+    val day: HomeDay? = null,
 ) {
     /** Which stores this state could not read. Empty means every block has real data behind it. */
     fun missingStores(): List<HomeStore> = buildList {

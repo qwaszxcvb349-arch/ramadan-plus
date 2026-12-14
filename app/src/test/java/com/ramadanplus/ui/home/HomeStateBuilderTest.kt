@@ -33,6 +33,7 @@ class HomeStateBuilderTest {
         duas: DuaSource = DuaSource { _, _ -> emptyList() },
         profile: ProfileSource = ProfileSource { null },
         adhkar: AdhkarSource = AdhkarSource { null },
+        dayRule: DayRuleSource = DayRuleSource { null },
     ): HomeSources = HomeSources(
         prayer = prayer,
         khatma = khatma,
@@ -41,6 +42,7 @@ class HomeStateBuilderTest {
         duas = duas,
         profile = profile,
         adhkar = adhkar,
+        dayRule = dayRule,
     )
 
     @Test
@@ -349,5 +351,33 @@ class HomeStateBuilderTest {
 
         val missing = HomeStateBuilder.build(now, cairo, sources())
         assertNull("no store means no tile, not a zero", missing.adhkar)
+    }
+    @Test
+    fun theDayRuleReachesTheStateWithTheNextPrayerAndItsIqama() {
+        // The rule is the home screen's spine, so the builder has to carry it, not the screen compute
+        // it: a rule built in the composable could drift from the timetable the alarm reads.
+        val rule = PrayerDayRule.of(
+            times = listOf("الفجر" to 305, "الظهر" to 705, "العصر" to 900, "المغرب" to 1005, "العشاء" to 1130),
+            nowMinute = 720,
+        )
+        val day = HomeDay(
+            rule = rule,
+            nextNameAr = "العصر",
+            nextTimeAr = "٠٣:٠٠",
+            nextIqamaAr = "الإقامة ٠٣:١٠",
+        )
+        val state = HomeStateBuilder.build(now, cairo, sources(dayRule = { day }))
+
+        assertEquals(day, state.day)
+        assertEquals("العصر", state.day?.nextNameAr)
+        assertEquals(720, state.day?.rule?.nowMinute)
+    }
+
+    @Test
+    fun aPhoneWithNoCoordinatesGetsNoRuleSoTheHeroCardStillDraws() {
+        // null is "cannot compute", never an empty rule: an empty rule draws a day with no prayers.
+        val state = HomeStateBuilder.build(now, cairo, sources(dayRule = { null }))
+
+        assertNull(state.day)
     }
 }

@@ -78,6 +78,27 @@ fun interface AdhkarSource {
     fun today(): AdhkarCard?
 }
 
+/**
+ * The day as the rule, with the next prayer's own line already resolved.
+ *
+ * Everything in it is arithmetic on the schedule the app computes for the alarm and the timetable -
+ * the same five times - so the rule cannot disagree with the worship screen about when Dhuhr is.
+ */
+data class HomeDay(
+    val rule: PrayerDayRule,
+    /** The prayer still ahead, in the app's own Arabic, or null once the day's prayers are done. */
+    val nextNameAr: String?,
+    /** That prayer's printed time, `١١:٤٤`, or null when there is no next prayer today. */
+    val nextTimeAr: String?,
+    /** Its iqama line, drawn only when the iqama is known. */
+    val nextIqamaAr: String?,
+)
+
+/** Today's rule at a moment, or null when no schedule can be computed (no coordinates yet). */
+fun interface DayRuleSource {
+    fun day(nowMillis: Long): HomeDay?
+}
+
 fun interface ProfileSource {
     fun profile(): ProfileCard?
 }
@@ -91,6 +112,8 @@ data class HomeSources(
     val duas: DuaSource = DuaSource { _, _ -> emptyList() },
     val profile: ProfileSource = ProfileSource { null },
     val adhkar: AdhkarSource = AdhkarSource { null },
+    /** The rule the home screen is built around. Null source means the hero card draws instead. */
+    val dayRule: DayRuleSource = DayRuleSource { null },
 ) {
     companion object {
         /** Nothing connected: every block renders its "قيد التوصيل" line. */
@@ -102,6 +125,7 @@ data class HomeSources(
             duas = DuaSource { _, _ -> emptyList() },
             profile = ProfileSource { null },
             adhkar = AdhkarSource { null },
+            dayRule = DayRuleSource { null },
         )
     }
 }

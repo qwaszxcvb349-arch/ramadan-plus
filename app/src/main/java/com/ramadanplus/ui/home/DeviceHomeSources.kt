@@ -17,7 +17,10 @@ import com.ramadanplus.ui.deeds.DeedsSchedule
 import com.ramadanplus.ui.deeds.DeedsStore
 import com.ramadanplus.ui.deeds.WorshipController
 import com.ramadanplus.ui.quran.ReadingProgressStore
+import com.ramadanplus.ui.worship.IqamaStore
 import com.ramadanplus.ui.worship.anchorFor
+import com.ramadanplus.ui.worship.iqamaMillis
+import java.util.Calendar
 import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +52,7 @@ object DeviceHomeSources {
             duas = DeviceDuas(appContext),
             profile = DeviceProfile(appContext),
             adhkar = DeviceAdhkar(appContext),
+            dayRule = DeviceDayRule(appContext),
         )
     }
 }
@@ -84,6 +88,52 @@ internal class DevicePrayerTimes(private val context: Context) : PrayerTimesSour
                 labelAr = PrayerNames.arabic(PrayerName.FAJR),
                 atEpochMillis = tomorrow.fajr,
             ),
+        )
+    }
+}
+
+
+/**
+ * Today as the rule the home screen is built around.
+ *
+ * It reads the same schedule the timetable and the adhan alarm read, from the same anchor, so the
+ * rule and the worship screen can never show two different Dhuhrs. Nothing here is fetched: the five
+ * times are the computed ones, the iqama is the offset the person set, and the tick is the clock.
+ */
+internal class DeviceDayRule(private val context: Context) : DayRuleSource {
+
+    private val prayerSettings = PrayerSettingsStore(context)
+    private val iqamaStore = IqamaStore(context)
+
+    override fun day(nowMillis: Long): HomeDay? {
+        val anchor = anchorFor(context)
+        if (!anchor.settled) return null
+        val zone = TimeZone.getDefault()
+        val today = PrayerDay.scheduleFor(
+            anchor.city,
+            nowMillis,
+            settings = prayerSettings.load(),
+            place = anchor.place,
+        )
+        val minuteOfDay: (Long) -> Int = { millis ->
+            val at = Calendar.getInstance(zone).apply { timeInMillis = millis }
+            at.get(Calendar.HOUR_OF_DAY) * 60 + at.get(Calendar.MINUTE)
+        }
+        val prayers = today.all().filter { it.name != PrayerName.SUNRISE }
+        val rule = PrayerDayRule.of(
+            times = prayers.map { PrayerNames.arabic(it.name) to minuteOfDay(it.epochMillis) },
+            nowMinute = minuteOfDay(nowMillis),
+        )
+        val next = prayers.firstOrNull { it.epochMillis > nowMillis }
+        val offsets = iqamaStore.offsets()
+        val iqamaAr = next
+            ?.let { prayer -> offsets.minutesFor(prayer.name)?.let { prayer to iqamaMillis(prayer.epochMillis, it) } }
+            ?.let { (_, at) -> PrayerSlot(name = "", minuteOfDay = minuteOfDay(at)).clockAr }
+        return HomeDay(
+            rule = rule,
+            nextNameAr = next?.let { PrayerNames.arabic(it.name) },
+            nextTimeAr = next?.let { prayer -> PrayerSlot("", minuteOfDay(prayer.epochMillis)).clockAr },
+            nextIqamaAr = iqamaAr?.let { "الإقامة $it" },
         )
     }
 }

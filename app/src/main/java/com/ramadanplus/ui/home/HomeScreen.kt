@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -150,43 +152,52 @@ fun HomeScreenContent(
                     dateLineAr = uiState.home.dateLineAr,
                     onOpenAccount = onOpenAccount,
                 )
-                PrayerHero(card = uiState.home.prayer, nowMillis = nowMillis)
-
-                SectionLabel("اليوم")
-                HomeGroup {
-                    StatRow(
-                        tag = "home_deed_row",
-                        icon = Icons.Filled.CheckCircle,
-                        title = "أعمال اليوم",
-                        value = deedValue(uiState.home.deed),
+                // His approved spine (14 December): the day as one rule with the prayers as dots and
+                // the moment as a tick, then the next prayer as the one large number with its iqama
+                // line. Every number is one the app already computes for the timetable and the alarm;
+                // nothing here is fetched for the drawing. When no schedule can be computed the raised
+                // hero card still draws, so a phone without coordinates keeps a real state instead of
+                // an empty rule.
+                val day = uiState.home.day
+                if (day != null) {
+                    PrayerDayRuleView(
+                        rule = day.rule,
+                        accent = MaterialTheme.colorScheme.primary,
+                        ruleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
-                    uiState.home.adhkar?.let { adhkar ->
-                        Hairline()
-                        StatRow(
-                            tag = "home_adhkar_row",
-                            icon = Icons.Filled.Favorite,
-                            title = adhkar.titleAr,
-                            value = adhkar.progressTextAr,
+                    if (day.nextTimeAr != null) {
+                        NextPrayerLine(
+                            nameAr = day.nextNameAr.orEmpty(),
+                            timeAr = day.nextTimeAr,
+                            iqamaAr = day.nextIqamaAr,
+                            accent = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        Text(
+                            text = "خلصت صلوات النهاردة. بكرة فجر جديد.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("home_next_prayer_done"),
                         )
                     }
-                    Hairline()
-                    StatRow(
-                        tag = "home_khatma_row",
-                        icon = Icons.Filled.List,
-                        title = "الختمة",
-                        value = khatmaValue(uiState.home.khatma),
-                    )
+                } else {
+                    PrayerHero(card = uiState.home.prayer, nowMillis = nowMillis)
                 }
 
-                SectionLabel("القرآن")
-                HomeGroup {
-                    StatRow(
-                        tag = "home_points_row",
-                        icon = Icons.Filled.Star,
-                        title = "النقاط",
-                        value = pointsValue(uiState.home.points),
-                    )
-                }
+                // His approved layout (14 December): the four daily items as one compact 2x2 grid
+                // under a single section title, not two stacked lists with two titles. They are the
+                // same four numbers the app already computes; only the arrangement changed. The
+                // adhkar tile is left out when there is no adhkar store rather than drawn with a
+                // zero, which is why the second row can hold one tile.
+                SectionLabel("اليوم")
+                DayGrid(
+                    deedTitle = "أعمال اليوم",
+                    deedValue = deedValue(uiState.home.deed),
+                    khatmaValue = khatmaValue(uiState.home.khatma),
+                    pointsValue = pointsValue(uiState.home.points),
+                    adhkar = uiState.home.adhkar,
+                )
 
                 // The block under this label is the day's supplication, not a verse, so the label
                 // says so. Calling it «آية اليوم» over a dua is the kind of small lie that makes a
@@ -795,6 +806,98 @@ private fun Hairline() {
  * The number is the store's own text, already in Arabic-Indic digits, and the row is not drawn at all
  * when there is no number to show - which is why the callers pass a nullable value.
  */
+/**
+ * The day's four numbers as a 2x2 grid of printed tiles: a hairline edge, the icon and title small,
+ * the value the loudest thing in the tile. No shadow and no raised surface - the screen has one
+ * raised object (the next prayer) and a grid of cards would compete with it.
+ */
+@Composable
+private fun DayGrid(
+    deedTitle: String,
+    deedValue: String,
+    khatmaValue: String,
+    pointsValue: String,
+    adhkar: AdhkarCard?,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DayTile(
+                tag = "home_deed_row",
+                icon = Icons.Filled.CheckCircle,
+                title = deedTitle,
+                value = deedValue,
+                modifier = Modifier.weight(1f),
+            )
+            DayTile(
+                tag = "home_khatma_row",
+                icon = Icons.Filled.List,
+                title = "الختمة",
+                value = khatmaValue,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DayTile(
+                tag = "home_points_row",
+                icon = Icons.Filled.Star,
+                title = "النقاط",
+                value = pointsValue,
+                modifier = Modifier.weight(1f),
+            )
+            if (adhkar != null) {
+                DayTile(
+                    tag = "home_adhkar_row",
+                    icon = Icons.Filled.Favorite,
+                    title = adhkar.titleAr,
+                    value = adhkar.progressTextAr,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                // Keeps the grid a grid: one tile in the row would stretch across the screen.
+                Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayTile(
+    tag: String,
+    icon: ImageVector,
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .testTag(tag),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
 @Composable
 private fun StatRow(
     tag: String,
