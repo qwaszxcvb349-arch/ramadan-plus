@@ -15,7 +15,16 @@ SHA7="${SHA:0:7}"
 # Take a good slice of the run's captures, not just the newest few: the publish
 # policy decides what may appear, and the ones it allows are not always the
 # newest (account screens come last in a run).
-mapfile -t SHOTS_LIST < <(ls -t "$SHOTS"/screenshot-*.png 2>/dev/null | head -24 || true)
+# The newest 24 was too few once a run started taking 80: the mode's captures (the messaging bar and
+# its tabs) are taken in the middle of the walk, so the cap dropped them before the policy ever saw
+# them, and the page showed a build whose new screens were missing. The mode frames are also named
+# explicitly, so a longer run cannot push them out again.
+mapfile -t SHOTS_LIST < <(
+  {
+    ls -t "$SHOTS"/screenshot-mode-*.png 2>/dev/null || true
+    ls -t "$SHOTS"/screenshot-*.png 2>/dev/null | head -40 || true
+  } | awk '!seen[$0]++'
+)
 
 if [ "${#SHOTS_LIST[@]}" -eq 0 ]; then
   echo "the artifact has no screenshots"

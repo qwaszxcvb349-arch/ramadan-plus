@@ -45,6 +45,7 @@
     "**/*.kdbx"
   ],
   "frames": [
+    "screenshot-mode-*.png",
     "screenshot-home*.png",
     "screenshot-relaunch.png",
     "screenshot-prayer-*.png",
