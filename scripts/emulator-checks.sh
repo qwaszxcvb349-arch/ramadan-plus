@@ -353,6 +353,25 @@ if [ "$TEST_EXIT" -eq 124 ]; then
     | tee evidence-test-timeout.txt
 fi
 
+# A failing test does not make `am instrument` exit non-zero. The runner writes its own summary and
+# still exits 0, which is how the run on 14 December carried "Tests run: 35, Failures: 1" inside a
+# green job: the mode-switch test could not find screen_account after the حسابي rebuild, and the
+# gate only looked at the exit code. The verdict is read from the summary from now on, and a run
+# that reports a failure fails, whatever the exit code says.
+TEST_FAILURES=$(grep -oE 'Tests run: [0-9]+, +Failures: [0-9]+' instrumented-tests.txt 2>/dev/null \
+  | grep -oE 'Failures: [0-9]+' | grep -oE '[0-9]+' | sort -n | tail -1)
+TEST_RAN=$(grep -oE 'Tests run: [0-9]+' instrumented-tests.txt 2>/dev/null | grep -oE '[0-9]+' | sort -n | tail -1)
+if [ -z "${TEST_RAN:-}" ]; then
+  echo "the instrumentation wrote no summary, so no test result can be claimed" | tee evidence-test-failures.txt
+  TEST_EXIT=1
+elif [ "${TEST_FAILURES:-0}" -gt 0 ]; then
+  echo "instrumented tests: $TEST_RAN run, $TEST_FAILURES failed - see instrumented-tests.txt" \
+    | tee evidence-test-failures.txt
+  TEST_EXIT=1
+else
+  echo "instrumented tests: $TEST_RAN run, 0 failed" | tee evidence-test-failures.txt
+fi
+
 
 echo "--- audio hosts from the runner ---"
 curl -s -o /dev/null -w 'api.quran.com %{http_code}\n' 'https://api.quran.com/api/v4/verses/by_key/1:1?audio=7' || true
