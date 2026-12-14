@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.ramadanplus.ui.chat.ChatBubbleShape
 import com.ramadanplus.ui.chat.ChatSurface
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 /**
  * §14 X2: the silhouette a bubble is drawn with.
