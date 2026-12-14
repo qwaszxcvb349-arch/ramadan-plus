@@ -75,6 +75,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.delay
+import com.ramadanplus.ui.text.naskhFamily
 
 /**
  * The prayer times screen: the Hijri date, today's five times for the city, the next one counting
@@ -454,7 +455,9 @@ fun PrayerTimesScreen(onOpenAdhkar: (() -> Unit)? = null) {
                     // person they were somewhere they were not. A row is a time, not a position;
                     // the next prayer is already the row drawn in the accent colour.
                     text = PrayerNames.arabic(prayer.name),
-                    style = MaterialTheme.typography.bodyLarge,
+                    // A prayer's name is set in Naskh everywhere it appears, the timetable included:
+                    // the name is the one word on the row that is scripture-adjacent rather than UI.
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = naskhFamily()),
                     color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                 )
                 Column(horizontalAlignment = Alignment.End) {
