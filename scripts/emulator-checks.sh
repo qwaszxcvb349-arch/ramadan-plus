@@ -361,6 +361,13 @@ fi
 TEST_FAILURES=$(grep -oE 'Tests run: [0-9]+, +Failures: [0-9]+' instrumented-tests.txt 2>/dev/null \
   | grep -oE 'Failures: [0-9]+' | grep -oE '[0-9]+' | sort -n | tail -1)
 TEST_RAN=$(grep -oE 'Tests run: [0-9]+' instrumented-tests.txt 2>/dev/null | grep -oE '[0-9]+' | sort -n | tail -1)
+# A suite with no failures does not print "Tests run: ..."; it prints "OK (36 tests)". The first
+# version of this gate only knew the failing form, so a green suite looked like a missing summary
+# and the run went red on 14 December for a run that passed. Both forms are read now.
+if [ -z "${TEST_RAN:-}" ]; then
+  TEST_RAN=$(grep -oE 'OK \([0-9]+ tests?\)' instrumented-tests.txt 2>/dev/null | grep -oE '[0-9]+' | sort -n | tail -1)
+  [ -n "${TEST_RAN:-}" ] && TEST_FAILURES=0
+fi
 if [ -z "${TEST_RAN:-}" ]; then
   echo "the instrumentation wrote no summary, so no test result can be claimed" | tee evidence-test-failures.txt
   TEST_EXIT=1
