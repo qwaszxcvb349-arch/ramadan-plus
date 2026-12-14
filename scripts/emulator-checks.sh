@@ -1008,8 +1008,22 @@ sleep 2
 # Scrolled, not plain: the line sits at the end of the timetable, below the fold, and the first
 # attempt at this tapped coordinates that were off screen - three pictures of the timetable filed
 # under three adhkar names.
-tap_text_scrolled "الأذكار والأدعية والتقويم ›" || true
+# Tapped by its own tag first: the row carries worship_open_more, and the text tap landed on the
+# notifications screen in the 14 December run - three frames named adhkar-* all drew the reminder
+# toggles, so the library was never photographed at all. The words are checked after the tap, and a
+# wrong screen is recorded as a mismatch instead of being filed under an adhkar name.
+if ! tap_tag "worship_open_more"; then
+  tap_text_scrolled "الأذكار والأدعية والتقويم ›" || true
+fi
 sleep 3
+ADHKAR_WORDS=$(capture_words 2>/dev/null || true)
+if printf '%s' "$ADHKAR_WORDS" | grep -qF "تذكيرات المجموعات"; then
+  echo "MISMATCH adhkar-sections: the tap opened the notification settings, not the adhkar library" \
+    >> evidence-capture-mismatches.txt
+  CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 2
+fi
 shot adhkar-sections
 {
   echo "--- the section cards and the counts printed on them ---"
@@ -1854,10 +1868,38 @@ signup_walk() {
 }
 
 if [ "${SIGNUP_WALK:-0}" = "1" ]; then
-  if signup_walk; then :; else VERIFY_RC=1; fi
+  if signup_walk; then WALK_OK=1; else WALK_OK=0; VERIFY_RC=1; fi
   # Per step, not one verdict: a step that silently did nothing must show up as its own line.
   echo "--- signup walk, step by step ---"
   cat evidence-signup-walk-steps.txt 2>/dev/null || echo "no steps were recorded"
+
+  # The tabs again, now that the account is real and its list has a row in it.
+  #
+  # The earlier mode-* frames were taken on a guest with no data, so every list was empty and the
+  # bottom-clearance fix could not be judged from them: a list with nothing in it has no last row to
+  # slice. This pass runs only when the walk got as far as sending a message, because that message
+  # is the row. If the walk failed, no seeded frame is written and nothing is claimed.
+  if [ "${WALK_OK:-0}" = "1" ]; then
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 3
+    for pair in "wa_tab_chats:المحادثات" "wa_tab_updates:التحديثات" "wa_tab_calls:المكالمات" "wa_tab_contacts:جهات الاتصال" "wa_tab_you:حسابي"; do
+      tab="${pair%%:*}"; label="${pair#*:}"
+      if tap_tag "$tab" || tap_text "$label"; then
+        sleep 3
+        adb exec-out screencap -p > "screenshot-seeded-$tab.png"
+        capture_words > "evidence-seeded-$tab.txt" 2>&1 || true
+        echo "--- seeded-$tab: the words on the screen with a real account and a real list ---"
+        head -12 "evidence-seeded-$tab.txt" 2>/dev/null || true
+      else
+        echo "MISMATCH seeded-$tab: the bar had no $tab slot after the walk" >> evidence-capture-mismatches.txt
+        CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+      fi
+    done
+    tap_tag "wa_tab_chats" || tap_text "المحادثات" || true
+    sleep 2
+  else
+    echo "no seeded frames: the walk did not reach the send, so the lists have no rows to photograph"
+  fi
 fi
 
 echo "--- verification walk ---"
