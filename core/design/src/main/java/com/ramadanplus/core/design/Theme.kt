@@ -7,8 +7,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val OnDarkPrimary = Color(0xFFF3F6FB)
-private val OnDarkSecondary = Color(0xFFA9B7CC)
+internal val OnDarkPrimary = Color(0xFFF3F6FB)
+internal val OnDarkSecondary = Color(0xFFA9B7CC)
 
 /**
  * Every role of both schemes is set here on purpose, including the ones no screen draws yet.
