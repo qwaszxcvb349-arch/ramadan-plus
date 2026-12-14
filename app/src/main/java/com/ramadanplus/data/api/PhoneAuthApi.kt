@@ -1,5 +1,9 @@
 package com.ramadanplus.data.api
 
+import com.ramadanplus.data.json.array
+import com.ramadanplus.data.json.boolean
+import com.ramadanplus.data.json.int
+import com.ramadanplus.data.json.string
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.model.AuthSession
@@ -71,8 +75,21 @@ interface PhoneAuthApi {
     suspend fun setAvatar(mediaId: String): DataResult<Unit> =
         DataResult.Failure(DataError.NotConfigured("POST /me/avatar"))
 
-    /** Which of these hashed numbers are on the service. Never the raw numbers. */
-    suspend fun matchContacts(hashed: List<String>): DataResult<List<String>> =
+    /**
+     * Which of these numbers are on the service: `POST /contacts/match`, one call for the whole
+     * address book.
+     *
+     * Plain E.164 numbers, not hashes (main, 14 December: an E.164 hash is reversible by
+     * enumeration and the phone holds the plain number anyway). Bounds: 300 numbers per call, six
+     * calls a minute, and more than 300 or an empty list is a 400 for the whole call - so the caller
+     * normalises and de-duplicates first and sends one call, never a loop.
+     *
+     * A number nobody owns is simply absent from [ContactMatch.matches], and so is a blocked pair and
+     * a suspended account: absence is the only answer, never an error and never null. A malformed
+     * entry comes back in [ContactMatch.rejected] by its index in the submitted array and the rest of
+     * the call still answers.
+     */
+    suspend fun matchContacts(phones: List<String>): DataResult<ContactMatch> =
         DataResult.Failure(DataError.NotConfigured("POST /contacts/match"))
 }
 
@@ -89,3 +106,55 @@ data class OtpSent(
 
 /** The phone client of a build that has none. */
 object NoPhoneAuthApi : PhoneAuthApi
+
+/**
+ * `POST /contacts/match` as it answers, pinned to the live shape (backend commit c7cf3b7).
+ *
+ * `matches` follows the order of the request and echoes each number exactly, so a caller maps back
+ * by phone rather than by position. `checked` counts distinct valid numbers; `rejected` names the
+ * entries that were not E.164 by their index in the submitted array.
+ */
+data class ContactMatch(
+    val checked: Int,
+    val matches: List<MatchedContact>,
+    val rejected: List<RejectedNumber>,
+) {
+    companion object {
+        fun read(json: com.ramadanplus.data.json.JsonValue): ContactMatch {
+            val items = json.array("matches").mapNotNull { item ->
+                val phone = item.string("phone") ?: return@mapNotNull null
+                val userId = item.string("user_id") ?: return@mapNotNull null
+                MatchedContact(
+                    phone = phone,
+                    userId = userId,
+                    displayName = item.string("display_name"),
+                    isSelf = item.boolean("is_self"),
+                    isFriend = item.boolean("is_friend"),
+                )
+            }
+            val rejected = json.array("rejected").map { item ->
+                RejectedNumber(
+                    index = item.int("index"),
+                    reason = item.string("reason") ?: "",
+                )
+            }
+            return ContactMatch(
+                checked = json.int("checked", items.size),
+                matches = items,
+                rejected = rejected,
+            )
+        }
+    }
+}
+
+/** One number that is on the service, with the id the conversation route needs. */
+data class MatchedContact(
+    val phone: String,
+    val userId: String,
+    val displayName: String?,
+    val isSelf: Boolean,
+    val isFriend: Boolean,
+)
+
+/** One entry the service would not check, by its index in the submitted array. */
+data class RejectedNumber(val index: Int, val reason: String)

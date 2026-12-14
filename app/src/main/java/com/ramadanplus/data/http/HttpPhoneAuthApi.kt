@@ -3,6 +3,7 @@ package com.ramadanplus.data.http
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.OtpSent
+import com.ramadanplus.data.api.ContactMatch
 import com.ramadanplus.data.api.PhoneAuthApi
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.array
@@ -137,24 +138,26 @@ class HttpPhoneAuthApi(
         return client.post("/me/avatar", jsonObject("media_id" to jsonString(id))) { Unit }
     }
 
-    override suspend fun matchContacts(hashed: List<String>): DataResult<List<String>> {
-        val clean = hashed.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        if (clean.isEmpty()) return DataResult.Success(emptyList())
+    override suspend fun matchContacts(phones: List<String>): DataResult<ContactMatch> {
+        // One call for the whole address book: the route takes up to 300 numbers and six calls a
+        // minute, and a loop would either hammer the limit or show a partial answer as the truth.
+        val clean = phones.map { it.trim() }.filter { E164.matches(it) }.distinct()
+        if (clean.isEmpty()) {
+            return DataResult.Failure(DataError.Validation("a contact match needs at least one number"))
+        }
+        if (clean.size > 300) {
+            return DataResult.Failure(DataError.Validation("the address book is over 300 numbers"))
+        }
         return client.post(
             "/contacts/match",
-            jsonObject("hashes" to jsonArray(clean.map { jsonString(it) })),
-        ) { json ->
-            val items = when (json) {
-                is JsonValue.Arr -> json.items
-                else -> json.array("matches")
-            }
-            items.mapNotNull { item ->
-                (item as? JsonValue.Str)?.value
-                    ?: item.objectOrNull("user")?.string("id")
-                    ?: item.string("user_id")
-                    ?: item.string("id")
-            }
-        }
+            jsonObject("phones" to jsonArray(clean.map { jsonString(it) })),
+        ) { json -> ContactMatch.read(json) }
+    }
+
+    /** The service's own rule: a plus, a non-zero leading digit, and 8 to 15 digits in all. */
+    private object E164 {
+        private val rule = Regex("^\\+[1-9]\\d{7,14}$")
+        fun matches(value: String): Boolean = rule.matches(value)
     }
 
     private suspend fun session(path: String, body: JsonValue): DataResult<AuthSession> =

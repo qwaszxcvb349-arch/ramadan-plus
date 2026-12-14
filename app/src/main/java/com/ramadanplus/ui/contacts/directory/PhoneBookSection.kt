@@ -61,6 +61,8 @@ fun PhoneBookSection(
     var people by remember { mutableStateOf<List<PhoneBookPerson>>(emptyList()) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Which of these numbers the service knows, from one batch call for the whole address book.
+    var matched by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         granted = allowed
@@ -68,7 +70,17 @@ fun PhoneBookSection(
     }
 
     LaunchedEffect(granted) {
-        if (granted) people = book.read()
+        if (!granted) return@LaunchedEffect
+        val read = book.read()
+        people = read
+        val numbers = read.flatMap { it.numbers }.distinct()
+        if (numbers.isEmpty()) return@LaunchedEffect
+        // One call, not one per person: the route takes up to 300 numbers and six calls a minute,
+        // and a loop would either hammer the limit or show a partial answer as the whole truth.
+        val answer = AppDeps.phoneAuth(context).matchContacts(numbers)
+        if (answer is DataResult.Success) {
+            matched = answer.value.matches.associate { it.phone to it.userId }
+        }
     }
 
     if (!granted) {
@@ -121,6 +133,12 @@ fun PhoneBookSection(
                         .fillMaxWidth()
                         .clickable(enabled = !busy) {
                             val number = person.numbers.firstOrNull() ?: return@clickable
+                            // Known from the batch call: open the conversation straight away, with
+                            // no second request and no guessing.
+                            matched[number]?.let { userId ->
+                                onOpenConversation(userId)
+                                return@clickable
+                            }
                             busy = true
                             problem = null
                             scope.launch {
@@ -147,11 +165,20 @@ fun PhoneBookSection(
                         .testTag("phone_book_row"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = person.name.ifBlank { person.numbers.first() },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Column {
+                        Text(
+                            text = person.name.ifBlank { person.numbers.first() },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (person.numbers.any { matched.containsKey(it) }) {
+                            Text(
+                                text = "على رمضان بلس",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                 }
             }
         }
