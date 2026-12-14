@@ -72,7 +72,7 @@ import com.ramadanplus.ui.nav.AppDeps
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ContactsListScreen(
-    onBack: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     onOpenChat: (userId: String) -> Unit = {},
     onOpenProfile: (userId: String) -> Unit = {},
     onOpenFriends: () -> Unit = {},
@@ -95,7 +95,9 @@ fun ContactsListScreen(
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = GroupsSkin.screenEdge)) {
             GroupsPageBar(
                 title = DirectoryCopy.title(language),
-                backIcon = Icons.AutoMirrored.Outlined.ArrowBack,
+                // Only when this screen was pushed from somewhere. As the جهات الاتصال tab it is a
+                // root, and its back control used to leave the whole messaging mode.
+                backIcon = if (onBack != null) Icons.AutoMirrored.Outlined.ArrowBack else null,
                 backTag = "contacts_list_back",
                 onBack = onBack,
             )

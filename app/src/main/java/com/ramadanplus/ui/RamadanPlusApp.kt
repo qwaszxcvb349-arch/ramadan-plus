@@ -841,7 +841,13 @@ fun RamadanPlusApp(
             composable(Routes.ContactsList) {
                 ChatModeTheme(enabled = appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
                 com.ramadanplus.ui.contacts.directory.ContactsListScreen(
-                    onBack = { navController.popBackStack() },
+                    // A tab root has nothing behind it. When the religious side pushes this screen
+                    // there is, and the control is drawn.
+                    onBack = if (appMode == com.ramadanplus.ui.nav.AppMode.WhatsApp) {
+                        null
+                    } else {
+                        { navController.popBackStack() }
+                    },
                     onOpenChat = { userId ->
                         navController.navigate(Routes.chatWithUser(userId)) { launchSingleTop = true }
                     },

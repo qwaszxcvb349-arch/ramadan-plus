@@ -265,9 +265,11 @@ fun groupsColors(night: Boolean = isSystemInDarkTheme()): GroupsColors = if (nig
 @Composable
 fun GroupsPageBar(
     title: String,
-    backIcon: ImageVector,
-    backTag: String,
-    onBack: () -> Unit,
+    // Null when the screen is a tab root: there is nothing behind a root, and a control that pops
+    // out of the whole mode is a trap (main, 14 December). Pushed screens still pass one.
+    backIcon: ImageVector? = null,
+    backTag: String = "back",
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
 ) {
@@ -276,13 +278,18 @@ fun GroupsPageBar(
         modifier = modifier.fillMaxWidth().height(GroupsSkin.barHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlassCircleButton(diameter = GroupsSkin.glassCircle, tag = backTag, onClick = onBack) {
-            Icon(
-                imageVector = backIcon,
-                contentDescription = "رجوع",
-                tint = colors.primaryText,
-                modifier = Modifier.size(GroupsSkin.barGlyph),
-            )
+        if (onBack != null && backIcon != null) {
+            GlassCircleButton(diameter = GroupsSkin.glassCircle, tag = backTag, onClick = onBack) {
+                Icon(
+                    imageVector = backIcon,
+                    contentDescription = "رجوع",
+                    tint = colors.primaryText,
+                    modifier = Modifier.size(GroupsSkin.barGlyph),
+                )
+            }
+        } else {
+            // The same width either way, so a root title stays centred.
+            Box(Modifier.size(GroupsSkin.glassCircle))
         }
         Text(
             text = title,

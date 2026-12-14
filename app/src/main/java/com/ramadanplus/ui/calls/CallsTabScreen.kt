@@ -98,7 +98,9 @@ fun CallsTabScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            TextButton(onClick = onBack, modifier = Modifier.testTag("calls_back")) { Text("رجوع") }
+            // No back control: المكالمات is a tab root, and «رجوع» here popped the whole messaging
+            // mode, which is not what the word promises. The bar has the honest way out.
+            Box(Modifier.size(0.dp))
             Text(
                 text = "المكالمات",
                 style = MaterialTheme.typography.headlineSmall,
