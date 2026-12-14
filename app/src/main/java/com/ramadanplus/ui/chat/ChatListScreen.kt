@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.LaunchedEffect
 
 /**
  * RAMADAN CHAT: the conversations this person is in.
@@ -315,6 +316,15 @@ fun ChatListContent(
     var actionFor by remember { mutableStateOf<ChatRow?>(null) }
     var pendingDelete by remember { mutableStateOf<ChatRow?>(null) }
     var filter by remember { mutableStateOf(ChatListFilter.All) }
+    // What the last swipe did, so it can be taken back (spec §2.3's undo). The id and the line,
+    // because the strip has to name what it undid.
+    var undo by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(undo) {
+        if (undo != null) {
+            kotlinx.coroutines.delay(4_500)
+            undo = null
+        }
+    }
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = Space.screen).testTag("screen_chat_list"),
         verticalArrangement = Arrangement.spacedBy(Space.section),
@@ -496,22 +506,14 @@ fun ChatListContent(
                             modifier = Modifier.testTag("chat_archived_empty"),
                         )
                         is ChatListUiState.Ready -> for (row in section.rows) {
-                            SwipeableChatRow(
-                            row = row,
-                            onOpenThread = onOpenThread,
-                            onLongPress = { actionFor = row },
-                            onAction = { swiped ->
-                                // The same calls the row's own action sheet makes, so a swipe and a
-                                // long-press cannot disagree about what archiving means.
-                                when (swiped) {
-                                    ChatSwipeAction.Archive -> onArchive(row.conversationId, true)
-                                    ChatSwipeAction.Mute -> onMute(row.conversationId, true)
-                                    ChatSwipeAction.Unread -> onMarkUnread(row.conversationId)
-                                    ChatSwipeAction.Pin -> onPin(row.conversationId, true)
-                                    ChatSwipeAction.None -> Unit
-                                }
-                            },
-                        )
+                            // The archived list keeps the plain row: restore and delete live in its
+                            // own sheet, and a swipe over a list you are already tidying is one
+                            // gesture too many.
+                            ChatListRow(
+                                row = row,
+                                onOpenThread = onOpenThread,
+                                onLongPress = { actionFor = row },
+                            )
                             HairlineRule(
                                 modifier = Modifier.padding(horizontal = Space.card),
                                 color = CreamLine,
@@ -610,11 +612,64 @@ fun ChatListContent(
                     contentPadding = PaddingValues(bottom = ChatSurface.listBottomClearance),
                 ) {
                     itemsIndexed(visible, key = { _, row -> row.conversationId }) { index, row ->
-                        ChatListRow(row = row, onOpenThread = onOpenThread, onLongPress = { actionFor = row })
+                        SwipeableChatRow(
+                            row = row,
+                            onOpenThread = onOpenThread,
+                            onLongPress = { actionFor = row },
+                            onAction = { swiped ->
+                                // The same calls the row's own action sheet makes, so a swipe and a
+                                // long-press cannot disagree about what archiving means.
+                                when (swiped) {
+                                    ChatSwipeAction.Archive -> {
+                                        onArchive(row.conversationId, true)
+                                        undo = row.conversationId to "تمت أرشفة المحادثة"
+                                    }
+                                    ChatSwipeAction.Mute -> onMute(row.conversationId, true)
+                                    ChatSwipeAction.Unread -> onMarkUnread(row.conversationId)
+                                    ChatSwipeAction.Pin -> onPin(row.conversationId, true)
+                                    ChatSwipeAction.None -> Unit
+                                }
+                            },
+                        )
                         if (index != visible.lastIndex) {
                             HairlineRule(
                                 modifier = Modifier.padding(horizontal = Space.card),
                                 color = CreamLine,
+                            )
+                        }
+                    }
+                }
+                // The undo strip: dark, 48 tall, 14 radius, naming what it undid. It sits under the
+                // rows rather than over them, so it never blocks a tap on a conversation.
+                undo?.let { (conversationId, message) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = Space.xs)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(chatColors().primaryText)
+                            .padding(horizontal = Space.m)
+                            .testTag("chat_undo_strip"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = chatColors().chrome,
+                            modifier = Modifier.weight(1f).testTag("chat_undo_message"),
+                        )
+                        TextButton(
+                            onClick = {
+                                onArchive(conversationId, false)
+                                undo = null
+                            },
+                            modifier = Modifier.testTag("chat_undo"),
+                        ) {
+                            Text(
+                                text = "تراجع",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = chatColors().action,
                             )
                         }
                     }
