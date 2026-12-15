@@ -864,6 +864,27 @@ shot mushaf-page1
 sleep 85
 shot mushaf-after-page1
 
+# --- الخصوصية: the two account switches ---
+#
+# The screen reads its values from the account, so what the frame proves is the shape and the two
+# switches, not the values: those belong to whoever is signed in on the test phone. The words beside
+# it are recorded too, so a frame that drew a failure instead of the switches is told apart from one
+# that drew them.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity
+sleep 4
+tap_text "حسابي" || true
+sleep 3
+tap_tag_scrolled "account_row_privacy" || tap_text_scrolled "الخصوصية" || true
+sleep 3
+shot privacy
+{
+  echo "--- the privacy screen ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | head -12 || true
+} > evidence-privacy.txt 2>&1 || true
+
 # The About credits screen, reached by the tabs and the row, as a person would.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity
