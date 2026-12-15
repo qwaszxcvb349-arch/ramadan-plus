@@ -810,7 +810,17 @@ fun RamadanPlusApp(
             composable(Routes.OnboardingPhone) {
                 com.ramadanplus.ui.onboarding.OnboardingFlowScreen(
                     onClose = { navController.popBackStack() },
-                    onSignedIn = { navController.popBackStack() },
+                    // This route is the door's: the person tapped واتساب with no account, and the
+                    // comment on that slot says signing in lands straight in the messaging UI.
+                    // Popping back would land them on the religious home instead - the door's whole
+                    // promise broken one screen after it was made - so the flow is replaced by the
+                    // chats tab rather than popped.
+                    onSignedIn = {
+                        navController.navigate(com.ramadanplus.ui.nav.WhatsAppTab.landing.route) {
+                            popUpTo(Routes.OnboardingPhone) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                     startAtPhone = true,
                 )
             }

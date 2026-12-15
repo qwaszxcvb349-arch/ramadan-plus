@@ -2152,12 +2152,23 @@ signup_walk() {
     adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup2.xml || true
     grep -qE "chat_list|chat_list_new_chat" /tmp/ui_signup2.xml 2>/dev/null && break
   done
+  # The frame the verdict is about, taken now and not borrowed from inside the loop: when the loop
+  # leaves on its last branch it has not dumped anything, so the file still held the screen from
+  # before the name was sent. The 17:45 run failed this step with no picture of where the flow
+  # actually landed, and that is the one thing a failure here must not leave out.
+  adb exec-out screencap -p > "screenshot-$NAME-5-landed.png"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup2.xml || true
+  tr '<' '\n' < /tmp/ui_signup2.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-5-landed.txt" || true
   if grep -qF "phone_field" /tmp/ui_signup2.xml; then
     walk_step 5 "enter the code and land in the messaging UI" "FAIL - the phone field is still on screen"
     return 1
   fi
   if ! grep -qE "chat_list|chat_list_new_chat" /tmp/ui_signup2.xml; then
-    walk_step 5 "enter the code and land in the messaging UI" "FAIL - no conversation list appeared"
+    # Name what is there instead of only what is missing: a blank screen and a screen with the
+    # wrong words are different defects, and the words are in evidence-signup-walk-5-landed.txt.
+    walk_step 5 "enter the code and land in the messaging UI" "FAIL - no conversation list appeared (the screen that is there: $(tr '\n' ' ' < "evidence-$NAME-5-landed.txt" | cut -c1-120))"
     return 1
   fi
   walk_step 5 "enter the code and land in the messaging UI" PASS

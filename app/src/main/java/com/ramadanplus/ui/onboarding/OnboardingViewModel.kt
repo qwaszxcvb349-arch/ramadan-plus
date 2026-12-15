@@ -236,7 +236,19 @@ class OnboardingViewModel(
                     // His instruction: the username step is off the path for now («شيله حاليا
                     // هنخليه بعدين»). The name is the last thing the flow asks for, and the
                     // username screen stays in the tree for when it comes back.
-                    it.copy(busy = false, step = OnboardingStep.Done, profileSaved = true, notice = null)
+                    //
+                    // signedIn is set here for the same reason saveUsername sets it: the flow ends
+                    // when the account is signed in, and the host closes the flow on that flag.
+                    // Without it the name was saved, the step became Done, and Done draws nothing -
+                    // a blank screen where the app should have opened the messaging UI. That is
+                    // exactly what the 17:45 device walk photographed.
+                    it.copy(
+                        busy = false,
+                        step = OnboardingStep.Done,
+                        profileSaved = true,
+                        signedIn = true,
+                        notice = null,
+                    )
                 }
                 is DataResult.Failure -> _state.update {
                     it.copy(busy = false, notice = failureText(answer.error))
