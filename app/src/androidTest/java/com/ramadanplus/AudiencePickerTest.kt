@@ -1,5 +1,6 @@
 package com.ramadanplus
 
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -121,12 +122,26 @@ class AudiencePickerTest {
         assertEquals(setOf("usr_a", "usr_b"), saved.single().toSet())
     }
 
+    /**
+     * No friends is said in words, and saving still works - because saving nothing is a choice.
+     *
+     * This case used to assert that «احفظ» was disabled with no friends, and the device run of
+     * 22:07 failed on exactly that. The app was right: an empty "only these people" list is what the
+     * server stores as «nobody but you», so it is a state a person can deliberately pick, and a
+     * disabled button would make it unreachable. What is disabled is the case below - a refused
+     * read, where the app does not know the list and must not write one.
+     */
     @Test
-    fun noFriendsIsSaidInWordsAndThereIsNothingToSave() {
-        draw(FakeFriends(emptyList()))
+    fun noFriendsIsSaidInWordsAndSavingNothingIsStillAChoice() {
+        val saved = mutableListOf<List<String>>()
+        draw(FakeFriends(emptyList()), onSave = { saved += it })
 
         rule.onNodeWithTag("audience_picker_empty").assertExists()
-        rule.onNodeWithTag("audience_picker_save").assertIsNotEnabled()
+        rule.onNodeWithTag("audience_picker_save").assertIsEnabled()
+        rule.onNodeWithTag("audience_picker_save").performClick()
+
+        assertEquals(1, saved.size)
+        assertEquals(emptyList<String>(), saved.single())
     }
 
     @Test
