@@ -2340,6 +2340,11 @@ signup_walk() {
   fi
   adb shell input text "$MESSAGE" || true
   sleep 2
+  # The keyboard is up over the composer, and the send control is on the composer's own row: the
+  # 23:22 frame shows the typed text still sitting in the field after this tap, so the tap landed on
+  # the IME. BACK closes the keyboard and nothing else while it is open.
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 2
   if ! tap_tag "chat_send"; then
     walk_step 7 "send one message" "FAIL - no send button after typing"
     return 1
@@ -2350,10 +2355,18 @@ signup_walk() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup4.xml || true
   tr '<' '\n' < /tmp/ui_signup4.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-8-sent.txt" || true
-  if grep -qF "$MESSAGE" "evidence-$NAME-8-sent.txt"; then
+  # The message has to be OUT of the composer, not just somewhere on the screen.
+  #
+  # The 23:22 run passed this step with the text still in the field: the words dump carried it because
+  # the composer was holding it, and the send tap had landed on the keyboard. The draft field is read
+  # on its own now, and an empty field plus the message in the words is the state that means sent.
+  DRAFT_TEXT=$(tr '<' '\n' < /tmp/ui_signup4.xml 2>/dev/null | grep -F 'chat_draft' \
+    | grep -o 'text="[^"]*"' | head -1 || true)
+  echo "draft field after send: ${DRAFT_TEXT:-not in the dump}" >> "evidence-$NAME-8-sent.txt"
+  if grep -qF "$MESSAGE" "evidence-$NAME-8-sent.txt" && [ "${DRAFT_TEXT:-x}" = 'text=""' ]; then
     walk_step 7 "send one message and read it back" PASS
   else
-    walk_step 7 "send one message and read it back" "FAIL - the message is not on the screen after sending"
+    walk_step 7 "send one message and read it back" "FAIL - the message is not on the screen after sending, or it is still in the composer"
     return 1
   fi
 
