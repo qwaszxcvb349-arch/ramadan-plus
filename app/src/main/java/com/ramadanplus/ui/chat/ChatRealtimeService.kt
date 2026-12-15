@@ -12,6 +12,7 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.ramadanplus.data.model.Tokens
 import com.ramadanplus.ui.nav.AppDeps
 
 /**
@@ -95,7 +96,7 @@ class ChatRealtimeService : Service() {
          * after the first frame, or once an account has been ensured.
          */
         fun startIfSignedIn(context: Context) {
-            val tokens = runCatching { AppDeps.session(context).tokens.read() }.getOrNull()
+            val tokens = runCatching { sessionReader(context)() }.getOrNull()
             if (tokens == null) return
             startsRequested += 1
             runCatching {
@@ -119,5 +120,21 @@ class ChatRealtimeService : Service() {
         fun resetStartCounterForTest() {
             startsRequested = 0
         }
+
+        /**
+         * For tests only: what the gate reads instead of the real session.
+         *
+         * The first version of the gate's test cleared the app's token store to have "no session",
+         * which put the whole process into a state the next test did not expect: the run of 20:56
+         * then hung in ModeSwitchTest, and the same class passed on its own in 17 seconds straight
+         * after that hang. So the test reads through this seam instead of changing the app's own
+         * state, and nothing outside the test body can see a difference.
+         */
+        @Volatile
+        var sessionReaderForTest: ((Context) -> Tokens?)? = null
+
+        private fun sessionReader(context: Context): () -> Tokens? =
+            sessionReaderForTest?.let { reader -> { reader(context) } }
+                ?: { AppDeps.session(context).tokens.read() }
     }
 }

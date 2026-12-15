@@ -404,6 +404,17 @@ if [ -n "${TEST_APK:-}" ] && [ -n "${APP_APK:-}" ]; then
   # The one class that has hung three runs, on its own, after the suite has already died. If it
   # passes here the hang is state left by the tests before it; if it hangs here too, the app's own
   # start-up is the thing that stops answering and no amount of test hygiene will fix it.
+  # The pair, first: the class that hangs plus the one right before it in the order. If this pair
+  # hangs, the state that hangs it is the service test's; if the pair passes, the culprit is further
+  # back in the suite. The 20:56 run already showed ModeSwitchTest alone passing in 17 seconds.
+  if [ "${STATE_PAIR_PROBE:-1}" = "1" ]; then
+    timeout --signal=INT --kill-after=60 300 \
+      adb shell am instrument -w -r \
+        -e class com.ramadanplus.ChatRealtimeServiceStartTest,com.ramadanplus.ModeSwitchTest \
+        "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" \
+      > instrumented-state-pair.txt 2>&1 || true
+    tail -25 instrumented-state-pair.txt || true
+  fi
   if [ "${MODE_SWITCH_ALONE:-1}" = "1" ]; then
     timeout --signal=INT --kill-after=60 300 \
       adb shell am instrument -w -r -e class com.ramadanplus.ModeSwitchTest \
