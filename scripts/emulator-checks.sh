@@ -1110,6 +1110,13 @@ adb shell am start -W -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
 sleep 4
 tap_tag "tab_worship" || tap_text "العبادات" || true
 sleep 3
+# The worship tab restores the last screen it had open, and on the test phone that is the prayer
+# settings screen (طريقة الحساب). One Back from there returns to the timetable; from the tab root
+# Back would leave the app, so this is only done when the settings words are on screen.
+if capture_words 2>/dev/null | grep -qF "طريقة الحساب"; then
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 2
+fi
 ON_TIMETABLE=$(capture_words 2>/dev/null | grep -cE "الإقامة|الظهر|الفجر" || true)
 if [ "${ON_TIMETABLE:-0}" -eq 0 ]; then
   echo "MISMATCH adhkar-door: the timetable was not on screen, so the door was never looked for" \
@@ -2368,6 +2375,10 @@ fi
   # The path the instrumented test already proves: the religious home, the friends card, then the
   # statuses card. The 11:30 run tried to switch halves first with a tap on the word واتساب, which is
   # an icon slot with no text, so it never left the religious side and every tap after it missed.
+  # The walk before this one ends in the messaging half, and the mode is remembered across a
+  # relaunch, so the religious bar is not on screen until the exit control is tapped.
+  tap_tag "wa_exit" || true
+  sleep 2
   tap_tag "tab_home" || tap_text "الرئيسية" || true
   sleep 2
   tap_tag_scrolled "home_friends_open" || tap_text_scrolled "أصدقائي" || true
