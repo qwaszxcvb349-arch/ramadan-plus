@@ -38,6 +38,11 @@ data class StatusesUiState(
     /** The account's `status_visibility`: `friends`, `nobody`, or null before it has been read. */
     val visibility: String? = null,
     /**
+     * The ids behind `friends_except` and `only`. Empty for `friends` and `nobody`, because the
+     * server keeps one list per account and clears it when either of those is set.
+     */
+    val visibilityList: List<String> = emptyList(),
+    /**
      * Who saw the status the sheet is open on, newest view first, exactly as the server returned
      * them. Empty until [openViewers] has an answer, and never filled with anyone the server did
      * not name: a sheet that guessed a viewer would be a lie about a person.
@@ -79,13 +84,20 @@ class StatusesViewModel(
      */
     private val visibilityProvider: suspend () -> String? = { null },
     /**
+     * The ids behind `friends_except` and `only`, read with the mode.
+     *
+     * A mode whose list has not been read yet is drawn without its entries rather than with a guess:
+     * the picker opens on what the server last confirmed, never on what the screen remembers.
+     */
+    private val visibilityListProvider: suspend () -> List<String> = { emptyList() },
+    /**
      * `PATCH /me/settings` for the audience row, as the data layer exposes it.
      *
      * A function rather than the `SyncApi` itself so the view model keeps no dependency on the http
      * layer, and so a build without the write path leaves the row read-only instead of failing at
      * the call site. The values are the server's own (`friends`, `nobody`), never a translated label.
      */
-    private val visibilityWriter: suspend (String) -> DataResult<Unit> = {
+    private val visibilityWriter: suspend (String, List<String>) -> DataResult<Unit> = { _, _ ->
         DataResult.Failure(DataError.NotConfigured("PATCH /me/settings"))
     },
 ) : ViewModel() {
@@ -114,7 +126,10 @@ class StatusesViewModel(
             // composer says so with a «…» instead of guessing a value the server never sent.
             if (_state.value.visibility == null) {
                 val visibility = runCatching { visibilityProvider() }.getOrNull()
-                if (visibility != null) _state.value = _state.value.copy(visibility = visibility)
+                val list = runCatching { visibilityListProvider() }.getOrDefault(emptyList())
+                if (visibility != null) {
+                    _state.value = _state.value.copy(visibility = visibility, visibilityList = list)
+                }
             }
         }
     }
@@ -139,9 +154,11 @@ class StatusesViewModel(
             when (val answer = statuses.author(me)) {
                 is DataResult.Success -> {
                     val visibility = runCatching { visibilityProvider() }.getOrNull()
+                    val list = runCatching { visibilityListProvider() }.getOrDefault(emptyList())
                     _state.value = _state.value.copy(
                         loading = false,
                         myUserId = me,
+                        visibilityList = list,
                         mine = answer.value.reversed(),
                         myIndex = 0,
                         visibility = visibility,
@@ -228,15 +245,23 @@ class StatusesViewModel(
      * accepts. The screen only shows the new value once the server has taken it; a refusal leaves
      * the old one on screen with the server's own reason under it.
      */
-    fun setVisibility(value: String) {
-        if (value == _state.value.visibility) return
+    fun setVisibility(value: String, list: List<String> = emptyList()) {
+        // The list is part of the change, not a second call: the server replaces it whole, so a mode
+        // saved without its list would clear the list the previous mode left behind.
+        if (value == _state.value.visibility && list == _state.value.visibilityList) return
         viewModelScope.launch {
             _state.value = _state.value.copy(busy = true, message = null)
-            when (val answer = visibilityWriter(value)) {
+            when (val answer = visibilityWriter(value, list)) {
                 is DataResult.Success -> _state.value = _state.value.copy(
                     busy = false,
                     visibility = value,
-                    message = if (value == "nobody") "حالتك بقت لنفسك بس." else "حالتك بقت لأصدقائك.",
+                    visibilityList = list,
+                    message = when (value) {
+                        "nobody" -> "حالتك بقت لنفسك بس."
+                        "only" -> "حالتك بقت للناس اللي اخترتهم بس."
+                        "friends_except" -> "حالتك بقت لأصدقائك ما عدا اللي اخترتهم."
+                        else -> "حالتك بقت لأصدقائك."
+                    },
                     messageIsError = false,
                 )
                 is DataResult.Failure -> _state.value = _state.value.copy(
@@ -461,7 +486,8 @@ class StatusesViewModel(
             media: MediaApi,
             myUserIdProvider: suspend () -> String?,
             visibilityProvider: suspend () -> String? = { null },
-            visibilityWriter: suspend (String) -> DataResult<Unit> = {
+            visibilityListProvider: suspend () -> List<String> = { emptyList() },
+            visibilityWriter: suspend (String, List<String>) -> DataResult<Unit> = { _, _ ->
                 DataResult.Failure(DataError.NotConfigured("PATCH /me/settings"))
             },
         ) = object : ViewModelProvider.Factory {
@@ -472,6 +498,7 @@ class StatusesViewModel(
                     media,
                     myUserIdProvider,
                     visibilityProvider,
+                    visibilityListProvider,
                     visibilityWriter,
                 ) as T
         }

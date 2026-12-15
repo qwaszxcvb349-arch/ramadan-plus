@@ -10,6 +10,7 @@ import com.ramadanplus.data.api.SyncSnapshot
 import com.ramadanplus.data.json.jsonObject
 import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.json.JsonValue
+import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.boolean
 import com.ramadanplus.data.json.field
 import com.ramadanplus.data.json.int
@@ -31,10 +32,15 @@ import com.ramadanplus.data.net.ApiClient
  */
 class HttpSyncApi(private val client: ApiClient) : SyncApi {
 
-    override suspend fun updateStatusVisibility(value: String): DataResult<Unit> {
+    override suspend fun updateStatusVisibility(value: String, list: List<String>): DataResult<Unit> {
+        // The list travels every time, empty for friends and nobody: the server replaces it whole,
+        // so a mode that keeps no list must send one or the previous mode's entries would survive.
         return client.patch(
             "/me/settings",
-            jsonObject("status_visibility" to jsonString(value)),
+            jsonObject(
+                "status_visibility" to jsonString(value),
+                "status_visibility_list" to JsonValue.Arr(list.map { jsonString(it) }),
+            ),
         ) { Unit }
     }
 
@@ -76,6 +82,8 @@ class HttpSyncApi(private val client: ApiClient) : SyncApi {
             phoneVisibleToFriends = json.booleanOrNull("phone_visible_to_friends"),
             readReceipts = json.booleanOrNull("read_receipts"),
             statusVisibility = json.string("status_visibility"),
+            statusVisibilityList = json.array("status_visibility_list")
+                .mapNotNull { (it as? JsonValue.Str)?.value },
             locale = json.string("locale"),
             theme = json.string("theme"),
             quietHoursEnabled = quiet?.booleanOrNull("enabled"),

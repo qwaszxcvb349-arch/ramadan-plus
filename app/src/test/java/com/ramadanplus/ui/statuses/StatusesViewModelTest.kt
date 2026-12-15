@@ -126,6 +126,53 @@ class StatusesViewModelTest {
         assertTrue(model.state.value.viewersFailed != null)
     }
 
+    @Test
+    fun `choosing only sends the list with the mode, whole`() = runTest(dispatcher) {
+        val sent = mutableListOf<Pair<String, List<String>>>()
+        val model = StatusesViewModel(
+            FakeStatuses(),
+            FakeMedia(),
+            { "u1" },
+            visibilityProvider = { "friends" },
+            visibilityListProvider = { emptyList() },
+            visibilityWriter = { value, list ->
+                sent += value to list
+                DataResult.Success(Unit)
+            },
+        )
+
+        model.setVisibility("only", listOf("usr_a", "usr_b"))
+        advanceUntilIdle()
+
+        // One call, with the mode and the list together: the server replaces the list whole, so a
+        // mode saved on its own would leave the previous mode's entries in force.
+        assertEquals(listOf("only" to listOf("usr_a", "usr_b")), sent)
+        assertEquals("only", model.state.value.visibility)
+        assertEquals(listOf("usr_a", "usr_b"), model.state.value.visibilityList)
+    }
+
+    @Test
+    fun `going back to friends clears the list in the same call`() = runTest(dispatcher) {
+        val sent = mutableListOf<Pair<String, List<String>>>()
+        val model = StatusesViewModel(
+            FakeStatuses(),
+            FakeMedia(),
+            { "u1" },
+            visibilityProvider = { "only" },
+            visibilityListProvider = { listOf("usr_a") },
+            visibilityWriter = { value, list ->
+                sent += value to list
+                DataResult.Success(Unit)
+            },
+        )
+
+        model.setVisibility("friends", emptyList())
+        advanceUntilIdle()
+
+        assertEquals(listOf("friends" to emptyList<String>()), sent)
+        assertEquals(emptyList<String>(), model.state.value.visibilityList)
+    }
+
     private class FakeStatuses(
         var feed: List<StatusAuthor> = emptyList(),
         var mine: List<ServerStatus> = listOf(),

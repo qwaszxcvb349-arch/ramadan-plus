@@ -47,6 +47,13 @@ data class SyncSettings(
     val phoneVisibleToFriends: Boolean? = null,
     val readReceipts: Boolean? = null,
     val statusVisibility: String? = null,
+    /**
+     * The ids behind `friends_except` and `only`, replaced whole on every write.
+     *
+     * One list per account, so switching modes never carries entries across, and empty for `friends`
+     * and `nobody` because the server clears it when either of those is set.
+     */
+    val statusVisibilityList: List<String> = emptyList(),
     val locale: String? = null,
     val theme: String? = null,
     val quietHoursEnabled: Boolean? = null,
@@ -93,10 +100,17 @@ interface SyncApi {
      *
      * It is a partial update on purpose: the body carries only the field being changed, so a screen
      * that saves one row cannot overwrite the other rows with values it happened to be holding.
-     * [value] is the server's own value - `friends` or `nobody`, per docs/API_SPECIFICATION.md - and
+     * [value] is the server's own value - `friends`, `nobody`, `friends_except` or `only` - and
      * never a translated label. This KDoc said `everyone`/`contacts` at first, which is what a
      * toggle built from it would have sent, and the server would have refused it.
+     *
+     * [list] is the ids behind `friends_except` (everyone but these) and `only` (nobody but these).
+     * The server replaces the list whole rather than merging, drops an id that is not an account,
+     * ignores the caller's own id, and clears the list when the value is `friends` or `nobody`, so
+     * an empty list travels with those two.
      */
-    suspend fun updateStatusVisibility(value: String): DataResult<Unit> =
-        DataResult.Failure(DataError.NotConfigured("PATCH /me/settings"))
+    suspend fun updateStatusVisibility(
+        value: String,
+        list: List<String> = emptyList(),
+    ): DataResult<Unit> = DataResult.Failure(DataError.NotConfigured("PATCH /me/settings"))
 }

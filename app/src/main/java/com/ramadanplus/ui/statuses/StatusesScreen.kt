@@ -73,7 +73,7 @@ fun StatusesScreen(onBack: () -> Unit, onOpenMyStatus: () -> Unit = {}) {
             visibilityProvider = {
                 (syncApi.sync() as? com.ramadanplus.data.DataResult.Success)?.value?.settings?.statusVisibility
             },
-            visibilityWriter = { value -> syncApi.updateStatusVisibility(value) },
+            visibilityWriter = { value, list -> syncApi.updateStatusVisibility(value, list) },
         ),
     )
     val state by model.state.collectAsStateWithLifecycle()
