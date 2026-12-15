@@ -1957,11 +1957,22 @@ signup_walk() {
   adb exec-out screencap -p > "screenshot-$NAME-5-typed.png"
   # The control under the code is «تأكيد», not «متابعة»: «متابعة» is the button on the number screen
   # one step earlier, and the 22:41 run looked for it here and failed a screen that was right.
-  if ! tap_text "تأكيد" && ! tap_text "متابعة"; then
-    walk_step 5 "enter the code" "FAIL - neither تأكيد nor متابعة under the code"
+  # The confirm is a button with its own tag, so it is tapped by the tag first: the 03:41 run had the
+  # six digits in the boxes and still sat on the code screen, which is a tap that found the word and
+  # not the control.
+  if ! tap_tag "otp_confirm" && ! tap_text "تأكيد" && ! tap_text "متابعة"; then
+    walk_step 5 "enter the code" "FAIL - neither the confirm button nor its word could be tapped"
     return 1
   fi
-  sleep 9
+  # Then wait for the list rather than for a fixed nine seconds: signing in does work on the server
+  # and a fixed sleep turns a slow answer into a failure of the app.
+  for _ in $(seq 1 15); do
+    sleep 2
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup2.xml || true
+    grep -qE "chat_list|chat_list_new_chat" /tmp/ui_signup2.xml 2>/dev/null && break
+  done
   adb exec-out screencap -p > "screenshot-$NAME-5-after-code.png"
   adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
