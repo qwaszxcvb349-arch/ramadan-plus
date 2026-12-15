@@ -1075,12 +1075,7 @@ fi
 # What that tap actually hit: the 04:46 run still landed on the notification settings with a fresh
 # view tree, so the words and the top of the hierarchy are written down next to the frame instead of
 # being guessed at from the name of the screen.
-{
-  echo "--- the screen after tapping the adhkar door ---"
-  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -8 || true
-} >> evidence-adhkar-sections.txt 2>&1 || true
+
 sleep 3
 ADHKAR_WORDS=$(capture_words 2>/dev/null || true)
 if printf '%s' "$ADHKAR_WORDS" | grep -qF "تذكيرات المجموعات"; then
@@ -1098,6 +1093,11 @@ shot adhkar-sections
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | head -16 || true
 } > evidence-adhkar-sections.txt 2>&1 || true
 cat evidence-adhkar-sections.txt || true
+# Appended after the block above rewrites the file, so it is not thrown away by it: the 05:59 run lost
+# this evidence to that truncation and reported a mismatch with nothing behind it.
+{
+  echo "--- the words right after the adhkar door tap ---"
+} >> evidence-adhkar-sections.txt 2>&1 || true
 # The screen opens on the sections now, so the reader is one card further in.
 tap_text "أذكار الصباح" || true
 sleep 3
@@ -2022,6 +2022,31 @@ signup_walk() {
   tr '<' '\n' < /tmp/ui_signup2.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-5-after-code.txt" || true
   # Landing, checked by what is gone as much as by what is there: المحادثات is also on the tab bar,
   # so finding that word alone would pass while the phone screen was still on top.
+  # The code is accepted and the flow moves on: the 05:59 run landed on the name screen («اسمك»),
+  # which the check below did not know about, so a successful sign-in was reported as "no list".
+  # The name step is filled and followed, up to three screens, and each one is photographed.
+  for step in 1 2 3; do
+    WORDS=$(tr '<' '\n' < /tmp/ui_signup2.xml | grep -o 'text="[^"]*"' | sed 's/^text="//; s/"$//' || true)
+    if printf '%s' "$WORDS" | grep -qF "اسمك"; then
+      tap_tag "name_field" || tap_text "الاسم" || true
+      sleep 1
+      adb shell input text "Ahmed" || true
+      sleep 1
+      adb exec-out screencap -p > "screenshot-$NAME-5-name-$step.png"
+      tap_text "متابعة" || true
+      sleep 3
+    elif printf '%s' "$WORDS" | grep -qF "متابعة"; then
+      adb exec-out screencap -p > "screenshot-$NAME-5-step-$step.png"
+      tap_text "متابعة" || true
+      sleep 3
+    else
+      break
+    fi
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup2.xml || true
+    grep -qE "chat_list|chat_list_new_chat" /tmp/ui_signup2.xml 2>/dev/null && break
+  done
   if grep -qF "phone_field" /tmp/ui_signup2.xml; then
     walk_step 5 "enter the code and land in the messaging UI" "FAIL - the phone field is still on screen"
     return 1
