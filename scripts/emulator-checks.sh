@@ -2354,11 +2354,12 @@ fi
 # The body is Latin on purpose. `adb shell input text` cannot type Arabic, and a status whose text
 # never landed would post an empty one - the sheet is what this is for, not the wording.
 {
-  tap_tag "tab_whatsapp" || tap_text "واتساب" || true
+  # The path the instrumented test already proves: the religious home, the friends card, then the
+  # statuses card. The 11:30 run tried to switch halves first with a tap on the word واتساب, which is
+  # an icon slot with no text, so it never left the religious side and every tap after it missed.
+  tap_tag "tab_home" || tap_text "الرئيسية" || true
   sleep 2
-  tap_tag "tab_home" || true
-  sleep 2
-  tap_tag "home_friends_open" || tap_text_scrolled "أصدقائي" || true
+  tap_tag_scrolled "home_friends_open" || tap_text_scrolled "أصدقائي" || true
   sleep 3
   tap_tag_scrolled "friends_open_statuses" || true
   sleep 3
