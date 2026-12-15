@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
  * placeholder person with an empty thread. The conversation itself is opened by the existing
  * conversation screen, which posts the direct-conversation route with the id this sheet resolves.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun NewChatByNumberSheet(
     lookup: suspend (String) -> DataResult<LookupPerson>,
