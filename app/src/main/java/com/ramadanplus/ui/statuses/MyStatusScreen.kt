@@ -59,6 +59,10 @@ fun MyStatusScreen(onBack: () -> Unit) {
     val media = remember(context) { AppDeps.media(context) }
     val accounts = remember(context) { AppDeps.data(context).accounts }
     val syncApi = remember(context) { AppDeps.syncApi(context) }
+    // The people the two list modes can name: the account's friends, because those are the only
+    // people the server can put in an except or an only list.
+    val friendsApi = remember(context) { AppDeps.data(context).friends }
+    var pickingMode by remember { mutableStateOf<String?>(null) }
     val model: StatusesViewModel = viewModel(
         factory = StatusesViewModel.factory(
             statuses = statuses,
@@ -226,9 +230,29 @@ fun MyStatusScreen(onBack: () -> Unit) {
 
         PrivacyBlock(
             visibility = state.visibility,
+            listCount = state.visibilityList.size,
             busy = state.busy,
-            onChoose = { value -> model.setVisibility(value) },
+            onChoose = { value ->
+                // The two modes that need names open the picker; the other two are a single value and
+                // save at once, with an empty list because the server clears the list for them.
+                if (value == "only" || value == "friends_except") pickingMode = value
+                else model.setVisibility(value, emptyList())
+            },
         )
+
+        pickingMode?.let { mode ->
+            AudiencePickerDialog(
+                mode = mode,
+                chosen = state.visibilityList,
+                friends = friendsApi,
+                busy = state.busy,
+                onSave = { ids ->
+                    model.setVisibility(mode, ids)
+                    pickingMode = null
+                },
+                onDismiss = { pickingMode = null },
+            )
+        }
     }
 }
 
@@ -393,10 +417,17 @@ private fun ViewersBlock(seen: Int) {
  * successful `PATCH /me/settings` and leaves it alone when the server refuses.
  */
 @Composable
-private fun PrivacyBlock(visibility: String?, busy: Boolean, onChoose: (String) -> Unit) {
+private fun PrivacyBlock(
+    visibility: String?,
+    listCount: Int,
+    busy: Boolean,
+    onChoose: (String) -> Unit,
+) {
     val audience = when (visibility) {
         "friends" -> "أصدقائك"
         "nobody" -> "محدش"
+        "only" -> if (listCount == 0) "محدش غيرك" else "ناس معيّنين (${StatusesFormat.arabic(listCount)})"
+        "friends_except" -> "أصدقائك ما عدا (${StatusesFormat.arabic(listCount)})"
         null -> "لسه مقروش من السيرفر"
         else -> visibility
     }
@@ -441,8 +472,31 @@ private fun PrivacyBlock(visibility: String?, busy: Boolean, onChoose: (String) 
                     onClick = { onChoose("nobody") },
                 )
             }
+            // The two list modes the server keeps now. Both open the people picker, because a mode
+            // with no names in it is not an audience: «only» with an empty list means nobody but you,
+            // and that is a different thing from «nobody», which the row above already offers.
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                AudienceChoice(
+                    label = "ما عدا ناس",
+                    chosen = visibility == "friends_except",
+                    enabled = !busy,
+                    tag = "my_status_audience_except",
+                    onClick = { onChoose("friends_except") },
+                )
+                AudienceChoice(
+                    label = "ناس معيّنين",
+                    chosen = visibility == "only",
+                    enabled = !busy,
+                    tag = "my_status_audience_only",
+                    onClick = { onChoose("only") },
+                )
+            }
             Text(
-                text = "ده إعداد في حسابك على السيرفر، والشاشة دي بتغيّره عن طريق PATCH /me/settings.",
+                text = if (visibility == "only" || visibility == "friends_except") {
+                    "القايمة اللي اخترتها محفوظة في حسابك على السيرفر، وبتتبعت كاملة كل مرة تحفظ."
+                } else {
+                    "ده إعداد في حسابك على السيرفر، والشاشة دي بتغيّره عن طريق PATCH /me/settings."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
