@@ -35,6 +35,12 @@ internal object StatusesSkin {
     val contactsButton = 36.dp
     val sendButton = 52.dp
 
+    /**
+     * The audience chips under the composer. A pill rather than a square corner, so the two values
+     * read as a choice on the gradient and not as two buttons competing with the send button.
+     */
+    val chipRadius = 18.dp
+
     // §٢٣ U10–U11: watching one.
     val progressBar = 3.dp
     val progressRestAlpha = 0.34f

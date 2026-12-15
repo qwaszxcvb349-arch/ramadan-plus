@@ -48,9 +48,9 @@ import com.ramadanplus.ui.nav.AppDeps
  *  - `seen_count` is real, so «شاهدوا» carries a number.
  *  - the backend returns no viewer identities, no reactions and no replies for a status, so the two
  *    other numbers are a dash and the viewer list says why instead of inventing names.
- *  - the audience is the account's own setting (`status_visibility`), and the client can only read
- *    it today, so the privacy row shows the value and says where it is changed. A toggle that cannot
- *    save is worse than a sentence that tells the truth.
+ *  - the audience is the account's own setting (`status_visibility`), and the client both reads and
+ *    writes it through `PATCH /me/settings`: the row shows the value the server last confirmed and
+ *    only moves once the server has taken the change, so a refusal leaves the old value on screen.
  */
 @Composable
 fun MyStatusScreen(onBack: () -> Unit) {
@@ -86,6 +86,10 @@ fun MyStatusScreen(onBack: () -> Unit) {
                 model.postText(text)
                 composing = false
             },
+            // The audience sits where the person posts, and it is the same server value the privacy
+            // row below changes: one setting, shown in both places it matters.
+            visibility = state.visibility,
+            onChooseVisibility = { model.setVisibility(it) },
         )
         return
     }

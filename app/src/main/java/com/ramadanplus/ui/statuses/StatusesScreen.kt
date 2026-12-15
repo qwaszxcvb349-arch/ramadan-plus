@@ -60,6 +60,9 @@ fun StatusesScreen(onBack: () -> Unit, onOpenMyStatus: () -> Unit = {}) {
     val statuses = remember(context) { AppDeps.statuses(context) }
     val media = remember(context) { AppDeps.media(context) }
     val accounts = remember(context) { AppDeps.data(context).accounts }
+    // The audience is the account's own setting, so the composer can show it and change it from the
+    // screen a person posts from, the same two values the my-status screen offers.
+    val syncApi = remember(context) { AppDeps.syncApi(context) }
     val model: StatusesViewModel = viewModel(
         factory = StatusesViewModel.factory(
             statuses = statuses,
@@ -67,6 +70,10 @@ fun StatusesScreen(onBack: () -> Unit, onOpenMyStatus: () -> Unit = {}) {
             myUserIdProvider = {
                 (accounts.me() as? com.ramadanplus.data.DataResult.Success)?.value?.user?.id
             },
+            visibilityProvider = {
+                (syncApi.sync() as? com.ramadanplus.data.DataResult.Success)?.value?.settings?.statusVisibility
+            },
+            visibilityWriter = { value -> syncApi.updateStatusVisibility(value) },
         ),
     )
     val state by model.state.collectAsStateWithLifecycle()
@@ -86,6 +93,8 @@ fun StatusesScreen(onBack: () -> Unit, onOpenMyStatus: () -> Unit = {}) {
                 model.postText(text)
                 composingOnCanvas = false
             },
+            visibility = state.visibility,
+            onChooseVisibility = { model.setVisibility(it) },
         )
         return
     }

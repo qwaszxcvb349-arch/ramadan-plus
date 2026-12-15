@@ -96,6 +96,13 @@ class StatusesViewModel(
                         ?: "مش قادر أجيب الحالات دلوقتي. جرّب تاني.",
                 )
             }
+            // The composer shows the audience and lets it be changed from this screen too, so the
+            // value is read here rather than only on my-status. A failed read leaves it null and the
+            // composer says so with a «…» instead of guessing a value the server never sent.
+            if (_state.value.visibility == null) {
+                val visibility = runCatching { visibilityProvider() }.getOrNull()
+                if (visibility != null) _state.value = _state.value.copy(visibility = visibility)
+            }
         }
     }
 

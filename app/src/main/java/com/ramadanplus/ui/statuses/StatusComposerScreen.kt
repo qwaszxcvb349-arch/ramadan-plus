@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +56,9 @@ fun StatusComposerScreen(
     onClose: () -> Unit,
     onPostText: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** The account's `status_visibility`, or null before the server has answered. */
+    visibility: String? = null,
+    onChooseVisibility: (String) -> Unit = {},
 ) {
     var text by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf(0) }
@@ -179,13 +183,83 @@ fun StatusComposerScreen(
                     }
                 }
             }
+            // §3.2's privacy copy, in the place where it matters: a person posts from here, so the
+            // audience is shown and changed here instead of only on the my-status screen. The server
+            // keeps two values, friends and nobody, and this row offers exactly those two: the
+            // spec's «جهات اتصالي باستثناء...» and «مشاركة مع... فقط» need a server that stores the
+            // lists, and drawing them now would be two controls that cannot save anything.
+            Row(
+                modifier = Modifier.fillMaxWidth().testTag("status_composer_audience"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+            ) {
+                Text(
+                    text = "مين يشوف حالتك:",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = StatusesSkin.myHint,
+                )
+                AudienceChip(
+                    label = "أصدقائك",
+                    chosen = visibility == "friends",
+                    enabled = !busy,
+                    tag = "status_composer_audience_friends",
+                    onClick = { onChooseVisibility("friends") },
+                )
+                AudienceChip(
+                    label = "محدش",
+                    chosen = visibility == "nobody",
+                    enabled = !busy,
+                    tag = "status_composer_audience_nobody",
+                    onClick = { onChooseVisibility("nobody") },
+                )
+                if (visibility == null) {
+                    Text(
+                        text = "…",
+                        color = Color.White.copy(alpha = 0.6f),
+                        fontSize = StatusesSkin.myHint,
+                        modifier = Modifier.testTag("status_composer_audience_unknown"),
+                    )
+                }
+            }
             Text(
-                text = "الجمهور بيتحدد من إعدادات حسابك؛ اختيار ناس معيّنين لسه مش مبني، فزرار «جهات» خامل.",
+                text = "ده إعداد في حسابك على السيرفر. اختيار ناس معيّنين أو استثناء ناس لسه مش مبني، فزرار «جهات» خامل.",
                 color = Color.White.copy(alpha = 0.55f),
                 fontSize = StatusesSkin.myHint,
             )
         }
     }
+}
+
+/**
+ * One audience the server really keeps, drawn on the composer's ground.
+ *
+ * White on the gradient with a translucent fill so it reads on all four backgrounds, and a check on
+ * the chosen one: the chosen value is the only one that cannot be tapped, because tapping it would
+ * be a write that changes nothing.
+ */
+@Composable
+private fun AudienceChip(
+    label: String,
+    chosen: Boolean,
+    enabled: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = if (chosen) "$label ✓" else label,
+        color = Color.White,
+        fontSize = StatusesSkin.myHint,
+        modifier = Modifier
+            .clip(RoundedCornerShape(StatusesSkin.chipRadius))
+            .background(Color.White.copy(alpha = if (chosen) 0.22f else 0.10f))
+            .then(
+                if (chosen) Modifier.border(1.dp, Color.White, RoundedCornerShape(StatusesSkin.chipRadius))
+                else Modifier,
+            )
+            .clickable(enabled = enabled && !chosen) { onClick() }
+            .padding(horizontal = Space.s, vertical = Space.xs)
+            .testTag(tag),
+    )
 }
 
 /** A glass circle from the reference: 38dp, translucent white, a glyph or a short word inside. */
