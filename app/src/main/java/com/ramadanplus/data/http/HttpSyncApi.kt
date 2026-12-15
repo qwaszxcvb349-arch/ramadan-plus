@@ -44,6 +44,19 @@ class HttpSyncApi(private val client: ApiClient) : SyncApi {
         ) { Unit }
     }
 
+    override suspend fun updatePrivacy(
+        phoneVisibleToFriends: Boolean?,
+        readReceipts: Boolean?,
+    ): DataResult<Unit> {
+        val fields = buildList {
+            phoneVisibleToFriends?.let { add("phone_visible_to_friends" to JsonValue.Bool(it)) }
+            readReceipts?.let { add("read_receipts" to JsonValue.Bool(it)) }
+        }
+        // Nothing to change is not a call: an empty PATCH would be a write the person never asked for.
+        if (fields.isEmpty()) return DataResult.Success(Unit)
+        return client.patch("/me/settings", jsonObject(*fields.toTypedArray())) { Unit }
+    }
+
     override suspend fun sync(): DataResult<SyncSnapshot> = client.get("/sync") { json ->
         val me = json.objectOrNull("me") ?: json
         val quran = json.objectOrNull("quran")

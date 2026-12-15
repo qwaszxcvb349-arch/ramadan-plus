@@ -113,4 +113,19 @@ interface SyncApi {
         value: String,
         list: List<String> = emptyList(),
     ): DataResult<Unit> = DataResult.Failure(DataError.NotConfigured("PATCH /me/settings"))
+
+    /**
+     * `PATCH /me/settings` for the two privacy switches the server really keeps.
+     *
+     * Both are nullable on purpose, and null means "leave this one alone": a screen that changes one
+     * switch must not send the other's value from a snapshot it happened to be holding, because the
+     * server would then be told a choice the person never made on that tap.
+     *
+     * `phoneVisibleToFriends` is whether the person's number is shown to their friends at all;
+     * `readReceipts` is whether the blue double check is sent for the messages they read.
+     */
+    suspend fun updatePrivacy(
+        phoneVisibleToFriends: Boolean? = null,
+        readReceipts: Boolean? = null,
+    ): DataResult<Unit> = DataResult.Failure(DataError.NotConfigured("PATCH /me/settings"))
 }
