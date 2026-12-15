@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -575,6 +576,15 @@ fun OtpScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    // The boxes are a drawing of the field, and the field itself is one invisible text field below
+    // them. Until this, tapping a box did nothing at all: the gold ring on the next box is the state
+    // of the code, not a cursor, so a person tapping where the digits go got no keyboard and the
+    // 23:01 and 02:14 device runs typed into a screen that never had focus. The row now asks the
+    // field for focus, and the field asks for it as soon as the screen is shown.
+    val fieldFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        runCatching { fieldFocus.requestFocus() }
+    }
     Column(modifier = modifier.fillMaxSize().padding(horizontal = Space.screen)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = Space.l),
@@ -629,7 +639,10 @@ fun OtpScreen(
         Spacer(Modifier.height(Space.l))
         Row(
             horizontalArrangement = Arrangement.spacedBy(Space.s),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { runCatching { fieldFocus.requestFocus() } }
+                .testTag("otp_boxes"),
         ) {
             repeat(OtpState.CODE_LENGTH) { index ->
                 val digit = state.digits.getOrNull(index)
@@ -664,7 +677,11 @@ fun OtpScreen(
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
-            modifier = Modifier.height(1.dp).fillMaxWidth().testTag("otp_field"),
+            modifier = Modifier
+                .height(1.dp)
+                .fillMaxWidth()
+                .focusRequester(fieldFocus)
+                .testTag("otp_field"),
         )
         val error = state.errorText
         if (error != null) {
