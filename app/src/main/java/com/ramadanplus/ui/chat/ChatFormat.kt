@@ -407,6 +407,9 @@ object ChatFormat {
         // Only a direct conversation has one person to draw. A group's picture lives on the group,
         // not on the conversation payload, so a group row keeps its initials until that is wired.
         avatarUrl = conversation.peer?.avatarUrl,
+        // A group's «username» would be the group's handle, and a group row already carries a
+        // «مجموعة» pill; the @name belongs to a person, so only a direct row asks for it.
+        username = if (conversation.isGroup) null else conversation.peer?.username,
         muted = conversation.muted,
         archived = conversation.archived,
         pinned = conversation.pinned,

@@ -819,6 +819,21 @@ private fun ChatListRow(
                     title = row.title,
                     modifier = Modifier.padding(start = if (kindLabel != null) Space.xs else 0.dp),
                 )
+                // The @name the prompt asks the row for, beside the name rather than under it: the
+                // line under the name is the last message, and a second line there would push the
+                // preview out of a row that is one line tall by design.
+                row.username?.takeIf { it.isNotBlank() }?.let { username ->
+                    Text(
+                        text = "@$username",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(start = Space.xs)
+                            .testTag("chat_row_username_${row.conversationId}"),
+                    )
+                }
             }
             Text(
                 text = row.preview,

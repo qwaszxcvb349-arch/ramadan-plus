@@ -290,6 +290,30 @@ class ChatFormatTest {
     }
 
     @Test
+    fun `a direct row carries the peer's username and a group row never does`() {
+        val named = ChatFormat.row(
+            conversation().copy(
+                peer = conversation().peer?.copy(username = "sara_92"),
+            ),
+            cairo,
+        )
+        assertEquals("sara_92", named.username)
+
+        // A group's row has a «مجموعة» pill for its kind and no single person to name, so the
+        // username the conversation body might carry must not reach the row.
+        val group = ChatFormat.row(
+            conversation(type = "group", groupName = "أسرة أحمد").copy(
+                peer = conversation().peer?.copy(username = "sara_92"),
+            ),
+            cairo,
+        )
+        assertEquals(null, group.username)
+
+        // And a peer with no username is null, not an empty string: the row draws nothing.
+        assertEquals(null, ChatFormat.row(conversation(), cairo).username)
+    }
+
+    @Test
     fun `a row carries the server's unread count, not one the app worked out`() {
         val row = ChatFormat.row(conversation(unread = 12, last = message()), cairo)
         assertEquals(12, row.unreadCount)

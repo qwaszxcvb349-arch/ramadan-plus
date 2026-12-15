@@ -43,6 +43,13 @@ data class ChatRow(
     val lastMessageDeleted: Boolean,
     /** The peer's picture, when the server sent one. Null for a group, and for a peer with none. */
     val avatarUrl: String? = null,
+    /**
+     * The peer's @name, when the server sent one, and never for a group.
+     *
+     * The prompt asks the list row for the name and the username. The server carries it on the
+     * peer, and the row had no field to put it in, so it drew the name alone.
+     */
+    val username: String? = null,
     /** Read from the server's row, never remembered here: mute, archive and pin are account state. */
     val muted: Boolean = false,
     val archived: Boolean = false,
