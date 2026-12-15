@@ -280,6 +280,8 @@ fun AccountScreenContent(
     /** The accounts flow: welcome, country, phone, code. Defaulted so nothing that builds this
      *  screen has to know about it; the app's own shell passes the real navigation. */
     onOpenOnboarding: () -> Unit = {},
+    /** The look: the palette and the accent, which is a sheet rather than a page. */
+    onOpenTheme: () -> Unit = {},
     signedInAsEmail: Boolean = false,
     onSignOut: (allDevices: Boolean) -> Unit = {},
 ) {
@@ -365,6 +367,11 @@ fun AccountScreenContent(
             AccountRow(tag = "account_row_family", label = "تحدي العيلة", onClick = onOpenFamily)
             AccountRow(tag = "account_row_wird", label = "الورد القرآني", onClick = onOpenWird)
             AccountRow(tag = "account_row_extras", label = "المزيد", onClick = onOpenExtras)
+        }
+        // The look, in its own section: it is the one row here that changes the app rather than
+        // opening a page about it, and burying it under «عن التطبيق» would read as documentation.
+        AccountSection(titleAr = "شكل التطبيق") {
+            AccountRow(tag = "account_row_theme", label = "المظهر", onClick = onOpenTheme, first = true)
         }
         AccountSection(titleAr = "عن التطبيق") {
             // The same rows as the groups above: these three pages are doors like the rest, and a

@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -242,6 +244,9 @@ fun AccountScreen(
     onSignOut: (allDevices: Boolean) -> Unit = {},
 ) {
     var page by remember { mutableStateOf<AboutPage?>(null) }
+    // The look, as a sheet over this tab: it changes what is behind it, so it is not a page to go to
+    // and come back from.
+    var themeOpen by remember { mutableStateOf(false) }
     // Read on every composition rather than remembered: signing out and back in happens on this tab,
     // and a remembered answer would keep drawing a row for an account that has already ended.
     val context = LocalContext.current
@@ -254,7 +259,31 @@ fun AccountScreen(
         AboutScreen(page = open, onBack = { page = null })
         return
     }
+    if (themeOpen) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable { themeOpen = false }
+                    .testTag("theme_picker_scrim"),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .padding(Space.s),
+            ) {
+                com.ramadanplus.ui.theme.ThemePickerSheet(
+                    half = com.ramadanplus.ui.nav.AppModeStore.read(context),
+                    dark = androidx.compose.foundation.isSystemInDarkTheme(),
+                    onDismiss = { themeOpen = false },
+                )
+            }
+        }
+    }
     AccountScreenContent(
+        onOpenTheme = { themeOpen = true },
         onOpenPage = { page = it },
         onOpenAssistant = onOpenAssistant,
         onOpenFriends = onOpenFriends,
