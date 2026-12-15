@@ -99,11 +99,19 @@ class AdhanPlaybackService : Service() {
             return START_NOT_STICKY
         }
 
+        // One adhan at a time. The service can be started again while it is still playing - the
+        // 08:44 device run did exactly that, when one prayer's recording was still going as the
+        // next start arrived - and the old player used to be dropped on the floor: it kept ringing
+        // over the new one, and when it ended its own completion callback stopped the new one too,
+        // which is what failed AdhanPlaybackServiceTest with a position that went to -1 after two
+        // samples. So the previous player is stopped here, and the completion below only stops the
+        // service when it belongs to the player that is still the current one.
+        player?.stop()
         val adhanPlayer = AdhanPlayer(this)
         player = adhanPlayer
         prayer = name
         runningPlayer = adhanPlayer
-        adhanPlayer.onFinished = { stopPlaying() }
+        adhanPlayer.onFinished = { if (player === adhanPlayer) stopPlaying() }
         val played = adhanPlayer.play(sound)
         if (played.isSuccess) {
             startSession()
