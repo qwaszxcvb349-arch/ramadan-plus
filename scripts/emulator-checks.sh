@@ -1073,8 +1073,18 @@ ls -l screenshot-*.png
 # navigation row, and both pictures came back byte-identical, which proved nothing. So the tap only
 # happens once the dump puts the control's bottom edge above the app's own navigation row, and the
 # screen is scrolled until it does.
-tap_text "العبادات" || true
-sleep 2
+# First, stand on the timetable. The 09:52 run looked for the door while the app was sitting on the
+# notification settings screen, so the door was never on screen to be found and the step proved
+# nothing either way. Sheets and pushed screens are closed with Back until the bar is back, then the
+# worship tab is tapped by its own tag - its label العبادات is also the title of the adhkar screen,
+# so a tap by text can land on the wrong screen once the library is open.
+for _ in 1 2 3; do
+  if tap_tag "tab_worship"; then break; fi
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 1
+done
+tap_tag "tab_worship" || tap_text "العبادات" || true
+sleep 3
 # The timetable has no chip strip any more, so the library is reached the way a person reaches it:
 # the one line at the end of the timetable.
 # Scrolled, not plain: the line sits at the end of the timetable, below the fold, and the first
