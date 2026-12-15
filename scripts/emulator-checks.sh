@@ -2398,7 +2398,14 @@ if tap_tag "statuses_write"; then
   adb shell input text "status%scheck" >/dev/null 2>&1 || true
   sleep 1
   tap_tag "status_composer_send" || true
-  sleep 5
+  # Wait for the composer to close rather than sleeping a guess: the 15:30 run tapped the tray row
+  # while the composer was still up, so every tap after it landed on the composer and the eye was
+  # never reached even though the status had been posted.
+  for _ in 1 2 3 4 5 6; do
+    sleep 2
+    if ! capture_words 2>/dev/null | grep -qF "اكتب حالتك"; then break; fi
+  done
+  sleep 2
   # Back on the tray: my own row opens حالتي, where the eye button lives.
   tap_tag "status_tray_mine" || true
   sleep 3
