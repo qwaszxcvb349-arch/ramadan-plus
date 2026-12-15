@@ -2219,9 +2219,42 @@ signup_walk() {
   tr '<' '\n' < /tmp/ui_signup4.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-8-sent.txt" || true
   if grep -qF "$MESSAGE" "evidence-$NAME-8-sent.txt"; then
     walk_step 7 "send one message and read it back" PASS
+  else
+    walk_step 7 "send one message and read it back" "FAIL - the message is not on the screen after sending"
+    return 1
+  fi
+
+  # 8. A sticker: the one media kind on this screen that needs neither the system photo picker nor
+  # a microphone, so it is the media send path a device run can actually finish. It uploads the
+  # bundled PNG through POST /media and sends a message that carries the media id, and the bubble
+  # that comes back draws that picture - the half of row 12.5 that has only ever run in a JVM test.
+  #
+  # The proof is a new bubble, counted before and after: a text bubble is already on the screen
+  # from step 7, so "a bubble exists" would pass even if the sticker never left the phone.
+  BEFORE_BUBBLES=$(grep -o 'chat_bubble_[A-Za-z0-9_-]*' /tmp/ui_signup4.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
+  if ! tap_tag "chat_attach_sticker"; then
+    walk_step 8 "send a bundled sticker" "FAIL - no sticker button in the attachments bar"
+    return 1
+  fi
+  sleep 2
+  adb exec-out screencap -p > "screenshot-$NAME-9-sticker-sheet.png"
+  if ! tap_tag "chat_sticker_hilal"; then
+    walk_step 8 "send a bundled sticker" "FAIL - the sticker sheet did not open"
+    return 1
+  fi
+  sleep 10
+  adb exec-out screencap -p > "screenshot-$NAME-10-sticker-sent.png"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup5.xml || true
+  tr '<' '\n' < /tmp/ui_signup5.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-10-sticker.txt" || true
+  AFTER_BUBBLES=$(grep -o 'chat_bubble_[A-Za-z0-9_-]*' /tmp/ui_signup5.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
+  echo "bubbles before the sticker: ${BEFORE_BUBBLES:-0}, after: ${AFTER_BUBBLES:-0}" >> "evidence-$NAME-10-sticker.txt"
+  if [ "${AFTER_BUBBLES:-0}" -gt "${BEFORE_BUBBLES:-0}" ]; then
+    walk_step 8 "send a bundled sticker" PASS
     return 0
   fi
-  walk_step 7 "send one message and read it back" "FAIL - the message is not on the screen after sending"
+  walk_step 8 "send a bundled sticker" "FAIL - no new bubble after the sticker (${BEFORE_BUBBLES:-0} before, ${AFTER_BUBBLES:-0} after)"
   return 1
 }
 
