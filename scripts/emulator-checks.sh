@@ -391,6 +391,16 @@ if [ -n "${TEST_APK:-}" ] && [ -n "${APP_APK:-}" ]; then
   # unexplained through two runs. This asks the crash buffer directly, then the main buffer for the
   # lines that name the app, and both files are uploaded with the rest of the evidence.
   adb logcat -d -b crash 2>/dev/null | tail -300 > evidence-crash-buffer.txt || true
+  # "Process crashed" was an ANR both times it happened: the run of 19:37 records
+  # "ANR in com.ramadanplus / Reason: Timed out while trying to bind" at the moment the runner lost the
+  # process, so the app's main thread was the thing that stopped answering. The trace itself is in the
+  # system dropbox, which the shell can read without root, and the events buffer names the ANR even
+  # when the trace has been rotated away.
+  adb shell dumpsys dropbox --print data_app_anr 2>/dev/null | tail -400 > evidence-anr.txt || true
+  {
+    echo "--- the events buffer's own record ---"
+    adb logcat -d -b events 2>/dev/null | grep -iE "am_anr|am_crash|am_proc_died" | tail -40 || true
+  } >> evidence-anr.txt 2>&1 || true
   adb logcat -d 2>/dev/null \
     | grep -iE 'com\.ramadanplus|AndroidRuntime|FATAL EXCEPTION|ANR in|startForeground|Force finishing|lowmemorykiller' \
     | tail -400 > evidence-logcat-after-tests.txt || true
@@ -1983,6 +1993,10 @@ signup_walk() {
   # type Arabic, and a message the tool cannot type would make the send step untestable rather than
   # the app wrong.
   MESSAGE="signup walk ${SIGNUP_WALK_MARK:-1234}"
+  # `adb shell input text` reads a space as the end of what it was asked to type, so the message
+  # arrived on the phone as the single word "signup" and the check below - which looks for the whole
+  # line - failed a send that had worked. %s is what the tool wants where a space belongs.
+  MESSAGE_TYPED=$(printf '%s' "$MESSAGE" | tr ' ' '%')
   STEPS="evidence-$NAME-steps.txt"
   : > "$STEPS"
   walk_step() { echo "$1 | $2 | $3" >> "$STEPS"; echo "--- $NAME step $1: $2 - $3 ---"; }
@@ -2241,7 +2255,7 @@ signup_walk() {
     walk_step 7 "send one message" "FAIL - no draft field"
     return 1
   fi
-  adb shell input text "$MESSAGE" || true
+  adb shell input text "$MESSAGE_TYPED" || true
   sleep 2
   if ! tap_tag "chat_send"; then
     walk_step 7 "send one message" "FAIL - no send button after typing"
