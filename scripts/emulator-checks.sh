@@ -1138,6 +1138,18 @@ fi
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -6 || true
 } > evidence-adhkar-before.txt 2>&1 || true
+# Which ids the tree actually carries, before anything is tapped. The tag publishing at the app root
+# was supposed to make every testTag visible as a resource-id; this dump settles whether that happened
+# at all, and whether the door's own tag is among them.
+{
+  echo "--- every resource-id on the timetable ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'resource-id="[^"]*"' | sort -u | head -60 || true
+  echo "--- is the door's tag there? ---"
+  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -c "worship_open_more" || true
+} > evidence-adhkar-ids.txt 2>&1 || true
+
 if ! tap_tag_scrolled "worship_open_more"; then
   echo "MISMATCH adhkar-door: worship_open_more was never in the tree, so nothing was tapped" \
     >> evidence-capture-mismatches.txt
