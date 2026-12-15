@@ -111,6 +111,7 @@ capture_expecting() {
 # Tap a control by its Arabic content description, using the device's own view hierarchy. The
 # controls are drawn shapes, so there is no text to tap and image coordinates are not device pixels.
 tap_desc() {
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   BOUNDS=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep "$1" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
   if [ -z "$BOUNDS" ]; then
@@ -132,6 +133,7 @@ tap_at() {
 }
 
 tap_text() {
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   B=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep "text=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
   if [ -z "$B" ]; then echo "--- no text $1 ---"; return 1; fi
@@ -157,7 +159,8 @@ tap_text() {
 tap_tag() {
   local tag="$1" attempt b
   for attempt in 1 2 3; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_tag.xml || true
     b=$(tr '<' '\n' < /tmp/ui_tag.xml | grep -F "resource-id=\"$tag\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
     if [ -z "$b" ]; then
@@ -179,7 +182,8 @@ tap_tag() {
 tap_popup_text() {
   local label="$1" attempt b
   for attempt in 1 2 3; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_popup.xml || true
     b=$(tr '<' '\n' < /tmp/ui_popup.xml | grep -F "text=\"$label\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
     if [ -n "$b" ]; then
@@ -196,7 +200,8 @@ tap_popup_text() {
 
 tap_text_scrolled() {
   for attempt in 1 2 3 4 5; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_scrolled.xml || true
     B=$(tr '<' '\n' < /tmp/ui_scrolled.xml | grep -F "text=\"$1\"" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
     if [ -n "$B" ]; then
@@ -773,6 +778,7 @@ sleep 3
 shot listening
 {
   echo "--- the listening screen's own words, read back off the device ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -14
 } > evidence-listening.txt 2>&1 || true
@@ -783,6 +789,7 @@ sleep 2
 # Pause, for the paused-state capture. The transport is drawn, so a coordinate tap is a guess:
 # ask the device's own hierarchy for the pause control's bounds and tap its centre, and fall back to
 # a proportional tap if the dump has nothing usable.
+adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 BOUNDS=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep 'إيقاف مؤقت' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
 if [ -n "$BOUNDS" ]; then
@@ -820,6 +827,7 @@ shot mushaf-surah-start
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity --ei openPage 3
 sleep 10
+adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 WB=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep 'resource-id="printed_word_2_12_' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
 if [ -n "$WB" ]; then
@@ -1076,6 +1084,7 @@ fi
 shot adhkar-sections
 {
   echo "--- the section cards and the counts printed on them ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | head -16 || true
 } > evidence-adhkar-sections.txt 2>&1 || true
@@ -1088,6 +1097,7 @@ shot adhkar-morning
 COUNTER_DESC="عدّ سورة الإخلاص والفلق والناس"
 # Prints "x y" when the control is on screen and clear of the bottom row, and nothing otherwise.
 counter_centre() {
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui.xml || true
   BOUNDS=$(tr '<' '\n' < /tmp/ui.xml | grep -F "$1" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
@@ -1121,6 +1131,7 @@ fi
 # this file and nothing else.
 {
   echo "--- the counter labels on screen after two taps ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="عدّ [^"]*"' | head -6 || true
 } > evidence-adhkar.txt 2>&1 || true
@@ -1137,6 +1148,7 @@ sleep 3
 shot adhkar-after-prayer
 {
   echo "--- the post-prayer set's own words, read back off the device ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -14
 } > evidence-adhkar-after-prayer.txt 2>&1 || true
@@ -1169,6 +1181,7 @@ sleep 2
 shot account-tab-bottom
 {
   echo "--- the account tab's own rows, read back off the device ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
 } > evidence-account-tab.txt 2>&1 || true
@@ -1188,6 +1201,7 @@ sleep 3
 record_words identity
 {
   echo "--- the identity screen's own words, read back off the device ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -oE 'text="[^"]+"|content-desc="[^"]+"' | head -18
 } > evidence-identity.txt 2>&1 || true
@@ -1219,7 +1233,8 @@ back_to_account_tab() {
   # middle, which is exactly what a fixed sleep looks like when it is too short.
   # The bottom bar draws its items as text, so that is what is waited for.
   for _ in $(seq 1 20); do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     if adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -qF 'text="حسابي"'; then
       break
     fi
@@ -1228,7 +1243,8 @@ back_to_account_tab() {
   tap_desc "حسابي" || true
   sleep 2
   for _ in 1 2 3 4 5 6; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_account.xml || true
     if tr '<' '\n' < /tmp/ui_account.xml | grep -q 'text="الهدايا"'; then
       return 0
@@ -1257,6 +1273,7 @@ social_row() {
     return 1
   fi
   sleep 4
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_social.xml || true
   tr '<' '\n' < /tmp/ui_social.xml | grep -o 'text="[^"]\+"' | head -14 > "evidence-$NAME.txt" || true
@@ -1292,6 +1309,7 @@ rewards_row() {
     return 1
   fi
   sleep 3
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_reward.xml || true
   tr '<' '\n' < /tmp/ui_reward.xml | grep -o 'text="[^"]\+"' | head -14 > "evidence-$NAME.txt" || true
@@ -1346,6 +1364,7 @@ social_row "تحدي العيلة" "family-hub"
 back_to_account_tab || echo "--- account-email: the account tab never came back ---"
 if tap_text_scrolled "حساب بالبريد الإلكتروني"; then
   sleep 3
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_email.xml || true
   if tr '<' '\n' < /tmp/ui_email.xml | grep -qF 'text="حساب بالبريد"'; then
@@ -1367,6 +1386,7 @@ back_to_account_tab || true
 tap_text_scrolled "المساعد" || true
 sleep 3
 shot assistant-no-session
+adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -14 > evidence-assistant-no-session.txt || true
 cat evidence-assistant-no-session.txt || true
@@ -1399,6 +1419,7 @@ sleep 3
 shot adhan-settings
 {
   echo "--- the adhan settings as the device draws them ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
 } > evidence-adhan-settings.txt 2>&1 || true
@@ -1406,6 +1427,7 @@ cat evidence-adhan-settings.txt || true
 
 # What a fresh install shows before anyone chooses anything: the default recording has to be the one
 # the owner picked first (Maghrib 2012), not whichever row the next line happens to tap.
+adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -24 > evidence-adhan-picker-fresh.txt || true
 shot adhan-picker-fresh
@@ -1426,6 +1448,7 @@ sleep 2
 shot adhan-picker-bottom
 {
   echo "--- the picker's own rows and the selected one, read back ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -24
 } > evidence-adhan-picker.txt 2>&1 || true
@@ -1487,7 +1510,8 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
     sleep 1
     tap_text_scrolled "عندي حساب بالفعل" || true
     sleep 6
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20 \
       > evidence-session-signin.txt || true
 # A screen with a session on it is never photographed by CI: a real account's email, a code or an
@@ -1508,7 +1532,8 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
   record_words account-signed-in
   {
     echo "--- the account tab with a session ---"
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
   } > evidence-account-signed-in.txt 2>&1 || true
   cat evidence-account-signed-in.txt || true
@@ -1562,7 +1587,8 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
     measure_frames "chat-list" || true
     {
       echo "--- the chat list with a session ---"
-      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+      adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
       adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
     } > evidence-chats-signed-in.txt 2>&1 || true
     cat evidence-chats-signed-in.txt || true
@@ -1594,7 +1620,8 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
         # evidence that settles whether the popup is in the tree at all.
         {
           echo "--- every text node while the list menu is open ---"
-          adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
           adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | head -40
           echo "--- windows ---"
           adb shell dumpsys window windows 2>/dev/null | grep -E "Window #|mCurrentFocus" | head -12
@@ -1611,7 +1638,8 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
       capture_expecting chat-thread-signed-in "اكتب رسالة"
       {
         echo "--- the thread with two messages in it ---"
-        adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+        adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
         adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -24
       } > evidence-chat-thread-signed-in.txt 2>&1 || true
       cat evidence-chat-thread-signed-in.txt || true
@@ -1736,7 +1764,8 @@ if [ -n "${TOKEN_A:-}" ] && [ -n "${USER_B:-}" ]; then
     record_words identity-signed-in
     {
       echo "--- the identity screen with a session ---"
-      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+      adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
       adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
     } > evidence-identity-signed-in.txt 2>&1 || true
     cat evidence-identity-signed-in.txt || true
@@ -1859,6 +1888,7 @@ signup_walk() {
     capture_words > "evidence-$NAME-2b-signin.txt" 2>&1 || true
     adb exec-out screencap -p > "screenshot-$NAME-2b-signin.png"
   fi
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup0.xml || true
   # Written from the frame that proved the door works (14 December): the screen says «رقم الموبايل»,
@@ -1892,6 +1922,7 @@ signup_walk() {
   fi
   sleep 8
   adb exec-out screencap -p > "screenshot-$NAME-4-code.png"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup.xml || true
   tr '<' '\n' < /tmp/ui_signup.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-4-code.txt" || true
@@ -1932,6 +1963,7 @@ signup_walk() {
   fi
   sleep 9
   adb exec-out screencap -p > "screenshot-$NAME-5-after-code.png"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup2.xml || true
   tr '<' '\n' < /tmp/ui_signup2.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-5-after-code.txt" || true
@@ -1966,6 +1998,7 @@ signup_walk() {
   fi
   sleep 9
   adb exec-out screencap -p > "screenshot-$NAME-7-conversation.png"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup3.xml || true
   if ! grep -qF "chat_draft" /tmp/ui_signup3.xml; then
@@ -1986,6 +2019,7 @@ signup_walk() {
   fi
   sleep 9
   adb exec-out screencap -p > "screenshot-$NAME-8-sent.png"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup4.xml || true
   tr '<' '\n' < /tmp/ui_signup4.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-8-sent.txt" || true
