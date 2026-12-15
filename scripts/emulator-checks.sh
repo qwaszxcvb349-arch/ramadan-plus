@@ -2014,11 +2014,11 @@ signup_walk() {
   # One message, sent to the walk's own number. Latin text on purpose: `adb shell input text` cannot
   # type Arabic, and a message the tool cannot type would make the send step untestable rather than
   # the app wrong.
-  MESSAGE="signup walk ${SIGNUP_WALK_MARK:-1234}"
-  # `adb shell input text` reads a space as the end of what it was asked to type, so the message
-  # arrived on the phone as the single word "signup" and the check below - which looks for the whole
-  # line - failed a send that had worked. %s is what the tool wants where a space belongs.
-  MESSAGE_TYPED=$(printf '%s' "$MESSAGE" | tr ' ' '%')
+  # One word, hyphens instead of spaces. `adb shell input text` reads a space as the end of what it
+  # was asked to type, so the message arrived as "signup"; escaping the spaces as %s - which older
+  # builds of the tool understood - arrived literally as "signup%walk%1234" on this image. A message
+  # with no spaces is the version that cannot be mistyped, and the check compares it whole.
+  MESSAGE="signup-walk-${SIGNUP_WALK_MARK:-1234}"
   STEPS="evidence-$NAME-steps.txt"
   : > "$STEPS"
   walk_step() { echo "$1 | $2 | $3" >> "$STEPS"; echo "--- $NAME step $1: $2 - $3 ---"; }
@@ -2277,7 +2277,7 @@ signup_walk() {
     walk_step 7 "send one message" "FAIL - no draft field"
     return 1
   fi
-  adb shell input text "$MESSAGE_TYPED" || true
+  adb shell input text "$MESSAGE" || true
   sleep 2
   if ! tap_tag "chat_send"; then
     walk_step 7 "send one message" "FAIL - no send button after typing"
