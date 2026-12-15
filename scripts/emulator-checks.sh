@@ -1069,6 +1069,12 @@ sleep 2
 # notifications screen in the 14 December run - three frames named adhkar-* all drew the reminder
 # toggles, so the library was never photographed at all. The words are checked after the tap, and a
 # wrong screen is recorded as a mismatch instead of being filed under an adhkar name.
+{
+  echo "--- the screen before the adhkar door tap ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -6 || true
+} > evidence-adhkar-before.txt 2>&1 || true
 if ! tap_tag "worship_open_more"; then
   tap_text_scrolled "الأذكار والأدعية والتقويم ›" || true
 fi
@@ -1097,6 +1103,11 @@ cat evidence-adhkar-sections.txt || true
 # this evidence to that truncation and reported a mismatch with nothing behind it.
 {
   echo "--- the words right after the adhkar door tap ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -8 || true
+  echo "--- the bounds the adhkar door published ---"
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -F 'worship_open_more' | grep -oE 'bounds="[^"]+"' | head -2 || true
 } >> evidence-adhkar-sections.txt 2>&1 || true
 # The screen opens on the sections now, so the reader is one card further in.
 tap_text "أذكار الصباح" || true
