@@ -2586,7 +2586,14 @@ if tap_tag "statuses_write"; then
   sleep 2
   tap_tag "status_composer_text" || true
   sleep 1
-  adb shell input text "status%scheck" >/dev/null 2>&1 || true
+  # One word, for the same reason the chat message is one word: input text reads a space as the end
+  # of what it was told to type, and this image takes %s literally.
+  adb shell input text "status-check" >/dev/null 2>&1 || true
+  sleep 1
+  # The send control sits on the composer's own bottom row, which the keyboard covers: the 22:07 run
+  # typed the status and left it sitting there because the tap landed on the IME. BACK closes the
+  # keyboard and nothing else while it is open.
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
   sleep 1
   tap_tag "status_composer_send" || true
   # Wait for the composer to close, by the composer's own field rather than by a word.
