@@ -527,6 +527,7 @@ fun RamadanPlusApp(
                         navController.navigate(ExtrasRoutes.Hub) { launchSingleTop = true }
                     },
                     onOpenIdentity = { navController.navigate(Routes.Identity) { launchSingleTop = true } },
+                    onOpenPrivacy = { navController.navigate(Routes.Privacy) { launchSingleTop = true } },
                     onOpenCards = { navController.navigate(Routes.GreetingCards) { launchSingleTop = true } },
                     onOpenFamily = { navController.navigate(Routes.FamilyHub) { launchSingleTop = true } },
                     onOpenWird = { navController.navigate(Routes.Wird) { launchSingleTop = true } },
@@ -839,6 +840,9 @@ fun RamadanPlusApp(
                         onOpenBackup = {
                             navController.navigate(Routes.Backup) { launchSingleTop = true }
                         },
+                        onOpenPrivacy = {
+                            navController.navigate(Routes.Privacy) { launchSingleTop = true }
+                        },
                         onOpenRewards = {
                             navController.navigate(Routes.Rewards) { launchSingleTop = true }
                         },
@@ -1015,6 +1019,10 @@ fun RamadanPlusApp(
                 )
             }
 
+            // الخصوصية: the two switches the server keeps, reachable from the account tab.
+            composable(Routes.Privacy) {
+                com.ramadanplus.ui.account.PrivacyScreen(onBack = { navController.popBackStack() })
+            }
             // Your own username and friend code, which is what makes you findable at all.
             composable(Routes.Identity) {
                 com.ramadanplus.ui.account.IdentityScreen(onBack = { navController.popBackStack() })

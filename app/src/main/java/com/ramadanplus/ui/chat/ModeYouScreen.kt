@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Phone
@@ -74,6 +75,7 @@ fun ModeYouScreen(
     onOpenEmailAccount: () -> Unit,
     onOpenPhoneAccount: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     onOpenRewards: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -217,6 +219,9 @@ fun ModeYouScreen(
             ModeYouRow("حساب بالبريد الإلكتروني", "mode_you_email", Icons.Outlined.Email, onOpenEmailAccount)
             ModeYouRow("حساب برقم الموبايل", "mode_you_phone", Icons.Outlined.Phone, onOpenPhoneAccount)
             ModeYouRow("نسخة احتياطية", "mode_you_backup", Icons.Outlined.Backup, onOpenBackup)
+            // The two account switches the server keeps, reachable from this tab as well: a person
+            // looking for them should not have to switch back to the religious half to find them.
+            ModeYouRow("الخصوصية", "mode_you_privacy", Icons.Outlined.Lock, onOpenPrivacy)
             ModeYouRow("المكافآت والنقاط", "mode_you_rewards", Icons.Outlined.Star, onOpenRewards)
         }
 

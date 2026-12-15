@@ -51,6 +51,9 @@ object Routes {
     /** §24: my own status, where the privacy row lives. */
     const val MyStatus = "statuses/mine"
 
+    /** الخصوصية: the two account switches the server keeps - phone visibility and read receipts. */
+    const val Privacy = "account/privacy"
+
     // §29 / §35 / §38: communities and channels. The static segments are registered before the
     // {id} patterns in the NavHost, or "new" is read as an id.
     const val Communities = "communities"

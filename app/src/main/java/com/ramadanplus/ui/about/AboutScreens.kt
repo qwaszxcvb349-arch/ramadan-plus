@@ -271,6 +271,7 @@ fun AccountScreenContent(
     onOpenGifts: () -> Unit,
     onOpenExtras: () -> Unit,
     onOpenIdentity: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     onOpenCards: () -> Unit,
     onOpenFamily: () -> Unit,
     onOpenWird: () -> Unit,
@@ -346,6 +347,9 @@ fun AccountScreenContent(
             AccountRow(tag = "account_row_phone", label = "حساب برقم الموبايل", onClick = onOpenOnboarding)
             // The one thing that makes a wipe survivable: the app's own state, out to a file and back.
             AccountRow(tag = "account_row_backup", label = "نسخة احتياطية", onClick = onOpenBackup)
+            // The two account switches the server keeps: the number shown to friends, and the read
+            // receipts. They are account settings, so they follow the person to another phone.
+            AccountRow(tag = "account_row_privacy", label = "الخصوصية", onClick = onOpenPrivacy)
             // The points, the badges, the certificates, the titles and the frames.
             AccountRow(tag = "account_row_rewards", label = "المكافآت والنقاط", onClick = onOpenRewards)
             // Only for an account that has a password to forget. A guest has nothing to come back
