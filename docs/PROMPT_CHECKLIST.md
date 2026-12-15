@@ -54,7 +54,7 @@ row I have not earned, and should be treated as ❓.
 | 2.5 | وضع ليلي ونهاري | ✅ | `isSystemInDarkTheme` in the theme; both palettes tested. |
 | 2.6 | الصفحة الرئيسية: الملف الشخصي، رمضان مبارك، الصلاة القادمة، العد التنازلي، المستوى والنقاط، الأصدقاء، تقدم الختمة، دعاء متغير | ✅ | Seven of the eight are in `ui/home`: the greeting (Ramadan's only inside Ramadan), the next prayer with a live countdown (now also in the day-done state, counting to tomorrow's Fajr), level and points, the khatma, the friends door, and the daily duaa, which is now filtered by season before it is chosen so a Laylat al-Qadr duaa cannot appear in December (`HomeDuaChoiceTest`). The eighth, the profile block, is built and draws from the first launch: with an identity the server has confirmed it shows the name, the username and the friend code, kept on the phone so a dead network leaves the last confirmed identity on screen instead of an error; without one it shows a «ملفك» card that opens the account tab, because the prompt's home list starts with the profile and drawing nothing there leaves the element missing exactly when it is most useful (`ProfilePrompt` in `ui/home/HomeScreen.kt`, `IdentityCache`, `DeviceProfile`). Proven by picture: `screenshot-home.png` from run 48913856059 shows «ملفك» with «أنشئ حسابك ليظهر اسمك هنا ويُحفظ تقدمك» above the greeting on a fresh install, and the same screen's earlier frames show the prayer card, the khatma, the points, the deed and the friends door. |
 | 2.7 | الشريط السفلي: الرئيسية، القرآن، العبادات، التحديات، حسابي | ✅ | `TopDestination`. |
-| 2.8 | المساعد الذكي كزر عائم | ✅ | `RamadanPlusApp` draws an `ExtendedFloatingActionButton` tagged `fab_assistant` over the home, worship, challenges and account tabs, and it opens `screen_assistant`. Hidden on the Quran tab because that is where the player bar lives, and on its own screen. `NavigationShellTest` asserts it exists, opens the assistant, and stays off the Quran tab. The bar went back to the prompt's five at the same time. |
+| 2.8 | المساعد الذكي كزر عائم | ✅ | `RamadanPlusApp` draws an `ExtendedFloatingActionButton` tagged `fab_assistant` over the home, worship, challenges and account tabs, and it opens `screen_assistant`. Hidden on the Quran tab because that is where the player bar lives, and on its own screen. `NavigationShellTest` asserts it exists, opens the assistant, and stays off the Quran tab. The bar went back to the prompt's five at the same time. | واتشغّل فعلاً على جهاز: `NavigationShellTest` نجح في تشغيل 16 ديسمبر 2026 (49650685661) اللي خلّص 48 اختبار instrumented بـ0 فشل، فهو مش «مكتوب ومتشغّلش» تاني.
 | 2.9 | جميع الشاشات الداخلية | 🟡 | 15 screen packages exist; several prompt features have no screen yet (see Phases 12–13). |
 
 ## Phase 3 — Registration and accounts
@@ -292,6 +292,12 @@ Two things the number does not say, and both matter:
   the four reminder kinds that were never scheduled (16.1), the Laylat al-Qadr reminder (15.3), and
   the two rows that rested on instrumented tests that had never run (5.9, 6.5) now rest on a device
   run that passed.
+- **The instrumented suite runs now.** Until 16 December 2026 the whole instrumented suite had never
+  finished on a device: it died at test 16 with an ANR, so every row that rested on an instrumented
+  test rested on a test that had compiled and never completed. Run 49650685661 (16 December 2026)
+  finished all 20 classes, 48 tests, 0 failures, one class per process, and its own summary line says
+  so. The caveats below that were written before that run are kept as history; a row that still says
+  "instrumented but never run" is stale and should say which run proves it.
 - **✅ is not one thing.** A row with a named test is stronger than a row with a named file and no
   test. The audit checked every ✅ row and confirmed each named file and test class exists; where a
   row rests on an instrumented test that has compiled and never run, the row now says so in words
