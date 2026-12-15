@@ -11,7 +11,7 @@ and this page follows.
 | --- | --- | --- |
 | JDK | 17 (Temurin) | `.github/workflows/ci.yml`, both jobs, `java-version: '17'` |
 | Gradle | 8.13 | `gradle/wrapper/gradle-wrapper.properties` |
-| Android Gradle Plugin | 8.7.3 | `app/build.gradle.kts`, applied as `com.android.application` |
+| Android Gradle Plugin | 8.7.3 | `gradle/libs.versions.toml`, `agp = "8.7.3"`, applied by alias in `app/build.gradle.kts` |
 | Kotlin JVM target | 17 | `app/build.gradle.kts`, `kotlinOptions { jvmTarget = "17" }` |
 
 The Android Gradle Plugin refuses to run on a JDK older than 17, so a machine
