@@ -1072,6 +1072,15 @@ sleep 2
 if ! tap_tag "worship_open_more"; then
   tap_text_scrolled "الأذكار والأدعية والتقويم ›" || true
 fi
+# What that tap actually hit: the 04:46 run still landed on the notification settings with a fresh
+# view tree, so the words and the top of the hierarchy are written down next to the frame instead of
+# being guessed at from the name of the screen.
+{
+  echo "--- the screen after tapping the adhkar door ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -8 || true
+} >> evidence-adhkar-sections.txt 2>&1 || true
 sleep 3
 ADHKAR_WORDS=$(capture_words 2>/dev/null || true)
 if printf '%s' "$ADHKAR_WORDS" | grep -qF "تذكيرات المجموعات"; then
@@ -1957,6 +1966,12 @@ signup_walk() {
   adb exec-out screencap -p > "screenshot-$NAME-5-typed.png"
   # The control under the code is «تأكيد», not «متابعة»: «متابعة» is the button on the number screen
   # one step earlier, and the 22:41 run looked for it here and failed a screen that was right.
+  # The keyboard is open over the confirm button: the 04:46 frame shows the six digits in the boxes
+  # with the number pad covering the bottom of the screen, so the tap aimed at `otp_confirm`'s bounds
+  # landed on the keypad. BACK closes the keyboard and nothing else while it is open, so it is pressed
+  # first and the screen is checked to still be the code screen.
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 1
   # The confirm is a button with its own tag, so it is tapped by the tag first: the 03:41 run had the
   # six digits in the boxes and still sat on the code screen, which is a tap that found the word and
   # not the control.
