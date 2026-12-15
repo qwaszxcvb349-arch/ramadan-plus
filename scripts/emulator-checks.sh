@@ -1148,8 +1148,12 @@ ls -l screenshot-*.png
 # one pressed Back three times from that screen and left the app entirely: its "before" dump is the
 # phone's launcher. So: relaunch, tap the tab, and only look for the door once the timetable's own
 # words are on screen - a mismatch otherwise, rather than a tap at whatever happens to be there.
-adb shell am start -W -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
-sleep 4
+# The worship tab, by the intent the adhan notification itself uses. Tapping the tab was the thing
+# that kept failing: the 20:56 run's ids show the app standing on screen_home with tab_worship in the
+# tree, so the tap either missed or was undone by the settings screen's Back. A deep link asks for the
+# screen directly, and the ids are checked afterwards either way.
+adb shell am start -W -n com.ramadanplus/.MainActivity --ez openWorship true >/dev/null 2>&1 || true
+sleep 5
 # The app remembers which half it was in, and the walk before this one ends in the messaging half, so
 # the religious bar may not be there at all until the exit control is tapped.
 dump_ids() {
@@ -2536,15 +2540,26 @@ if tap_tag "statuses_write"; then
   # «حالتك» - so the wait ended on its first pass every time, the tray tap landed on the composer,
   # and the sheet was never photographed in any run since. The field's own tag is the thing that is
   # either on the screen or not.
+  # A dump that never came back is not "the composer closed": the 20:56 run read an empty file as a
+  # closed composer, tapped the tray row onto a screen that was still the composer, and reported the
+  # missing eye button as if the sheet had been refused. Only a dump with a hierarchy in it counts.
   COMPOSER_UP=1
+  DUMP_OK=0
   for _ in 1 2 3 4 5 6 7 8; do
     sleep 2
     adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_status.xml || true
-    if ! grep -qF "status_composer_text" /tmp/ui_status.xml; then COMPOSER_UP=0; break; fi
+    if [ -s /tmp/ui_status.xml ] && grep -q "<hierarchy" /tmp/ui_status.xml; then
+      DUMP_OK=1
+      if ! grep -qF "status_composer_text" /tmp/ui_status.xml; then COMPOSER_UP=0; break; fi
+    fi
   done
-  if [ "$COMPOSER_UP" -ne 0 ]; then
+  if [ "$DUMP_OK" -eq 0 ]; then
+    echo "MISMATCH seen-by: the screen dump never came back, so nothing about the composer could be read" \
+      >> evidence-capture-mismatches.txt
+    CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+  elif [ "$COMPOSER_UP" -ne 0 ]; then
     # Said as its own finding: the status was never posted, so there was nothing to open the sheet on.
     echo "MISMATCH seen-by: the composer never closed after send, so the status was not posted" \
       >> evidence-capture-mismatches.txt
