@@ -114,6 +114,37 @@ class SyncApiTest {
     }
 
     @Test
+    fun `changing one privacy switch sends that switch and not the other`() = runBlocking {
+        server.respond("PATCH", "/v1/me/settings", 200, "{}")
+        val api = HttpSyncApi(clientFor(server))
+
+        val result = api.updatePrivacy(readReceipts = false)
+
+        assertTrue(result is DataResult.Success)
+        val sent = server.requests.last { it.method == "PATCH" }
+        assertEquals("/v1/me/settings", sent.path)
+        // Only the field that changed travels: the other switch's value is not the person's choice on
+        // this tap, and sending it would write a decision they never made.
+        assertTrue("the changed switch is in the body: ${sent.body}", sent.body.contains("\"read_receipts\""))
+        assertTrue(
+            "the untouched switch must not be in the body: ${sent.body}",
+            !sent.body.contains("phone_visible_to_friends"),
+        )
+    }
+
+    @Test
+    fun `a privacy call with nothing to change sends no request at all`() = runBlocking {
+        val api = HttpSyncApi(clientFor(server))
+
+        val result = api.updatePrivacy()
+
+        assertTrue(result is DataResult.Success)
+        // An empty PATCH would be a write nobody asked for, and the server would have to guess what
+        // it meant.
+        assertTrue(server.requests.none { it.method == "PATCH" })
+    }
+
+    @Test
     fun `an account with no khatma and no position reads as absent, not as zero`() = runBlocking {
         server.respond(
             "GET",
