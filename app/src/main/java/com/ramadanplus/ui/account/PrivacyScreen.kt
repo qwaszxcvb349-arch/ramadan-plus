@@ -56,8 +56,8 @@ fun PrivacyScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         when (val answer = syncApi.sync()) {
             is DataResult.Success -> {
-                phoneVisible = answer.value.settings.phoneVisibleToFriends
-                readReceipts = answer.value.settings.readReceipts
+                phoneVisible = answer.value.settings?.phoneVisibleToFriends
+                readReceipts = answer.value.settings?.readReceipts
                 loading = false
             }
             is DataResult.Failure -> {
