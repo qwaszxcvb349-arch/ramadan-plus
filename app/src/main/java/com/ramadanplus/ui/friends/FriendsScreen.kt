@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ramadanplus.ui.nav.AppDeps
 import com.ramadanplus.core.design.HairlineRule
 import com.ramadanplus.core.design.RamadanCard
 import com.ramadanplus.core.design.ScreenHeading
@@ -72,6 +74,12 @@ fun FriendsScreen(
     val model: FriendsViewModel = viewModel(factory = FriendsViewModel.Factory(context))
     val state by model.state.collectAsStateWithLifecycle()
     val search by model.search.collectAsStateWithLifecycle()
+    // The friends list re-reads itself on a reconnect, under its own name so opening this screen
+    // forty times leaves one registration rather than forty.
+    val sync = remember(context) { AppDeps.sync(context) }
+    LaunchedEffect(sync, model) {
+        sync.registerRefresh("friends") { model.refresh() }
+    }
 
     var kind by remember { mutableStateOf(AddKind.USERNAME) }
     var text by remember { mutableStateOf("") }

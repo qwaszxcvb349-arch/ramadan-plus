@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ramadanplus.ui.nav.AppDeps
 import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.core.design.CreamLine
 import com.ramadanplus.core.design.GoldSoft
@@ -99,6 +100,14 @@ fun ChatListScreen(
     val context = LocalContext.current
     val viewModel: ChatListViewModel = viewModel(factory = ChatListViewModel.Factory(context))
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // A reconnect re-reads the list by itself: the person is looking at a screen that went stale the
+    // moment the connection dropped, and asking them to pull to refresh after every tunnel is the
+    // thing this layer exists to avoid. Registered under a name so forty visits to this screen leave
+    // one entry, not forty.
+    val sync = remember(context) { AppDeps.sync(context) }
+    LaunchedEffect(sync, viewModel) {
+        sync.registerRefresh("chat-list") { viewModel.refresh() }
+    }
     val archived by viewModel.archived.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
     ChatListContent(
