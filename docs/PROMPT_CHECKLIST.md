@@ -167,7 +167,7 @@ row I have not earned, and should be treated as ❓.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| 12.1 | قائمة محادثات بصورة واسم وusername وآخر رسالة ووقت وغير مقروء | 🟡 | الصورة والاسم وآخر رسالة والوقت وغير المقروء كلهم موجودين: `ChatListRow` في `ui/chat/ChatListScreen.kt:751` بيرسم `ChatAvatar` (حرف أول ذهبي، والصورة بتتحط فوقه لما السيرفر يبعتها) والاسم وآخر رسالة والوقت وبادج غير المقروء. الناقص هو الـ username: `ChatRow` في `ui/chat/ChatState.kt:34` مفيهوش حقل username أصلاً، فالسطر مش بيقدر يرسمه. مراجَعة 15 ديسمبر 2026 على الهيد `dfa12b09`. |
+| 12.1 | قائمة محادثات بصورة واسم وusername وآخر رسالة ووقت وغير مقروء | 🟡 | الصورة والاسم وآخر رسالة والوقت وغير مقروء كلهم موجودين: `ChatListRow` في `ui/chat/ChatListScreen.kt` بيرسم `ChatAvatar` (حرف أول ذهبي، والصورة بتتحط فوقه لما السيرفر يبعتها) والاسم وآخر رسالة والوقت وبادج غير المقروء. الـ username كان ناقص فعلاً: `ChatRow` مفيهوش حقل ليه، والسيرفر بيبعته على `peer` من الأول. اتضاف الحقل في `ChatState.kt`، وبيتعبّى في `ChatFormat.row` للمحادثة المباشرة بس (المجموعة عندها «مجموعة» ومفيش شخص واحد تتسمى)، وبيترسم جنب الاسم مش تحته لأن السطر اللي تحت الاسم هو آخر رسالة والصف ارتفاعه سطر واحد. `ChatFormatTest` فيه تلات حالات (اسم موجود، مجموعة، ولا حاجة). لسه 🟡 لأن الرسم نفسه مش متصوّر على جهاز: مفيش محادثة على الإيموليتور تصوّر صف فيه username. مراجَعة 15 ديسمبر 2026 على الهيد `9d861980`.
 | 12.2 | البحث وبدء محادثة | ✅ | `ChatListScreen`, `chatWithUser`. |
 | 12.3 | شريط سفلي للشات: محادثات، مجموعات، حالات، أصدقاء، إعدادات | 🟡 | Reached from the account tab; not the five-tab chat bar the prompt draws. |
 | 12.4 | رسائل نصية | ✅ | Full path with send, retry, ordering by seq, read receipts. Read state is now drawn: «تمت القراءة» on my own bubble, only from a live `message.read` event, and only for a seq that event covers (`ChatThreadRealtimeTest`). Nothing claims "delivered", because the client has no such evidence. |
@@ -270,7 +270,7 @@ kept here so the same file answers "what is left" for both.
 
 ## What this file says about the whole
 
-Counted from the table above, not estimated: **131 rows — 90 ✅, 39 🟡, 2 ❌**. This line is the
+Counted from the table above, not estimated: **132 rows — 95 ✅, 36 🟡, 1 ❌**. This line is the
 authoritative count, and it is produced by counting the rows in this file, nothing else: a status is
 one of the three marks in the third column, one row per line, and the totals are the number of lines
 carrying each mark. If this line and the table ever disagree again, the table wins and this line is
