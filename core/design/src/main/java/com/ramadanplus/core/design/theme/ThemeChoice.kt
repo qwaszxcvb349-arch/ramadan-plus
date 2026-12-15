@@ -53,7 +53,17 @@ data class ThemeChoice(
             val paletteId = parts[0].trim()
             if (Palettes.byId(paletteId) == null) return Default
             val hue = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
-            return ThemeChoice(paletteId, hue?.let { ((it % 360) + 360) % 360 })
+            // Wrapped only when it is actually outside the circle. Wrapping a value that is already
+            // inside it was the bug the round-trip test caught: (212.4 % 360 + 360) % 360 is
+            // 212.40000000000003, so a stored hue came back as a different number than the one that
+            // was saved and a data-class comparison failed on a value nobody had changed.
+            val wrapped = when {
+                hue == null -> null
+                hue < 0 -> ((hue % 360) + 360) % 360
+                hue >= 360 -> hue % 360
+                else -> hue
+            }
+            return ThemeChoice(paletteId, wrapped)
         }
     }
 }
