@@ -36,6 +36,9 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_CONVERSATION = "openConversation"
     }
 
+    // testTagsAsResourceId is still marked experimental, and it is the one thing that lets a check
+    // name the control it touched instead of guessing at its text.
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // First, so a crash during the rest of startup is recorded rather than lost: the handler
