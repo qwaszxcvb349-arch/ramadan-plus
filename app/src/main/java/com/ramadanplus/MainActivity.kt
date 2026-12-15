@@ -61,6 +61,10 @@ class MainActivity : ComponentActivity() {
         // spinner or an error between him and the app, so nothing here waits for the answer.
         lifecycleScope.launch {
             runCatching { AppDeps.guestAccount(this@MainActivity).ensure() }
+            // The guest account is a session like any other and can hold a socket, so the service
+            // starts here for a first launch that had no tokens yet. Off the main thread, after the
+            // first frame, which is what the five-second window needs.
+            ChatRealtimeService.startIfSignedIn(this@MainActivity)
         }
         // From here on the app catches up by itself. The watcher is started once for the process
         // and survives this screen: when the connection comes back it retries the work that was
@@ -70,7 +74,14 @@ class MainActivity : ComponentActivity() {
         // RAMADAN CHAT receives while the app is not on screen: the connection lives in a small
         // foreground service, so a message that arrives with the app closed still reaches a
         // notification instead of waiting for the next time a screen is opened.
-        runCatching { startForegroundService(Intent(this, ChatRealtimeService::class.java)) }
+        //
+        // It is not started here, and not blindly. Android gives a foreground service five seconds to
+        // post its notification, and this service's onCreate shares the main thread with the app's
+        // first composition: on the device run of 15 December that window ran out while the app was
+        // drawing its first screen and the system killed the process (run 49484352225). So it starts
+        // after the first frame, when the main thread is free, and only if there is a session to keep
+        // alive - a guest with no account has no socket, and a service with no job is a liability.
+        window.decorView.post { ChatRealtimeService.startIfSignedIn(this) }
         // The incidents this phone could not repair go to the server once per start, off the main
         // thread and silently: a phone with no connection is the normal case here, not an error the
         // person should ever be shown.
