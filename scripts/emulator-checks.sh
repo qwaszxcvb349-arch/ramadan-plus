@@ -373,11 +373,62 @@ if [ -n "${TEST_APK:-}" ] && [ -n "${APP_APK:-}" ]; then
     adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
     adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
     adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
-    timeout --signal=INT --kill-after=120 "$TEST_LIMIT_SECONDS" \
-      adb shell am instrument -w -r "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" \
-      > instrumented-tests.txt 2>&1
-    TEST_EXIT=$?
-    tail -40 instrumented-tests.txt || true
+    # One class per process, by default.
+    #
+    # The whole suite in one process has never produced a summary in any run: it dies at test 16 with
+    # an ANR, and that same class passes on its own in seventeen seconds. So the state that kills the
+    # run is left by a test before it, and while that is being found, a suite that cannot finish
+    # proves nothing about the 32 tests that come after it. A class per process makes each class
+    # independent, gives every class its own summary, and turns a hang into one failed class instead
+    # of a lost run. SUITE_MODE=single runs the old way.
+    SUITE_MODE="${SUITE_MODE:-per-class}"
+    if [ "$SUITE_MODE" = "per-class" ]; then
+      TEST_CLASSES=$(grep -rl "@Test" app/src/androidTest/java --include=*.kt 2>/dev/null \
+        | while read -r f; do
+            grep -oE "^(class|internal class) [A-Za-z0-9_]+" "$f" | head -1 | awk '{print $NF}'
+          done | sort -u | tr '\n' ' ')
+      echo "--- running $(printf '%s' "$TEST_CLASSES" | wc -w) test classes, one process each ---"
+      : > instrumented-tests.txt
+      CLASS_OK=0
+      CLASS_FAILED=0
+      CLASS_TESTS=0
+      CLASS_FAILS=0
+      FAILED_LIST=""
+      for c in $TEST_CLASSES; do
+        OUT=$(timeout --signal=INT --kill-after=60 300 \
+          adb shell am instrument -w -r -e class "com.ramadanplus.$c" \
+            "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" 2>&1 || true)
+        echo "=== $c" >> instrumented-tests.txt
+        printf '%s\n' "$OUT" >> instrumented-tests.txt
+        if printf '%s' "$OUT" | grep -qE "^OK \([0-9]+ test"; then
+          N=$(printf '%s' "$OUT" | grep -oE "OK \([0-9]+" | grep -oE "[0-9]+" | head -1)
+          CLASS_TESTS=$((CLASS_TESTS + ${N:-0}))
+          CLASS_OK=$((CLASS_OK + 1))
+        else
+          CLASS_FAILED=$((CLASS_FAILED + 1))
+          FAILED_LIST="$FAILED_LIST $c"
+          RUN_N=$(printf '%s' "$OUT" | grep -oE "Tests run: [0-9]+" | grep -oE "[0-9]+" | tail -1)
+          RUN_F=$(printf '%s' "$OUT" | grep -oE "Failures: [0-9]+" | grep -oE "[0-9]+" | tail -1)
+          CLASS_TESTS=$((CLASS_TESTS + ${RUN_N:-0}))
+          CLASS_FAILS=$((CLASS_FAILS + ${RUN_F:-1}))
+        fi
+      done
+      {
+        echo ""
+        echo "=== per-class: $CLASS_OK classes passed, $CLASS_FAILED failed"
+        echo "=== failed classes:${FAILED_LIST:- none}"
+        echo "Tests run: $CLASS_TESTS, Failures: $CLASS_FAILS"
+      } >> instrumented-tests.txt
+      TEST_EXIT=0
+      [ "$CLASS_FAILED" -eq 0 ] || TEST_EXIT=1
+      tail -60 instrumented-tests.txt || true
+    else
+      timeout --signal=INT --kill-after=120 "$TEST_LIMIT_SECONDS" \
+        adb shell am instrument -w -r "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" \
+        > instrumented-tests.txt 2>&1
+      TEST_EXIT=$?
+      tail -40 instrumented-tests.txt || true
+    fi
   else
     echo "the instrumentation package was not installed; the tests did not run" \
       | tee evidence-test-not-run.txt
