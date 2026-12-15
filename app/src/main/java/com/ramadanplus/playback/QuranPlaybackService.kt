@@ -46,6 +46,11 @@ class QuranPlaybackService : Service() {
         super.onCreate()
         running = true
         ensureChannel(this)
+        // The notification first, before the media session is built. Android gives a service started
+        // with startForegroundService five seconds to post one, and two other services in this app
+        // lost that race on a loaded emulator on 15 December. The session is a few objects, but the
+        // rule is the same everywhere: nothing that can take time goes before the notification.
+        startForeground(NOTIFICATION_ID, buildNotification(playback.state.value))
         session = MediaSession(this, "RamadanPlus").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() {
@@ -85,7 +90,6 @@ class QuranPlaybackService : Service() {
             )
             isActive = true
         }
-        startForeground(NOTIFICATION_ID, buildNotification(playback.state.value))
         // Headphones pulled out (or a Bluetooth headset that walks away) means the recitation would
         // otherwise carry on out of the phone's own speaker, in a room the person did not choose.
         ContextCompat.registerReceiver(
