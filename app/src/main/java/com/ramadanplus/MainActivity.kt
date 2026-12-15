@@ -9,8 +9,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.LayoutDirection
 import com.ramadanplus.core.design.RamadanPlusTheme
 import com.ramadanplus.prayer.AdhanScheduler
@@ -81,6 +86,13 @@ class MainActivity : ComponentActivity() {
             RamadanPlusTheme(choice = choice) {
                 // The app is Arabic-first: RTL is the default direction, not a per-screen choice.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    // Publishes every testTag as a resource-id in the accessibility tree. Without it
+                    // the UI dumps the harness reads carry no tags at all, so every tap-by-tag step
+                    // silently fell through to a text guess: the adhkar door tap in the 08:44 run
+                    // found no tag, tapped the bottom bar instead and landed on the home screen.
+                    // It changes nothing that is drawn or read aloud; it only names what is already
+                    // on screen so a check can say which control it touched.
+                    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                     RamadanPlusApp(
                         initialQuranSurah = intent.getStringExtra("openSurah")?.toIntOrNull(),
                         initialQuranAyah = intent.getIntExtra("openAyah", 0).takeIf { it > 0 },
@@ -88,6 +100,7 @@ class MainActivity : ComponentActivity() {
                         initialWorship = intent.getBooleanExtra(EXTRA_OPEN_WORSHIP, false),
                         initialConversation = intent.getStringExtra(EXTRA_OPEN_CONVERSATION),
                     )
+                    }
                 }
             }
         }

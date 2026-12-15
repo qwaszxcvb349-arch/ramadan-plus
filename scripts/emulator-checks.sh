@@ -179,6 +179,21 @@ tap_tag() {
   return 1
 }
 
+# tap_tag only sees what the dump sees, and the dump only holds what is on screen: a control at the
+# end of a long screen has no bounds until it is scrolled into view. This walks up the screen until
+# the tag appears, then taps it. A tag that never appears is a failure, never a guess: the 08:44 run
+# fell back to a text guess for the adhkar door, missed it, and tapped the bottom bar instead, so
+# three pictures filed under adhkar names drew the home screen.
+tap_tag_scrolled() {
+  local tag="$1" attempt
+  for attempt in 1 2 3 4 5; do
+    if tap_tag "$tag"; then return 0; fi
+    adb shell input swipe 540 1700 540 1000 250 >/dev/null 2>&1 || true
+    sleep 1
+  done
+  return 1
+}
+
 tap_popup_text() {
   local label="$1" attempt b
   for attempt in 1 2 3; do
@@ -1075,8 +1090,10 @@ sleep 2
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -6 || true
 } > evidence-adhkar-before.txt 2>&1 || true
-if ! tap_tag "worship_open_more"; then
-  tap_text_scrolled "الأذكار والأدعية والتقويم ›" || true
+if ! tap_tag_scrolled "worship_open_more"; then
+  echo "MISMATCH adhkar-door: worship_open_more was never in the tree, so nothing was tapped" \
+    >> evidence-capture-mismatches.txt
+  CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
 fi
 # What that tap actually hit: the 04:46 run still landed on the notification settings with a fresh
 # view tree, so the words and the top of the hierarchy are written down next to the frame instead of
@@ -2043,18 +2060,19 @@ signup_walk() {
       # text and the step fails three screens later with nothing to show for it - the same failure the
       # code boxes had. So the name is typed, the screen is read back, and the field is tapped again
       # if the text did not land.
-      tap_tag "name_field" || tap_text "الاسم" || true
-      sleep 1
-      adb shell input text "Ahmed" || true
-      sleep 1
-      NAMED=$(capture_words 2>/dev/null | grep -c "Ahmed" || true)
+      # Only type when the field is empty: the 08:44 run typed three times and the name became
+      # "AhmedvAhmedvAhmed", which is a worse test than no name at all.
+      NAMED=$(printf '%s' "$WORDS" | grep -c "Ahmed" || true)
       if [ "${NAMED:-0}" -eq 0 ]; then
-        tap_text "الاسم" || true
+        tap_tag "name_field" || tap_text "الاسم" || true
         sleep 1
         adb shell input text "Ahmed" || true
         sleep 1
       fi
       adb exec-out screencap -p > "screenshot-$NAME-5-name-$step.png"
+      # The keyboard is over «متابعة» for the same reason it was over «تأكيد»: it has to go first.
+      adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 1
       tap_text "متابعة" || true
       sleep 3
     elif printf '%s' "$WORDS" | grep -qF "متابعة"; then
