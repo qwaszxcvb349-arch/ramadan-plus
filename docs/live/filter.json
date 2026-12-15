@@ -1,12 +1,6 @@
 {
-  "updated": "2026-12-15T01:34:42Z",
+  "updated": "2026-12-15T01:46:30Z",
   "events": [
-    {
-      "ts": "2026-12-14T21:04:45Z",
-      "kept": 4,
-      "dropped": 1,
-      "note": "إيداع 1d0d554: اتشال 1"
-    },
     {
       "ts": "2026-12-14T21:31:08Z",
       "kept": 7,
@@ -120,6 +114,12 @@
       "kept": 23,
       "dropped": 17,
       "note": "لقطات: اتنشر 23 واتشال 17 · اتشال: 20261215T010310Z-38ecf09-screenshot-groups-empty.png، 20261215T010220Z-38ecf09-screenshot-friends-empty.png"
+    },
+    {
+      "ts": "2026-12-15T01:46:30Z",
+      "kept": 2,
+      "dropped": 0,
+      "note": "إيداع 9014cdd: كله على القائمة"
     }
   ]
 }
