@@ -1203,8 +1203,14 @@ ls -l screenshot-*.png
 # that kept failing: the 20:56 run's ids show the app standing on screen_home with tab_worship in the
 # tree, so the tap either missed or was undone by the settings screen's Back. A deep link asks for the
 # screen directly, and the ids are checked afterwards either way.
+# Force-stopped first: the activity is still alive from the walk, and initialWorship is read once, when
+# the content is first set. Starting an already-running activity only delivers onNewIntent, so the
+# 23:22 run asked for the worship screen and the ids still showed screen_home. A fresh process applies
+# the intent the way the adhan notification's tap does.
+adb shell am force-stop com.ramadanplus >/dev/null 2>&1 || true
+sleep 2
 adb shell am start -W -n com.ramadanplus/.MainActivity --ez openWorship true >/dev/null 2>&1 || true
-sleep 5
+sleep 6
 # The app remembers which half it was in, and the walk before this one ends in the messaging half, so
 # the religious bar may not be there at all until the exit control is tapped.
 dump_ids() {
