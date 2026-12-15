@@ -2601,8 +2601,15 @@ fi
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | head -10 || true
 } > evidence-seen-by-before.txt 2>&1 || true
 
-if tap_tag "statuses_write"; then
-  sleep 2
+# Which door opens what, read from the screen's own code: `statuses_write` opens the small dialog
+# («حالتك» with a one-line field and «اختار صورة»), while the tray's own row - `status_tray_mine` -
+# opens the full-screen composer whose field is `status_composer_text`. The walk used to tap the
+# write button and then look for the full-screen composer's tags, so it typed into a dialog it never
+# sent and then reported a missing eye button. The full-screen composer is the path used here, and
+# the way to my own status afterwards is the «حالتي» button in the header (`statuses_my_status`),
+# not the tray row - the tray row always opens the composer, status or no status.
+if tap_tag "status_tray_mine"; then
+  sleep 3
   tap_tag "status_composer_text" || true
   sleep 1
   # One word, for the same reason the chat message is one word: input text reads a space as the end
@@ -2649,8 +2656,8 @@ if tap_tag "statuses_write"; then
     adb exec-out screencap -p > MISMATCH-seen-by-composer.png
   else
     sleep 2
-    # Back on the tray: my own row opens حالتي, where the eye button lives.
-    tap_tag "status_tray_mine" || true
+    # «حالتي» in the statuses header is the door to my own status, and the eye button lives there.
+    tap_tag "statuses_my_status" || true
     sleep 3
     if tap_tag "my_status_eye"; then
       sleep 3
@@ -2659,6 +2666,7 @@ if tap_tag "statuses_write"; then
       echo "MISMATCH seen-by: no my_status_eye on the status screen, so the sheet was never opened" \
         >> evidence-capture-mismatches.txt
       CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+      adb exec-out screencap -p > MISMATCH-seen-by-my-status.png
     fi
   fi
   {
@@ -2671,7 +2679,7 @@ if tap_tag "statuses_write"; then
   tap_tag "my_status_delete" || true
   sleep 2
 else
-  echo "MISMATCH seen-by: the statuses screen offered no write button, so nothing was posted" \
+  echo "MISMATCH seen-by: the statuses screen offered no way into the composer, so nothing was posted" \
     >> evidence-capture-mismatches.txt
   CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
 fi
