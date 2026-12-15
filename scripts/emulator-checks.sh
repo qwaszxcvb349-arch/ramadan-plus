@@ -401,6 +401,17 @@ if [ -n "${TEST_APK:-}" ] && [ -n "${APP_APK:-}" ]; then
     echo "--- the events buffer's own record ---"
     adb logcat -d -b events 2>/dev/null | grep -iE "am_anr|am_crash|am_proc_died" | tail -40 || true
   } >> evidence-anr.txt 2>&1 || true
+  # The one class that has hung three runs, on its own, after the suite has already died. If it
+  # passes here the hang is state left by the tests before it; if it hangs here too, the app's own
+  # start-up is the thing that stops answering and no amount of test hygiene will fix it.
+  if [ "${MODE_SWITCH_ALONE:-1}" = "1" ]; then
+    timeout --signal=INT --kill-after=60 300 \
+      adb shell am instrument -w -r -e class com.ramadanplus.ModeSwitchTest \
+        "$TEST_PKG/androidx.test.runner.AndroidJUnitRunner" \
+      > instrumented-mode-switch-alone.txt 2>&1 || true
+    tail -20 instrumented-mode-switch-alone.txt || true
+    adb shell dumpsys dropbox --print data_app_anr 2>/dev/null | tail -200 > evidence-anr-alone.txt || true
+  fi
   adb logcat -d 2>/dev/null \
     | grep -iE 'com\.ramadanplus|AndroidRuntime|FATAL EXCEPTION|ANR in|startForeground|Force finishing|lowmemorykiller' \
     | tail -400 > evidence-logcat-after-tests.txt || true
