@@ -1099,8 +1099,9 @@ ls -l screenshot-*.png
 # nothing either way. Sheets and pushed screens are closed with Back until the bar is back, then the
 # worship tab is tapped by its own tag - its label العبادات is also the title of the adhkar screen,
 # so a tap by text can land on the wrong screen once the library is open.
+# Back first, always: the 11:30 run was sitting on the prayer settings screen (طريقة الحساب) inside
+# the worship tab, so the tab tap succeeded and the door was never on screen.
 for _ in 1 2 3; do
-  if tap_tag "tab_worship"; then break; fi
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 1
 done

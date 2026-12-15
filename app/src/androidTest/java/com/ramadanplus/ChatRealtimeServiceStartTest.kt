@@ -41,7 +41,14 @@ class ChatRealtimeServiceStartTest {
     @Test
     fun aSessionStartsTheServiceAndNoSessionDoesNot() {
         // First the negative: with no session nothing is started, which is what a guest with no
-        // account looks like.
+        // account looks like. The service may already be running from an earlier test's app launch,
+        // so it is stopped and waited out first: the 11:30 run asserted on a notification another
+        // test had posted and failed the app for something it had not done.
+        context.stopService(Intent(context, ChatRealtimeService::class.java))
+        assertTrue(
+            "the chat service must be gone before the negative half is measured",
+            waitFor(15_000) { !posted() },
+        )
         AppDeps.session(context).tokens.clear()
         ChatRealtimeService.startIfSignedIn(context)
         assertTrue(
