@@ -1099,14 +1099,23 @@ ls -l screenshot-*.png
 # nothing either way. Sheets and pushed screens are closed with Back until the bar is back, then the
 # worship tab is tapped by its own tag - its label العبادات is also the title of the adhkar screen,
 # so a tap by text can land on the wrong screen once the library is open.
-# Back first, always: the 11:30 run was sitting on the prayer settings screen (طريقة الحساب) inside
-# the worship tab, so the tab tap succeeded and the door was never on screen.
-for _ in 1 2 3; do
-  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-  sleep 1
-done
+# Bring the app back to the front first, then stand on the timetable.
+#
+# Two runs got this wrong in opposite directions. The 11:30 one was sitting on the prayer settings
+# screen inside the worship tab, so the tab tap succeeded and the door was never on screen. The 12:40
+# one pressed Back three times from that screen and left the app entirely: its "before" dump is the
+# phone's launcher. So: relaunch, tap the tab, and only look for the door once the timetable's own
+# words are on screen - a mismatch otherwise, rather than a tap at whatever happens to be there.
+adb shell am start -W -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
+sleep 4
 tap_tag "tab_worship" || tap_text "العبادات" || true
 sleep 3
+ON_TIMETABLE=$(capture_words 2>/dev/null | grep -cE "الإقامة|الظهر|الفجر" || true)
+if [ "${ON_TIMETABLE:-0}" -eq 0 ]; then
+  echo "MISMATCH adhkar-door: the timetable was not on screen, so the door was never looked for" \
+    >> evidence-capture-mismatches.txt
+  CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+fi
 # The timetable has no chip strip any more, so the library is reached the way a person reaches it:
 # the one line at the end of the timetable.
 # Scrolled, not plain: the line sits at the end of the timetable, below the fold, and the first
