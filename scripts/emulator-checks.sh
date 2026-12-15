@@ -2313,6 +2313,63 @@ if [ "${FRAME_OVER:-0}" -gt 0 ]; then
   exit 1
 fi
 
+# --- الحالات: the seen-by sheet (§3.2) ---
+#
+# The sheet lists who looked at one of my statuses, and the server names them now. It only exists for
+# a status that was posted, so this posts one first: my_status_eye is not drawn without a status, and
+# a capture of a screen that has no eye button would prove nothing about the sheet.
+#
+# The body is Latin on purpose. `adb shell input text` cannot type Arabic, and a status whose text
+# never landed would post an empty one - the sheet is what this is for, not the wording.
+{
+  tap_tag "tab_whatsapp" || tap_text "واتساب" || true
+  sleep 2
+  tap_tag "tab_home" || true
+  sleep 2
+  tap_tag "home_friends_open" || tap_text_scrolled "أصدقائي" || true
+  sleep 3
+  tap_tag_scrolled "friends_open_statuses" || true
+  sleep 3
+  echo "--- the statuses screen ---"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | head -10 || true
+} > evidence-seen-by-before.txt 2>&1 || true
+
+if tap_tag "statuses_write"; then
+  sleep 2
+  tap_tag "status_composer_text" || true
+  sleep 1
+  adb shell input text "status%scheck" >/dev/null 2>&1 || true
+  sleep 1
+  tap_tag "status_composer_send" || true
+  sleep 5
+  # Back on the tray: my own row opens حالتي, where the eye button lives.
+  tap_tag "status_tray_mine" || true
+  sleep 3
+  if tap_tag "my_status_eye"; then
+    sleep 3
+    shot seen-by
+  else
+    echo "MISMATCH seen-by: no my_status_eye on the status screen, so the sheet was never opened" \
+      >> evidence-capture-mismatches.txt
+    CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+  fi
+  {
+    echo "--- what the sheet drew ---"
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | head -16 || true
+  } > evidence-seen-by.txt 2>&1 || true
+  # The status this posted is deleted again, so a later run does not open on a tray full of test rows.
+  tap_tag "my_status_delete" || true
+  sleep 2
+else
+  echo "MISMATCH seen-by: the statuses screen offered no write button, so nothing was posted" \
+    >> evidence-capture-mismatches.txt
+  CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+fi
+
 if [ "${VERIFY_RC:-0}" -ne 0 ]; then
   if [ "${VERIFY_ENFORCE:-0}" = "1" ]; then
     echo "FAIL: the verification walk did not come back clean; see verify-manifest/summary.txt"
