@@ -2471,24 +2471,40 @@ if tap_tag "statuses_write"; then
   adb shell input text "status%scheck" >/dev/null 2>&1 || true
   sleep 1
   tap_tag "status_composer_send" || true
-  # Wait for the composer to close rather than sleeping a guess: the 15:30 run tapped the tray row
-  # while the composer was still up, so every tap after it landed on the composer and the eye was
-  # never reached even though the status had been posted.
-  for _ in 1 2 3 4 5 6; do
+  # Wait for the composer to close, by the composer's own field rather than by a word.
+  #
+  # The 15:30 run tapped the tray row while the composer was still up and the eye was never reached.
+  # The fix then looked for the word «اكتب حالتك», which the composer does not draw - its title is
+  # «حالتك» - so the wait ended on its first pass every time, the tray tap landed on the composer,
+  # and the sheet was never photographed in any run since. The field's own tag is the thing that is
+  # either on the screen or not.
+  COMPOSER_UP=1
+  for _ in 1 2 3 4 5 6 7 8; do
     sleep 2
-    if ! capture_words 2>/dev/null | grep -qF "اكتب حالتك"; then break; fi
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_status.xml || true
+    if ! grep -qF "status_composer_text" /tmp/ui_status.xml; then COMPOSER_UP=0; break; fi
   done
-  sleep 2
-  # Back on the tray: my own row opens حالتي, where the eye button lives.
-  tap_tag "status_tray_mine" || true
-  sleep 3
-  if tap_tag "my_status_eye"; then
-    sleep 3
-    shot seen-by
-  else
-    echo "MISMATCH seen-by: no my_status_eye on the status screen, so the sheet was never opened" \
+  if [ "$COMPOSER_UP" -ne 0 ]; then
+    # Said as its own finding: the status was never posted, so there was nothing to open the sheet on.
+    echo "MISMATCH seen-by: the composer never closed after send, so the status was not posted" \
       >> evidence-capture-mismatches.txt
     CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+    adb exec-out screencap -p > MISMATCH-seen-by-composer.png
+  else
+    sleep 2
+    # Back on the tray: my own row opens حالتي, where the eye button lives.
+    tap_tag "status_tray_mine" || true
+    sleep 3
+    if tap_tag "my_status_eye"; then
+      sleep 3
+      shot seen-by
+    else
+      echo "MISMATCH seen-by: no my_status_eye on the status screen, so the sheet was never opened" \
+        >> evidence-capture-mismatches.txt
+      CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+    fi
   fi
   {
     echo "--- what the sheet drew ---"
