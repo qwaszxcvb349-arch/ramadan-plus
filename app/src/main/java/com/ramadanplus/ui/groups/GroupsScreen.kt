@@ -98,6 +98,11 @@ fun GroupsScreen(
 
     LaunchedEffect(model) { model.refresh() }
 
+    // And again on a reconnect, under a name: the groups list is another screen a person leaves open
+    // while the connection comes and goes, and forty visits must leave one registration.
+    val sync = remember(context) { AppDeps.sync(context) }
+    LaunchedEffect(sync, model) { sync.registerRefresh("groups") { model.refresh() } }
+
     // The list holds every group, so it is where a rename or a roster change lands even when the
     // group's own screen was never opened.
     DisposableEffect(model) {
