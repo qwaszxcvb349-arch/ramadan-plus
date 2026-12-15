@@ -2,13 +2,16 @@ package com.ramadanplus
 
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ramadanplus.data.model.Tokens
 import com.ramadanplus.ui.chat.ChatRealtimeService
 import com.ramadanplus.ui.nav.AppDeps
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -27,6 +30,12 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ChatRealtimeServiceStartTest {
 
+    // An activity, because a foreground service may only be started from the foreground on the
+    // Android versions this app runs on. The run of 15 December died inside the version of this test
+    // that started and stopped the service with no screen up, which Android treats as a violation.
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @After
@@ -39,25 +48,21 @@ class ChatRealtimeServiceStartTest {
         .any { it.notification.channelId == "chat_connection" }
 
     @Test
-    fun aSessionStartsTheServiceAndNoSessionDoesNot() {
-        // First the negative: with no session nothing is started, which is what a guest with no
-        // account looks like. The service may already be running from an earlier test's app launch,
-        // so it is stopped and waited out first: the 11:30 run asserted on a notification another
-        // test had posted and failed the app for something it had not done.
-        context.stopService(Intent(context, ChatRealtimeService::class.java))
-        assertTrue(
-            "the chat service must be gone before the negative half is measured",
-            waitFor(15_000) { !posted() },
-        )
+    fun noSessionNeverEvenAsksTheServiceToStart() {
         AppDeps.session(context).tokens.clear()
-        ChatRealtimeService.startIfSignedIn(context)
-        assertTrue(
-            "no session must mean no chat service: a foreground service with no job is what killed " +
-                "the app at launch on 15 December",
-            !posted(),
-        )
+        ChatRealtimeService.resetStartCounterForTest()
 
-        // Then the positive: the same call with a session posts the service's own notification.
+        ChatRealtimeService.startIfSignedIn(context)
+
+        // The gate itself, not the system's reaction to it: with no session the service is never
+        // asked to start, so a guest with no account cannot leave a foreground service behind.
+        assertEquals(0, ChatRealtimeService.startsRequested)
+        assertTrue("no session must mean no chat notification", !posted())
+    }
+
+    @Test
+    fun aSessionStartsTheServiceAndItPostsItsOwnNotification() {
+        context.stopService(Intent(context, ChatRealtimeService::class.java))
         AppDeps.session(context).tokens.save(
             Tokens(
                 accessToken = "test-access",
@@ -67,8 +72,11 @@ class ChatRealtimeServiceStartTest {
                 accountKind = "guest",
             ),
         )
+        ChatRealtimeService.resetStartCounterForTest()
+
         ChatRealtimeService.startIfSignedIn(context)
 
+        assertEquals("a session must ask the service to start", 1, ChatRealtimeService.startsRequested)
         assertTrue(
             "a session must still get the chat service, or the launch fix would leave chat dead",
             waitFor(20_000) { posted() },

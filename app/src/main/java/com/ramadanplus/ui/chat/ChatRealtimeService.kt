@@ -97,9 +97,27 @@ class ChatRealtimeService : Service() {
         fun startIfSignedIn(context: Context) {
             val tokens = runCatching { AppDeps.session(context).tokens.read() }.getOrNull()
             if (tokens == null) return
+            startsRequested += 1
             runCatching {
                 ContextCompat.startForegroundService(context, Intent(context, ChatRealtimeService::class.java))
             }
+        }
+
+        /**
+         * How many times the service was actually asked to start, for a device test.
+         *
+         * The gate is the thing worth testing, and a test that starts and stops a foreground service
+         * from the background is a test Android punishes: the run of 15 December died inside exactly
+         * that. So the gate is measured by this counter, and the notification it posts is measured
+         * once, from a foreground screen.
+         */
+        @Volatile
+        var startsRequested: Int = 0
+            private set
+
+        /** For tests only: forget the count so each case starts from zero. */
+        fun resetStartCounterForTest() {
+            startsRequested = 0
         }
     }
 }
