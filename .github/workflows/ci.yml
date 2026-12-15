@@ -377,6 +377,10 @@ jobs:
             # The instrumentation's own report, kept so every test can be read by name even when the
             # run is red: the summary line alone says "19 failures" and nothing about which.
             instrumented-tests.txt
+            # The two probes the walk runs after the suite: the pair that reproduces the hang, and
+            # the class that hangs on its own. They were written but never uploaded, so their files
+            # arrived empty in the artifact and the question they answer stayed open.
+            instrumented-*.txt
             # The capture step's own declaration that its chat captures show invented people and
             # content. The live page publishes those frames unblurred only when this file says so.
             capture-manifest.json

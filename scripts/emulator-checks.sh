@@ -2359,6 +2359,11 @@ signup_walk() {
   # The proof is a new bubble, counted before and after: a text bubble is already on the screen
   # from step 7, so "a bubble exists" would pass even if the sticker never left the phone.
   BEFORE_BUBBLES=$(grep -o 'chat_bubble_[A-Za-z0-9_-]*' /tmp/ui_signup4.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
+  # The keyboard is still up after the send, and the composer row sits under it: the 22:07 frame
+  # shows the message sent and the IME covering everything below it, so the tap on the sticker
+  # button landed on the keyboard. BACK closes the keyboard and nothing else while it is open.
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 2
   if ! tap_tag "chat_attach_sticker"; then
     walk_step 8 "send a bundled sticker" "FAIL - no sticker button in the attachments bar"
     return 1
