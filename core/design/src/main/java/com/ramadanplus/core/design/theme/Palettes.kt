@@ -309,6 +309,9 @@ object Palettes {
     val all: List<PalettePreset> = listOf(PaperAndGold, Palm, Clay, Night)
 
     val default: PalettePreset = PaperAndGold
+
+    /** The palette a stored id names, or null when this build does not have it. */
+    fun byId(id: String?): PalettePreset? = all.firstOrNull { it.id == id }
 }
 
 private val Color.argb: Int get() = toArgb()
