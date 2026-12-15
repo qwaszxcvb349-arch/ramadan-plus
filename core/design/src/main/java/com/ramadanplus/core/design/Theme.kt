@@ -125,10 +125,19 @@ val CreamScheme = lightColorScheme(
 @Composable
 fun RamadanPlusTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    /**
+     * What the person chose, or null when they have chosen nothing.
+     *
+     * Null is not "no theme": it is the app exactly as it shipped, which is the values the approved
+     * screens were photographed with. A choice that names a palette this build does not have resolves
+     * to null too, so an old stored value cannot leave the app without colours.
+     */
+    choice: com.ramadanplus.core.design.theme.ThemeChoice? = null,
     content: @Composable () -> Unit,
 ) {
+    val scheme = choice?.resolve(darkTheme) ?: if (darkTheme) NightScheme else CreamScheme
     MaterialTheme(
-        colorScheme = if (darkTheme) NightScheme else CreamScheme,
+        colorScheme = scheme,
         typography = RamadanTypography,
         content = content,
     )

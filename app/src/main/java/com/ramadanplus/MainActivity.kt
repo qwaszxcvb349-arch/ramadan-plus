@@ -73,7 +73,12 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         setContent {
-            RamadanPlusTheme {
+            // The look each half draws with: the person's choice for the half that is on screen, or
+            // the shipped schemes when they have chosen nothing. Read from a snapshot so a change in
+            // the picker redraws without a restart.
+            val half = com.ramadanplus.ui.nav.AppModeStore.read(this)
+            val choice = com.ramadanplus.ui.theme.ThemeChoiceMemory.of(this, half).value
+            RamadanPlusTheme(choice = choice) {
                 // The app is Arabic-first: RTL is the default direction, not a per-screen choice.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     RamadanPlusApp(
