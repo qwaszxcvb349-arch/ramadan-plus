@@ -1118,7 +1118,20 @@ ls -l screenshot-*.png
 # words are on screen - a mismatch otherwise, rather than a tap at whatever happens to be there.
 adb shell am start -W -n com.ramadanplus/.MainActivity >/dev/null 2>&1 || true
 sleep 4
-tap_tag "tab_worship" || tap_text "العبادات" || true
+# The app remembers which half it was in, and the walk before this one ends in the messaging half, so
+# the religious bar may not be there at all until the exit control is tapped.
+dump_ids() {
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_adhkar.xml || true
+}
+dump_ids
+if grep -qF "wa_tab_chats" /tmp/ui_adhkar.xml; then
+  tap_tag "wa_exit" || true
+  sleep 3
+  dump_ids
+fi
+tap_tag "tab_worship" || true
 sleep 3
 # The worship tab restores the last screen it had open, and on the test phone that is the prayer
 # settings screen (طريقة الحساب). One Back from there returns to the timetable; from the tab root
@@ -1127,11 +1140,20 @@ if capture_words 2>/dev/null | grep -qF "طريقة الحساب"; then
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 2
 fi
-ON_TIMETABLE=$(capture_words 2>/dev/null | grep -cE "الإقامة|الظهر|الفجر" || true)
-if [ "${ON_TIMETABLE:-0}" -eq 0 ]; then
+# The timetable is identified by the door's own row, not by the words «الظهر» and «الإقامة»: the home
+# screen draws those too, so the old check passed while the app was standing on home, the door was
+# never on screen, and the fallback tapped a line that is not there. That is how every run since has
+# photographed the wrong screen under an adhkar name.
+dump_ids
+if ! grep -qF "worship_open_more" /tmp/ui_adhkar.xml; then
   echo "MISMATCH adhkar-door: the timetable was not on screen, so the door was never looked for" \
     >> evidence-capture-mismatches.txt
   CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+  {
+    echo "--- the ids that were on screen instead ---"
+    tr '<' '\n' < /tmp/ui_adhkar.xml | grep -o 'resource-id="[^"]*"' | sort -u | head -40 || true
+  } >> evidence-adhkar-ids.txt 2>&1 || true
+  adb exec-out screencap -p > MISMATCH-adhkar-not-on-timetable.png || true
 fi
 # The timetable has no chip strip any more, so the library is reached the way a person reaches it:
 # the one line at the end of the timetable.
