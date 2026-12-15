@@ -167,7 +167,7 @@ row I have not earned, and should be treated as ❓.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| 12.1 | قائمة محادثات بصورة واسم وusername وآخر رسالة ووقت وغير مقروء | 🟡 | List, last message, time and unread exist; no avatars. |
+| 12.1 | قائمة محادثات بصورة واسم وusername وآخر رسالة ووقت وغير مقروء | 🟡 | الصورة والاسم وآخر رسالة والوقت وغير المقروء كلهم موجودين: `ChatListRow` في `ui/chat/ChatListScreen.kt:751` بيرسم `ChatAvatar` (حرف أول ذهبي، والصورة بتتحط فوقه لما السيرفر يبعتها) والاسم وآخر رسالة والوقت وبادج غير المقروء. الناقص هو الـ username: `ChatRow` في `ui/chat/ChatState.kt:34` مفيهوش حقل username أصلاً، فالسطر مش بيقدر يرسمه. مراجَعة 15 ديسمبر 2026 على الهيد `dfa12b09`. |
 | 12.2 | البحث وبدء محادثة | ✅ | `ChatListScreen`, `chatWithUser`. |
 | 12.3 | شريط سفلي للشات: محادثات، مجموعات، حالات، أصدقاء، إعدادات | 🟡 | Reached from the account tab; not the five-tab chat bar the prompt draws. |
 | 12.4 | رسائل نصية | ✅ | Full path with send, retry, ordering by seq, read receipts. Read state is now drawn: «تمت القراءة» on my own bubble, only from a live `message.read` event, and only for a seq that event covers (`ChatThreadRealtimeTest`). Nothing claims "delivered", because the client has no such evidence. |
