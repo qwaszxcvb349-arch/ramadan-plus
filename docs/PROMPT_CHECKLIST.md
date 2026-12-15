@@ -28,7 +28,7 @@ row I have not earned, and should be treated as ❓.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| 0.1 | فحص البيئة وإنشاء ENVIRONMENT_REPORT.md | 🟡 | `docs/INSTALLATION.md` covers setup; there is no `ENVIRONMENT_REPORT.md` by that name. |
+| 0.1 | فحص البيئة وإنشاء ENVIRONMENT_REPORT.md | ✅ | `docs/ENVIRONMENT_REPORT.md`: الـJDK 17 والـGradle 8.13 والـAGP 8.7.3 و`compileSdk 35` / `minSdk 24` / `targetSdk 35`، وجهاز الفحص (API 34، `google_apis`، `x86_64`، `pixel_6`)، وكل رقم مقروء من `gradle/wrapper/gradle-wrapper.properties` و`app/build.gradle.kts` و`.github/workflows/ci.yml` مش من الذاكرة. وفيه كمان الفشلين المعروفين في البيئة (`checkDebugAarMetadata` بمسار فاضي، و`shortMsg=Process crashed` اللي بيمنع أي ادعاء بنتيجة اختبار). `docs/INSTALLATION.md` فضل زي ما هو للتركيب. 15 ديسمبر 2026. |
 
 ## Phase 1 — Project analysis and the six documents
 
