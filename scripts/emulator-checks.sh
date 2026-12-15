@@ -2105,7 +2105,9 @@ signup_walk() {
       # The keyboard is over «متابعة» for the same reason it was over «تأكيد»: it has to go first.
       adb shell input keyevent 4 >/dev/null 2>&1 || true
       sleep 1
-      tap_text "متابعة" || true
+      # By its own tag, not its word: the name step's button is name_continue, and «متابعة» is a
+      # word this flow uses on several screens, so a tap by text can land on a different one.
+      tap_tag "name_continue" || tap_text "متابعة" || true
       sleep 3
     elif printf '%s' "$WORDS" | grep -qF "متابعة"; then
       adb exec-out screencap -p > "screenshot-$NAME-5-step-$step.png"
