@@ -67,6 +67,23 @@ class AdhanPlaybackService : Service() {
             return START_NOT_STICKY
         }
 
+        // Foreground before anything else that can take time. Android gives a service started with
+        // startForegroundService five seconds to post its notification or it kills the process, and
+        // the device run of 15 December died exactly that way while this service was still reading
+        // settings and resolving the sound file on a loaded emulator. The name is read first because
+        // it is one string, and the notification says which prayer is ringing.
+        val posted = runCatching {
+            startForeground(
+                AdhanNotifier.SERVICE_NOTIFICATION_ID,
+                AdhanNotifier.build(this, name, silent = true, withStop = true),
+            )
+        }.isSuccess
+        if (!posted) {
+            Log.w(TAG, "the system refused the adhan's foreground start; stopping")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         // The notification engine's first real gate: if the person turned prayer notifications off,
         // the adhan does not ring, and the alarm that woke this service is simply not honoured.
         val notifications = NotificationSettingsStore(AndroidNotificationPrefs(this))
@@ -83,13 +100,6 @@ class AdhanPlaybackService : Service() {
             sizeOf = AdhanSoundFiles::sizeOf,
         )
         resolved.fellBackAr?.let { Log.i(TAG, "adhan sound fell back for ${name.name}: $it") }
-
-        // Foreground first: a service that plays for minutes has to be one, and the notification is
-        // the person's way to stop it.
-        startForeground(
-            AdhanNotifier.SERVICE_NOTIFICATION_ID,
-            AdhanNotifier.build(this, name, silent = true, withStop = true),
-        )
 
         val sound = resolved.sound
         if (sound is AdhanSound.SystemAlarm) {
