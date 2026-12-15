@@ -50,5 +50,15 @@ object AppModeStore {
 
     fun write(context: Context, mode: AppMode) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, mode.name).apply()
+        // Published as well as stored: the theme above the shell draws per half, and a mode change
+        // that only reached the file would leave the messaging side wearing the religious side's
+        // palette until the next launch.
+        memory(context).value = mode
     }
+
+    /** The mode as a snapshot, for anything above the shell that has to follow it. */
+    fun memory(context: Context): androidx.compose.runtime.MutableState<AppMode> =
+        state ?: androidx.compose.runtime.mutableStateOf(read(context)).also { state = it }
+
+    private var state: androidx.compose.runtime.MutableState<AppMode>? = null
 }
