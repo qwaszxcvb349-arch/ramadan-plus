@@ -17,6 +17,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
@@ -51,7 +53,16 @@ fun NewChatByNumberSheet(
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    Card(modifier = Modifier.fillMaxWidth().padding(20.dp).testTag("new_chat_sheet")) {
+    // testTagsAsResourceId again, because this sheet is a dialog: it draws in a window of its own,
+    // and the property the shell sets on its own root does not reach into another window. Without
+    // it every tag in here is invisible to a uiautomator dump, which is how the 18:23 device run
+    // tapped the green +, photographed this sheet open, and then reported "the number sheet did
+    // not open" - the sheet was on screen and its field had no name the harness could read.
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(20.dp)
+            .semantics { testTagsAsResourceId = true }
+            .testTag("new_chat_sheet"),
+    ) {
         Column(
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

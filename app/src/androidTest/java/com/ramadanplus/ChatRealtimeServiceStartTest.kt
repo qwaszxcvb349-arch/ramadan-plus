@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ramadanplus.ui.chat.ChatRealtimeService
+import com.ramadanplus.data.model.Tokens
 import com.ramadanplus.ui.nav.AppDeps
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,13 +28,26 @@ class ChatRealtimeServiceStartTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    /**
+     * The session this test took away, so the suite gets it back.
+     *
+     * The test clears the token store to have "no session". Without putting it back, every test that
+     * runs after this one in the same process starts signed out - and the run of 18:23 crashed in
+     * the very next class, ModeSwitchTest, which launches MainActivity. A test may arrange the app's
+     * state for its own body; it may not hand a different app to the tests that follow.
+     */
+    private var saved: Tokens? = null
+
     @After
     fun stopService() {
         context.stopService(Intent(context, ChatRealtimeService::class.java))
+        saved?.let { AppDeps.session(context).tokens.save(it) }
+        saved = null
     }
 
     @Test
     fun noSessionNeverEvenAsksTheServiceToStart() {
+        saved = AppDeps.session(context).tokens.read()
         AppDeps.session(context).tokens.clear()
         ChatRealtimeService.resetStartCounterForTest()
 

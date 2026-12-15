@@ -384,6 +384,16 @@ if [ -n "${TEST_APK:-}" ] && [ -n "${APP_APK:-}" ]; then
     TEST_EXIT=1
   fi
   tail -40 instrumented-tests.txt || true
+  # Why the process died, captured while it is still in the buffer.
+  #
+  # "shortMsg=Process crashed" is all the runner says, and the logcat this script has been keeping
+  # ended 18 minutes before the crash in the run of 18:23 - so the crash at ModeSwitchTest has gone
+  # unexplained through two runs. This asks the crash buffer directly, then the main buffer for the
+  # lines that name the app, and both files are uploaded with the rest of the evidence.
+  adb logcat -d -b crash 2>/dev/null | tail -300 > evidence-crash-buffer.txt || true
+  adb logcat -d 2>/dev/null \
+    | grep -iE 'com\.ramadanplus|AndroidRuntime|FATAL EXCEPTION|ANR in|startForeground|Force finishing|lowmemorykiller' \
+    | tail -400 > evidence-logcat-after-tests.txt || true
 else
   timeout --signal=INT --kill-after=120 "$TEST_LIMIT_SECONDS" \
     ./gradlew :app:connectedDebugAndroidTest --stacktrace
@@ -2180,13 +2190,17 @@ signup_walk() {
   fi
   sleep 3
   adb exec-out screencap -p > "screenshot-$NAME-6-new-chat.png"
-  if ! tap_tag "new_chat_number"; then
+  # The sheet's own tag first, then the words it draws. The 18:23 run tapped the + , photographed
+  # the sheet open, and failed on the tag: a dialog draws in its own window, so the shell's
+  # testTagsAsResourceId does not reach it. The sheet publishes its own tags now, and the words are
+  # the fallback if a Compose version ever stops publishing them again.
+  if ! tap_tag "new_chat_number" && ! tap_text "الرقم"; then
     walk_step 6 "open a conversation by number" "FAIL - the number sheet did not open"
     return 1
   fi
   adb shell input text "$DIGITS" || true
   sleep 2
-  if ! tap_tag "new_chat_go"; then
+  if ! tap_tag "new_chat_go" && ! tap_text "افتح المحادثة"; then
     walk_step 6 "open a conversation by number" "FAIL - no button to open the conversation"
     return 1
   fi
