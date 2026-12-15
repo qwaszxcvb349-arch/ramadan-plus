@@ -128,6 +128,9 @@ class SyncCoordinatorTest {
     fun `registering the same re-read twice replaces it instead of adding another`() = runBlocking {
         val connectivity = FakeConnectivity(online = false)
         val sync = SyncCoordinator(connectivity, CoroutineScope(Dispatchers.Unconfined))
+        // Started, because it is the reconnect edge that runs the re-reads: without the watcher this
+        // would assert that a callback nobody asked to run had not run, which is not the rule.
+        sync.start()
         var first = 0
         var second = 0
 
