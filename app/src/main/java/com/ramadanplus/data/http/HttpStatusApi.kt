@@ -5,6 +5,7 @@ import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.ServerStatus
 import com.ramadanplus.data.api.StatusApi
 import com.ramadanplus.data.api.StatusAuthor
+import com.ramadanplus.data.api.StatusViewer
 import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.json.array
 import com.ramadanplus.data.json.boolean
@@ -14,6 +15,7 @@ import com.ramadanplus.data.json.jsonString
 import com.ramadanplus.data.json.objectOrNull
 import com.ramadanplus.data.json.requiredString
 import com.ramadanplus.data.json.string
+import com.ramadanplus.data.model.Page
 import com.ramadanplus.data.model.PublicUser
 import com.ramadanplus.data.net.ApiClient
 
@@ -78,6 +80,25 @@ class HttpStatusApi(private val client: ApiClient) : StatusApi {
         }
     }
 
+    override suspend fun viewers(
+        statusId: String,
+        cursor: String?,
+        limit: Int,
+    ): DataResult<Page<StatusViewer>> {
+        badPathId(statusId, "status id")?.let { return DataResult.Failure(it) }
+        val size = limit.coerceIn(1, MAX_VIEWERS)
+        return client.get(
+            "/statuses/$statusId/viewers",
+            mapOf("limit" to size.toString(), "cursor" to cursor),
+        ) { json ->
+            val page = Page.read(json) { item ->
+                val user = item.objectOrNull("user")?.let { PublicUser.read(it) } ?: return@read null
+                StatusViewer(user = user, seenAt = item.string("seen_at"))
+            }
+            Page(page.items.filterNotNull(), page.nextCursor)
+        }
+    }
+
     override suspend fun markSeen(statusId: String): DataResult<Unit> {
         badPathId(statusId, "status id")?.let { return DataResult.Failure(it) }
         return client.post("/statuses/$statusId/seen", jsonObject()) { Unit }
@@ -107,5 +128,8 @@ class HttpStatusApi(private val client: ApiClient) : StatusApi {
 
         /** The server's own cap; repeated here so a too-long status never leaves the phone. */
         const val MAX_TEXT = 700
+
+        /** The viewers route defaults to 50 and refuses more than 200; ask for the default. */
+        const val MAX_VIEWERS = 200
     }
 }

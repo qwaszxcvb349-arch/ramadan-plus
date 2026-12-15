@@ -1,6 +1,8 @@
 package com.ramadanplus.data.api
 
 import com.ramadanplus.data.DataResult
+import com.ramadanplus.data.model.Page
+import com.ramadanplus.data.model.PublicUser
 
 /**
  * A status as the server keeps it: text or a picture, alive for a day, seen or not.
@@ -22,6 +24,17 @@ data class ServerStatus(
 ) {
     val isText: Boolean get() = kind == "text"
 }
+
+/**
+ * One person who saw a status, and when they saw it.
+ *
+ * The server sends the viewer and the moment; the name, picture and username come with the viewer
+ * as the same `PublicUser` every other screen reads, so the sheet draws a person and not a number.
+ */
+data class StatusViewer(
+    val user: PublicUser,
+    val seenAt: String?,
+)
 
 /** One author's statuses, as the tray draws them: a ring, a count, and the newest moment. */
 data class StatusAuthor(
@@ -52,6 +65,19 @@ interface StatusApi {
 
     /** `GET /statuses/{userId}`: one author, oldest first. 404 for a stranger or a blocked pair. */
     suspend fun author(userId: String): DataResult<List<ServerStatus>>
+
+    /**
+     * `GET /statuses/{statusId}/viewers`: who saw it, newest view first.
+     *
+     * Owner only, and the owner is never in the list even when their own view was recorded. An
+     * expired status, or one the caller may not see, answers 404 - so this can never be used to find
+     * out whether a person exists.
+     */
+    suspend fun viewers(
+        statusId: String,
+        cursor: String? = null,
+        limit: Int = 50,
+    ): DataResult<Page<StatusViewer>>
 
     /** `POST /statuses/{statusId}/seen`: idempotent, safe on every open. */
     suspend fun markSeen(statusId: String): DataResult<Unit>

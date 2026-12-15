@@ -64,6 +64,29 @@ internal object StatusesSkin {
     val viewerRowTime = 12.sp
     val viewerRowHeart = 19.dp
 
+    // §3.2: who saw it. The sheet is 60% of the screen at most, 28dp top corners, and its rows are
+    // 60dp with a 42dp face - the numbers the reference gives, so the sheet matches the tray above it.
+    val seenBySheetRadius = 28.dp
+    val seenByCount = 12.sp
+    val seenByRow = 60.dp
+    val seenByAvatar = 42.dp
+    val seenByName = 15.sp
+    val seenByNameLine = 20.sp
+    val seenByTime = 12.sp
+    val seenByTimeLine = 16.sp
+
+    /** The divider starts where the name does, not at the screen edge: 1dp, inset past the face. */
+    val seenByDividerInset = 70.dp
+
+    /** 60% of the screen, the cap the reference puts on the sheet. */
+    fun seenBySheetHeight(screen: androidx.compose.ui.unit.Dp) = screen * 0.6f
+
+    /** The sheet's own shape: rounded at the top, square where it meets the bottom of the screen. */
+    val seenBySheetShape = androidx.compose.foundation.shape.RoundedCornerShape(
+        topStart = seenBySheetRadius,
+        topEnd = seenBySheetRadius,
+    )
+
     /** The ring of a status nobody has opened yet. Named in the reference. */
     val ringNew = Color(0xFF25D366)
 

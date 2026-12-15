@@ -76,6 +76,56 @@ class StatusesViewModelTest {
             latestAt = "2026-12-12T08:00:00Z",
         )
 
+    @Test
+    fun `the seen-by sheet asks the server for that status and keeps the people it named`() =
+        runTest(dispatcher) {
+            val api = FakeStatuses()
+            api.viewers = listOf(
+                com.ramadanplus.data.api.StatusViewer(
+                    user = PublicUser(
+                        id = "u3",
+                        displayName = "منى",
+                        username = "mona",
+                        avatarUrl = null,
+                        bio = null,
+                        level = 1,
+                        badgesCount = 0,
+                        isFriend = true,
+                        friendRequestState = null,
+                    ),
+                    seenAt = "2026-12-12T08:05:00Z",
+                ),
+            )
+            val model = StatusesViewModel(api, FakeMedia(), { "u1" })
+
+            model.openViewers("s9")
+            advanceUntilIdle()
+
+            assertEquals(listOf("s9"), api.viewersAsked)
+            assertEquals("s9", model.state.value.viewersStatusId)
+            assertEquals(listOf("منى"), model.state.value.viewers.map { it.user.displayName })
+            assertNull(model.state.value.viewersFailed)
+
+            model.closeViewers()
+            assertEquals(emptyList<com.ramadanplus.data.api.StatusViewer>(), model.state.value.viewers)
+            assertNull(model.state.value.viewersStatusId)
+        }
+
+    @Test
+    fun `a refused viewers call says so instead of drawing an empty list`() = runTest(dispatcher) {
+        val api = FakeStatuses()
+        api.viewersFailure = DataError.NotFound("no such status")
+        val model = StatusesViewModel(api, FakeMedia(), { "u1" })
+
+        model.openViewers("s9")
+        advanceUntilIdle()
+
+        // An empty list would read as "nobody looked", which is a different fact from "the server
+        // refused to say", so the failure has to be its own state.
+        assertTrue(model.state.value.viewers.isEmpty())
+        assertTrue(model.state.value.viewersFailed != null)
+    }
+
     private class FakeStatuses(
         var feed: List<StatusAuthor> = emptyList(),
         var mine: List<ServerStatus> = listOf(),
@@ -86,6 +136,9 @@ class StatusesViewModelTest {
         val seen = mutableListOf<String>()
         val deleted = mutableListOf<String>()
         var feedCalls = 0
+        val viewersAsked = mutableListOf<String>()
+        var viewers: List<com.ramadanplus.data.api.StatusViewer> = emptyList()
+        var viewersFailure: DataError? = null
 
         override suspend fun postText(body: String): DataResult<ServerStatus> {
             postFailure?.let { return DataResult.Failure(it) }
@@ -106,6 +159,16 @@ class StatusesViewModelTest {
 
         override suspend fun author(userId: String): DataResult<List<ServerStatus>> =
             DataResult.Success(feed.firstOrNull { it.user.id == userId }?.statuses ?: mine)
+
+        override suspend fun viewers(
+            statusId: String,
+            cursor: String?,
+            limit: Int,
+        ): DataResult<com.ramadanplus.data.model.Page<com.ramadanplus.data.api.StatusViewer>> {
+            viewersAsked += statusId
+            viewersFailure?.let { return DataResult.Failure(it) }
+            return DataResult.Success(com.ramadanplus.data.model.Page(viewers, nextCursor = null))
+        }
 
         override suspend fun markSeen(statusId: String): DataResult<Unit> {
             seen += statusId

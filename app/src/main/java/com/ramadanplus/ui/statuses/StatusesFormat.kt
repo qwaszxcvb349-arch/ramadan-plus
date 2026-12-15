@@ -106,6 +106,25 @@ internal object StatusesFormat {
         return arabic(then.get(Calendar.DAY_OF_MONTH)) + "/" + arabic(then.get(Calendar.MONTH) + 1)
     }
 
+    /**
+     * How long ago somebody looked, in the words a person uses: «دلوقتي», «من ٥ دقايق», «من ساعتين»,
+     * «امبارح», or the date. Null when the timestamp cannot be read, so the caller can say
+     * «من وقت قريب» rather than print a zero.
+     */
+    fun seenAgo(value: String?, nowMillis: Long, zone: TimeZone = TimeZone.getDefault()): String? {
+        val millis = isoMillis(value) ?: return null
+        val minutes = ((nowMillis - millis) / 60_000L).coerceAtLeast(0L)
+        return when {
+            minutes < 1 -> "دلوقتي"
+            minutes < 60 -> "من ${arabic(minutes.toInt())} دقايق"
+            minutes < 24 * 60 -> {
+                val hours = (minutes / 60).toInt()
+                if (hours == 1) "من ساعة" else "من ${arabic(hours)} ساعات"
+            }
+            else -> dayWord(value, nowMillis, zone) ?: "من وقت قريب"
+        }
+    }
+
     /** «شاهدها ٥» in the tray, or the bare count when the number is the only thing that fits. */
     fun viewersText(count: Int): String =
         if (count <= 0) "لسه محدش شافها" else "شاهدها ${arabic(count)}"

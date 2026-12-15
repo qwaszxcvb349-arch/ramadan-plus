@@ -74,7 +74,6 @@ fun MyStatusScreen(onBack: () -> Unit) {
     )
     val state by model.state.collectAsStateWithLifecycle()
     var composing by remember { mutableStateOf(false) }
-    var showingViewers by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { model.loadMine() }
 
@@ -160,10 +159,14 @@ fun MyStatusScreen(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+                // §3.2's seen-by sheet, opened on the status on screen. The server names the
+                // viewers now, so this is a list of people rather than the count it used to repeat.
                 TextButton(
-                    onClick = { showingViewers = !showingViewers },
+                    onClick = {
+                        if (state.viewersStatusId != null) model.closeViewers() else model.openViewers(status.id)
+                    },
                     modifier = Modifier.testTag("my_status_eye"),
-                ) { Text(if (showingViewers) "اخفي اللي شافوا" else "اللي شافوا") }
+                ) { Text(if (state.viewersStatusId != null) "اخفي اللي شافوا" else "اللي شافوا") }
                 if (state.mine.size > 1) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
@@ -185,7 +188,16 @@ fun MyStatusScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            if (showingViewers) {
+            if (state.viewersStatusId != null) {
+                SeenBySheet(
+                    viewers = state.viewers,
+                    loading = state.viewersLoading,
+                    failed = state.viewersFailed,
+                    more = state.viewersMore,
+                    onLoadMore = { model.loadMoreViewers() },
+                    onClose = { model.closeViewers() },
+                )
+            } else {
                 ViewersBlock(seen = status.seenCount)
             }
             Row(

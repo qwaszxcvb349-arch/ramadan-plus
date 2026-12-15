@@ -7,6 +7,7 @@ import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
 import com.ramadanplus.data.api.MediaApi
 import com.ramadanplus.data.api.ServerStatus
+import com.ramadanplus.data.api.StatusViewer
 import com.ramadanplus.data.api.StatusApi
 import com.ramadanplus.data.api.StatusAuthor
 import com.ramadanplus.data.media.MediaQuota
@@ -36,6 +37,18 @@ data class StatusesUiState(
     val myIndex: Int = 0,
     /** The account's `status_visibility`: `friends`, `nobody`, or null before it has been read. */
     val visibility: String? = null,
+    /**
+     * Who saw the status the sheet is open on, newest view first, exactly as the server returned
+     * them. Empty until [openViewers] has an answer, and never filled with anyone the server did
+     * not name: a sheet that guessed a viewer would be a lie about a person.
+     */
+    val viewers: List<StatusViewer> = emptyList(),
+    /** Which status the list belongs to, so a second status never inherits the first one's rows. */
+    val viewersStatusId: String? = null,
+    val viewersLoading: Boolean = false,
+    val viewersFailed: String? = null,
+    val viewersCursor: String? = null,
+    val viewersMore: Boolean = false,
 ) {
     val myTray: StatusAuthor? get() = trays.firstOrNull { it.user.id == myUserId }
     val watchingNow: ServerStatus? get() = watchingStatuses.getOrNull(index)
@@ -141,6 +154,73 @@ class StatusesViewModel(
                 )
             }
         }
+    }
+
+    /**
+     * Opens the seen-by sheet on one of my statuses and asks the server who saw it.
+     *
+     * Owner only: the route answers 404 for a status that is not mine or has expired, and the sheet
+     * says that instead of drawing an empty list that would read as "nobody looked".
+     */
+    fun openViewers(statusId: String) {
+        _state.value = _state.value.copy(
+            viewersStatusId = statusId,
+            viewers = emptyList(),
+            viewersFailed = null,
+            viewersCursor = null,
+            viewersMore = false,
+            viewersLoading = true,
+        )
+        viewModelScope.launch {
+            when (val answer = statuses.viewers(statusId)) {
+                is DataResult.Success -> _state.value = _state.value.copy(
+                    viewers = answer.value.items,
+                    viewersCursor = answer.value.nextCursor,
+                    viewersMore = answer.value.nextCursor != null,
+                    viewersLoading = false,
+                )
+                is DataResult.Failure -> _state.value = _state.value.copy(
+                    viewersLoading = false,
+                    viewersFailed = sentenceFor(answer.error)
+                        ?: "مش قادر أجيب اللي شافوا دلوقتي. جرّب تاني.",
+                )
+            }
+        }
+    }
+
+    /** The next page of the same list, appended: a view that arrives later belongs at the top. */
+    fun loadMoreViewers() {
+        val state = _state.value
+        val statusId = state.viewersStatusId ?: return
+        val cursor = state.viewersCursor ?: return
+        if (state.viewersLoading) return
+        _state.value = state.copy(viewersLoading = true)
+        viewModelScope.launch {
+            when (val answer = statuses.viewers(statusId, cursor = cursor)) {
+                is DataResult.Success -> _state.value = _state.value.copy(
+                    viewers = _state.value.viewers + answer.value.items,
+                    viewersCursor = answer.value.nextCursor,
+                    viewersMore = answer.value.nextCursor != null,
+                    viewersLoading = false,
+                )
+                is DataResult.Failure -> _state.value = _state.value.copy(
+                    viewersLoading = false,
+                    viewersFailed = sentenceFor(answer.error) ?: "مش قادر أكمل القايمة دلوقتي.",
+                )
+            }
+        }
+    }
+
+    /** Closes the sheet and forgets its rows, so the next status starts clean. */
+    fun closeViewers() {
+        _state.value = _state.value.copy(
+            viewers = emptyList(),
+            viewersStatusId = null,
+            viewersFailed = null,
+            viewersCursor = null,
+            viewersMore = false,
+            viewersLoading = false,
+        )
     }
 
     /**
