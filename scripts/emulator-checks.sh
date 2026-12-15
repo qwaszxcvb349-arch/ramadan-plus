@@ -1196,6 +1196,33 @@ shot account-tab-bottom
 } > evidence-account-tab.txt 2>&1 || true
 cat evidence-account-tab.txt || true
 
+# --- The theme picker, which has never been photographed ---
+#
+# It is the one place in the app where a person changes what the app looks like, and the rule it draws
+# - a colour is refused at the moment of picking if it cannot be read on the paper - is only visible
+# on a screen. The row is «المظهر» in the account tab's «شكل التطبيق» section.
+if tap_tag "account_row_theme" || tap_text "المظهر"; then
+  sleep 2
+  shot theme-picker
+  {
+    echo "--- the picker's own words, read back off the device ---"
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]\+"' | head -20
+  } > evidence-theme-picker.txt 2>&1 || true
+  cat evidence-theme-picker.txt || true
+  # Drag the hue slider to a hue that cannot be read on the current paper, so the refusal line and
+  # the nearest-passing offer are in a frame rather than only in a test.
+  adb shell input swipe 200 900 980 900 400 || true
+  sleep 1
+  shot theme-picker-refused
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 1
+else
+  echo "MISMATCH theme-picker: the account tab has no المظهر row" >> evidence-capture-mismatches.txt
+  CAPTURE_MISMATCH=$((CAPTURE_MISMATCH + 1))
+fi
+
 # The identity editor: the username, the friend code, and the name and bio that save through
 # PATCH /me. Reached from the row the account tab draws for it, scrolled back to the top first.
 adb shell input swipe 540 600 540 1700 300 || true
