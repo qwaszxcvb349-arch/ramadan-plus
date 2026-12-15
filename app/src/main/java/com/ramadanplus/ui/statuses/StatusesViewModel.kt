@@ -222,6 +222,11 @@ class StatusesViewModel(
                 )
                 is DataResult.Failure -> _state.value = _state.value.copy(
                     viewersLoading = false,
+                    // Paging stops on a failure. The sheet asks for the next page when the last rows
+                    // come into view, so a list that keeps its cursor after a refusal would ask
+                    // again on every frame - a loop against the server that the person never
+                    // started and cannot stop.
+                    viewersMore = false,
                     viewersFailed = sentenceFor(answer.error) ?: "مش قادر أكمل القايمة دلوقتي.",
                 )
             }

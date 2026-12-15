@@ -57,9 +57,11 @@ fun SeenBySheet(
 
     // A page that arrives while the last row is on screen asks for the next one: the list is newest
     // first, so paging happens at the bottom, where the older views are.
-    LaunchedEffect(viewers.size, more, loading) {
+    LaunchedEffect(viewers.size, more, loading, failed) {
         val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-        if (more && !loading && last >= viewers.size - 2) onLoadMore()
+        // Never after a failure: the view model stops the cursor too, and this is the second lock on
+        // the same door, because a paging loop is the kind of bug that only shows up on a device.
+        if (more && failed == null && !loading && last >= viewers.size - 2) onLoadMore()
     }
 
     Surface(
