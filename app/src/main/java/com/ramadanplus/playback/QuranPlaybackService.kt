@@ -90,6 +90,8 @@ class QuranPlaybackService : Service() {
             )
             isActive = true
         }
+        // The session exists now, so the notification gets its token and its scrubber.
+        startForeground(NOTIFICATION_ID, buildNotification(playback.state.value))
         // Headphones pulled out (or a Bluetooth headset that walks away) means the recitation would
         // otherwise carry on out of the phone's own speaker, in a room the person did not choose.
         ContextCompat.registerReceiver(
@@ -246,7 +248,12 @@ class QuranPlaybackService : Service() {
             .addAction(Notification.Action.Builder(icon, "إنهاء", stop).build())
             .setStyle(
                 Notification.MediaStyle()
-                    .setMediaSession(session.sessionToken)
+                    // The first notification is posted before the session exists, because the
+                    // five-second window is the thing that must not be lost: a media style without a
+                    // token is a notification with no scrubber, and the redraw below gives it one as
+                    // soon as the session is built. Reading the lateinit blindly here crashed the app
+                    // at launch in the run of 15 December.
+                    .apply { if (::session.isInitialized) setMediaSession(session.sessionToken) }
                     .setShowActionsInCompactView(1, 2),
             )
             .build()
