@@ -179,6 +179,18 @@ fun ThemePickerSheet(
                 modifier = Modifier.weight(1f).testTag("theme_accent_readout"),
             )
         }
+        // What the slider actually chooses, said plainly. A hue is not a colour: the app picks the
+        // lightness that keeps the text readable, and a person who moves the slider should know that
+        // the shade they see is the app's choice rather than a bug in their pick. Measured on
+        // 15 December: on both of the app's papers every one of the 360 hues can be made to pass, so
+        // the refusal below is a safety net that does not fire in practice - this line is what tells
+        // the truth about that.
+        Text(
+            text = "بتختار الدرجة، والتطبيق بيظبط الإضاءة عشان الكتابة تتقرا على الورق الحالي.",
+            style = TextStyle(fontSize = 11.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("theme_accent_hint"),
+        )
 
         // ---- the refusal: the reason in one line, and the shade that would work ----
         (decision as? AccentDecision.Refused)?.let { refused ->
