@@ -29,7 +29,7 @@ class SyncCoordinator(
 ) {
 
     private val pending = mutableListOf<SyncTask>()
-    private val refreshes = mutableListOf<SyncRefresh>()
+    private val refreshes = LinkedHashMap<String, SyncRefresh>()
     private val lock = Mutex()
     private var watcher: Job? = null
 
@@ -61,11 +61,21 @@ class SyncCoordinator(
         if (!attempt(task)) lock.withLock { if (pending.none { it.name == task.name }) pending += task }
     }
 
-    /** Registers a screen's re-read. It is called on every reconnect, including the next one. */
-    suspend fun registerRefresh(refresh: SyncRefresh) {
-        lock.withLock { refreshes += refresh }
+    /**
+     * Registers a screen's re-read under a name. It is called on every reconnect, including the next.
+     *
+     * The name is what keeps this from growing: a screen that registers every time it opens replaces
+     * its own entry instead of adding another one, so a person who opens the chat list forty times
+     * does not leave forty callbacks behind. Registering the same name twice is a replace, not a
+     * duplicate, and the newest registration wins because it closes over the newest state.
+     */
+    suspend fun registerRefresh(name: String, refresh: SyncRefresh) {
+        lock.withLock { refreshes[name] = refresh }
         if (connectivity.isOnline.value) runRefreshes()
     }
+
+    /** How many re-reads are registered, for a test or a diagnostic. */
+    val refreshCount: Int get() = refreshes.size
 
     /** One pass: every pending write in order, then every refresh. */
     suspend fun syncNow() {
@@ -77,7 +87,7 @@ class SyncCoordinator(
     }
 
     private suspend fun runRefreshes() {
-        val targets = lock.withLock { refreshes.toList() }
+        val targets = lock.withLock { refreshes.values.toList() }
         for (target in targets) {
             // A refresh that fails is not queued and not retried here: the next reconnect runs it
             // again, and a failing screen must not stop the ones after it.

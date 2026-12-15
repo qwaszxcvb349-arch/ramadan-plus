@@ -291,7 +291,7 @@ object AppDeps {
                 )
                 coordinator.start()
                 CoroutineScope(Dispatchers.Default).launch {
-                    coordinator.registerRefresh { guestAccount(app).ensure() }
+                    coordinator.registerRefresh("guest-account") { guestAccount(app).ensure() }
                 }
                 wiredSync = coordinator
                 coordinator

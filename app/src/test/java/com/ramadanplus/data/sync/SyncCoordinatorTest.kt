@@ -109,8 +109,8 @@ class SyncCoordinatorTest {
 
         var chats = 0
         var gifts = 0
-        sync.registerRefresh { chats++ }
-        sync.registerRefresh { gifts++ }
+        sync.registerRefresh("chats") { chats++ }
+        sync.registerRefresh("gifts") { gifts++ }
         assertEquals("nothing refreshes offline", 0, chats)
 
         connectivity.state.value = true
@@ -125,14 +125,32 @@ class SyncCoordinatorTest {
     }
 
     @Test
+    fun `registering the same re-read twice replaces it instead of adding another`() = runBlocking {
+        val connectivity = FakeConnectivity(online = false)
+        val sync = SyncCoordinator(connectivity, CoroutineScope(Dispatchers.Unconfined))
+        var first = 0
+        var second = 0
+
+        // A screen registers every time it opens: the name is what stops forty opens leaving forty
+        // callbacks behind, and the newest one is the one that runs because it holds the newest state.
+        sync.registerRefresh("chats") { first++ }
+        sync.registerRefresh("chats") { second++ }
+        connectivity.state.value = true
+
+        assertEquals(1, sync.refreshCount)
+        assertEquals(0, first)
+        assertEquals(1, second)
+    }
+
+    @Test
     fun `a refresh that fails does not stop the ones after it`() = runBlocking {
         val connectivity = FakeConnectivity(online = false)
         val sync = coordinator(connectivity)
         sync.start()
 
         var reached = false
-        sync.registerRefresh { throw IllegalStateException("server said no") }
-        sync.registerRefresh { reached = true }
+        sync.registerRefresh("broken") { throw IllegalStateException("server said no") }
+        sync.registerRefresh("after") { reached = true }
 
         connectivity.state.value = true
 
