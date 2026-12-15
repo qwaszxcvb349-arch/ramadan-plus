@@ -2028,10 +2028,21 @@ signup_walk() {
   for step in 1 2 3; do
     WORDS=$(tr '<' '\n' < /tmp/ui_signup2.xml | grep -o 'text="[^"]*"' | sed 's/^text="//; s/"$//' || true)
     if printf '%s' "$WORDS" | grep -qF "اسمك"; then
+      # The field is tapped, then checked: a Compose field that never took focus swallows the typed
+      # text and the step fails three screens later with nothing to show for it - the same failure the
+      # code boxes had. So the name is typed, the screen is read back, and the field is tapped again
+      # if the text did not land.
       tap_tag "name_field" || tap_text "الاسم" || true
       sleep 1
       adb shell input text "Ahmed" || true
       sleep 1
+      NAMED=$(capture_words 2>/dev/null | grep -c "Ahmed" || true)
+      if [ "${NAMED:-0}" -eq 0 ]; then
+        tap_text "الاسم" || true
+        sleep 1
+        adb shell input text "Ahmed" || true
+        sleep 1
+      fi
       adb exec-out screencap -p > "screenshot-$NAME-5-name-$step.png"
       tap_text "متابعة" || true
       sleep 3

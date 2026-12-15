@@ -259,6 +259,27 @@ fun AccountScreen(
         AboutScreen(page = open, onBack = { page = null })
         return
     }
+    AccountScreenContent(
+        onOpenTheme = { themeOpen = true },
+        onOpenPage = { page = it },
+        onOpenAssistant = onOpenAssistant,
+        onOpenFriends = onOpenFriends,
+        onOpenGroups = onOpenGroups,
+        onOpenChat = onOpenChat,
+        onOpenGifts = onOpenGifts,
+        onOpenExtras = onOpenExtras,
+        onOpenIdentity = onOpenIdentity,
+        onOpenCards = onOpenCards,
+        onOpenFamily = onOpenFamily,
+        onOpenWird = onOpenWird,
+        onOpenRewards = onOpenRewards,
+        onOpenEmailAccount = onOpenEmailAccount,
+        onOpenBackup = onOpenBackup,
+        onOpenOnboarding = onOpenOnboarding,
+        signedInAsEmail = signedInAsEmail,
+        onSignOut = onSignOut,
+    )
+
     if (themeOpen) {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -282,26 +303,6 @@ fun AccountScreen(
             }
         }
     }
-    AccountScreenContent(
-        onOpenTheme = { themeOpen = true },
-        onOpenPage = { page = it },
-        onOpenAssistant = onOpenAssistant,
-        onOpenFriends = onOpenFriends,
-        onOpenGroups = onOpenGroups,
-        onOpenChat = onOpenChat,
-        onOpenGifts = onOpenGifts,
-        onOpenExtras = onOpenExtras,
-        onOpenIdentity = onOpenIdentity,
-        onOpenCards = onOpenCards,
-        onOpenFamily = onOpenFamily,
-        onOpenWird = onOpenWird,
-        onOpenRewards = onOpenRewards,
-        onOpenEmailAccount = onOpenEmailAccount,
-        onOpenBackup = onOpenBackup,
-        onOpenOnboarding = onOpenOnboarding,
-        signedInAsEmail = signedInAsEmail,
-        onSignOut = onSignOut,
-    )
 }
 
 /**
