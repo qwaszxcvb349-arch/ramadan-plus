@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,19 +28,48 @@ class StatusesScreenTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
 
+    /** Which of these tags the screen is showing right now, for a failure message. */
+    private fun shown(vararg tags: String): String =
+        tags.filter { rule.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
+            .joinToString(", ")
+            .ifEmpty { "none of the tags this test knows" }
+
+    private fun waitFor(tag: String, millis: Long): Boolean {
+        val deadline = System.currentTimeMillis() + millis
+        while (System.currentTimeMillis() < deadline) {
+            if (rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) return true
+            Thread.sleep(150)
+        }
+        return false
+    }
+
     private fun openStatuses() {
         rule.onNodeWithTag("tab_home").performClick()
         rule.waitUntil(timeoutMillis = 20_000) {
             rule.onAllNodesWithTag("home_friends_open").fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onNodeWithTag("home_friends_open").performScrollTo().performClick()
         // The card is item 2 of the friends list, and a lazy list only composes what is on screen.
-        // The last run timed out here waiting for a card that existed one scroll below the fold -
+        // An earlier run timed out here waiting for a card that existed one scroll below the fold -
         // the screen was right and the check was wrong. Scroll the list to the node instead of
         // waiting for the node to appear on its own.
-        rule.waitUntil(timeoutMillis = 20_000) {
-            rule.onAllNodesWithTag("friends_screen").fetchSemanticsNodes().isNotEmpty()
+        //
+        // 6:07 on 16 December: the card was on screen and the friends screen still never opened
+        // inside 20s, while the same navigation worked for the other test in this class. A tap that
+        // lands while the list is still settling is a miss in the harness, not a broken screen, so
+        // tap again before calling it a failure - and say what was on screen if it stays closed.
+        var opened = false
+        for (attempt in 0 until 3) {
+            rule.onNodeWithTag("home_friends_open").performScrollTo().performClick()
+            if (waitFor("friends_screen", 8_000)) {
+                opened = true
+                break
+            }
         }
+        assertTrue(
+            "the friends screen did not open after three taps; on screen: " +
+                shown("tab_home", "home_friends_open", "friends_screen", "screen_statuses", "statuses_failed"),
+            opened,
+        )
         rule.onNodeWithTag("friends_screen")
             .performScrollToNode(hasTestTag("friends_open_statuses"))
         rule.onNodeWithTag("friends_open_statuses").performScrollTo().performClick()

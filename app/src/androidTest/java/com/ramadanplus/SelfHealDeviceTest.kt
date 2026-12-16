@@ -77,9 +77,23 @@ class SelfHealDeviceTest {
         }
 
         // The proof: the notification the app was failing to post now posts.
+        //
+        // The post crosses a binder to system_server, so the list can still be empty on the line
+        // after the call. The 6:07 run failed here in 0.1s with the channel present and the
+        // notification on its way - a check that read once, not a repair that did nothing. Read
+        // until it arrives, and report the channel state if it never does.
         AdhanNotifier.show(context, PrayerName.FAJR)
-        val active = manager.activeNotifications
-        assertTrue("no notification is active after the repair", active.isNotEmpty())
+        var active = manager.activeNotifications
+        val deadline = System.currentTimeMillis() + 5_000
+        while (active.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100)
+            active = manager.activeNotifications
+        }
+        assertTrue(
+            "no notification is active 5s after the repair; the channel is " +
+                (if (manager.getNotificationChannel(AdhanNotifier.CHANNEL_ID) == null) "missing" else "present"),
+            active.isNotEmpty(),
+        )
         assertFalse(AdhanNotifier.CHANNEL_ID.isEmpty())
     }
 }
