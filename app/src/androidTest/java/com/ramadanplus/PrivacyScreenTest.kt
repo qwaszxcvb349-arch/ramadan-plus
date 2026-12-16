@@ -7,11 +7,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ramadanplus.core.design.RamadanPlusTheme
 import com.ramadanplus.data.DataError
 import com.ramadanplus.data.DataResult
-import com.ramadanplus.data.api.Counters
 import com.ramadanplus.data.api.SyncApi
 import com.ramadanplus.data.api.SyncRewards
 import com.ramadanplus.data.api.SyncSettings
 import com.ramadanplus.data.api.SyncSnapshot
+import com.ramadanplus.data.model.Counters
 import com.ramadanplus.data.model.User
 import com.ramadanplus.ui.account.PrivacyScreen
 import org.junit.Assert.assertEquals
