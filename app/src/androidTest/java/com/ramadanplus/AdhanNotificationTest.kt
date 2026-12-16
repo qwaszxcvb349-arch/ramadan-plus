@@ -93,8 +93,12 @@ class AdhanNotificationTest {
             shell.executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow").close()
             // Read the appop back, so a refusal says why instead of only saying that it refused.
             val out = java.io.ByteArrayOutputStream()
-            shell.executeShellCommand("appops get ${context.packageName} SCHEDULE_EXACT_ALARM")
-                .use { it.copyTo(out) }
+            val fd = shell.executeShellCommand("appops get ${context.packageName} SCHEDULE_EXACT_ALARM")
+            try {
+                java.io.FileInputStream(fd.fileDescriptor).use { input -> input.copyTo(out) }
+            } finally {
+                fd.close()
+            }
             appopsState = out.toString("UTF-8").trim()
         }
         val manager = context.getSystemService(android.app.AlarmManager::class.java)
