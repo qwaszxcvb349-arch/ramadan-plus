@@ -978,6 +978,81 @@ shot privacy
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep -o 'text="[^"]*"' | head -12 || true
 } > evidence-privacy.txt 2>&1 || true
 
+# --- بطاقات التهنئة: the card screen, and a card in a thread ---
+#
+# Row 12.6/13.6 rest on a JVM test of the card model and a device test of the bubble drawn from a
+# fixed state. Neither shows a card that a person sent arriving in a conversation. This walks the
+# real path: the account row, the card screen, a friend, a design, the send, then the conversation
+# the card went to. The line is left empty on purpose - Arabic cannot be typed through `adb shell
+# input text`, and the design's own line is what an empty line falls back to.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity
+sleep 4
+tap_text "حسابي" || true
+sleep 3
+tap_tag_scrolled "account_row_cards" || tap_text_scrolled "بطاقات المعايدة" || true
+sleep 7
+shot greeting-cards
+adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_cards.xml || true
+{
+  echo "--- the card screen ---"
+  tr '<' '\n' < /tmp/ui_cards.xml | grep -o 'text="[^"]*"' | head -30 || true
+} > evidence-greeting-cards.txt 2>&1 || true
+CARD_DESIGNS=$(grep -o 'card_design_[A-Za-z0-9_-]*' /tmp/ui_cards.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
+CARD_FRIENDS=$(grep -o 'card_friend_[A-Za-z0-9_-]*' /tmp/ui_cards.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
+echo "designs on the screen: $CARD_DESIGNS, friends on the screen: $CARD_FRIENDS" >> evidence-greeting-cards.txt
+echo "designs: $CARD_DESIGNS, friends: $CARD_FRIENDS"
+if [ "${CARD_FRIENDS:-0}" -gt 0 ] && [ "${CARD_DESIGNS:-0}" -gt 0 ]; then
+  FIRST_FRIEND=$(grep -o 'card_friend_[A-Za-z0-9_-]*' /tmp/ui_cards.xml | sort -u | head -1)
+  FIRST_DESIGN=$(grep -o 'card_design_[A-Za-z0-9_-]*' /tmp/ui_cards.xml | sort -u | head -1)
+  tap_tag "$FIRST_FRIEND" || true
+  sleep 2
+  tap_tag_scrolled "$FIRST_DESIGN" || true
+  sleep 2
+  tap_tag_scrolled "card_send" || true
+  sleep 8
+  shot greeting-card-sent
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_cards2.xml || true
+  {
+    echo "--- after the send ---"
+    tr '<' '\n' < /tmp/ui_cards2.xml | grep -o 'text="[^"]*"' | head -30 || true
+  } >> evidence-greeting-cards.txt 2>&1 || true
+  if grep -qF "أُرسلت البطاقة" /tmp/ui_cards2.xml; then
+    echo "the send was confirmed on the screen" >> evidence-greeting-cards.txt
+    # The card's conversation is now the newest one, so it is the first row of the list.
+    adb shell am force-stop com.ramadanplus
+    adb shell am start -W -n com.ramadanplus/.MainActivity
+    sleep 6
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_cards3.xml || true
+    ROWS=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '<' '\n' | grep 'resource-id="chat_list_rows"' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+    if [ -n "$ROWS" ]; then
+      set -- $(echo "$ROWS" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+      adb shell input tap $(( ($1 + $3) / 2 )) $(( $2 + 60 ))
+      sleep 8
+      shot greeting-card-in-thread
+      adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+      adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_cards4.xml || true
+      CARD_IN_THREAD=$(grep -c 'chat_card_' /tmp/ui_cards4.xml 2>/dev/null || true)
+      CARD_IN_THREAD=${CARD_IN_THREAD:-0}
+      echo "card nodes in the opened conversation: $CARD_IN_THREAD" >> evidence-greeting-cards.txt
+      echo "card nodes in the thread: $CARD_IN_THREAD"
+    else
+      echo "no chat_list_rows bounds found - the card in the thread was not photographed" >> evidence-greeting-cards.txt
+    fi
+  else
+    echo "the send was not confirmed on the screen" >> evidence-greeting-cards.txt
+  fi
+else
+  echo "no friend on the test account, so no card could be sent - the card in a thread was not reached" >> evidence-greeting-cards.txt
+fi
+
 # The About credits screen, reached by the tabs and the row, as a person would.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity
