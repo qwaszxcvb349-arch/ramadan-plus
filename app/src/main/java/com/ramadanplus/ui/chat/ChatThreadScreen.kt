@@ -826,7 +826,7 @@ private fun bubbleMaxWidth(): Dp =
  * the words are what the sender wrote even when the picture is missing.
  */
 @Composable
-private fun ChatCardBubble(bubble: ChatBubble) {
+internal fun ChatCardBubble(bubble: ChatBubble) {
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
