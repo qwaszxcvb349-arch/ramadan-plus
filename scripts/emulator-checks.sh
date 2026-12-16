@@ -1084,12 +1084,18 @@ for EXTRAS in radio notes organiser surprise statuses voice; do
       echo "--- $EXTRAS ---"
       tr '<' '\n' < "/tmp/ui_extras_$EXTRAS.xml" | grep -o 'text="[^"]*"' | head -20 || true
     } > "evidence-extras-$EXTRAS.txt" 2>&1 || true
-    # BACK returns to the hub; a permission card the screen raised goes first, which is why the
-    # frame and the words above are kept as they are rather than retried into a prettier one.
+    # One BACK returns to the hub. The 09:31 run pressed two, the second left the hub for the
+    # account tab, and the last four screens were then reported as missing rows - so the hub is
+    # checked for, and opened again from the account row if the BACK went one screen too far.
     adb shell input keyevent 4 >/dev/null 2>&1 || true
     sleep 3
-    adb shell input keyevent 4 >/dev/null 2>&1 || true
-    sleep 2
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_hub_check.xml || true
+    if ! grep -qF "extras_hub" /tmp/ui_hub_check.xml; then
+      tap_tag_scrolled "account_row_extras" || tap_text_scrolled "المزيد" || true
+      sleep 4
+    fi
   else
     echo "no row for $EXTRAS on the hub" > "evidence-extras-$EXTRAS.txt"
   fi
@@ -2562,11 +2568,14 @@ signup_walk() {
   #
   # The proof is a new bubble, counted before and after: a text bubble is already on the screen
   # from step 7, so "a bubble exists" would pass even if the sticker never left the phone.
-  # Counted by what a sent sticker draws - a sticker bubble - not by every bubble in the thread:
-  # the 07:49 run counted nine bubbles before the tap and eight after, because the sheet covers the
-  # newest one and a scrolled list only publishes what is on screen. A sticker bubble is the thing
-  # this step is about, and the sheet is closed before counting so it cannot hide it.
-  BEFORE_STICKERS=$(grep -o 'chat_sticker_bubble_[A-Za-z0-9_-]*' /tmp/ui_signup4.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
+  # Counted by bubble, with the sheet closed on both sides of the measurement.
+  #
+  # Two counts went wrong before this one. The 07:49 run counted nine bubbles before the tap and
+  # eight after, because the sheet was open over the newest one and a scrolled list only publishes
+  # what is on screen. The 09:31 run counted sticker bubbles and got zero on both sides: the sticker
+  # bubble's tag sits on a column that draws a picture and no text, so it is not in a uiautomator dump
+  # at all. A bubble is what the dump reliably carries, so the sheet is closed before the count.
+  BEFORE_BUBBLES=$(grep -o 'chat_bubble_[A-Za-z0-9_-]*' /tmp/ui_signup4.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
   # The keyboard may still be up over the composer row, so the first tap can land on the IME. BACK
   # is pressed only after a failed tap: step 7 already closes the keyboard, and a second BACK with no
   # keyboard open leaves the conversation - which is exactly how the 02:00 run lost this step after
@@ -2594,13 +2603,12 @@ signup_walk() {
   adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_sticker_probe.xml || true
-  PROBE=$(grep -o 'chat_sticker_bubble_[A-Za-z0-9_-]*' /tmp/ui_sticker_probe.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
-  if [ "${PROBE:-0}" -le "${BEFORE_STICKERS:-0}" ]; then
+  PROBE=$(grep -o 'chat_bubble_[A-Za-z0-9_-]*' /tmp/ui_sticker_probe.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
+  if [ "${PROBE:-0}" -le "${BEFORE_BUBBLES:-0}" ]; then
     tap_tag "chat_sticker_hilal" || true
     STICKER_TAPS=2
     sleep 8
   fi
-  echo "taps on the sticker tile: $STICKER_TAPS" >> "evidence-$NAME-10-sticker.txt"
   adb exec-out screencap -p > "screenshot-$NAME-10-sticker-sent.png"
   # The sheet stays open after a pick, and it covers the bottom of the thread where the new bubble
   # lands. Close it the way the screen offers, then count.
@@ -2610,12 +2618,13 @@ signup_walk() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_signup5.xml || true
   tr '<' '\n' < /tmp/ui_signup5.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-10-sticker.txt" || true
-  AFTER_STICKERS=$(grep -o 'chat_sticker_bubble_[A-Za-z0-9_-]*' /tmp/ui_signup5.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
-  echo "sticker bubbles before the sticker: ${BEFORE_STICKERS:-0}, after: ${AFTER_STICKERS:-0}" >> "evidence-$NAME-10-sticker.txt"
-  if [ "${AFTER_STICKERS:-0}" -gt "${BEFORE_STICKERS:-0}" ]; then
+  AFTER_BUBBLES=$(grep -o 'chat_bubble_[A-Za-z0-9_-]*' /tmp/ui_signup5.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
+  echo "taps on the sticker tile: $STICKER_TAPS" >> "evidence-$NAME-10-sticker.txt"
+  echo "bubbles before the sticker: ${BEFORE_BUBBLES:-0}, after: ${AFTER_BUBBLES:-0}" >> "evidence-$NAME-10-sticker.txt"
+  if [ "${AFTER_BUBBLES:-0}" -gt "${BEFORE_BUBBLES:-0}" ]; then
     walk_step 8 "send a bundled sticker" PASS
   else
-    walk_step 8 "send a bundled sticker" "FAIL - no new sticker bubble after the tap (${BEFORE_STICKERS:-0} before, ${AFTER_STICKERS:-0} after)"
+    walk_step 8 "send a bundled sticker" "FAIL - no new bubble after the sticker (${BEFORE_BUBBLES:-0} before, ${AFTER_BUBBLES:-0} after)"
     return 1
   fi
 
