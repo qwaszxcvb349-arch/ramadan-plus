@@ -88,11 +88,24 @@ class AdhanNotificationTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context: Context = instrumentation.targetContext
         val shell = instrumentation.uiAutomation
+        var appopsState = ""
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             shell.executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow").close()
+            // Read the appop back, so a refusal says why instead of only saying that it refused.
+            val out = java.io.ByteArrayOutputStream()
+            shell.executeShellCommand("appops get ${context.packageName} SCHEDULE_EXACT_ALARM")
+                .use { it.copyTo(out) }
+            appopsState = out.toString("UTF-8").trim()
         }
         val manager = context.getSystemService(android.app.AlarmManager::class.java)
-        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
+        // The write above is asynchronous, and the 07:49 run read the permission on the very next
+        // line, got false, and failed a check the emulator could have granted. Wait for it.
+        var exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
+        val exactDeadline = System.currentTimeMillis() + 5_000
+        while (!exact && System.currentTimeMillis() < exactDeadline) {
+            Thread.sleep(200)
+            exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
+        }
 
         AdhanFireLog.clear(context)
         val at = ((System.currentTimeMillis() / 60_000) + 1) * 60_000 + 2_000
@@ -115,7 +128,8 @@ class AdhanNotificationTest {
         // cannot grant the permission has to fail it rather than pass it silently. The run of
         // 2026-12-11 22:20 did exactly that, and a green line proved nothing.
         assertTrue(
-            "the exact-alarm permission could not be granted, so this run proves nothing about timing",
+            "the exact-alarm permission could not be granted within five seconds, so this run " +
+                "proves nothing about timing; the appop reads: " + appopsState.ifEmpty { "not read" },
             exact,
         )
         assertTrue(
