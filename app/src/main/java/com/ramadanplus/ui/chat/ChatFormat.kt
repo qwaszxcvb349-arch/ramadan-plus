@@ -2,12 +2,11 @@ package com.ramadanplus.ui.chat
 
 import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.data.DataError
-import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
-import com.ramadanplus.ui.extrasb.CardCatalogueSystem
+import com.ramadanplus.data.model.MessageSystem
+import com.ramadanplus.ui.extrasb.CardCatalogue
 import com.ramadanplus.ui.worship.arabicDigits
-import com.ramadanplus.data.model.Message
 import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -425,10 +424,8 @@ object ChatFormat {
      * the id still names its card from the catalogue this phone ships. Null when neither is there -
      * the bubble then draws the sender's line alone rather than inventing a title.
      */
-    fun cardTitle(metadata: Map<String, JsonValue>): String? {
-        val fromMessage = (metadata["title_ar"] as? JsonValue.Str)?.value?.takeIf { it.isNotBlank() }
-        if (fromMessage != null) return fromMessage
-        val design = (metadata["design"] as? JsonValue.Str)?.value
+    fun cardTitle(titleFromMessage: String?, design: String?): String? {
+        titleFromMessage?.takeIf { it.isNotBlank() }?.let { return it }
         return CardCatalogue.byId(design)?.titleAr
     }
 

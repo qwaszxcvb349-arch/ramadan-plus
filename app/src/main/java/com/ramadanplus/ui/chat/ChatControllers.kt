@@ -931,7 +931,7 @@ class ChatThreadController(
             replyToMessageId = replyToMessageId,
             reactions = reactions,
             mentions = bubbleMentions(mentions),
-            cardTitle = if (type == "card") ChatFormat.cardTitle(metadata) else null,
+            cardTitle = if (type == "card") ChatFormat.cardTitle(cardTitle, cardDesign) else null,
             systemLine = if (type == "system") ChatFormat.systemLine(system) else null,
             expiryLabel = ChatFormat.expiryLabel(expiresAt, clock(), zone),
         )

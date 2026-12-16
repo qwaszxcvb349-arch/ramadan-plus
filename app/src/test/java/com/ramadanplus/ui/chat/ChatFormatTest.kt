@@ -4,7 +4,6 @@ import com.ramadanplus.data.DataError
 import com.ramadanplus.data.model.Conversation
 import com.ramadanplus.data.model.Message
 import com.ramadanplus.data.json.Json
-import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.model.MessageSystem
 import com.ramadanplus.data.model.PublicUser
 import java.util.TimeZone
@@ -319,18 +318,16 @@ class ChatFormatTest {
         // on both phones even after a design is renamed.
         assertEquals(
             "رمضان كريم",
-            ChatFormat.cardTitle(mapOf("title_ar" to JsonValue.Str("رمضان كريم"), "design" to JsonValue.Str("ramadan_kareem"))),
+            ChatFormat.cardTitle("رمضان كريم", "ramadan_kareem"),
         )
 
         // A message that carries only the id still names its card from the catalogue this phone ships.
-        assertEquals(
-            "عيد مبارك",
-            ChatFormat.cardTitle(mapOf("design" to JsonValue.Str("eid_mubarak"))),
-        )
+        assertEquals("عيد مبارك", ChatFormat.cardTitle(null, "eid_mubarak"))
+        assertEquals("عيد مبارك", ChatFormat.cardTitle("   ", "eid_mubarak"))
 
         // Neither: null, and the bubble draws the sender's line alone rather than inventing a title.
-        assertEquals(null, ChatFormat.cardTitle(emptyMap()))
-        assertEquals(null, ChatFormat.cardTitle(mapOf("design" to JsonValue.Str("not_a_design"))))
+        assertEquals(null, ChatFormat.cardTitle(null, null))
+        assertEquals(null, ChatFormat.cardTitle(null, "not_a_design"))
     }
 
     @Test

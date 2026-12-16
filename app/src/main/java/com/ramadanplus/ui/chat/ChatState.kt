@@ -142,6 +142,8 @@ data class ChatBubble(
     val systemLine: String? = null,
     /** How long this message has left before it disappears, already written out, or null. */
     val expiryLabel: String? = null,
+    /** The design's title on a card message, or null when the message did not carry one. */
+    val cardTitle: String? = null,
 ) {
 
     /** True when this is a system line: no sender, no bubble, nothing to reply to or delete. */
@@ -167,9 +169,6 @@ data class ChatBubble(
      * message's metadata, and [body] is the line the sender wrote under it.
      */
     val isCard: Boolean get() = kind == "card"
-
-    /** The design's title on a card message, or null when the message did not carry one. */
-    val cardTitle: String? = null,
 
     /** True when this bubble has a picture to draw: an image, a sticker, or one still uploading. */
     val hasPicture: Boolean get() = kind == "image" || kind == "sticker"

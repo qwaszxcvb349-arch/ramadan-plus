@@ -729,6 +729,14 @@ data class Message(
     val media: MessageMedia? = null,
     /** How long a voice note runs, from the metadata the sender attached to it. */
     val durationMs: Long? = null,
+    /**
+     * A greeting card's design id and title, from the metadata the extras half sends.
+     *
+     * The thread drew a card as a line of text with «بطاقة تهنئة:» in front of it, because these two
+     * facts never left the JSON. They are read here, and the bubble draws the card.
+     */
+    val cardDesign: String? = null,
+    val cardTitle: String? = null,
     val replyToMessageId: String?,
     /** The reactions on this message, as the server counts them. Empty when nobody reacted. */
     val reactions: List<MessageReaction> = emptyList(),
@@ -789,6 +797,8 @@ data class Message(
                 body = json.string("body"),
                 media = json.objectOrNull("media")?.let { MessageMedia.read(it) },
                 durationMs = json.nested("metadata")?.long("duration_ms")?.takeIf { it > 0 },
+                cardDesign = json.nested("metadata")?.string("design"),
+                cardTitle = json.nested("metadata")?.string("title_ar"),
                 replyToMessageId = json.string("reply_to_message_id"),
                 reactions = json.array("reactions").map { MessageReaction.read(it) },
                 starred = json.boolean("starred") == true,
