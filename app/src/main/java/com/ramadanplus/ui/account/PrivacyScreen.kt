@@ -42,9 +42,19 @@ import kotlinx.coroutines.launch
  * person made, and this screen must not invent one.
  */
 @Composable
-fun PrivacyScreen(onBack: () -> Unit) {
+fun PrivacyScreen(
+    onBack: () -> Unit,
+    /**
+     * The settings client, or null for the app's own.
+     *
+     * The parameter exists so a device test can watch what this screen sends without a server: the
+     * two switches are the whole screen, and a row that claims they are saved needs a test that
+     * flips them and reads back the call. Nothing on screen changes either way.
+     */
+    syncApiOverride: SyncApi? = null,
+) {
     val context = LocalContext.current
-    val syncApi = remember(context) { AppDeps.syncApi(context) }
+    val syncApi = syncApiOverride ?: remember(context) { AppDeps.syncApi(context) }
     val scope = rememberCoroutineScope()
 
     var loading by remember { mutableStateOf(true) }
