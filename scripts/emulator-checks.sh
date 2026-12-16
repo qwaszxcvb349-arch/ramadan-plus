@@ -1053,6 +1053,48 @@ else
   echo "no friend on the test account, so no card could be sent - the card in a thread was not reached" >> evidence-greeting-cards.txt
 fi
 
+# --- المزيد: the extras hub and its six screens ---
+#
+# Row 19.6 names these six as the part of the app no run has opened, and the radio row has never
+# been on a screen at all. Each one is photographed on the way in, and its words recorded, so a
+# screen that drew an error is told apart from one that drew the feature.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity
+sleep 4
+tap_text "حسابي" || true
+sleep 3
+tap_tag_scrolled "account_row_extras" || tap_text_scrolled "المزيد" || true
+sleep 6
+shot extras-hub
+adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_extras.xml || true
+EXTRAS_ROWS=$(grep -o 'extras_row_extras_[a-z]*' /tmp/ui_extras.xml 2>/dev/null | sort -u | wc -l | tr -d ' ')
+echo "extras rows on the hub: ${EXTRAS_ROWS:-0}" > evidence-extras-hub.txt
+tr '<' '\n' < /tmp/ui_extras.xml | grep -o 'text="[^"]*"' | head -20 >> evidence-extras-hub.txt 2>&1 || true
+echo "extras rows: ${EXTRAS_ROWS:-0}"
+for EXTRAS in radio notes organiser surprise statuses voice; do
+  if tap_tag_scrolled "extras_row_extras_$EXTRAS"; then
+    sleep 6
+    shot "extras-$EXTRAS"
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > "/tmp/ui_extras_$EXTRAS.xml" || true
+    {
+      echo "--- $EXTRAS ---"
+      tr '<' '\n' < "/tmp/ui_extras_$EXTRAS.xml" | grep -o 'text="[^"]*"' | head -20 || true
+    } > "evidence-extras-$EXTRAS.txt" 2>&1 || true
+    # BACK returns to the hub; a permission card the screen raised goes first, which is why the
+    # frame and the words above are kept as they are rather than retried into a prettier one.
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 3
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 2
+  else
+    echo "no row for $EXTRAS on the hub" > "evidence-extras-$EXTRAS.txt"
+  fi
+done
+
 # The About credits screen, reached by the tabs and the row, as a person would.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity
