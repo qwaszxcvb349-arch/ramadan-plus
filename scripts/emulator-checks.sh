@@ -1095,6 +1095,38 @@ for EXTRAS in radio notes organiser surprise statuses voice; do
   fi
 done
 
+# --- منبه الورد: the screen, and the alarm the app hands the system ---
+#
+# The wird row says the alarm has never been on a device. The screen's own steps are fifteen
+# minutes, so a run cannot ask for an alarm two minutes out and wait for it; what it can prove is
+# that switching the reminder on hands the system an alarm clock at the time the screen shows, and
+# the dump below is the system's own list rather than the app's claim about itself.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity
+sleep 4
+tap_text "حسابي" || true
+sleep 3
+tap_tag_scrolled "account_row_wird" || tap_text_scrolled "الورد القرآني" || true
+sleep 6
+shot wird
+adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_wird.xml || true
+{
+  echo "--- the wird screen ---"
+  tr '<' '\n' < /tmp/ui_wird.xml | grep -o 'text="[^"]*"' | head -20 || true
+} > evidence-wird.txt 2>&1 || true
+if tap_tag "wird_switch"; then
+  sleep 4
+  shot wird-on
+  {
+    echo "--- the alarms the system holds for this app ---"
+    adb shell dumpsys alarm 2>/dev/null | grep -i -A3 "com.ramadanplus" | head -40 || true
+  } >> evidence-wird.txt 2>&1 || true
+else
+  echo "no reminder switch on the wird screen" >> evidence-wird.txt
+fi
+
 # The About credits screen, reached by the tabs and the row, as a person would.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity
