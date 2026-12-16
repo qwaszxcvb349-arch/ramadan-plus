@@ -314,6 +314,26 @@ class ChatFormatTest {
     }
 
     @Test
+    fun `a card message names its design, from the message first and the catalogue second`() {
+        // What the extras half sends: the design's title in the metadata, so the card reads the same
+        // on both phones even after a design is renamed.
+        assertEquals(
+            "رمضان كريم",
+            ChatFormat.cardTitle(mapOf("title_ar" to JsonValue.Str("رمضان كريم"), "design" to JsonValue.Str("ramadan_kareem"))),
+        )
+
+        // A message that carries only the id still names its card from the catalogue this phone ships.
+        assertEquals(
+            "عيد مبارك",
+            ChatFormat.cardTitle(mapOf("design" to JsonValue.Str("eid_mubarak"))),
+        )
+
+        // Neither: null, and the bubble draws the sender's line alone rather than inventing a title.
+        assertEquals(null, ChatFormat.cardTitle(emptyMap()))
+        assertEquals(null, ChatFormat.cardTitle(mapOf("design" to JsonValue.Str("not_a_design"))))
+    }
+
+    @Test
     fun `a row carries the server's unread count, not one the app worked out`() {
         val row = ChatFormat.row(conversation(unread = 12, last = message()), cairo)
         assertEquals(12, row.unreadCount)

@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -816,6 +817,50 @@ private fun bubbleMaxWidth(): Dp =
     (LocalConfiguration.current.screenWidthDp * ChatSurface.bubbleMaxWidthFraction).dp
 
 @OptIn(ExperimentalFoundationApi::class)
+/**
+ * A greeting card in the thread.
+ *
+ * The four designs live in the extras half; this draws the one the message names, in the palette the
+ * app already uses for a card - a warm ground, a gold rule, the design's title above the line the
+ * sender wrote. A message whose design this build does not know still draws the title and the line:
+ * the words are what the sender wrote even when the picture is missing.
+ */
+@Composable
+private fun ChatCardBubble(bubble: ChatBubble) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surfaceVariant)
+            .border(1.dp, colors.primary.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+            .padding(horizontal = Space.m, vertical = Space.s),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "بطاقة تهنئة",
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
+        )
+        bubble.cardTitle?.let { title ->
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.primary,
+                modifier = Modifier.padding(top = Space.xxs).testTag("chat_card_title_${bubble.key}"),
+            )
+        }
+        if (bubble.body.isNotBlank()) {
+            Text(
+                text = bubble.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurface,
+                modifier = Modifier.padding(top = Space.xxs).testTag("chat_card_line_${bubble.key}"),
+            )
+        }
+    }
+}
+
 @Composable
 private fun ChatBubbleRow(
     bubble: ChatBubble,
@@ -863,6 +908,14 @@ private fun ChatBubbleRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (bubble.mine) Arrangement.End else Arrangement.Start,
     ) {
+        // A greeting card is drawn as a card, not as a line that says a card arrived.
+        if (bubble.isCard) {
+            Column(modifier = Modifier.widthIn(max = 300.dp).testTag("chat_card_${bubble.key}")) {
+                ChatCardBubble(bubble = bubble)
+                BubbleFooter(bubble = bubble, onRetry = onRetry)
+            }
+            return@Row
+        }
         // A sticker is the picture itself, with nothing drawn around it.
         if (bubble.isSticker) {
             Column(modifier = Modifier.widthIn(max = 320.dp).testTag("chat_bubble_${bubble.key}")) {

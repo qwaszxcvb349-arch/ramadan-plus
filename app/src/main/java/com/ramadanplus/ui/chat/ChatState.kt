@@ -159,6 +159,18 @@ data class ChatBubble(
     /** A sticker is drawn on its own, without the bubble a message sits in. */
     val isSticker: Boolean get() = kind == "sticker"
 
+    /**
+     * A greeting card: the message the extras half sends with `type = card`.
+     *
+     * The thread used to draw one as a line of text with «بطاقة تهنئة:» in front of it, which is a
+     * message about a card rather than the card. [cardTitle] is the design's own title from the
+     * message's metadata, and [body] is the line the sender wrote under it.
+     */
+    val isCard: Boolean get() = kind == "card"
+
+    /** The design's title on a card message, or null when the message did not carry one. */
+    val cardTitle: String? = null,
+
     /** True when this bubble has a picture to draw: an image, a sticker, or one still uploading. */
     val hasPicture: Boolean get() = kind == "image" || kind == "sticker"
 

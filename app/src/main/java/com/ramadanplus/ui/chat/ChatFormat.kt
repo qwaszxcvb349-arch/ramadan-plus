@@ -2,8 +2,10 @@ package com.ramadanplus.ui.chat
 
 import com.ramadanplus.core.design.ArabicText
 import com.ramadanplus.data.DataError
+import com.ramadanplus.data.json.JsonValue
 import com.ramadanplus.data.model.Conversation
-import com.ramadanplus.data.model.MessageSystem
+import com.ramadanplus.data.model.Message
+import com.ramadanplus.ui.extrasb.CardCatalogueSystem
 import com.ramadanplus.ui.worship.arabicDigits
 import com.ramadanplus.data.model.Message
 import java.text.ParseException
@@ -414,6 +416,21 @@ object ChatFormat {
         archived = conversation.archived,
         pinned = conversation.pinned,
     )
+
+    /**
+     * The design's own title on a greeting card, from the metadata the extras half sends.
+     *
+     * `title_ar` is what the sender's picker showed, so a card reads the same on both phones even
+     * after a design is renamed. The design id is the fallback: a message from a build that sent only
+     * the id still names its card from the catalogue this phone ships. Null when neither is there -
+     * the bubble then draws the sender's line alone rather than inventing a title.
+     */
+    fun cardTitle(metadata: Map<String, JsonValue>): String? {
+        val fromMessage = (metadata["title_ar"] as? JsonValue.Str)?.value?.takeIf { it.isNotBlank() }
+        if (fromMessage != null) return fromMessage
+        val design = (metadata["design"] as? JsonValue.Str)?.value
+        return CardCatalogue.byId(design)?.titleAr
+    }
 
     /**
      * "٩:٤١ ص". An unreadable timestamp prints nothing rather than a plausible wrong time: a
