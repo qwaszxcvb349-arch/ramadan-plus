@@ -861,6 +861,7 @@ private fun ChatCardBubble(bubble: ChatBubble) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatBubbleRow(
     bubble: ChatBubble,
