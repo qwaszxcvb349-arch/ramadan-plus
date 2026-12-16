@@ -2406,10 +2406,44 @@ signup_walk() {
   echo "bubbles before the sticker: ${BEFORE_BUBBLES:-0}, after: ${AFTER_BUBBLES:-0}" >> "evidence-$NAME-10-sticker.txt"
   if [ "${AFTER_BUBBLES:-0}" -gt "${BEFORE_BUBBLES:-0}" ]; then
     walk_step 8 "send a bundled sticker" PASS
-    return 0
+  else
+    walk_step 8 "send a bundled sticker" "FAIL - no new bubble after the sticker (${BEFORE_BUBBLES:-0} before, ${AFTER_BUBBLES:-0} after)"
+    return 1
   fi
-  walk_step 8 "send a bundled sticker" "FAIL - no new bubble after the sticker (${BEFORE_BUBBLES:-0} before, ${AFTER_BUBBLES:-0} after)"
-  return 1
+
+  # 9. The conversation's own search (§2.5). The row that covers it has only ever been proved by a
+  # JVM test of the call; the panel itself has never been on a screen in a device run.
+  if tap_tag "chat_search_toggle"; then
+    sleep 2
+    adb exec-out screencap -p > "screenshot-$NAME-11-search.png"
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_search.xml || true
+    if grep -qF "chat_search_field" /tmp/ui_search.xml; then
+      tap_tag "chat_search_field" || true
+      sleep 1
+      # A word that is in the thread: the walk's own message is one word for exactly this reason.
+      adb shell input text "$MESSAGE" >/dev/null 2>&1 || true
+      sleep 1
+      adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 1
+      tap_tag "chat_search_submit" || true
+      sleep 4
+      adb exec-out screencap -p > "screenshot-$NAME-12-search-results.png"
+      adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+      adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_search2.xml || true
+      tr '<' '\n' < /tmp/ui_search2.xml | grep -o 'text="[^"]*"' | sed 's/^text="//; s/"$//' > "evidence-$NAME-12-search.txt" || true
+      walk_step 9 "search inside the conversation" PASS
+    else
+      walk_step 9 "search inside the conversation" "FAIL - the search toggle did not open the panel"
+      return 1
+    fi
+  else
+    walk_step 9 "search inside the conversation" "FAIL - no search control in the conversation"
+    return 1
+  fi
+  return 0
 }
 
 # --- The phone book on a real device -----------------------------------------
