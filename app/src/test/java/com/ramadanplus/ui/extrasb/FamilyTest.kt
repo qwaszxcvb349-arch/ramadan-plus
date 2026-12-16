@@ -155,6 +155,37 @@ class FamilyTest {
     }
 
     @Test
+    fun `a member who did not create the challenge still finds it in the group's list`() = runBlocking {
+        backend.signInAs(ahmed.id)
+        val group = backend.groups.create("العائلة").let { (it as com.ramadanplus.data.DataResult.Success).value }
+        extras.seedMembers(group.id, listOf(ahmed.id to "أحمد"))
+
+        // One member makes the challenge; this phone has no memory of it, which is what a second
+        // member's phone looks like.
+        val made = controller().let { hub ->
+            hub.createChallenge(
+                hub.load().copy(
+                    draft = ChallengeDraft(
+                        title = "ختمة العائلة",
+                        target = ChallengeTarget.QuranPages,
+                        targetValue = 30,
+                        startsAt = "2026-12-11T00:00:00Z",
+                        endsAt = "2027-01-10T00:00:00Z",
+                    ),
+                ),
+                group.id,
+            )
+        }
+        assertNotNull(made.challenge)
+
+        val fresh = controller()
+        val found = fresh.loadChallenge(FamilyHubState(), group.id)
+        assertEquals("the group's own list names it", made.challenge?.id, found.challenge?.id)
+        assertEquals("ختمة العائلة", found.challenge?.title)
+        assertNull("and it is not an error", found.challengeErrorAr)
+    }
+
+    @Test
     fun `a group with no challenge says so instead of showing an error`() = runBlocking {
         val state = controller().loadChallenge(FamilyHubState(), "g-none")
         assertNull(state.challenge)

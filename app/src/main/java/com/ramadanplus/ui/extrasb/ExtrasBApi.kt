@@ -43,6 +43,16 @@ interface ExtrasBApi {
 
     suspend fun createChallenge(groupId: String, draft: ChallengeDraft): DataResult<Challenge>
 
+    /**
+     * `GET /groups/{group_id}/challenges`: every challenge in the group, newest first.
+     *
+     * The client used to keep the id of the challenge it created and read only that one, so a second
+     * member opened the tab on "لا يوجد تحدٍّ في هذه المجموعة بعد" while the challenge was right
+     * there. The endpoint exists and answers 404 for a non-member, which is not an empty list.
+     */
+    suspend fun challenges(groupId: String): DataResult<List<Challenge>> =
+        DataResult.Failure(DataError.NotConfigured("GET /groups/{id}/challenges"))
+
     suspend fun challenge(challengeId: String): DataResult<Challenge>
 
     suspend fun joinChallenge(challengeId: String): DataResult<Unit>
@@ -161,6 +171,11 @@ class HttpExtrasBApi(private val client: ApiClient) : ExtrasBApi {
             ),
         ) { json -> readChallenge(json, groupId) }
 
+    override suspend fun challenges(groupId: String): DataResult<List<Challenge>> =
+        client.get("/groups/$groupId/challenges") { json ->
+            json.array("items").map { item -> readChallenge(item, groupId) }
+        }
+
     override suspend fun challenge(challengeId: String): DataResult<Challenge> =
         client.get("/challenges/$challengeId") { json -> readChallenge(json, json.string("group_id") ?: "") }
 
@@ -253,6 +268,9 @@ object ExtrasBDeps {
 
         override suspend fun createChallenge(groupId: String, draft: ChallengeDraft): DataResult<Challenge> =
             missing("POST /groups/$groupId/challenges")
+
+        override suspend fun challenges(groupId: String): DataResult<List<Challenge>> =
+            missing("GET /groups/$groupId/challenges")
 
         override suspend fun challenge(challengeId: String): DataResult<Challenge> =
             missing("GET /challenges/$challengeId")

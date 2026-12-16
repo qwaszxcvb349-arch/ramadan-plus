@@ -83,6 +83,13 @@ class InMemoryExtrasB : ExtrasBApi {
         return DataResult.Success(challenge)
     }
 
+    override suspend fun challenges(groupId: String): DataResult<List<Challenge>> {
+        takeFailure()?.let { return DataResult.Failure(it) }
+        return DataResult.Success(
+            challengeByGroup[groupId]?.let { id -> challenges[id] }?.let { listOf(it) } ?: emptyList(),
+        )
+    }
+
     override suspend fun challenge(challengeId: String): DataResult<Challenge> {
         takeFailure()?.let { return DataResult.Failure(it) }
         val challenge = challenges[challengeId]

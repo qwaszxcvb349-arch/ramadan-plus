@@ -156,13 +156,25 @@ class FamilyHubController(
      * challenge", not as an error.
      */
     suspend fun loadChallenge(state: FamilyHubState, groupId: String): FamilyHubState {
-        val known = memory.idFor(groupId)
-            ?: return state.copy(
-                challengeLoading = false,
-                challenge = null,
-                challengeErrorAr = null,
-                challengeNoteAr = "لا يوجد تحدٍّ في هذه المجموعة بعد.",
-            )
+        // The id this phone created, or - for anyone who did not create it - the group's own list.
+        // The screen used to stop at the first case, so a second member read "لا يوجد تحدٍّ في هذه
+        // المجموعة بعد" while the challenge was right there.
+        val known = memory.idFor(groupId) ?: run {
+            when (val listed = extras.challenges(groupId)) {
+                is DataResult.Success -> listed.value.firstOrNull()?.also { memory.remember(groupId, it.id) }?.id
+                is DataResult.Failure -> return state.copy(
+                    challengeLoading = false,
+                    challenge = null,
+                    challengeErrorAr = ExtrasBErrorCopy.of(listed.error),
+                    challengeNoteAr = null,
+                )
+            }
+        } ?: return state.copy(
+            challengeLoading = false,
+            challenge = null,
+            challengeErrorAr = null,
+            challengeNoteAr = "لا يوجد تحدٍّ في هذه المجموعة بعد.",
+        )
         return when (val result = extras.challenge(known)) {
             is DataResult.Success -> state.copy(
                 challengeLoading = false,
