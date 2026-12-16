@@ -1127,6 +1127,42 @@ else
   echo "no reminder switch on the wird screen" >> evidence-wird.txt
 fi
 
+# --- The list's own menu: the three screens behind it that no frame has opened ---
+#
+# الإشعارات، المجتمعات والقنوات، دعوة صاحب. Row 19.6 names the screens no run has photographed, and
+# these three sit behind one menu the walk already knows. Each is opened, photographed, and closed.
+adb shell am force-stop com.ramadanplus
+adb shell am start -W -n com.ramadanplus/.MainActivity
+sleep 4
+tap_text "واتساب" || true
+sleep 4
+for MENU in notifications communities invites; do
+  case "$MENU" in
+    notifications) MENU_TEXT="الإشعارات" ;;
+    communities)   MENU_TEXT="المجتمعات والقنوات" ;;
+    invites)       MENU_TEXT="دعوة صاحب" ;;
+  esac
+  tap_tag "chat_list_menu" || true
+  sleep 2
+  if tap_tag "chat_list_$MENU" || tap_text "$MENU_TEXT"; then
+    sleep 5
+    shot "menu-$MENU"
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > "/tmp/ui_menu_$MENU.xml" || true
+    {
+      echo "--- $MENU ---"
+      tr '<' '\n' < "/tmp/ui_menu_$MENU.xml" | grep -o 'text="[^"]*"' | head -20 || true
+    } > "evidence-menu-$MENU.txt" 2>&1 || true
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 3
+  else
+    echo "the menu did not offer $MENU_TEXT" > "evidence-menu-$MENU.txt"
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 2
+  fi
+done
+
 # The About credits screen, reached by the tabs and the row, as a person would.
 adb shell am force-stop com.ramadanplus
 adb shell am start -W -n com.ramadanplus/.MainActivity
