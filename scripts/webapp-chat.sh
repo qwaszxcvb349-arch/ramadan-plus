@@ -33,7 +33,8 @@ DEV="chat-b-$(date +%s)"
 curl -s -m 20 -X POST "$API/auth/anonymous" -H "Content-Type: application/json" \
   -d "{\"device_id\":\"$DEV\",\"device_name\":\"chat test B\",\"platform\":\"android\"}" -o /tmp/b.json
 B_TOKEN=$(python3 -c "import json;print(json.load(open('/tmp/b.json'))['tokens']['access_token'])" 2>/dev/null || true)
-B_ID=$(python3 -c "import json;print(json.load(open('/tmp/b.json'))['user']['user_id'])" 2>/dev/null || true)
+# The account object calls the id `id`; some responses wrap it as `user_id`. Both are read.
+B_ID=$(python3 -c "import json;u=json.load(open('/tmp/b.json'))['user'];print(u.get('user_id') or u.get('id') or '')" 2>/dev/null || true)
 say "account B user_id=${B_ID:-none} token=${B_TOKEN:+present}"
 [ -z "${B_TOKEN:-}" ] && { say "chat: could not make account B"; exit 0; }
 
