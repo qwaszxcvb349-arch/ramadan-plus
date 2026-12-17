@@ -64,10 +64,54 @@ say "--- a reply typed on the phone ---"
 if dump_ui 2>/dev/null || adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
   adb pull /sdcard/ui.xml /tmp/ui-chat.xml >/dev/null 2>&1 || true
 fi
-# the chat opens from the conversations list: tap the first row, then type in the composer
-adb shell input tap 360 700 >/dev/null 2>&1 || true
-sleep 3
-adb shell input tap 300 1450 >/dev/null 2>&1 || true
+# The conversation row and the composer are found by what they are, not by where they usually sit:
+# a list row carrying the message B sent, and the text field under it.
+tap_text_containing() {
+  python3 - "$1" <<'PYTAP'
+import re, subprocess, sys
+needle = sys.argv[1]
+try:
+    text = open('/tmp/ui-chat-rows.xml', encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+best = None
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    if needle in m.group(1):
+        x = (int(m.group(2)) + int(m.group(4))) // 2
+        y = (int(m.group(3)) + int(m.group(5))) // 2
+        best = f"{x} {y}"
+if best: print(best)
+PYTAP
+}
+adb shell uiautomator dump /sdcard/uirows.xml >/dev/null 2>&1 || true
+adb pull /sdcard/uirows.xml /tmp/ui-chat-rows.xml >/dev/null 2>&1 || true
+ROW=$(tap_text_containing "hello from B")
+if [ -n "$ROW" ]; then
+  adb shell input tap $ROW >/dev/null 2>&1 || true
+  say "chat: opened the conversation at $ROW"
+else
+  say "chat: the conversation row was not in the hierarchy; tapping the middle of the list"
+  adb shell input tap 360 400 >/dev/null 2>&1 || true
+fi
+sleep 4
+adb exec-out screencap -p > screenshot-chat-2b-open.png
+adb shell uiautomator dump /sdcard/uifield.xml >/dev/null 2>&1 || true
+adb pull /sdcard/uifield.xml /tmp/uifield.xml >/dev/null 2>&1 || true
+FIELD=$(python3 - <<'PYFIELD'
+import re
+try:
+    text=open('/tmp/uifield.xml',encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+for m in re.finditer(r'class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    x=(int(m.group(1))+int(m.group(3)))//2; y=(int(m.group(2))+int(m.group(4)))//2
+    print(f"{x} {y}"); break
+PYFIELD
+)
+if [ -n "$FIELD" ]; then
+  adb shell input tap $FIELD >/dev/null 2>&1 || true
+  say "chat: composer at $FIELD"
+fi
 adb shell input text "reply%sfrom%sA%s$STAMP" >/dev/null 2>&1 || true
 sleep 2
 adb exec-out screencap -p > screenshot-chat-3-typed.png
