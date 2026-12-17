@@ -16,16 +16,37 @@ say() { echo "$@" | tee -a "$OUT"; }
 say "--- opening the chat screens ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c || true
-adb shell logcat -c 2>/dev/null || true
-# The launcher's own answer is kept: 'does not exist' and 'permission denied' are the two reasons
-# an activity does not appear, and throwing that line away is how the last run learned nothing.
-say "am start: $(adb shell am start -W -n "$PKG/.social.SocialActivity" 2>&1 | tr '\n' ' ')"
+# The chat is not exported on purpose: another app has no business opening a person's
+# conversations. So the test walks through the app's own door - the «شات» button - the way a
+# person would, and the launcher's refusal to start it directly is the proof that it is closed.
+say "am start (direct, should be refused): $(adb shell am start -W -n "$PKG/.social.SocialActivity" 2>&1 | head -1)"
+say "am start (the app): $(adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | head -1)"
+sleep 14
+adb shell uiautomator dump /sdcard/uidoor.xml >/dev/null 2>&1 || true
+adb pull /sdcard/uidoor.xml /tmp/uidoor.xml >/dev/null 2>&1 || true
+DOOR=$(python3 - <<'PYDOOR'
+import re
+try:
+    text=open('/tmp/uidoor.xml',encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    if m.group(1).strip() == "شات":
+        x=(int(m.group(2))+int(m.group(4)))//2; y=(int(m.group(3))+int(m.group(5)))//2
+        print(f"{x} {y}"); break
+PYDOOR
+)
+if [ -n "$DOOR" ]; then
+  adb shell input tap $DOOR >/dev/null 2>&1 || true
+  say "chat: pressed the «شات» button at $DOOR"
+else
+  say "chat: the «شات» button was not in the hierarchy; the wrapper may not have drawn"
+fi
 sleep 12
-say "top activity: $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -i "mResumedActivity\|topResumedActivity")"
-say "--- the crash buffer, if anything crashed ---"
-adb shell logcat -d -b crash 2>/dev/null | tail -20 >> "$OUT" || true
-adb logcat -d 2>/dev/null | grep -E "AndroidRuntime|FATAL EXCEPTION" -A6 | tail -20 >> "$OUT" || true
+say "top activity: $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -i "topResumedActivity")"
 adb exec-out screencap -p > screenshot-chat-1-list.png
+say "--- the crash buffer, if anything crashed ---"
+adb shell logcat -d -b crash 2>/dev/null | tail -12 >> "$OUT" || true
 
 A_ID=$(adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -o "me user_id=[^ ]*" | tail -1 | cut -d= -f2)
 say "account A (the phone) user_id=${A_ID:-unknown}"
