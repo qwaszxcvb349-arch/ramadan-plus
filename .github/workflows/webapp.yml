@@ -14,6 +14,7 @@ on:
       - 'webapp/**'
       - 'twa/**'
       - 'scripts/webapp-check.sh'
+      - 'scripts/webapp-walk.sh'
       - 'scripts/twa-check.sh'
       - '.github/workflows/webapp.yml'
 
@@ -147,6 +148,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             bash scripts/webapp-check.sh "$(ls /tmp/apk/*.apk | head -1)"
+            bash scripts/webapp-walk.sh
             bash scripts/twa-check.sh "$(ls /tmp/twapk/*.apk | head -1)"
 
       - name: Upload the frames and the words
@@ -157,6 +159,8 @@ jobs:
           path: |
             screenshot-webapp-*.png
             evidence-webapp-*.txt
+            screenshot-walk-*.png
+            evidence-walk-*.txt
             screenshot-twa-*.png
             evidence-twa*.txt
           if-no-files-found: warn
