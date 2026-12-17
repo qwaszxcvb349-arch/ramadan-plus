@@ -90,20 +90,35 @@ for LABEL in "قرآن" "عبادات" "رحلتي" "المزيد"; do
 done
 
 echo "--- the radio, from المزيد ---"
-if dump_ui && tap_words "إذاعة القرآن"; then
-  echo "radio: opened from the hierarchy"
-else
-  tap_frac 50 20
-fi
+# The 20:15 run tapped a fraction for «إذاعة القرآن», missed it, tapped another fraction for
+# «تشغيل», and photographed the challenges screen - filed under the name radio-playing, which is a
+# frame that lies. Now the row is looked for, then scrolled for, and if it is not there the frame is
+# named for what it is instead.
+RADIO_FOUND=0
+for TRY in 1 2 3; do
+  if dump_ui && tap_words "إذاعة القرآن"; then RADIO_FOUND=1; break; fi
+  adb shell input swipe 540 1600 540 900 300
+  sleep 3
+done
 sleep 7
-adb exec-out screencap -p > screenshot-walk-5-radio-screen.png
-if dump_ui && tap_words "تشغيل"; then
-  echo "radio: pressed تشغيل from the hierarchy"
+if [ "$RADIO_FOUND" -eq 1 ]; then
+  adb exec-out screencap -p > screenshot-walk-5-radio-screen.png
+  PLAY_FOUND=0
+  for TRY in 1 2 3; do
+    if dump_ui && tap_words "تشغيل"; then PLAY_FOUND=1; break; fi
+    sleep 2
+  done
+  sleep 14
+  if [ "$PLAY_FOUND" -eq 1 ]; then
+    adb exec-out screencap -p > screenshot-walk-6-radio-playing.png
+  else
+    adb exec-out screencap -p > screenshot-walk-6-radio-no-play-button.png
+    echo "radio: opened, but no تشغيل button was found to press"
+  fi
 else
-  tap_frac 17 33
+  adb exec-out screencap -p > screenshot-walk-5-radio-not-reached.png
+  echo "radio: «إذاعة القرآن» was not found on المزيد, so the radio is not proven"
 fi
-sleep 14
-adb exec-out screencap -p > screenshot-walk-6-radio-playing.png
 {
   echo "--- what the system says about audio playback ---"
   adb shell dumpsys media_session 2>/dev/null | grep -i -B2 -A6 "ramadanplus" | head -25 || true
