@@ -30,10 +30,8 @@ adb logcat -d | grep -F "RamadanPlusApp" | grep -i "adhan" | tail -10 > evidence
 {
   echo "--- the alarms Android is holding for this app ---"
   adb shell dumpsys alarm 2>/dev/null | grep -i "com.ramadanplus.web" | head -12 || true
-  echo "--- the log line where the app computed and scheduled ---"
-  cat evidence-adhan-scheduled.txt
-} >> evidence-adhan-scheduled.txt 2>&1 || true
-cat evidence-adhan-scheduled.txt
+} > evidence-adhan-alarms.txt 2>&1 || true
+cat evidence-adhan-alarms.txt
 
 echo "--- waiting for the ring with the screen off ---"
 adb shell screenrecord --time-limit 40 /sdcard/adhan.mp4 >/dev/null 2>&1 &
