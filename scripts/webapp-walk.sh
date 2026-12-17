@@ -97,31 +97,49 @@ done
 # is: open قرآن, switch to «صوت فقط», press play on what it offers, and let the system's player
 # list say whether sound actually started.
 echo "--- the Quran player ---"
+APP_UID=$(adb shell dumpsys package com.ramadanplus.web 2>/dev/null | grep -m1 "userId=" | tr -d " " | cut -d= -f2)
+echo "audio: the app's uid is ${APP_UID:-unknown}"
 AUDIO_FOUND=0
 for TRY in 1 2 3; do
   if dump_ui && tap_words "قرآن"; then AUDIO_FOUND=1; break; fi
   tap_frac 32 93
   sleep 4
 done
-sleep 4
+sleep 5
 adb exec-out screencap -p > screenshot-walk-5-quran-tab.png
+
+# The mushaf screen's play control is the round button in the middle of the lower third, and it has
+# no text to tap: the modes above it (صوت وصورة، صوت فقط) only choose what is shown, they do not
+# start the recitation. Both are tried, then the circle itself.
 PLAYED=0
-for LABEL in "صوت فقط" "صوت وصورة" "استمع" "تشغيل"; do
+for LABEL in "صوت وصورة" "صوت فقط"; do
   if dump_ui && tap_words "$LABEL"; then
-    echo "audio: pressed «$LABEL»"
-    sleep 10
-    if adb shell dumpsys media_session 2>/dev/null | grep -qi "ramadanplus"; then
-      PLAYED=1
-      break
-    fi
+    echo "audio: chose «$LABEL»"
+    sleep 4
   fi
 done
-sleep 8
-adb exec-out screencap -p > screenshot-walk-6-audio.png
+for POS in "50 75" "50 74" "50 76"; do
+  set -- $POS
+  adb shell input tap $(( 719 * $1 / 100 )) $(( 1598 * $2 / 100 )) 2>/dev/null || true
+  sleep 9
+  adb exec-out screencap -p > screenshot-walk-6-audio.png
+  TRACKS=$(adb shell dumpsys audio 2>/dev/null | grep -c "uid/pid:${APP_UID:-none}" || true)
+  ACTIVE=$(adb shell dumpsys media.audio_flinger 2>/dev/null | grep -c "active" || true)
+  echo "audio: after tapping $POS our players=$TRACKS flinger-active-lines=$ACTIVE"
+  if [ "${TRACKS:-0}" -gt 0 ]; then
+    PLAYED=1
+    break
+  fi
+done
 {
-  echo "--- what the system says about audio playback ---"
+  echo "--- media sessions the system knows about ---"
   adb shell dumpsys media_session 2>/dev/null | grep -i -B2 -A6 "ramadanplus" | head -25 || true
-  adb shell dumpsys audio 2>/dev/null | grep -i "player piid" | tail -8 || true
+  echo "--- audio players, ours marked ---"
+  adb shell dumpsys audio 2>/dev/null | grep -i "player piid" | tail -12 || true
+  echo "--- ours by uid ${APP_UID:-unknown} ---"
+  adb shell dumpsys audio 2>/dev/null | grep -i "uid/pid:${APP_UID:-none}" | tail -8 || true
+  echo "--- active tracks ---"
+  adb shell dumpsys media.audio_flinger 2>/dev/null | grep -i -B3 "active" | head -30 || true
 } > evidence-walk-audio.txt 2>&1 || true
 if [ "${PLAYED:-0}" -eq 1 ]; then
   echo "audio: a player of ours is in the system's list"
