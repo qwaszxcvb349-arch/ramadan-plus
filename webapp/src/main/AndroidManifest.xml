@@ -38,6 +38,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- RAMADAN CHAT and the friends around it: native screens, because a message has to
+             arrive while the phone sits on the chat. -->
+        <activity
+            android:name=".social.SocialActivity"
+            android:exported="false"
+            android:label="رمضان شات"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <receiver
             android:name=".AdhanReceiver"
             android:exported="false" />

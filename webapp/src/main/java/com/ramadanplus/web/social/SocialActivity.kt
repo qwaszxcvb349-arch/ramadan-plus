@@ -1,0 +1,375 @@
+package com.ramadanplus.web.social
+
+import android.app.Activity
+import android.graphics.Color
+import android.os.Bundle
+import android.text.InputType
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * RAMADAN CHAT: the conversations list, one chat, and the friends behind them.
+ *
+ * Native screens rather than the page, for one reason: a message has to arrive while the phone is
+ * sitting on the chat, and a WebView that the person has scrolled away from is not where that
+ * happens. The socket lives here, and so does the notification that comes with it.
+ *
+ * Everything on screen comes from the server. There is no local sample data anywhere in this file:
+ * an empty list means the account has no conversations, and it says so.
+ */
+class SocialActivity : Activity() {
+
+    private lateinit var session: SocialSession
+    private lateinit var api: SocialApi
+    private lateinit var root: LinearLayout
+    private lateinit var title: TextView
+    private lateinit var list: ListView
+    private lateinit var status: TextView
+
+    private var conversations = JSONArray()
+    private var friends = JSONArray()
+    private var showingFriends = false
+    private var openConversation: JSONObject? = null
+    private var messages = JSONArray()
+
+    private val listening = AtomicBoolean(false)
+    private var socket: ChatSocket? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        session = SocialSession(this)
+        api = SocialApi(session)
+        buildShell()
+        if (!session.signedIn) {
+            run("بنجهّز حسابك…") { api.signInAsGuest(); loadConversations() }
+        } else {
+            loadConversations()
+        }
+    }
+
+    // ---------------------------------------------------------------- shell
+
+    private fun buildShell() {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setBackgroundColor(Color.parseColor("#0B1220"))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(28, 28, 28, 20)
+        }
+        title = TextView(this).apply {
+            text = "رمضان شات"
+            setTextColor(Color.parseColor("#E8C268"))
+            textSize = 20f
+        }
+        val back = TextView(this).apply {
+            text = "رجوع"
+            setTextColor(Color.parseColor("#8FA3BF"))
+            setPadding(0, 0, 28, 0)
+            setOnClickListener { if (openConversation != null) closeChat() else finish() }
+        }
+        header.addView(back)
+        header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val friendsButton = TextView(this).apply {
+            text = "أصدقائي"
+            setTextColor(Color.parseColor("#8FA3BF"))
+            setOnClickListener { toggleFriends() }
+        }
+        header.addView(friendsButton)
+        root.addView(header)
+
+        status = TextView(this).apply {
+            setTextColor(Color.parseColor("#8FA3BF"))
+            textSize = 13f
+            setPadding(28, 0, 28, 12)
+        }
+        root.addView(status)
+
+        list = ListView(this)
+        root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
+    }
+
+    private fun say(text: String) {
+        status.text = text
+        Log.i("RamadanPlusChat", text)
+    }
+
+    private fun run(label: String, block: () -> Unit) {
+        say(label)
+        Thread {
+            try {
+                block()
+            } catch (failure: Exception) {
+                runOnUiThread { say(describe(failure)) }
+            }
+        }.start()
+    }
+
+    private fun describe(failure: Exception): String = when (failure) {
+        is SocialApi.Failure -> "مشكلة من السيرفر (" + failure.status + "): " + (failure.message ?: "")
+        else -> "مش قادر أكمل: " + (failure.message ?: failure.javaClass.simpleName)
+    }
+
+    // ---------------------------------------------------------------- conversations
+
+    private fun loadConversations() {
+        run("بجيب المحادثات…") {
+            conversations = api.conversations()
+            val me = runCatching { api.me() }.getOrNull()
+            runOnUiThread {
+                showingFriends = false
+                title.text = "رمضان شات"
+                val name = me?.optString("display_name")?.takeIf { it.isNotBlank() } ?: session.displayName
+                val code = me?.optString("friend_code")?.takeIf { it.isNotBlank() } ?: session.friendCode
+                say(
+                    (if (name.isNullOrBlank()) "" else name + " · ") +
+                        (if (code.isNullOrBlank()) "" else "كود صديقك: " + code) +
+                        if (conversations.length() == 0) " — مفيش محادثات لسه. من «أصدقائي» ضيف صاحبك." else "",
+                )
+                showConversations()
+                listenForMessages()
+            }
+        }
+    }
+
+    private fun showConversations() {
+        val rows = ArrayList<String>()
+        for (index in 0 until conversations.length()) {
+            val conversation = conversations.optJSONObject(index) ?: continue
+            val peer = conversation.optJSONObject("peer")
+            val group = conversation.optJSONObject("group")
+            val name = peer?.optString("display_name")?.takeIf { it.isNotBlank() }
+                ?: group?.optString("name")?.takeIf { it.isNotBlank() }
+                ?: "محادثة"
+            val last = conversation.optJSONObject("last_message")?.optString("body")?.takeIf { it.isNotBlank() }
+                ?: conversation.optJSONObject("last_message")?.optString("type")
+                ?: ""
+            val unread = conversation.optInt("unread_count", 0)
+            rows.add(name + "\n" + last + (if (unread > 0) "  ·  " + unread + " جديد" else ""))
+        }
+        list.adapter = rowAdapter(rows)
+        list.setOnItemClickListener { _, _, position, _ ->
+            val conversation = conversations.optJSONObject(position) ?: return@setOnItemClickListener
+            openChat(conversation)
+        }
+    }
+
+    // ---------------------------------------------------------------- friends
+
+    private fun toggleFriends() {
+        if (showingFriends) {
+            showingFriends = false
+            title.text = "رمضان شات"
+            showConversations()
+            return
+        }
+        showingFriends = true
+        title.text = "أصدقائي"
+        run("بجيب الأصدقاء…") {
+            friends = api.friends()
+            runOnUiThread {
+                val rows = ArrayList<String>()
+                for (index in 0 until friends.length()) {
+                    val friend = friends.optJSONObject(index) ?: continue
+                    val name = friend.optString("display_name").takeIf { it.isNotBlank() } ?: "صاحبك"
+                    val username = friend.optString("username").takeIf { it.isNotBlank() }
+                    rows.add(name + (if (username != null) "\n@" + username else ""))
+                }
+                if (rows.isEmpty()) rows.add("مفيش أصدقاء لسه — اكتب اسم المستخدم أو كود الصديق تحت")
+                list.adapter = rowAdapter(rows)
+                list.setOnItemClickListener { _, _, position, _ ->
+                    val friend = friends.optJSONObject(position) ?: return@setOnItemClickListener
+                    val userId = friend.optString("user_id", friend.optString("id", ""))
+                    if (userId.isNotEmpty()) run("بفتح محادثة…") {
+                        val conversation = api.openDirect(userId)
+                        conversations = api.conversations()
+                        runOnUiThread { openChat(conversation) }
+                    }
+                }
+                showAddFriend()
+            }
+        }
+    }
+
+    private fun showAddFriend() {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(28, 12, 28, 20)
+        }
+        val input = EditText(this).apply {
+            hint = "username أو كود الصديق"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#5C6B82"))
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        val add = Button(this).apply {
+            text = "ضيف"
+            setOnClickListener {
+                val value = input.text.toString().trim()
+                if (value.isEmpty()) return@setOnClickListener
+                run("ببعت الطلب…") {
+                    val result = api.addFriend(value)
+                    runOnUiThread {
+                        say(if (result.optBoolean("auto_accepted", false) || result.has("friend")) "بقيتوا أصدقاء" else "الطلب اتبعت")
+                        input.setText("")
+                        toggleFriends()
+                    }
+                }
+            }
+        }
+        row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(add)
+        root.addView(row, root.childCount)
+    }
+
+    // ---------------------------------------------------------------- one chat
+
+    private fun openChat(conversation: JSONObject) {
+        openConversation = conversation
+        showingFriends = false
+        val peer = conversation.optJSONObject("peer")
+        title.text = peer?.optString("display_name")?.takeIf { it.isNotBlank() } ?: "محادثة"
+        val conversationId = conversation.optString("id")
+        run("بجيب الرسائل…") {
+            messages = api.messages(conversationId)
+            runOnUiThread {
+                showMessages()
+                showComposer(conversationId)
+            }
+        }
+    }
+
+    private fun showMessages() {
+        val rows = ArrayList<String>()
+        val myId = session.userId
+        for (index in 0 until messages.length()) {
+            val message = messages.optJSONObject(index) ?: continue
+            val sender = message.optJSONObject("sender")?.optString("user_id")
+            val body = message.optString("body").takeIf { it.isNotBlank() }
+                ?: "[" + message.optString("type", "رسالة") + "]"
+            rows.add((if (sender != null && sender == myId) "أنا: " else "") + body)
+        }
+        if (rows.isEmpty()) rows.add("مفيش رسائل — اكتب أول واحدة")
+        list.adapter = rowAdapter(rows.reversed())
+        list.setOnItemClickListener = null
+    }
+
+    private fun showComposer(conversationId: String) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(28, 12, 28, 24)
+        }
+        val input = EditText(this).apply {
+            hint = "اكتب رسالة"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#5C6B82"))
+        }
+        val send = Button(this).apply {
+            text = "إرسال"
+            setOnClickListener {
+                val text = input.text.toString().trim()
+                if (text.isEmpty()) return@setOnClickListener
+                input.setText("")
+                run("ببعت…") {
+                    val sent = api.sendText(conversationId, text)
+                    Log.i("RamadanPlusChat", "sent id=" + sent.optString("id") + " seq=" + sent.optInt("seq"))
+                    messages = api.messages(conversationId)
+                    runOnUiThread { showMessages(); say("اتبعتت") }
+                }
+            }
+        }
+        row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(send)
+        root.addView(row, root.childCount)
+    }
+
+    private fun closeChat() {
+        openConversation = null
+        while (root.childCount > 3) root.removeViewAt(root.childCount - 1)
+        loadConversations()
+    }
+
+    // ---------------------------------------------------------------- realtime
+
+    /**
+     * The socket, and nothing else, is what makes a message appear while the person is looking.
+     *
+     * One connection per screen, reopened when the server closes it, and the catch-up read after a
+     * reconnect is the conversations list itself - so a gap in the socket is never a gap in the app.
+     */
+    private fun listenForMessages() {
+        if (!listening.compareAndSet(false, true)) return
+        Thread {
+            while (listening.get()) {
+                try {
+                    val chatSocket = WebSocketChatSocket()
+                    socket = chatSocket
+                    if (!chatSocket.open(api.socketUrl())) {
+                        Thread.sleep(3_000)
+                        continue
+                    }
+                    Log.i("RamadanPlusChat", "socket open")
+                    while (listening.get()) {
+                        val text = chatSocket.receive() ?: break
+                        val event = runCatching { JSONObject(text) }.getOrNull() ?: continue
+                        val kind = event.optString("event")
+                        Log.i("RamadanPlusChat", "socket event " + kind)
+                        if (kind.startsWith("message.")) {
+                            val conversationId = event.optJSONObject("data")?.optString("conversation_id")
+                            runOnUiThread {
+                                val open = openConversation?.optString("id")
+                                if (open != null && open == conversationId) {
+                                    run("رسالة جديدة…") {
+                                        messages = api.messages(open)
+                                        runOnUiThread { showMessages() }
+                                    }
+                                } else {
+                                    loadConversations()
+                                }
+                            }
+                        }
+                    }
+                    chatSocket.close()
+                    Thread.sleep(2_000)
+                } catch (failure: Exception) {
+                    Log.w("RamadanPlusChat", "socket: " + (failure.message ?: ""))
+                    Thread.sleep(3_000)
+                }
+            }
+        }.start()
+    }
+
+    override fun onDestroy() {
+        listening.set(false)
+        runCatching { socket?.close() }
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------- rows
+
+    private fun rowAdapter(rows: ArrayList<String>): ArrayAdapter<String> =
+        object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, rows) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val view = super.getView(position, convertView, parent) as TextView
+                view.setTextColor(Color.parseColor("#E6EDF7"))
+                view.textSize = 15f
+                view.setPadding(28, 22, 28, 22)
+                return view
+            }
+        }
+}

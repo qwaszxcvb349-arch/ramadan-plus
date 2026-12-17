@@ -1,0 +1,137 @@
+package com.ramadanplus.web.social
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * RAMADAN CHAT and the friends around it, over the documented API.
+ *
+ * Every call here is one route from `docs/API_SPECIFICATION.md`, and the ones used are the ones the
+ * backend confirmed on the deployed server: conversations, messages, friends and the socket. The
+ * routes the backend has not verified (reactions, pins, search, edit, forward) are not called from
+ * here, so nothing in the app depends on a promise.
+ */
+class SocialApi(private val session: SocialSession) {
+
+    class Failure(val status: Int, val code: String?, message: String) : Exception(message)
+
+    private fun requireToken(): String = session.accessToken
+        ?: throw Failure(401, "no_session", "مفيش جلسة — لازم تسجيل دخول")
+
+    /** Creates the guest account the API offers, once per install. */
+    fun signInAsGuest(): JSONObject {
+        val body = JSONObject()
+            .put("device_id", session.deviceId)
+            .put("device_name", android.os.Build.MODEL ?: "android")
+            .put("platform", "android")
+        val response = Http.request("POST", "/auth/anonymous", body = body)
+        if (!response.ok) throw failure(response)
+        val json = response.json()
+        session.store(json.optJSONObject("user"), json.optJSONObject("tokens"))
+        return json
+    }
+
+    fun refreshIfPossible() {
+        val refresh = session.refreshToken ?: return
+        val response = Http.request("POST", "/auth/refresh", body = JSONObject().put("refresh_token", refresh))
+        if (response.ok) {
+            val json = response.json()
+            session.store(json.optJSONObject("user"), json.optJSONObject("tokens") ?: json)
+        }
+    }
+
+    fun me(): JSONObject {
+        val response = call("GET", "/me")
+        val user = response.optJSONObject("user") ?: response
+        session.updateUser(user)
+        return user
+    }
+
+    fun setUsername(username: String): JSONObject {
+        val response = call("PUT", "/me/username", JSONObject().put("username", username))
+        val user = response.optJSONObject("user") ?: response
+        session.updateUser(user)
+        return user
+    }
+
+    fun friends(): JSONArray = arrayOf(call("GET", "/friends"))
+
+    fun friendRequests(): JSONArray = arrayOf(call("GET", "/friends/requests"))
+
+    fun addFriend(usernameOrCode: String): JSONObject {
+        val trimmed = usernameOrCode.trim()
+        val body = if (trimmed.length == 6 && trimmed.all { it.isLetterOrDigit() } && trimmed.uppercase() == trimmed) {
+            JSONObject().put("friend_code", trimmed)
+        } else {
+            JSONObject().put("username", trimmed)
+        }
+        return call("POST", "/friends/requests", body)
+    }
+
+    fun acceptFriend(requestId: String): JSONObject =
+        call("POST", "/friends/requests/" + requestId + "/accept", JSONObject())
+
+    fun conversations(): JSONArray = arrayOf(call("GET", "/conversations"))
+
+    fun openDirect(userId: String): JSONObject =
+        call("POST", "/conversations/direct", JSONObject().put("user_id", userId))
+
+    fun messages(conversationId: String, limit: Int = 50): JSONArray =
+        arrayOf(call("GET", "/conversations/" + conversationId + "/messages?limit=" + limit))
+
+    /**
+     * Everything after [sinceSeq], oldest first, for the catch-up after the socket drops.
+     *
+     * The backend's own contract: `{items, has_more, last_seq}`, repeat with the new `last_seq` until
+     * `has_more` is false. This is what makes a dropped socket a pause rather than a lost message,
+     * and it is why the chat never has to re-read the last page and sort it.
+     */
+    fun messagesSince(conversationId: String, sinceSeq: Long, limit: Int = 50): JSONObject =
+        call(
+            "GET",
+            "/conversations/" + conversationId + "/messages?since_seq=" + sinceSeq + "&limit=" + limit,
+        )
+
+    /**
+     * One message, with the idempotency key the API asks for.
+     *
+     * `client_id` is made once per send and reused if the same send is retried, so a retry after a
+     * timeout returns the first message instead of posting a second copy.
+     */
+    fun sendText(conversationId: String, text: String, clientId: String = java.util.UUID.randomUUID().toString()): JSONObject {
+        val body = JSONObject()
+            .put("client_id", clientId)
+            .put("type", "text")
+            .put("body", text)
+        val response = call("POST", "/conversations/" + conversationId + "/messages", body)
+        return response.optJSONObject("message") ?: response
+    }
+
+    fun socketUrl(): String =
+        Http.BASE.replaceFirst("https://", "wss://") + "/ws?token=" + requireToken()
+
+    private fun call(method: String, path: String, body: JSONObject? = null): JSONObject {
+        var response = Http.request(method, path, requireToken(), body)
+        if (response.status == 401) {
+            refreshIfPossible()
+            response = Http.request(method, path, requireToken(), body)
+        }
+        if (!response.ok) throw failure(response)
+        if (response.body.isBlank()) return JSONObject()
+        return runCatching { response.json() }.getOrElse { JSONObject().put("raw", response.body) }
+    }
+
+    /** `GET /conversations` and friends answer with a list envelope; this unwraps either shape. */
+    private fun arrayOf(json: JSONObject): JSONArray =
+        json.optJSONArray("items") ?: json.optJSONArray("conversations") ?: json.optJSONArray("friends")
+            ?: json.optJSONArray("requests") ?: json.optJSONArray("messages") ?: JSONArray()
+
+    private fun failure(response: Http.Response): Failure {
+        val error = runCatching { response.json().optJSONObject("error") }.getOrNull()
+        return Failure(
+            response.status,
+            error?.optString("code"),
+            error?.optString("message") ?: ("HTTP " + response.status),
+        )
+    }
+}

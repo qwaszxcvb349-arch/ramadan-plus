@@ -182,6 +182,26 @@ class MainActivity : Activity() {
                 Gravity.TOP,
             ),
         )
+        // RAMADAN CHAT is native screens beside the page, so it needs a door of its own: the site has
+        // no chat screen to link from. One small button, above the page, bottom-left.
+        val chatButton = android.widget.TextView(this).apply {
+            text = "شات"
+            setTextColor(android.graphics.Color.parseColor("#0B1220"))
+            setBackgroundColor(android.graphics.Color.parseColor("#E8C268"))
+            gravity = Gravity.CENTER
+            setPadding(34, 22, 34, 22)
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, com.ramadanplus.web.social.SocialActivity::class.java))
+            }
+        }
+        root.addView(
+            chatButton,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.START,
+            ).apply { setMargins(28, 28, 28, 96) },
+        )
         setContentView(root)
 
         webView.settings.apply {
