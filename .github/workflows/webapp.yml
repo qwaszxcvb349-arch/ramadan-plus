@@ -13,6 +13,8 @@ on:
     paths:
       - 'webapp/**'
       - 'twa/**'
+      # The wrapper computes the adhan with this calculator, so a change here changes the app.
+      - 'core/prayer/**'
       - 'scripts/webapp-check.sh'
       - 'scripts/webapp-walk.sh'
       - 'scripts/webapp-adhan.sh'
