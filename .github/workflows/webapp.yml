@@ -72,6 +72,11 @@ jobs:
       - name: Assemble the wrapper
         run: ./gradlew :webapp:assembleDebug --stacktrace
 
+      # The Trusted Web Activity build of the same page: same applicationId, same key, higher
+      # version code, so it installs over the wrapper with nothing to uninstall.
+      - name: Assemble the Trusted Web Activity
+        run: ./gradlew :twa:assembleDebug --stacktrace
+
       # The certificate, printed and compared with the pinned one in docs/SIGNING.md. A wrapper
       # signed with a key nobody pinned is a wrapper that cannot be updated.
       - name: Check the signing certificate
@@ -82,6 +87,16 @@ jobs:
         with:
           name: ramadan-plus-web-apk
           path: webapp/build/outputs/apk/debug/webapp-debug.apk
+          if-no-files-found: error
+
+      - name: Check the TWA's signing certificate
+        run: python3 scripts/check-signing.py twa/build/outputs/apk/debug/twa-debug.apk
+
+      - name: Upload the Trusted Web Activity APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ramadan-plus-twa-apk
+          path: twa/build/outputs/apk/debug/twa-debug.apk
           if-no-files-found: error
 
   device:
@@ -113,6 +128,12 @@ jobs:
           name: ramadan-plus-web-apk
           path: /tmp/apk
 
+      - name: Download the Trusted Web Activity APK
+        uses: actions/download-artifact@v4
+        with:
+          name: ramadan-plus-twa-apk
+          path: /tmp/twapk
+
       - name: Install it and photograph the site inside it
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
@@ -124,6 +145,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             bash scripts/webapp-check.sh "$(ls /tmp/apk/*.apk | head -1)"
+            bash scripts/twa-check.sh "$(ls /tmp/twapk/*.apk | head -1)"
 
       - name: Upload the frames and the words
         if: always()
@@ -133,4 +155,6 @@ jobs:
           path: |
             screenshot-webapp-*.png
             evidence-webapp-*.txt
+            screenshot-twa-*.png
+            evidence-twa*.txt
           if-no-files-found: warn
