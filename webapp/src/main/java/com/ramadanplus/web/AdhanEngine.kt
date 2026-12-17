@@ -11,6 +11,7 @@ import com.ramadanplus.core.prayer.PrayerCalculator
 import com.ramadanplus.core.prayer.PrayerSchedule
 import com.ramadanplus.core.prayer.PrayerSettings
 import java.util.Calendar
+import java.util.TimeZone
 
 /**
  * The adhan, computed and scheduled on the phone.
@@ -51,6 +52,8 @@ object AdhanEngine {
         val adhanOn: Boolean,
         val prayers: Set<String>,
         val cityName: String? = null,
+        /** The city's own zone, which is the clock the person reads, wherever the phone is. */
+        val timeZoneId: String? = null,
     )
 
     fun savePlace(context: Context, place: Place) {
@@ -63,6 +66,7 @@ object AdhanEngine {
             .putBoolean("adhan", place.adhanOn)
             .putString("prayers", place.prayers.joinToString(","))
             .putString("city", place.cityName)
+            .putString("tz", place.timeZoneId)
             .apply()
     }
 
@@ -79,6 +83,7 @@ object AdhanEngine {
             adhanOn = prefs.getBoolean("adhan", true),
             prayers = (prayers ?: PRAYER_ORDER).toSet(),
             cityName = prefs.getString("city", null),
+            timeZoneId = prefs.getString("tz", null),
         )
     }
 
@@ -202,21 +207,28 @@ object AdhanEngine {
                     org.json.JSONObject().apply {
                         for (name in PRAYER_ORDER) {
                             val at = instantOf(schedule, name) ?: continue
-                            put(name, clockOf(at))
+                            put(name, clockOf(at, place.timeZoneId))
                         }
                     },
                 )
                 tomorrowSchedule?.let { schedule ->
                     put("tomorrowFajrAt", schedule.fajr)
-                    put("tomorrowFajr", clockOf(schedule.fajr))
+                    put("tomorrowFajr", clockOf(schedule.fajr, place.timeZoneId))
                 }
             }.toString()
         }.getOrDefault("{}")
     }
 
-    /** HH:MM in the phone's own zone, which is the clock the person reads. */
-    fun clockOf(instant: Long): String {
-        val calendar = Calendar.getInstance()
+    /**
+     * HH:MM in the city's own zone.
+     *
+     * Not the phone's: a person in Cairo reading a phone set to UTC still needs 05:12 next to Fajr,
+     * because that is the time the mosque rings at. The page works this way too, from `place.tz`.
+     */
+    fun clockOf(instant: Long, zoneId: String?): String {
+        val calendar = Calendar.getInstance(
+            if (zoneId.isNullOrBlank()) TimeZone.getDefault() else TimeZone.getTimeZone(zoneId),
+        )
         calendar.timeInMillis = instant
         return String.format(
             "%02d:%02d",

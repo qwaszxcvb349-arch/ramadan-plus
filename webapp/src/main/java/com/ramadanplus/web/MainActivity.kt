@@ -371,6 +371,8 @@ class MainActivity : Activity() {
                         hanafi = false,
                         adhanOn = true,
                         prayers = AdhanScheduler.PRAYERS.toSet(),
+                        cityName = "القاهرة",
+                        timeZoneId = "Africa/Cairo",
                     ),
                 )
                 Log.i("RamadanPlusApp", "adhan: test seeded a Cairo place, nothing had been chosen yet")
@@ -420,6 +422,7 @@ class MainActivity : Activity() {
             return "true"
         }
         val hanafi = parsed.optInt("school", 0) == 1
+        val timeZoneId = place?.optString("tz", null)?.takeIf { it.isNotBlank() }
         val adhanOn = parsed.optBoolean("adhan", true)
         val perPrayer = parsed.optJSONObject("adhanPerPrayer")
         val prayers = AdhanScheduler.PRAYERS
@@ -452,6 +455,8 @@ class MainActivity : Activity() {
                     hanafi = hanafi,
                     adhanOn = adhanOn,
                     prayers = prayers,
+                    cityName = place.optString("name", null)?.takeIf { it.isNotBlank() },
+                    timeZoneId = timeZoneId,
                 ),
             )
             val scheduled = AdhanEngine.rearm(this)
