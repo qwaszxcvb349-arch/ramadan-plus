@@ -89,48 +89,45 @@ for LABEL in "قرآن" "عبادات" "رحلتي" "المزيد"; do
   adb exec-out screencap -p > "screenshot-walk-4-$TAB-$LABEL.png"
 done
 
-echo "--- the radio, from المزيد ---"
-# The 20:15 run tapped a fraction for «إذاعة القرآن», missed it, tapped another fraction for
-# «تشغيل», and photographed the challenges screen - filed under the name radio-playing, which is a
-# frame that lies. Now the row is looked for, then scrolled for, and if it is not there the frame is
-# named for what it is instead.
-# «المزيد» is a screen of its own with a long list (التحديات، رسالة اليوم، باب الخير، مساعد التنظيم،
-# العائلة، رفيق الذكر، المساعد الذكي، then «التطبيق»), and the radio sits below what the first frame
-# shows. The 20:28 run scrolled twice and looked before the row existed, so this scrolls until the
-# row is on screen - eight swipes, each followed by a fresh look - before it gives up.
-RADIO_FOUND=0
-for TRY in 1 2 3 4 5 6 7 8; do
-  if dump_ui && tap_words "إذاعة القرآن"; then RADIO_FOUND=1; break; fi
-  adb shell input swipe 540 1700 540 700 300
-  sleep 3
+# --- the audio ---
+#
+# There is no radio in this build. The station list I chased for two runs belongs to the parked
+# native app; the web app's audio is the Quran player, reached from the قرآن tab's own modes
+# (تعلّم، قراءة، الورد والختمة، صوت فقط، أطفال، صوت وصورة). So the audio test goes where the audio
+# is: open قرآن, switch to «صوت فقط», press play on what it offers, and let the system's player
+# list say whether sound actually started.
+echo "--- the Quran player ---"
+AUDIO_FOUND=0
+for TRY in 1 2 3; do
+  if dump_ui && tap_words "قرآن"; then AUDIO_FOUND=1; break; fi
+  tap_frac 32 93
+  sleep 4
 done
-if [ "$RADIO_FOUND" -eq 0 ]; then
-  adb exec-out screencap -p > screenshot-walk-4-9-more-scrolled.png
-fi
-sleep 7
-if [ "$RADIO_FOUND" -eq 1 ]; then
-  adb exec-out screencap -p > screenshot-walk-5-radio-screen.png
-  PLAY_FOUND=0
-  for TRY in 1 2 3; do
-    if dump_ui && tap_words "تشغيل"; then PLAY_FOUND=1; break; fi
-    sleep 2
-  done
-  sleep 14
-  if [ "$PLAY_FOUND" -eq 1 ]; then
-    adb exec-out screencap -p > screenshot-walk-6-radio-playing.png
-  else
-    adb exec-out screencap -p > screenshot-walk-6-radio-no-play-button.png
-    echo "radio: opened, but no تشغيل button was found to press"
+sleep 4
+adb exec-out screencap -p > screenshot-walk-5-quran-tab.png
+PLAYED=0
+for LABEL in "صوت فقط" "صوت وصورة" "استمع" "تشغيل"; do
+  if dump_ui && tap_words "$LABEL"; then
+    echo "audio: pressed «$LABEL»"
+    sleep 10
+    if adb shell dumpsys media_session 2>/dev/null | grep -qi "ramadanplus"; then
+      PLAYED=1
+      break
+    fi
   fi
-else
-  adb exec-out screencap -p > screenshot-walk-5-radio-not-reached.png
-  echo "radio: «إذاعة القرآن» was not found on المزيد, so the radio is not proven"
-fi
+done
+sleep 8
+adb exec-out screencap -p > screenshot-walk-6-audio.png
 {
   echo "--- what the system says about audio playback ---"
   adb shell dumpsys media_session 2>/dev/null | grep -i -B2 -A6 "ramadanplus" | head -25 || true
   adb shell dumpsys audio 2>/dev/null | grep -i "player piid" | tail -8 || true
-} > evidence-walk-radio.txt 2>&1 || true
+} > evidence-walk-audio.txt 2>&1 || true
+if [ "${PLAYED:-0}" -eq 1 ]; then
+  echo "audio: a player of ours is in the system's list"
+else
+  echo "audio: no player of ours appeared - the audio is not proven"
+fi
 
 echo "--- back to the home tab ---"
 if dump_ui && tap_words "الرئيسية"; then
