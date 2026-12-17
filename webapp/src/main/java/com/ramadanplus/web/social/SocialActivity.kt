@@ -265,8 +265,8 @@ class SocialActivity : Activity() {
             rows.add((if (sender != null && sender == myId) "أنا: " else "") + body)
         }
         if (rows.isEmpty()) rows.add("مفيش رسائل — اكتب أول واحدة")
-        list.adapter = rowAdapter(rows.reversed())
-        list.setOnItemClickListener = null
+        list.adapter = rowAdapter(ArrayList(rows.reversed()))
+        list.setOnItemClickListener(null)
     }
 
     private fun showComposer(conversationId: String) {
