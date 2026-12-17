@@ -26,12 +26,16 @@ adb shell am start -W -n com.ramadanplus.web/.MainActivity >/dev/null 2>&1 || tr
 sleep 22
 adb exec-out screencap -p > screenshot-walk-1-home.png
 
-# The first-run sheet covers the home screen until it is answered. «تخطي» sits at 50% across and
-# 62.7% down in the frame of the loaded app.
-echo "--- dismissing the first-run sheet ---"
-tap_frac 50 63
-sleep 4
-adb exec-out screencap -p > screenshot-walk-2-sheet-dismissed.png
+# The first-run sheet covers the home screen until it is answered, and it is a sequence, not one
+# card: the 21:47 run tapped «التالي» on the name step, landed on «إنت فين؟» with the city list, and
+# every later tap hit that modal and changed nothing. So «تخطي» is tapped on each step, at the
+# position it holds in the frames: 50% across, 82.8% down.
+echo "--- answering the first-run sequence ---"
+for STEP in 1 2 3; do
+  tap_frac 50 83
+  sleep 5
+  adb exec-out screencap -p > "screenshot-walk-2-onboarding-$STEP.png"
+done
 
 echo "--- scrolling the home ---"
 adb shell input swipe 540 1800 540 900 400
