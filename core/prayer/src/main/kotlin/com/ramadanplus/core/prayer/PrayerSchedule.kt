@@ -38,6 +38,7 @@ enum class CalculationConvention {
     fun parameters(
         madhab: AsrMadhab = AsrMadhab.SHAFI,
         highLatitude: HighLatitudePolicy = HighLatitudePolicy.MIDDLE_OF_NIGHT,
+        custom: CustomAngles? = null,
     ): CalculationParameters {
         val base = when (this) {
             EGYPTIAN -> CalculationParameters(19.5, 17.5, CalculationMethod.OTHER)
@@ -176,7 +177,11 @@ object PrayerCalculator {
         settings: PrayerSettings = PrayerSettings.DEFAULT,
     ): PrayerSchedule? = try {
         val coordinates = Coordinates(latitude, longitude)
-        val parameters = settings.convention.parameters(settings.madhab, settings.highLatitude)
+        val parameters = settings.convention.parameters(
+            settings.madhab,
+            settings.highLatitude,
+            settings.custom,
+        )
         val times = PrayerTimes(coordinates, DateComponents(year, month, day), parameters)
         PrayerSchedule(
             fajr = times.fajr.time,
