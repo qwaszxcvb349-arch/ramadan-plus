@@ -15,6 +15,12 @@ say() { echo "$@" | tee -a "$OUT"; }
 
 say "--- opening the chat screens ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+# The wrapper asks for notifications and position on first launch, and that dialog sits over the
+# page: the last run's top activity was GrantPermissionsActivity, which is why the chat button was
+# not in the hierarchy. Granted here, the way a person tapping allow would leave it.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true
+adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION 2>/dev/null || true
 adb logcat -c || true
 # The chat is not exported on purpose: another app has no business opening a person's
 # conversations. So the test walks through the app's own door - the «شات» button - the way a
@@ -22,6 +28,13 @@ adb logcat -c || true
 say "am start (direct, should be refused): $(adb shell am start -W -n "$PKG/.social.SocialActivity" 2>&1 | head -1)"
 say "am start (the app): $(adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | head -1)"
 sleep 14
+# A dialog on top of the page hides the button. Back closes it without answering the question.
+TOP=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -i "topResumedActivity")
+if echo "$TOP" | grep -qi "GrantPermissions\|permissioncontroller"; then
+  say "chat: a permission dialog was on top; closing it"
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 4
+fi
 adb shell uiautomator dump /sdcard/uidoor.xml >/dev/null 2>&1 || true
 adb pull /sdcard/uidoor.xml /tmp/uidoor.xml >/dev/null 2>&1 || true
 DOOR=$(python3 - <<'PYDOOR'
