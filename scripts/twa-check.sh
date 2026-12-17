@@ -23,8 +23,17 @@ echo "--- launching ---"
 adb shell am force-stop com.ramadanplus.web
 adb logcat -c || true
 adb shell am start -W -n com.ramadanplus.web/com.ramadanplus.twa.LauncherActivity
-sleep 30
+# What is on top two seconds in, and again after the page has had time: the 19:29 run looked only
+# once, thirty seconds later, found the launcher and could not say whether the app had crashed, never
+# bound to Chrome, or handed over and been closed. Those are three different faults.
+sleep 2
+adb shell dumpsys activity activities 2>/dev/null | grep -m1 "topResumedActivity" > evidence-twa-early.txt || true
+sleep 28
 adb exec-out screencap -p > screenshot-twa-1-loaded.png
+{
+  echo "--- the app's own crash or chrome lines ---"
+  adb logcat -d 2>/dev/null | grep -E "AndroidRuntime|ramadanplus.twa|ramadanplus.web|TrustedWebActivity|CustomTabs" | tail -40 || true
+} > evidence-twa-logcat.txt 2>&1 || true
 
 {
   echo "--- what is on top ---"
