@@ -79,6 +79,54 @@ adb shell input swipe 540 1600 540 700 400
 sleep 4
 adb exec-out screencap -p > screenshot-webapp-2-scrolled.png
 
+# --- offline, both ways ---
+#
+# Ahmed asked for an app that shows something with no network rather than a white page. There are
+# two different offline cases and they deserve two frames: with the page already visited once, the
+# site's own service worker should open the app from its cache; on a fresh install with no network
+# at all, there is nothing cached and the app's own Arabic screen is what a person sees.
+offline_on() {
+  adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || adb shell svc data disable >/dev/null 2>&1 || true
+  sleep 6
+}
+offline_off() {
+  adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || adb shell svc data enable >/dev/null 2>&1 || true
+  sleep 6
+}
+
+if [ "${LOADED:-0}" -eq 1 ]; then
+  echo "--- offline, with the page already visited ---"
+  offline_on
+  adb shell am force-stop com.ramadanplus.web
+  adb shell am start -W -n com.ramadanplus.web/.MainActivity >/dev/null 2>&1 || true
+  sleep 20
+  adb exec-out screencap -p > screenshot-webapp-3-offline-cached.png
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_off.xml || true
+  tr '<' '\n' < /tmp/ui_off.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > evidence-webapp-offline-cached.txt || true
+  if grep -q "مفيش نت" evidence-webapp-offline-cached.txt 2>/dev/null; then
+    echo "offline with a cache: the app showed its offline screen instead of the cached page"
+  else
+    echo "offline with a cache: $(wc -l < evidence-webapp-offline-cached.txt) lines of the page's own text"
+  fi
+  offline_off
+fi
+
+echo "--- offline on a fresh install ---"
+adb uninstall com.ramadanplus.web >/dev/null 2>&1 || true
+adb install -r -t "$APK" >/dev/null 2>&1 || true
+offline_on
+adb shell am start -W -n com.ramadanplus.web/.MainActivity >/dev/null 2>&1 || true
+sleep 20
+adb exec-out screencap -p > screenshot-webapp-4-offline-first-launch.png
+adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_off2.xml || true
+tr '<' '\n' < /tmp/ui_off2.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > evidence-webapp-offline-first.txt || true
+head -6 evidence-webapp-offline-first.txt
+offline_off
+
 WORDS=$(wc -l < evidence-webapp-words.txt 2>/dev/null || echo 0)
 echo "words the page published: $WORDS"
 if [ "${WORDS:-0}" -gt 3 ]; then
