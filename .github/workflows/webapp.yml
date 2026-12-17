@@ -75,6 +75,11 @@ jobs:
           path: ~/.ramadan-preview
           key: ramadan-preview-keystore-v1
 
+      - name: Check the calculator's clock changes
+        # The wrapper rings by this calculator, and Egypt changes its clocks twice a year. A unit
+        # test is the only place this can be checked without waiting for April.
+        run: ./gradlew :core:prayer:testDebugUnitTest --tests '*PrayerDstTest*'
+
       - name: Assemble the wrapper
         run: ./gradlew :webapp:assembleDebug --stacktrace
 
