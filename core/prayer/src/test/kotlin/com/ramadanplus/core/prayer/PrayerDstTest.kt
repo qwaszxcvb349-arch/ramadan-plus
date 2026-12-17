@@ -57,8 +57,10 @@ class PrayerDstTest {
         val summer = fajrIn("Africa/Cairo", 2027, 5, 10)
         val summerUtc = fajrIn("UTC", 2027, 5, 10)
 
-        assertEquals(HOUR, winterUtc - winter)
-        assertEquals(HOUR, summerUtc - summer)
+        // Winter in Egypt is UTC+2 and summer is UTC+3, so the Cairo-computed instant sits two
+        // hours before the UTC-computed one in January and three in May.
+        assertEquals(2 * HOUR, winterUtc - winter)
+        assertEquals(3 * HOUR, summerUtc - summer)
 
         // Same city, same date: the wall clock is the same whether the phone is set to Cairo or to
         // UTC. The instant is what moves, and it moves by the offset of that day.
@@ -79,7 +81,7 @@ class PrayerDstTest {
                 wallClock(inUtc, "UTC"),
             )
             val gap = inUtc - inCairo
-            assertTrue("October " + day + " offset " + gap, gap == HOUR || gap == 2 * HOUR)
+            assertTrue("October " + day + " offset " + gap, gap == 2 * HOUR || gap == 3 * HOUR)
         }
     }
 
