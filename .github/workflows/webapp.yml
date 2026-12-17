@@ -18,6 +18,7 @@ on:
       - 'scripts/webapp-check.sh'
       - 'scripts/webapp-walk.sh'
       - 'scripts/webapp-adhan.sh'
+      - 'scripts/webapp-chat.sh'
       - 'scripts/twa-check.sh'
       - '.github/workflows/webapp.yml'
 
@@ -157,6 +158,7 @@ jobs:
           script: |
             bash scripts/webapp-check.sh "$(ls /tmp/apk/*.apk | head -1)"
             bash scripts/webapp-adhan.sh
+            bash scripts/webapp-chat.sh
             bash scripts/webapp-walk.sh
             bash scripts/twa-check.sh "$(ls /tmp/twapk/*.apk | head -1)"
 
@@ -171,6 +173,8 @@ jobs:
             screenshot-walk-*.png
             evidence-walk-*.txt
             screenshot-adhan-*.png
+            screenshot-chat-*.png
+            evidence-chat*.txt
             evidence-adhan*.txt
             adhan-ring.mp4
             screenshot-twa-*.png

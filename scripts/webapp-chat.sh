@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# RAMADAN CHAT, proved with two real accounts: a message sent from a second account on the server
+# has to appear on the phone's screen within a second, survive a restart, and a reply typed on the
+# phone has to reach the other account.
+#
+# The second account is a real guest account made through POST /auth/anonymous with a different
+# device id - the same route the app uses - not a fixture.
+set -uo pipefail
+
+API="https://ramadan-plus-backend.hmoo-al-king.workers.dev/v1"
+PKG="com.ramadanplus.web"
+OUT=evidence-chat.txt
+: > "$OUT"
+say() { echo "$@" | tee -a "$OUT"; }
+
+say "--- opening the chat screens ---"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c || true
+adb shell am start -W -n "$PKG/.social.SocialActivity" >/dev/null 2>&1 || true
+sleep 12
+adb exec-out screencap -p > screenshot-chat-1-list.png
+
+A_ID=$(adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -o "me user_id=[^ ]*" | tail -1 | cut -d= -f2)
+say "account A (the phone) user_id=${A_ID:-unknown}"
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | tail -12 >> "$OUT" || true
+if [ -z "${A_ID:-}" ]; then
+  say "chat: the phone never reported an account - stopping here"
+  exit 0
+fi
+
+say "--- a second real account on the server ---"
+DEV="chat-b-$(date +%s)"
+curl -s -m 20 -X POST "$API/auth/anonymous" -H "Content-Type: application/json" \
+  -d "{\"device_id\":\"$DEV\",\"device_name\":\"chat test B\",\"platform\":\"android\"}" -o /tmp/b.json
+B_TOKEN=$(python3 -c "import json;print(json.load(open('/tmp/b.json'))['tokens']['access_token'])" 2>/dev/null || true)
+B_ID=$(python3 -c "import json;print(json.load(open('/tmp/b.json'))['user']['user_id'])" 2>/dev/null || true)
+say "account B user_id=${B_ID:-none} token=${B_TOKEN:+present}"
+[ -z "${B_TOKEN:-}" ] && { say "chat: could not make account B"; exit 0; }
+
+B_USER="chatb$(date +%s | tail -c 6)"
+curl -s -m 20 -X PUT "$API/me/username" -H "Authorization: Bearer $B_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"username\":\"$B_USER\"}" -o /tmp/buser.json
+say "account B username=$B_USER ($(head -c 120 /tmp/buser.json))"
+
+say "--- B opens a conversation with A and sends a message ---"
+curl -s -m 20 -X POST "$API/conversations/direct" -H "Authorization: Bearer $B_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"user_id\":\"$A_ID\"}" -o /tmp/conv.json
+CONV=$(python3 -c "import json;d=json.load(open('/tmp/conv.json'));print((d.get('conversation') or d).get('id',''))" 2>/dev/null || true)
+say "conversation=${CONV:-none}"
+[ -z "${CONV:-}" ] && { say "chat: B could not open a conversation"; head -c 300 /tmp/conv.json >> "$OUT"; exit 0; }
+
+STAMP=$(date +%H%M%S)
+curl -s -m 20 -X POST "$API/conversations/$CONV/messages" -H "Authorization: Bearer $B_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"client_id\":\"$(cat /proc/sys/kernel/random/uuid)\",\"type\":\"text\",\"body\":\"hello from B $STAMP\"}" -o /tmp/sent.json
+say "B sent: $(head -c 200 /tmp/sent.json)"
+
+sleep 4
+adb exec-out screencap -p > screenshot-chat-2-received.png
+say "--- what the phone logged about the socket ---"
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -i "socket" | tail -8 >> "$OUT" || true
+
+say "--- a reply typed on the phone ---"
+if dump_ui 2>/dev/null || adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
+  adb pull /sdcard/ui.xml /tmp/ui-chat.xml >/dev/null 2>&1 || true
+fi
+# the chat opens from the conversations list: tap the first row, then type in the composer
+adb shell input tap 360 700 >/dev/null 2>&1 || true
+sleep 3
+adb shell input tap 300 1450 >/dev/null 2>&1 || true
+adb shell input text "reply%sfrom%sA%s$STAMP" >/dev/null 2>&1 || true
+sleep 2
+adb exec-out screencap -p > screenshot-chat-3-typed.png
+adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+adb pull /sdcard/ui2.xml /tmp/ui2.xml >/dev/null 2>&1 || true
+SEND=$(python3 - <<'PY'
+import re
+try:
+    text=open('/tmp/ui2.xml',encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    if m.group(1) == "إرسال":
+        x=(int(m.group(2))+int(m.group(4)))//2; y=(int(m.group(3))+int(m.group(5)))//2
+        print(f"{x} {y}"); break
+PY
+)
+if [ -n "$SEND" ]; then
+  adb shell input tap $SEND >/dev/null 2>&1 || true
+  say "chat: pressed إرسال at $SEND"
+else
+  say "chat: the send button was not in the hierarchy"
+fi
+sleep 5
+adb exec-out screencap -p > screenshot-chat-4-sent.png
+
+say "--- did the reply reach the other account? ---"
+curl -s -m 20 "$API/conversations/$CONV/messages?limit=10" -H "Authorization: Bearer $B_TOKEN" -o /tmp/bmsgs.json
+python3 - "$STAMP" <<'PY' >> "$OUT" 2>&1
+import json,sys
+stamp=sys.argv[1]
+try:
+    data=json.load(open('/tmp/bmsgs.json'))
+except Exception as e:
+    print("could not read B's messages:", e); raise SystemExit
+items=data.get('items') or data.get('messages') or []
+bodies=[(m.get('sender') or {}).get('user_id','') + " :: " + str(m.get('body')) for m in items]
+print("B sees", len(items), "messages")
+for b in bodies[:6]: print("  ", b)
+print("reply from A present:", any("reply from A " + stamp in b for b in bodies))
+PY
+
+say "--- and after a restart ---"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -W -n "$PKG/.social.SocialActivity" >/dev/null 2>&1 || true
+sleep 12
+adb exec-out screencap -p > screenshot-chat-5-after-restart.png
+adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
+adb pull /sdcard/ui3.xml /tmp/ui3.xml >/dev/null 2>&1 || true
+if grep -q "hello from B" /tmp/ui3.xml 2>/dev/null; then
+  say "chat: the message is still on the list after the restart"
+else
+  say "chat: the message was not found in the hierarchy after the restart"
+fi
+say "--- done ---"

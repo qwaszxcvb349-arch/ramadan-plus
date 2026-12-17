@@ -136,6 +136,11 @@ class SocialActivity : Activity() {
                 title.text = "رمضان شات"
                 val name = me?.optString("display_name")?.takeIf { it.isNotBlank() } ?: session.displayName
                 val code = me?.optString("friend_code")?.takeIf { it.isNotBlank() } ?: session.friendCode
+                Log.i(
+                    "RamadanPlusChat",
+                    "me user_id=" + session.userId + " username=" + (me?.optString("username") ?: "-") +
+                        " friend_code=" + (me?.optString("friend_code") ?: "-"),
+                )
                 say(
                     (if (name.isNullOrBlank()) "" else name + " · ") +
                         (if (code.isNullOrBlank()) "" else "كود صديقك: " + code) +
