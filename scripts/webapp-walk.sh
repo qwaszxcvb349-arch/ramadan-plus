@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Walk the app the way Ahmed will: dismiss the first-run sheet, scroll, open each tab, play the
-# radio. Every step is a frame, and a step that does not change the screen says so.
+# Walk the app the way Ahmed will: answer the first-run flow, scroll, open each tab, play the radio.
 #
-# Taps are by coordinate on purpose. This page keeps a countdown running, so `uiautomator dump`
-# usually returns an empty tree and there is nothing to tap by tag. The emulator profile is fixed
-# (Pixel 6, 1080x2400) and the coordinates below are read off the frames this repo already has, at
-# the fractions written beside them, so they are a measurement rather than a guess.
+# Taps come from the screen's own hierarchy whenever it can be read, and fall back to a fraction of
+# the frame when it cannot. Two runs taught that the hard way: this page keeps a countdown running so
+# `uiautomator dump` often comes back empty, and the first-run flow is a sequence whose «تخطي» button
+# sits at a different height on each step - a fixed coordinate was right for one step and wrong for
+# the next, and five frames came out identical while the modal stayed up.
 set -uo pipefail
 
 APK="${1:-}"
@@ -17,6 +17,30 @@ adb shell pm grant com.ramadanplus.web android.permission.ACCESS_COARSE_LOCATION
 adb shell pm grant com.ramadanplus.web android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true
 
 W=1080; H=2400
+UI=/tmp/ui_walk.xml
+
+dump_ui() {
+  local i
+  for i in 1 2 3 4 5; do
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > "$UI" || true
+    if grep -q 'text="[^"]' "$UI" 2>/dev/null; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+# Tap the centre of the first node whose text is exactly this, from the hierarchy on disk.
+tap_words() {
+  local words="$1" bounds
+  bounds=$(tr '<' '\n' < "$UI" | grep -F "text=\"$words\"" \
+    | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+  [ -n "$bounds" ] || return 1
+  set -- $(echo "$bounds" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+
 tap_frac() { adb shell input tap "$(( W * $1 / 100 ))" "$(( H * $2 / 100 ))"; }
 
 echo "--- launching ---"
@@ -26,14 +50,19 @@ adb shell am start -W -n com.ramadanplus.web/.MainActivity >/dev/null 2>&1 || tr
 sleep 22
 adb exec-out screencap -p > screenshot-walk-1-home.png
 
-# The first-run sheet covers the home screen until it is answered, and it is a sequence, not one
-# card: the 21:47 run tapped «التالي» on the name step, landed on «إنت فين؟» with the city list, and
-# every later tap hit that modal and changed nothing. So «تخطي» is tapped on each step, at the
-# position it holds in the frames: 50% across, 82.8% down.
-echo "--- answering the first-run sequence ---"
-for STEP in 1 2 3; do
-  tap_frac 50 83
-  sleep 5
+echo "--- answering the first-run flow ---"
+for STEP in 1 2 3 4; do
+  if dump_ui && tap_words "تخطي"; then
+    echo "step $STEP: tapped تخطي from the hierarchy"
+  else
+    # The name step puts «تخطي» at 62.6% down, the city step at 82.8%: try the lower one first,
+    # then the higher, and let the next frame say which worked.
+    tap_frac 50 83
+    sleep 2
+    tap_frac 50 63
+    echo "step $STEP: tapped both positions the button has had"
+  fi
+  sleep 4
   adb exec-out screencap -p > "screenshot-walk-2-onboarding-$STEP.png"
 done
 
@@ -42,37 +71,52 @@ adb shell input swipe 540 1800 540 900 400
 sleep 4
 adb exec-out screencap -p > screenshot-walk-3-scrolled.png
 
-# The bottom bar's five items sit at 12%, 32%, 51%, 69% and 88% across, 93% down.
 echo "--- the tabs ---"
 TAB=1
-for PAIR in "32 quran" "51 worship" "69 journey" "88 more"; do
-  set -- $PAIR
-  tap_frac "$1" 93
-  sleep 6
+for LABEL in "قرآن" "عبادات" "رحلتي" "المزيد"; do
   TAB=$(( TAB + 1 ))
-  adb exec-out screencap -p > "screenshot-walk-4-$TAB-$2.png"
+  if dump_ui && tap_words "$LABEL"; then
+    echo "tab $LABEL: tapped from the hierarchy"
+  else
+    case "$LABEL" in
+      "قرآن")   tap_frac 32 93 ;;
+      "عبادات") tap_frac 51 93 ;;
+      "رحلتي")  tap_frac 69 93 ;;
+      "المزيد") tap_frac 88 93 ;;
+    esac
+  fi
+  sleep 7
+  adb exec-out screencap -p > "screenshot-walk-4-$TAB-$LABEL.png"
 done
 
 echo "--- the radio, from المزيد ---"
-# «إذاعة القرآن» is the first row of the extras hub, near 20% down; its first «تشغيل» button is on
-# the first station row, about 33% down and 17% across.
-tap_frac 50 20
-sleep 6
+if dump_ui && tap_words "إذاعة القرآن"; then
+  echo "radio: opened from the hierarchy"
+else
+  tap_frac 50 20
+fi
+sleep 7
 adb exec-out screencap -p > screenshot-walk-5-radio-screen.png
-tap_frac 17 33
-sleep 12
+if dump_ui && tap_words "تشغيل"; then
+  echo "radio: pressed تشغيل from the hierarchy"
+else
+  tap_frac 17 33
+fi
+sleep 14
 adb exec-out screencap -p > screenshot-walk-6-radio-playing.png
 {
   echo "--- what the system says about audio playback ---"
-  adb shell dumpsys media_session 2>/dev/null | grep -i -A4 "ramadanplus" | head -20 || true
-  adb shell dumpsys audio 2>/dev/null | grep -i "player piid\|state:started" | head -10 || true
+  adb shell dumpsys media_session 2>/dev/null | grep -i -B2 -A6 "ramadanplus" | head -25 || true
+  adb shell dumpsys audio 2>/dev/null | grep -i "player piid" | tail -8 || true
 } > evidence-walk-radio.txt 2>&1 || true
 
 echo "--- back to the home tab ---"
-tap_frac 88 93
-sleep 2
-tap_frac 88 93
-sleep 5
+if dump_ui && tap_words "الرئيسية"; then
+  echo "home: tapped from the hierarchy"
+else
+  tap_frac 88 93
+fi
+sleep 6
 adb exec-out screencap -p > screenshot-walk-7-back-home.png
 
-echo "walk frames: $(ls screenshot-walk-*.png | wc -l)"
+echo "walk frames: $(ls screenshot-walk-*.png | wc -l), distinct: $(md5sum screenshot-walk-*.png | awk '{print $1}' | sort -u | wc -l)"
