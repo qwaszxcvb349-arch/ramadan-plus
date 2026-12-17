@@ -3,9 +3,11 @@ package com.ramadanplus.web
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Environment
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -16,6 +18,7 @@ import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.ValueCallback
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -43,11 +46,25 @@ class MainActivity : Activity() {
          */
         const val START_URL = "https://ramadan-plus.hmoo-al-king.workers.dev/"
         private const val LOCATION_REQUEST = 41
+        private const val FILE_PICKER_REQUEST = 42
+        private const val DOWNLOAD_PERMISSION_REQUEST = 43
         private const val OFFLINE_PAGE = "file:///android_asset/offline.html"
     }
 
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
+
+    /**
+     * The file the page is waiting for, from a file input.
+     *
+     * The site's backup is a file the person downloads and later restores from. Without this, the
+     * restore button opens the system picker and nothing happens - a control that does nothing is
+     * the one thing this build is not allowed to ship.
+     */
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+
+    /** A download waiting on the storage permission on Android 9 and older. */
+    private var pendingDownload: Triple<String, String?, String>? = null
 
     /** The page asked for the position before Android had been asked for the permission. */
     private var pendingGeolocation: GeolocationPermissions.Callback? = null
@@ -107,6 +124,27 @@ class MainActivity : Activity() {
             // needs to. Nothing else about the agent is changed: a site that sniffs for Chrome
             // should still see Chrome.
             userAgentString = userAgentString + " RamadanPlusApp/1.0"
+        }
+
+        // A backup download is a real file the person keeps. Handing it to Android's download
+        // manager is what makes «نزّل نسخة احتياطية» mean something inside the app.
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            val name = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                // The public Downloads folder needs the permission before Android 10. Asked here
+                // rather than at launch, because a permission asked for before the person has done
+                // anything is a permission they refuse.
+                pendingDownload = Triple(url, userAgent, name)
+                requestPermissions(
+                    arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                    DOWNLOAD_PERMISSION_REQUEST,
+                )
+                return@setDownloadListener
+            }
+            enqueueDownload(url, userAgent, name)
         }
 
         webView.webViewClient = object : WebViewClient() {
@@ -182,6 +220,28 @@ class MainActivity : Activity() {
              * carried back to the page's own callback - a WebView that swallows this leaves the
              * prayer times stuck on the default city with nothing on screen saying why.
              */
+            override fun onShowFileChooser(
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: FileChooserParams,
+            ): Boolean {
+                filePathCallback?.onReceiveValue(null)
+                filePathCallback = callback
+                return try {
+                    startActivityForResult(
+                        Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        },
+                        FILE_PICKER_REQUEST,
+                    )
+                    true
+                } catch (missing: Exception) {
+                    filePathCallback = null
+                    false
+                }
+            }
+
             override fun onGeolocationPermissionsShowPrompt(
                 origin: String,
                 callback: GeolocationPermissions.Callback,
@@ -223,13 +283,41 @@ class MainActivity : Activity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != LOCATION_REQUEST) return
         val granted = grantResults.isNotEmpty() &&
             grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+        if (requestCode == DOWNLOAD_PERMISSION_REQUEST) {
+            val waiting = pendingDownload
+            pendingDownload = null
+            if (granted && waiting != null) enqueueDownload(waiting.first, waiting.second, waiting.third)
+            return
+        }
+        if (requestCode != LOCATION_REQUEST) return
         // Retained either way: a refusal is an answer the page has to hear, or it waits forever.
         pendingGeolocation?.invoke(pendingGeolocationOrigin, granted, false)
         pendingGeolocation = null
         pendingGeolocationOrigin = null
+    }
+
+    private fun enqueueDownload(url: String, userAgent: String?, name: String) {
+        val request = DownloadManager.Request(Uri.parse(url)).apply {
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+            if (userAgent != null) addRequestHeader("User-Agent", userAgent)
+        }
+        runCatching { (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request) }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == FILE_PICKER_REQUEST) {
+            // Always answered, with null when the person backed out: a callback left unanswered
+            // stops the page's file input from ever working again in that session.
+            filePathCallback?.onReceiveValue(
+                if (resultCode == RESULT_OK && data?.data != null) arrayOf(data.data!!) else null,
+            )
+            filePathCallback = null
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun openOutside(url: Uri): Boolean {

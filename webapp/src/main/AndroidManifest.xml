@@ -6,6 +6,11 @@
     <!-- The site asks the browser for the phone's position to work out prayer times. A WebView has
          to pass that question to Android, so the app needs the same permission the page would ask
          for in Chrome. -->
+    <!-- A backup written to the public Downloads folder needs this before Android 10; from 10 the
+         download manager does not ask for it. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
