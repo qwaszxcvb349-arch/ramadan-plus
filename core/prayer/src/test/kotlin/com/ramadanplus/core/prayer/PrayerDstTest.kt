@@ -11,15 +11,15 @@ import java.util.TimeZone
 /**
  * Egypt changes its clocks, and an adhan that moves by an hour is a missed prayer.
  *
- * The wrapper computes a week of prayer times ahead and registers an alarm for each one, so a
- * transition inside that window is the case that matters: the instants for the days after it have to
- * carry the new offset, not the offset the phone happened to be on when it computed.
+ * The wrapper registers a week of alarms ahead, so a transition can fall inside the window it has
+ * already scheduled. Two things have to hold: the instant the calculator returns must not depend on
+ * the phone's zone (the astronomy does not), and the clock that instant shows in Cairo must be the
+ * published one, on both sides of the change.
  *
- * The check is deliberately about the offset and not about the astronomy: for the same city and the
- * same date, the instant computed while the phone's zone is Cairo has to sit exactly one offset
- * (two hours in winter, three in summer) away from the same calculation done in UTC, and the wall
- * clock in Cairo has to come out the same either way. A calculation that ignored the transition
- * would fail both.
+ * The published values below are from the Aladhan timings API for Cairo (30.0444, 31.2357), method 5
+ * (Egyptian General Authority, 19.5/17.5) and school 0, fetched on 17 December 2026. January is
+ * winter time (UTC+2), May and October are summer time (UTC+3); the October date is before the
+ * change on the last Thursday of the month, which is the case a fixed-offset calculation gets wrong.
  */
 class PrayerDstTest {
 
@@ -35,58 +35,71 @@ class PrayerDstTest {
         TimeZone.setDefault(original)
     }
 
-    private fun fajrIn(zone: String, year: Int, month: Int, day: Int): Long {
+    private fun scheduleIn(zone: String, year: Int, month: Int, day: Int): PrayerSchedule {
         TimeZone.setDefault(TimeZone.getTimeZone(zone))
-        return PrayerCalculator.forDate(CAIRO_LAT, CAIRO_LNG, year, month, day).fajr
+        return PrayerCalculator.forDate(CAIRO_LAT, CAIRO_LNG, year, month, day)
     }
 
-    private fun wallClock(instant: Long, zone: String): String {
-        val calendar = Calendar.getInstance(TimeZone.getTimeZone(zone))
+    private fun clock(instant: Long): String {
+        val calendar = Calendar.getInstance(TimeZone.getTimeZone("Africa/Cairo"))
         calendar.timeInMillis = instant
-        return String.format(
-            "%02d:%02d",
-            calendar.get(Calendar.HOUR_OF_DAY),
-            calendar.get(Calendar.MINUTE),
-        )
+        return String.format("%02d:%02d", calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE))
     }
 
-    @Test
-    fun summerTimeInCairoIsOneHourFurtherFromUtcThanWinter() {
-        val winter = fajrIn("Africa/Cairo", 2027, 1, 10)
-        val winterUtc = fajrIn("UTC", 2027, 1, 10)
-        val summer = fajrIn("Africa/Cairo", 2027, 5, 10)
-        val summerUtc = fajrIn("UTC", 2027, 5, 10)
-
-        // Winter in Egypt is UTC+2 and summer is UTC+3, so the Cairo-computed instant sits two
-        // hours before the UTC-computed one in January and three in May.
-        assertEquals(2 * HOUR, winterUtc - winter)
-        assertEquals(3 * HOUR, summerUtc - summer)
-
-        // Same city, same date: the wall clock is the same whether the phone is set to Cairo or to
-        // UTC. The instant is what moves, and it moves by the offset of that day.
-        assertEquals(wallClock(winter, "Africa/Cairo"), wallClock(winterUtc, "UTC"))
-        assertEquals(wallClock(summer, "Africa/Cairo"), wallClock(summerUtc, "UTC"))
+    private fun minutes(clock: String): Int {
+        val parts = clock.split(":")
+        return parts[0].toInt() * 60 + parts[1].toInt()
     }
 
-    @Test
-    fun aWeekAroundTheOctoberTransitionKeepsTheRightWallClock() {
-        // Egypt goes back to winter time in the last week of October. Every day of a seven-day
-        // window that straddles it has to keep its published wall clock.
-        for (day in 24..31) {
-            val inCairo = fajrIn("Africa/Cairo", 2027, 10, day)
-            val inUtc = fajrIn("UTC", 2027, 10, day)
-            assertEquals(
-                "October " + day,
-                wallClock(inCairo, "Africa/Cairo"),
-                wallClock(inUtc, "UTC"),
+    private fun assertPublished(date: String, year: Int, month: Int, day: Int, fajr: String, maghrib: String) {
+        val schedule = scheduleIn("Africa/Cairo", year, month, day)
+        for ((name, expected) in listOf("Fajr" to fajr, "Maghrib" to maghrib)) {
+            val actual = clock(if (name == "Fajr") schedule.fajr else schedule.maghrib)
+            val gap = Math.abs(minutes(actual) - minutes(expected))
+            assertTrue(
+                date + " " + name + " expected " + expected + " but was " + actual,
+                gap <= 2,
             )
-            val gap = inUtc - inCairo
-            assertTrue("October " + day + " offset " + gap, gap == 2 * HOUR || gap == 3 * HOUR)
+        }
+    }
+
+    @Test
+    fun publishedCairoTimesMatchOnBothSidesOfTheClockChange() {
+        assertPublished("2027-01-10 winter", 2027, 1, 10, fajr = "05:20", maghrib = "17:13")
+        assertPublished("2027-05-10 summer", 2027, 5, 10, fajr = "04:28", maghrib = "19:38")
+        assertPublished("2027-10-24 summer, days before the change", 2027, 10, 24, fajr = "05:36", maghrib = "18:15")
+    }
+
+    @Test
+    fun theInstantDoesNotDependOnThePhonesZone() {
+        // A phone that travels, or an emulator set to UTC, must compute the same instant: the sun
+        // does not read the settings screen. Anything larger than rounding means a zone leaked in.
+        val cairo = scheduleIn("Africa/Cairo", 2027, 10, 24).fajr
+        val utc = scheduleIn("UTC", 2027, 10, 24).fajr
+        assertTrue("cairo=" + cairo + " utc=" + utc, Math.abs(cairo - utc) <= 1_000)
+    }
+
+    @Test
+    fun theWindowStraddlingTheChangeKeepsEveryDayOnThePublishedClock() {
+        // Aladhan's own numbers: the clocks go back on the night of the 28th, so Fajr is 05:38 on
+        // the 28th and 04:39 on the 29th. A calculation that carried one offset across the window
+        // would be an hour out on one side of that line, which is the failure this catches.
+        val published = mapOf(
+            26 to "05:37",
+            27 to "05:37",
+            28 to "05:38",
+            29 to "04:39",
+            30 to "04:39",
+            31 to "04:40",
+        )
+        for ((day, fajr) in published) {
+            val actual = clock(scheduleIn("Africa/Cairo", 2027, 10, day).fajr)
+            val gap = Math.abs(minutes(actual) - minutes(fajr))
+            assertTrue("October " + day + " expected " + fajr + " but was " + actual, gap <= 2)
         }
     }
 
     private companion object {
-        const val HOUR = 3_600_000L
         const val CAIRO_LAT = 30.0444
         const val CAIRO_LNG = 31.2357
     }
