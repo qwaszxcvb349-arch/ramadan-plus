@@ -51,6 +51,35 @@ class MainActivity : Activity() {
         private const val NOTIFICATION_REQUEST = 44
         private const val OFFLINE_PAGE = "file:///android_asset/offline.html"
 
+        /** How often the app puts its own times in front of the page's. */
+        private const val TIMES_PATCH_MS = 10_000L
+
+        /**
+         * Puts the times the app rings in place of the ones the page worked out.
+         *
+         * The page keeps its own copy in `state.times` and re-renders from it, so the swap is a
+         * replacement of that object's fields followed by the page's own render function. It is
+         * wrapped whole: a page that fails to render is worse than a page showing its own numbers,
+         * so a failure here is counted and the patching stops.
+         */
+        private const val TIMES_PATCH = "(function(){try{" +
+            "var n = window.RPNative; if (!n) return 'no-bridge';" +
+            "var app = JSON.parse(n.getSchedule() || '{}');" +
+            "if (!app || !app.at || !app.clocks) return 'no-app-times';" +
+            "if (!window.state) return 'no-state';" +
+            "var t = window.state.times || {};" +
+            "t.at = {}; t.today = {};" +
+            "Object.keys(app.at).forEach(function(k){" +
+            "  t.at[k] = app.at[k]; t.today[k] = app.clocks[k];" +
+            "});" +
+            "t.dayKey = app.dayKey; t.source = 'app'; t.method = app.method; t.school = app.school;" +
+            "if (app.city) t.city = app.city;" +
+            "if (app.tomorrowFajrAt) { t.tomorrowFajrAt = app.tomorrowFajrAt; t.tomorrowFajr = app.tomorrowFajr; }" +
+            "window.state.times = t;" +
+            "if (typeof renderCurrentScreen === 'function') renderCurrentScreen();" +
+            "return JSON.stringify(app.clocks);" +
+            "}catch(e){return 'patch-failed:' + (e && e.message)}})()"
+
         /**
          * The object the page expects, built on top of the string-only JavaScript interface.
          *
@@ -114,6 +143,18 @@ class MainActivity : Activity() {
 
     /** The last thing that went wrong with the adhan, for the page's diagnostics line. */
     private var adhanLastWarning: String? = null
+
+    /** Whether the page is showing the app's times, and how many times the swap has failed. */
+    private var timesPatched = false
+    private var timesPatchFailures = 0
+
+    private val timesPoll = android.os.Handler(android.os.Looper.getMainLooper())
+    private val timesTick = object : Runnable {
+        override fun run() {
+            applyAppTimesToPage()
+            timesPoll.postDelayed(this, TIMES_PATCH_MS)
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -346,7 +387,10 @@ class MainActivity : Activity() {
         }
 
         askForThePermissionsTheAdhanNeeds()
+        timesPoll.postDelayed(timesTick, 4_000L)
     }
+
+
 
     /**
      * The page's schedule, as `app-bridge.js` sends it.
@@ -453,6 +497,36 @@ class MainActivity : Activity() {
 
     /** Today's computed times, for the bridge's `getSchedule`. */
     fun adhanTodayJson(): String = AdhanEngine.todayAsJson(this)
+
+    /**
+     * Shows the times the app rings on the screen.
+     *
+     * The page computes its own for display and the app computes the ones it schedules, so the two
+     * could disagree - and a screen that says 09:45 while the alarm rings at 12:41 is worse than no
+     * screen at all. This puts the app's numbers in the page's own object and re-renders through the
+     * page's own function. It stops after two failures and leaves the page alone.
+     */
+    private fun applyAppTimesToPage() {
+        if (timesPatchFailures >= 2 || !this::webView.isInitialized) return
+        if (AdhanEngine.place(this) == null) return
+        webView.evaluateJavascript(TIMES_PATCH) { result ->
+            val raw = runCatching {
+                org.json.JSONTokener(result ?: "null").nextValue() as? String
+            }.getOrNull() ?: return@evaluateJavascript
+            when {
+                raw.startsWith("patch-failed") -> {
+                    timesPatchFailures++
+                    adhanLastWarning = "الشاشة مش بتاخد مواقيت التطبيق — بترجع لمواقيتها"
+                    Log.w("RamadanPlusApp", "times-patch failed: " + raw)
+                }
+                raw == "no-app-times" || raw == "no-state" || raw == "no-bridge" -> Unit
+                !timesPatched -> {
+                    timesPatched = true
+                    Log.i("RamadanPlusApp", "times-patched clocks=" + raw)
+                }
+            }
+        }
+    }
 
     /**
      * What the page's «افتح أذونات رمضان بلس» button does: the two permissions the adhan needs, in
@@ -602,6 +676,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        timesPoll.removeCallbacks(timesTick)
         webView.destroy()
         super.onDestroy()
     }

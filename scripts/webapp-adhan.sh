@@ -55,6 +55,18 @@ adb exec-out screencap -p > screenshot-adhan-2-notification.png
   adb shell dumpsys notification --noredact 2>/dev/null | grep -i -A8 "adhan" | head -25 || true
 } > evidence-adhan-ring.txt 2>&1 || true
 
+echo "--- do the times on the screen match the alarms that will ring? ---"
+{
+  echo "--- the app's five times, as the page was told to show them ---"
+  adb logcat -d 2>/dev/null | grep -F "times-patched clocks=" | tail -1 || true
+  echo "--- every adhan alarm Android is holding, as the clock it fires at ---"
+  adb shell dumpsys alarm 2>/dev/null | grep -A2 "com.ramadanplus.web/.AdhanReceiver" \
+    | grep -o "origWhen [0-9]*" | awk '{print $2}' | sort -u | while read -r ms; do
+        python3 -c "import sys,datetime;print(datetime.datetime.fromtimestamp(int(sys.argv[1])/1000).strftime('%H:%M'))" "$ms"
+      done || true
+} > evidence-adhan-match.txt 2>&1 || true
+cat evidence-adhan-match.txt
+
 echo "--- the same after a reboot ---"
 adb reboot
 adb wait-for-device

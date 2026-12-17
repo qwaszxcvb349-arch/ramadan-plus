@@ -50,6 +50,7 @@ object AdhanEngine {
         val hanafi: Boolean,
         val adhanOn: Boolean,
         val prayers: Set<String>,
+        val cityName: String? = null,
     )
 
     fun savePlace(context: Context, place: Place) {
@@ -61,6 +62,7 @@ object AdhanEngine {
             .putBoolean("hanafi", place.hanafi)
             .putBoolean("adhan", place.adhanOn)
             .putString("prayers", place.prayers.joinToString(","))
+            .putString("city", place.cityName)
             .apply()
     }
 
@@ -76,6 +78,7 @@ object AdhanEngine {
             hanafi = prefs.getBoolean("hanafi", false),
             adhanOn = prefs.getBoolean("adhan", true),
             prayers = (prayers ?: PRAYER_ORDER).toSet(),
+            cityName = prefs.getString("city", null),
         )
     }
 
@@ -160,30 +163,66 @@ object AdhanEngine {
     fun scheduledCount(context: Context): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("scheduled", 0)
 
-    /** The instants the app computed for today, for the page to display instead of its own. */
+    /**
+     * Today's five times, as the page's own `state.times` shape.
+     *
+     * `at` is the instants (what the page turns into a clock), `clocks` is the same times as HH:MM in
+     * the phone's zone, and `tomorrowFajr*` is what the page's countdown reads after Isha. It is the
+     * app's calculation in the page's clothes, so the screen can show the times that ring.
+     */
     fun todayAsJson(context: Context): String {
         val place = place(context) ?: return "{}"
         val calendar = Calendar.getInstance()
-        val schedule = timesFor(
+        val year = calendar.get(Calendar.YEAR)
+        val month = calendar.get(Calendar.MONTH) + 1
+        val day = calendar.get(Calendar.DAY_OF_MONTH)
+        val schedule = timesFor(place, year, month, day) ?: return "{}"
+        val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, 1) }
+        val tomorrowSchedule = timesFor(
             place,
-            calendar.get(Calendar.YEAR),
-            calendar.get(Calendar.MONTH) + 1,
-            calendar.get(Calendar.DAY_OF_MONTH),
-        ) ?: return "{}"
+            tomorrow.get(Calendar.YEAR),
+            tomorrow.get(Calendar.MONTH) + 1,
+            tomorrow.get(Calendar.DAY_OF_MONTH),
+        )
         return runCatching {
             org.json.JSONObject().apply {
                 put("source", "app")
-                put("dayKey", String.format("%02d-%02d-%d", calendar.get(Calendar.DAY_OF_MONTH), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.YEAR)))
+                put("dayKey", String.format("%02d-%02d-%d", day, month, year))
+                place.cityName?.let { put("city", it) }
+                put("method", 5)
+                put("school", if (place.hanafi) 1 else 0)
                 put(
                     "at",
                     org.json.JSONObject().apply {
+                        for (name in PRAYER_ORDER) instantOf(schedule, name)?.let { put(name, it) }
+                    },
+                )
+                put(
+                    "clocks",
+                    org.json.JSONObject().apply {
                         for (name in PRAYER_ORDER) {
-                            instantOf(schedule, name)?.let { put(name, it) }
+                            val at = instantOf(schedule, name) ?: continue
+                            put(name, clockOf(at))
                         }
                     },
                 )
+                tomorrowSchedule?.let { schedule ->
+                    put("tomorrowFajrAt", schedule.fajr)
+                    put("tomorrowFajr", clockOf(schedule.fajr))
+                }
             }.toString()
         }.getOrDefault("{}")
+    }
+
+    /** HH:MM in the phone's own zone, which is the clock the person reads. */
+    fun clockOf(instant: Long): String {
+        val calendar = Calendar.getInstance()
+        calendar.timeInMillis = instant
+        return String.format(
+            "%02d:%02d",
+            calendar.get(Calendar.HOUR_OF_DAY),
+            calendar.get(Calendar.MINUTE),
+        )
     }
 
     private fun instantOf(schedule: PrayerSchedule, name: String): Long? = when (name) {
