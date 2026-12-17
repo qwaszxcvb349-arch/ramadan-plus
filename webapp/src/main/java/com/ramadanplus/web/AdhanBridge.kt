@@ -22,6 +22,15 @@ class AdhanBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun status(): String = activity.adhanStatusJson()
 
+    /**
+     * Today's five times, computed on the phone, for the page to display instead of its own.
+     *
+     * The second half of "one source of truth": today the page still computes for display, and this
+     * is what the web side can switch to so the number on the screen is the number that rings.
+     */
+    @JavascriptInterface
+    fun getSchedule(): String = activity.adhanTodayJson()
+
     @JavascriptInterface
     fun openPermissions() {
         activity.runOnUiThread { activity.openAdhanPermissions() }

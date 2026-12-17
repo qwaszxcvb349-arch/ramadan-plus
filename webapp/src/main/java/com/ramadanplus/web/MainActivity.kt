@@ -7,8 +7,6 @@ import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import android.os.Environment
 import android.os.Build
 import android.os.Bundle
@@ -52,9 +50,6 @@ class MainActivity : Activity() {
         private const val DOWNLOAD_PERMISSION_REQUEST = 43
         private const val NOTIFICATION_REQUEST = 44
         private const val OFFLINE_PAGE = "file:///android_asset/offline.html"
-
-        /** How often the page's own times are read. The site's comment says every ten seconds. */
-        private const val ADHAN_POLL_MS = 10_000L
 
         /**
          * The object the page expects, built on top of the string-only JavaScript interface.
@@ -117,19 +112,8 @@ class MainActivity : Activity() {
     /** The last schedule the page sent, which carries the on/off choices for the adhan. */
     private var adhanSchedule: org.json.JSONObject? = null
 
-    /** How many adhan alarms are actually registered right now. Reported to the page's own card. */
-    private var adhanScheduled = 0
-
     /** The last thing that went wrong with the adhan, for the page's diagnostics line. */
     private var adhanLastWarning: String? = null
-
-    private val adhanPoll = Handler(Looper.getMainLooper())
-    private val adhanTick = object : Runnable {
-        override fun run() {
-            refreshAdhanFromPage()
-            adhanPoll.postDelayed(this, ADHAN_POLL_MS)
-        }
-    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -216,7 +200,6 @@ class MainActivity : Activity() {
                 // A reload has thrown away the shim with the old document, so it goes back in before
                 // the page can conclude it is running in a browser.
                 if (url.startsWith("http")) view.evaluateJavascript(BRIDGE_SHIM, null)
-                refreshAdhanFromPage()
             }
 
             /**
@@ -333,6 +316,25 @@ class MainActivity : Activity() {
         // real prayer time. It is not reachable from the page and it schedules nothing else.
         val inSeconds = intent?.getIntExtra("adhanInSeconds", 0) ?: 0
         if (inSeconds > 0) {
+            // The emulator has no city chosen yet, so the test seeds one and says so in the log. The
+            // product never reaches this line: it needs `am start --ei adhanInSeconds`, which only a
+            // shell can send.
+            if (AdhanEngine.place(this) == null) {
+                AdhanEngine.savePlace(
+                    this,
+                    AdhanEngine.Place(
+                        latitude = 30.0444,
+                        longitude = 31.2357,
+                        fajrAngle = 19.5,
+                        ishaAngle = 17.5,
+                        hanafi = false,
+                        adhanOn = true,
+                        prayers = AdhanScheduler.PRAYERS.toSet(),
+                    ),
+                )
+                Log.i("RamadanPlusApp", "adhan: test seeded a Cairo place, nothing had been chosen yet")
+                AdhanEngine.rearm(this)
+            }
             AdhanScheduler.scheduleIn(this, inSeconds, "Test")
             Log.i("RamadanPlusApp", "adhan: test alarm scheduled in " + inSeconds + "s")
         }
@@ -343,27 +345,21 @@ class MainActivity : Activity() {
             webView.loadUrl(START_URL)
         }
 
-        // The page recomputes its times when the city or the day changes, so they are read on a
-        // timer rather than once: a stale alarm is the failure this is here to prevent.
-        adhanPoll.postDelayed(adhanTick, ADHAN_POLL_MS)
         askForThePermissionsTheAdhanNeeds()
-    }
-
-    override fun onDestroy() {
-        adhanPoll.removeCallbacks(adhanTick)
-        super.onDestroy()
     }
 
     /**
      * The page's schedule, as `app-bridge.js` sends it.
      *
-     * It carries the five times' place, the calculation method and, what matters here, whether the
-     * person wants the adhan at all and for which prayers. The times themselves are not in it - the
-     * page keeps those - so the payload is stored and [refreshAdhanFromPage] reads the instants the
-     * page is showing. One calculation in the product, and the alarm matches the number on screen.
+     * It carries the place, the convention's number, the madhab, and whether the person wants the
+     * adhan and for which prayers. The times are not in it, because the app computes them: the page
+     * knows today and tomorrow, and an adhan that stops when the app is not opened is not an adhan.
      *
-     * Returning `true` means accepted, not scheduled: the page's own card reports how many reminders
-     * are actually registered, and that number comes from [adhanStatusJson].
+     * The two angles are read from the page's own table (`methodParams`) rather than copied into the
+     * app, so the app and the screen are working from one table and only the arithmetic is here.
+     *
+     * Returning `true` means accepted. Whether anything is really registered is what
+     * [adhanStatusJson] reports, and the page's own card shows that number.
      */
     fun onSchedulePayload(json: String?): String {
         val parsed = runCatching { org.json.JSONObject(json ?: "null") }.getOrNull()
@@ -371,8 +367,66 @@ class MainActivity : Activity() {
             Log.w("RamadanPlusApp", "adhan: the page sent a schedule that is not JSON")
             return "false"
         }
-        adhanSchedule = parsed
-        runOnUiThread { refreshAdhanFromPage() }
+        val place = parsed.optJSONObject("place")
+        val latitude = place?.optDouble("lat", Double.NaN) ?: Double.NaN
+        val longitude = place?.optDouble("lng", Double.NaN) ?: Double.NaN
+        if (latitude.isNaN() || longitude.isNaN()) {
+            adhanLastWarning = "الصفحة لسه مختارتش المدينة"
+            Log.i("RamadanPlusApp", "adhan: the schedule has no place yet")
+            return "true"
+        }
+        val hanafi = parsed.optInt("school", 0) == 1
+        val adhanOn = parsed.optBoolean("adhan", true)
+        val perPrayer = parsed.optJSONObject("adhanPerPrayer")
+        val prayers = AdhanScheduler.PRAYERS
+            .filter { perPrayer == null || perPrayer.optBoolean(it, true) }
+            .toSet()
+        // The angles are the page's, read from the page's own table for the convention it picked.
+        webView.evaluateJavascript(
+            "(function(){try{" +
+                "var m = (typeof methodParams === 'function') ? methodParams(window.state && window.state.method) : null;" +
+                "if (!m) return 'null';" +
+                "return JSON.stringify({fajr: m.fajr, isha: m.isha, id: m.id});" +
+                "}catch(e){return 'null'}})()",
+        ) { anglesJson ->
+            val angles = runCatching {
+                val raw = org.json.JSONTokener(anglesJson ?: "null").nextValue() as? String
+                org.json.JSONObject(raw ?: "null")
+            }.getOrNull()
+            val fajrAngle = angles?.optDouble("fajr", 19.5) ?: 19.5
+            val ishaAngle = angles?.optDouble("isha", 17.5) ?: 17.5
+            if (angles == null) {
+                adhanLastWarning = "مش قادر أقرا طريقة الحساب من الصفحة — استخدمت المصرية"
+            }
+            AdhanEngine.savePlace(
+                this,
+                AdhanEngine.Place(
+                    latitude = latitude,
+                    longitude = longitude,
+                    fajrAngle = fajrAngle,
+                    ishaAngle = ishaAngle,
+                    hanafi = hanafi,
+                    adhanOn = adhanOn,
+                    prayers = prayers,
+                ),
+            )
+            val scheduled = AdhanEngine.rearm(this)
+            Log.i(
+                "RamadanPlusApp",
+                "adhan: angles fajr=" + fajrAngle + " isha=" + ishaAngle + " hanafi=" + hanafi +
+                    " scheduled=" + scheduled + " today=" + AdhanEngine.todayAsJson(this),
+            )
+            if (scheduled > 0) {
+                // The page goes quiet here, on purpose: two adhans, one of them late, is worse than
+                // one. Until this line runs, the page keeps its own adhan.
+                webView.evaluateJavascript(
+                    "if (window.RamadanApp) window.RamadanApp.handlesAdhan = true;",
+                    null,
+                )
+            } else {
+                adhanLastWarning = "مفيش وقت جاي في الأسبوع الجاي يتسجل"
+            }
+        }
         return "true"
     }
 
@@ -390,101 +444,15 @@ class MainActivity : Activity() {
                 put("exact", exact)
                 put("battery", battery)
                 put("location", hasLocationPermission())
-                put("scheduled", adhanScheduled)
-                put("pageState", adhanScheduled > 0)
+                put("scheduled", AdhanEngine.scheduledCount(this@MainActivity))
+                put("pageState", AdhanEngine.place(this@MainActivity) != null)
                 adhanLastWarning?.let { put("lastWarning", it) }
             }.toString()
         }.getOrDefault("{}")
     }
 
-    /**
-     * Reads the page's five instants and registers an exact alarm for each one still to come.
-     *
-     * The on/off choices come from the schedule the page sent, so a prayer the person turned off
-     * stays quiet, and a page with no times yet registers nothing at all. `handlesAdhan` is only set
-     * once an alarm is really registered: until then the page keeps its own adhan, and a build that
-     * cannot schedule never leaves the person with silence.
-     */
-    private fun refreshAdhanFromPage() {
-        if (!this::webView.isInitialized) return
-        webView.evaluateJavascript(
-            "(function(){try{" +
-                "if (!window.state || !window.state.times || !window.state.times.at) return 'null';" +
-                "var t = window.state.times, out = {at: {}, tomorrowFajrAt: null};" +
-                "Object.keys(t.at).forEach(function(k){" +
-                "  var v = t.at[k];" +
-                "  if (v === null || v === undefined) return;" +
-                "  var d = (v instanceof Date) ? v : new Date(v);" +
-                "  if (!isNaN(d.getTime())) out.at[k] = d.getTime();" +
-                "});" +
-                "if (t.tomorrowFajrAt) {" +
-                "  var f = new Date(t.tomorrowFajrAt);" +
-                "  if (!isNaN(f.getTime())) out.tomorrowFajrAt = f.getTime();" +
-                "}" +
-                "return JSON.stringify(out);" +
-                "}catch(e){return 'null'}})()",
-        ) { json ->
-            applyPageTimes(json)
-        }
-    }
-
-    private fun applyPageTimes(timesJson: String?) {
-        val raw = runCatching {
-            org.json.JSONTokener(timesJson ?: "null").nextValue() as? String
-        }.getOrNull()
-        if (raw.isNullOrBlank() || raw == "null") {
-            adhanLastWarning = "الصفحة لسه محسبتش المواقيت"
-            return
-        }
-        val parsed = runCatching {
-            val json = org.json.JSONObject(raw)
-            val at = json.optJSONObject("at") ?: return@runCatching null
-            val times = LinkedHashMap<String, Long>()
-            at.keys().forEach { key ->
-                // The page serialises its instants as epoch milliseconds; anything else is a value
-                // this build does not understand and is skipped rather than guessed at.
-                val instant = (at.opt(key) as? Number)?.toLong()
-                if (instant != null && instant > 0) times[key] = instant
-            }
-            times to json.optLong("tomorrowFajrAt", 0L).takeIf { it > 0 }
-        }.getOrNull()
-        if (parsed == null || parsed.first.isEmpty()) {
-            adhanLastWarning = "مش قادر أقرا المواقيت من الصفحة"
-            return
-        }
-        val (times, tomorrowFajr) = parsed
-        val allowed = allowedPrayers()
-        val wanted = times.filterKeys { allowed.contains(it) }
-        AdhanTimesStore.save(this, wanted, if (allowed.contains("Fajr")) tomorrowFajr else null)
-        val scheduled = AdhanScheduler.schedule(
-            wanted,
-            if (allowed.contains("Fajr")) tomorrowFajr else null,
-            this,
-        )
-        adhanScheduled = scheduled
-        if (scheduled > 0) {
-            // The page goes quiet here, on purpose: two adhans, one of them late, is worse than one.
-            webView.evaluateJavascript(
-                "if (window.RamadanApp) window.RamadanApp.handlesAdhan = true;",
-                null,
-            )
-        } else {
-            adhanLastWarning = "مفيش وقت جاي النهاردة يتسجل"
-        }
-    }
-
-    /**
-     * Which prayers the person wants. The page's payload says whether the adhan is on at all and
-     * which prayers it covers; a payload that has not arrived yet is treated as all five, because
-     * the adhan is on by default in the site.
-     */
-    private fun allowedPrayers(): Set<String> {
-        val schedule = adhanSchedule ?: return AdhanScheduler.PRAYERS.toSet()
-        if (!schedule.optBoolean("adhan", true)) return emptySet()
-        val perPrayer = schedule.optJSONObject("adhanPerPrayer")
-            ?: return AdhanScheduler.PRAYERS.toSet()
-        return AdhanScheduler.PRAYERS.filter { perPrayer.optBoolean(it, true) }.toSet()
-    }
+    /** Today's computed times, for the bridge's `getSchedule`. */
+    fun adhanTodayJson(): String = AdhanEngine.todayAsJson(this)
 
     /**
      * What the page's «افتح أذونات رمضان بلس» button does: the two permissions the adhan needs, in
@@ -526,8 +494,7 @@ class MainActivity : Activity() {
     /** The page's «جرّب صوت الأذان»: the recording now, on the same channel an alarm uses. */
     fun runTestAdhan() {
         AdhanScheduler.ensureChannel(this)
-        val intent = Intent(this, AdhanReceiver::class.java).putExtra(AdhanScheduler.EXTRA_PRAYER, "Test")
-        sendBroadcast(intent)
+        sendBroadcast(Intent(this, AdhanReceiver::class.java).putExtra(AdhanScheduler.EXTRA_PRAYER, "Test"))
     }
 
     private fun askForThePermissionsTheAdhanNeeds() {

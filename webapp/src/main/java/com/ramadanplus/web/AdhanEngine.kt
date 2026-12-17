@@ -1,0 +1,233 @@
+package com.ramadanplus.web
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import com.ramadanplus.core.prayer.AsrMadhab
+import com.ramadanplus.core.prayer.CustomAngles
+import com.ramadanplus.core.prayer.PrayerCalculator
+import com.ramadanplus.core.prayer.PrayerSchedule
+import com.ramadanplus.core.prayer.PrayerSettings
+import java.util.Calendar
+
+/**
+ * The adhan, computed and scheduled on the phone.
+ *
+ * The first version of this read the five times the page had worked out, which tied the adhan to
+ * the app having been opened: the page only knows today and tomorrow's Fajr, so a week away from
+ * the app meant a week without an adhan. That is not an adhan, it is a reminder to open the app.
+ *
+ * So the times are computed here, with the same calculator the product already trusts
+ * (`:core:prayer`), from the place and the angles the page itself uses. [DAYS_AHEAD] days are kept
+ * registered at all times: every alarm that fires re-arms the window, and a reboot re-arms it too,
+ * so the chain never depends on someone opening the app.
+ */
+object AdhanEngine {
+
+    private const val TAG = "RamadanPlusAdhan"
+    private const val PREFS = "adhan_settings"
+
+    /** How far ahead alarms are registered. Every fire re-arms the whole window. */
+    private const val DAYS_AHEAD = 7
+
+    private val PRAYER_ORDER = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
+
+    /**
+     * Everything needed to compute, kept across restarts.
+     *
+     * [fajrAngle] and [ishaAngle] are the page's own two angles for the convention the person chose,
+     * read from the page's own table rather than copied into the app: fourteen conventions, five
+     * named presets, and one table is enough. An [ishaAngle] above 24 is minutes after Maghrib, the
+     * same rule the page applies.
+     */
+    data class Place(
+        val latitude: Double,
+        val longitude: Double,
+        val fajrAngle: Double,
+        val ishaAngle: Double,
+        val hanafi: Boolean,
+        val adhanOn: Boolean,
+        val prayers: Set<String>,
+    )
+
+    fun savePlace(context: Context, place: Place) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putFloat("lat", place.latitude.toFloat())
+            .putFloat("lng", place.longitude.toFloat())
+            .putFloat("fajr", place.fajrAngle.toFloat())
+            .putFloat("isha", place.ishaAngle.toFloat())
+            .putBoolean("hanafi", place.hanafi)
+            .putBoolean("adhan", place.adhanOn)
+            .putString("prayers", place.prayers.joinToString(","))
+            .apply()
+    }
+
+    fun place(context: Context): Place? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.contains("lat")) return null
+        val prayers = prefs.getString("prayers", null)?.split(",")?.filter { it.isNotEmpty() }
+        return Place(
+            latitude = prefs.getFloat("lat", 0f).toDouble(),
+            longitude = prefs.getFloat("lng", 0f).toDouble(),
+            fajrAngle = prefs.getFloat("fajr", 19.5f).toDouble(),
+            ishaAngle = prefs.getFloat("isha", 17.5f).toDouble(),
+            hanafi = prefs.getBoolean("hanafi", false),
+            adhanOn = prefs.getBoolean("adhan", true),
+            prayers = (prayers ?: PRAYER_ORDER).toSet(),
+        )
+    }
+
+    /**
+     * One day's five times for the stored place, or null on a day the sun never sets.
+     *
+     * The calculation is the shared one; the only thing added here is the page's "Isha in minutes"
+     * convention, which the library expresses differently and would otherwise be a ninth of the
+     * angle it looks like.
+     */
+    fun timesFor(place: Place, year: Int, month: Int, day: Int): PrayerSchedule? {
+        val settings = PrayerSettings(
+            madhab = if (place.hanafi) AsrMadhab.HANAFI else AsrMadhab.SHAFI,
+            custom = CustomAngles(
+                fajrAngle = place.fajrAngle,
+                // Above 24 the number is minutes after Maghrib, not an angle; the placeholder angle
+                // below is replaced with the real Isha a few lines down.
+                ishaAngle = if (place.ishaAngle > 24) 17.5 else place.ishaAngle,
+            ),
+        )
+        val schedule = PrayerCalculator.forDateOrNull(
+            place.latitude,
+            place.longitude,
+            year,
+            month,
+            day,
+            settings,
+        ) ?: return null
+        return if (place.ishaAngle > 24) {
+            schedule.copy(isha = schedule.maghrib + (place.ishaAngle * 60_000L).toLong())
+        } else {
+            schedule
+        }
+    }
+
+    /**
+     * Registers every prayer in the window that is still to come, and answers how many.
+     *
+     * Nothing is registered when the person turned the adhan off: a silent phone they chose is
+     * different from a phone that failed.
+     */
+    fun rearm(context: Context): Int {
+        val place = place(context) ?: run {
+            Log.i(TAG, "rearm: no place yet, nothing to compute")
+            return 0
+        }
+        if (!place.adhanOn) {
+            cancelAll(context)
+            Log.i(TAG, "rearm: the adhan is off in the app's own settings")
+            return 0
+        }
+        val alarm = context.getSystemService(AlarmManager::class.java) ?: return 0
+        AdhanScheduler.ensureChannel(context)
+        val now = System.currentTimeMillis()
+        val calendar = Calendar.getInstance()
+        var scheduled = 0
+        for (offset in 0 until DAYS_AHEAD) {
+            val year = calendar.get(Calendar.YEAR)
+            val month = calendar.get(Calendar.MONTH) + 1
+            val day = calendar.get(Calendar.DAY_OF_MONTH)
+            val schedule = timesFor(place, year, month, day)
+            if (schedule == null) {
+                Log.w(TAG, "rearm: no times for " + year + "-" + month + "-" + day)
+            } else {
+                for ((index, name) in PRAYER_ORDER.withIndex()) {
+                    if (!place.prayers.contains(name)) continue
+                    val at = instantOf(schedule, name) ?: continue
+                    if (at <= now) continue
+                    val pending = pendingIntent(context, name, offset * 10 + index)
+                    if (set(alarm, at, pending, name)) scheduled++
+                }
+            }
+            calendar.add(Calendar.DAY_OF_MONTH, 1)
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt("scheduled", scheduled)
+            .apply()
+        Log.i(TAG, "rearm: " + scheduled + " adhan alarms over " + DAYS_AHEAD + " days for " + place.latitude + "," + place.longitude)
+        return scheduled
+    }
+
+    fun scheduledCount(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("scheduled", 0)
+
+    /** The instants the app computed for today, for the page to display instead of its own. */
+    fun todayAsJson(context: Context): String {
+        val place = place(context) ?: return "{}"
+        val calendar = Calendar.getInstance()
+        val schedule = timesFor(
+            place,
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH) + 1,
+            calendar.get(Calendar.DAY_OF_MONTH),
+        ) ?: return "{}"
+        return runCatching {
+            org.json.JSONObject().apply {
+                put("source", "app")
+                put("dayKey", String.format("%02d-%02d-%d", calendar.get(Calendar.DAY_OF_MONTH), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.YEAR)))
+                put(
+                    "at",
+                    org.json.JSONObject().apply {
+                        for (name in PRAYER_ORDER) {
+                            instantOf(schedule, name)?.let { put(name, it) }
+                        }
+                    },
+                )
+            }.toString()
+        }.getOrDefault("{}")
+    }
+
+    private fun instantOf(schedule: PrayerSchedule, name: String): Long? = when (name) {
+        "Fajr" -> schedule.fajr
+        "Dhuhr" -> schedule.dhuhr
+        "Asr" -> schedule.asr
+        "Maghrib" -> schedule.maghrib
+        "Isha" -> schedule.isha
+        else -> null
+    }
+
+    private fun set(alarm: AlarmManager, at: Long, pending: PendingIntent, prayer: String): Boolean = try {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S || alarm.canScheduleExactAlarms()) {
+            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        } else {
+            // Without the exact-alarm permission Android may move this. A late adhan beats none, and
+            // the log says which of the two happened so it is never a mystery.
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            Log.w(TAG, "no exact-alarm permission; " + prayer + " may be delayed")
+        }
+        true
+    } catch (refused: SecurityException) {
+        Log.w(TAG, "the system refused the alarm for " + prayer, refused)
+        false
+    }
+
+    private fun cancelAll(context: Context) {
+        val alarm = context.getSystemService(AlarmManager::class.java) ?: return
+        for (offset in 0 until DAYS_AHEAD) {
+            for (index in PRAYER_ORDER.indices) {
+                alarm.cancel(pendingIntent(context, PRAYER_ORDER[index], offset * 10 + index))
+            }
+        }
+    }
+
+    private fun pendingIntent(context: Context, prayer: String, code: Int): PendingIntent {
+        val intent = Intent(context, AdhanReceiver::class.java).apply {
+            putExtra(AdhanScheduler.EXTRA_PRAYER, prayer)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            2000 + code,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+}

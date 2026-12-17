@@ -53,5 +53,8 @@ android {
     }
 }
 
-// No dependencies at all. A WebView, one Activity and the framework: nothing to download, nothing
-// that can drift, and a build that takes seconds instead of minutes.
+dependencies {
+    // The prayer times, and only them: the same calculator the app uses, so the adhan the wrapper
+    // rings is the timetable this product already trusts rather than a second implementation of it.
+    implementation(project(":core:prayer"))
+}

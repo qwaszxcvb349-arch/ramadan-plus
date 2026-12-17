@@ -13,12 +13,21 @@ import android.os.Build
 /**
  * The alarm ringing. It posts on the adhan channel, which carries the recording, so the sound comes
  * from the notification and not from a page that may not even be running.
+ *
+ * It also re-arms the window on the way out. That is what makes the adhan self-sustaining: every
+ * ring tops the next seven days back up, so nothing depends on the app being opened.
  */
 class AdhanReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val prayer = intent.getStringExtra(AdhanScheduler.EXTRA_PRAYER) ?: return
         AdhanScheduler.ensureChannel(context)
+        post(context, prayer)
+        val rearmed = AdhanEngine.rearm(context)
+        android.util.Log.i("RamadanPlusAdhan", "adhan for " + prayer + " posted; rearmed=" + rearmed)
+    }
+
+    private fun post(context: Context, prayer: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -33,7 +42,7 @@ class AdhanReceiver : BroadcastReceiver() {
         }
         val content = PendingIntent.getActivity(
             context,
-            2000,
+            3000,
             open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -45,14 +54,13 @@ class AdhanReceiver : BroadcastReceiver() {
         }
         val notification = builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("حان وقت " + arabicPrayer(prayer))
+            .setContentTitle(if (prayer == "Test") "تجربة الأذان" else "حان وقت " + arabicPrayer(prayer))
             .setContentText("رمضان بلس — الأذان")
             .setContentIntent(content)
             .setAutoCancel(true)
             .build()
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
             .notify(3000 + prayer.hashCode(), notification)
-        android.util.Log.i("RamadanPlusAdhan", "adhan posted for " + prayer)
     }
 
     private fun arabicPrayer(prayer: String): String = when (prayer) {

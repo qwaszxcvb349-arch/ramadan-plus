@@ -46,7 +46,10 @@ enum class CalculationConvention {
             KARACHI -> CalculationMethod.KARACHI.parameters
             NORTH_AMERICA -> CalculationMethod.NORTH_AMERICA.parameters
         }
-        return base.also { parameters ->
+        val resolved = custom?.let { angles ->
+            CalculationParameters(angles.fajrAngle, angles.ishaAngle, CalculationMethod.OTHER)
+        } ?: base
+        return resolved.also { parameters ->
             parameters.madhab = when (madhab) {
                 AsrMadhab.SHAFI -> Madhab.SHAFI
                 AsrMadhab.HANAFI -> Madhab.HANAFI
@@ -69,6 +72,9 @@ enum class CalculationConvention {
  */
 enum class AsrMadhab { SHAFI, HANAFI }
 
+/** Two twilight angles in degrees, for a convention that is not one of the named presets. */
+data class CustomAngles(val fajrAngle: Double, val ishaAngle: Double)
+
 /**
  * What to do with Fajr and Isha at a latitude where the sun never gets far enough below the horizon
  * to reach the convention's angle.
@@ -90,6 +96,15 @@ data class PrayerSettings(
     val convention: CalculationConvention = CalculationConvention.EGYPTIAN,
     val madhab: AsrMadhab = AsrMadhab.SHAFI,
     val highLatitude: HighLatitudePolicy = HighLatitudePolicy.MIDDLE_OF_NIGHT,
+    /**
+     * Angles that come from somewhere other than a named convention.
+     *
+     * The site offers fourteen conventions and the named presets here are five of them, so the
+     * wrapper that must agree with the site's own timetable carries the site's two angles instead of
+     * rounding them to the nearest preset. Null keeps the named convention, which is what every
+     * existing caller gets.
+     */
+    val custom: CustomAngles? = null,
 ) {
     companion object {
         val DEFAULT = PrayerSettings()

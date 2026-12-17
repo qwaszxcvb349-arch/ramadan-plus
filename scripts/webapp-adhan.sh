@@ -25,7 +25,14 @@ sleep 12
 adb shell input keyevent 3 >/dev/null 2>&1 || true   # home
 sleep 2
 adb shell input keyevent 26 >/dev/null 2>&1 || true  # screen off
-adb logcat -d | grep -F "RamadanPlusApp" | grep -i "adhan" | tail -5 > evidence-adhan-scheduled.txt || true
+sleep 8   # let the page load and hand the app its place
+adb logcat -d | grep -F "RamadanPlusApp" | grep -i "adhan" | tail -10 > evidence-adhan-scheduled.txt || true
+{
+  echo "--- the alarms Android is holding for this app ---"
+  adb shell dumpsys alarm 2>/dev/null | grep -i "com.ramadanplus.web" | head -12 || true
+  echo "--- the log line where the app computed and scheduled ---"
+  cat evidence-adhan-scheduled.txt
+} >> evidence-adhan-scheduled.txt 2>&1 || true
 cat evidence-adhan-scheduled.txt
 
 echo "--- waiting for the ring with the screen off ---"
@@ -54,5 +61,10 @@ echo "--- the same after a reboot ---"
 adb reboot
 adb wait-for-device
 sleep 45
-adb shell dumpsys alarm 2>/dev/null | grep -i -A2 "com.ramadanplus.web" | head -20 > evidence-adhan-after-reboot.txt || true
+{
+  echo "--- alarms after the reboot, before anything is opened ---"
+  adb shell dumpsys alarm 2>/dev/null | grep -i "com.ramadanplus.web" | head -12 || true
+  echo "--- what the boot receiver logged ---"
+  adb logcat -d 2>/dev/null | grep -i "RamadanPlusAdhan" | grep -i "boot" | tail -5 || true
+} > evidence-adhan-after-reboot.txt 2>&1 || true
 cat evidence-adhan-after-reboot.txt

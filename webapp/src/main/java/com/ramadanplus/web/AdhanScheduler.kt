@@ -51,33 +51,6 @@ object AdhanScheduler {
         )
     }
 
-    /**
-     * Schedules every instant the page gave that is still to come.
-     *
-     * [times] is the page's own `state.times.at`: prayer to absolute instant. A null in that map
-     * means the page could not compute that prayer, and it is skipped rather than guessed - an
-     * invented time rings at the wrong moment, which is worse than a missing one. [tomorrowFajrAt]
-     * is the one time the page already computed for tomorrow, so the chain does not break overnight.
-     */
-    fun schedule(times: Map<String, Long>, tomorrowFajrAt: Long?, context: Context): Int {
-        val alarm = context.getSystemService(AlarmManager::class.java) ?: return 0
-        ensureChannel(context)
-        val now = System.currentTimeMillis()
-        var scheduled = 0
-        for ((index, prayer) in PRAYERS.withIndex()) {
-            val at = times[prayer] ?: continue
-            if (at <= now) continue
-            if (set(alarm, at, pendingIntent(context, prayer, index), prayer)) scheduled++
-        }
-        if (tomorrowFajrAt != null && tomorrowFajrAt > now) {
-            if (set(alarm, tomorrowFajrAt, pendingIntent(context, "Fajr", PRAYERS.size), "Fajr")) {
-                scheduled++
-            }
-        }
-        Log.i(TAG, "scheduled " + scheduled + " adhan alarms: " + times + " tomorrowFajr=" + tomorrowFajrAt)
-        return scheduled
-    }
-
     /** One alarm a few seconds out, for the emulator to prove the whole path with the screen off. */
     fun scheduleIn(context: Context, seconds: Int, prayer: String) {
         val alarm = context.getSystemService(AlarmManager::class.java) ?: return
