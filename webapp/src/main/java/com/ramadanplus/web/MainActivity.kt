@@ -48,6 +48,7 @@ class MainActivity : Activity() {
         private const val LOCATION_REQUEST = 41
         private const val FILE_PICKER_REQUEST = 42
         private const val DOWNLOAD_PERMISSION_REQUEST = 43
+        private const val NOTIFICATION_REQUEST = 44
         private const val OFFLINE_PAGE = "file:///android_asset/offline.html"
     }
 
@@ -161,6 +162,14 @@ class MainActivity : Activity() {
                 view.evaluateJavascript("document.title") { title ->
                     Log.i("RamadanPlusApp", "page-finished url=" + url + " title=" + title)
                 }
+                // The page computes the five times for the city it picked; the app does not compute
+                // them again. Reading them is what lets an exact alarm carry the adhan when the page
+                // is not running.
+                view.evaluateJavascript(
+                    "(function(){try{return JSON.stringify(window.state && window.state.times || null)}catch(e){return 'null'}})()",
+                ) { json ->
+                    takeOverAdhan(view, json)
+                }
             }
 
             override fun shouldOverrideUrlLoading(
@@ -262,10 +271,99 @@ class MainActivity : Activity() {
             }
         }
 
+        // A test hook, and only a test hook: `am start --ei adhanInSeconds 120` schedules one adhan
+        // two minutes out, so the emulator can prove it with the screen off instead of waiting for a
+        // real prayer time. It is not reachable from the page and it schedules nothing else.
+        val inSeconds = intent?.getIntExtra("adhanInSeconds", 0) ?: 0
+        if (inSeconds > 0) {
+            AdhanScheduler.scheduleIn(this, inSeconds, "Test")
+            Log.i("RamadanPlusApp", "adhan: test alarm scheduled in " + inSeconds + "s")
+        }
+
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {
             webView.loadUrl(START_URL)
+        }
+    }
+
+    /**
+     * Reads the page's own prayer times, schedules an exact alarm for each, and only then tells the
+     * page to stop making a sound of its own.
+     *
+     * The order matters: `handlesAdhan` is set last, so a build that fails to schedule never leaves
+     * the person with neither the page's adhan nor the app's.
+     */
+    private fun takeOverAdhan(view: WebView, timesJson: String?) {
+        // evaluateJavascript hands back a JSON string literal, so the inner JSON has to be read out
+        // of it properly rather than by trimming quotes.
+        val raw = runCatching {
+            org.json.JSONTokener(timesJson ?: "null").nextValue() as? String
+        }.getOrNull()
+        if (raw.isNullOrBlank() || raw == "null") {
+            Log.i("RamadanPlusApp", "adhan: the page has no times yet")
+            return
+        }
+        val times = runCatching {
+            val json = org.json.JSONObject(raw)
+            val map = LinkedHashMap<String, Double>()
+            json.keys().forEach { key ->
+                val value = json.optDouble(key, Double.NaN)
+                if (!value.isNaN()) map[key] = value
+            }
+            map
+        }.getOrNull()
+        if (times.isNullOrEmpty()) {
+            Log.i("RamadanPlusApp", "adhan: could not read the times from " + raw.take(120))
+            return
+        }
+        AdhanTimesStore.save(this, times)
+        val scheduled = AdhanScheduler.scheduleToday(this, times)
+        Log.i("RamadanPlusApp", "adhan: scheduled=" + scheduled + " from " + times)
+        if (scheduled > 0) {
+            // The page stops here, on purpose: two adhans, one late and one exact, is worse than one.
+            view.evaluateJavascript(
+                "window.RamadanApp = Object.assign(window.RamadanApp || {}, {isApp: true, handlesAdhan: true});",
+                null,
+            )
+        }
+        askForThePermissionsTheAdhanNeeds()
+    }
+
+    /**
+     * The two permissions an adhan needs, asked in Arabic and with the reason said first.
+     *
+     * Android 12 moved exact alarms behind their own switch, and Android 13 put notifications behind
+     * a prompt. Without both, an alarm either arrives late or arrives silently - and a person would
+     * find that out at Fajr, which is the worst possible moment to learn it.
+     */
+    private fun askForThePermissionsTheAdhanNeeds() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarms = getSystemService(android.app.AlarmManager::class.java)
+            if (alarms != null && !alarms.canScheduleExactAlarms()) {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("الأذان محتاج إذن المنبهات الدقيقة")
+                    .setMessage(
+                        "علشان الأذان يجي في وقته بالظبط، لازم تسمح لرمضان بلس بالمنبهات الدقيقة. " +
+                            "من غير الإذن ده، أندرويد ممكن يأخّر الأذان دقايق أو يمنعه.",
+                    )
+                    .setPositiveButton("افتح الإعدادات") { _, _ ->
+                        runCatching {
+                            startActivity(
+                                Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                    .setData(Uri.parse("package:" + packageName)),
+                            )
+                        }
+                    }
+                    .setNegativeButton("مش دلوقتي", null)
+                    .show()
+            }
         }
     }
 
