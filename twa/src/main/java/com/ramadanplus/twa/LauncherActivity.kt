@@ -9,8 +9,8 @@ import androidx.browser.customtabs.CustomTabsCallback
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsServiceConnection
 import androidx.browser.customtabs.CustomTabsSession
-import androidx.browser.customtabs.TrustedWebActivityIntent
-import androidx.browser.customtabs.TrustedWebActivityIntentBuilder
+import androidx.browser.trusted.TrustedWebActivityIntent
+import androidx.browser.trusted.TrustedWebActivityIntentBuilder
 
 /**
  * رمضان بلس, opened as a Trusted Web Activity.
@@ -77,9 +77,11 @@ class LauncherActivity : Activity() {
     /** Starts the activity once, whichever callback arrives first. */
     private fun start() {
         if (launched) return
-        val intent = launch?.intent ?: return
+        val twa = launch ?: return
         launched = true
-        startActivity(intent)
+        // launch() is the library's own entry point: it starts the intent and keeps the session
+        // alive for the page's lifetime.
+        twa.launchTrustedWebActivity(this)
         finish()
     }
 
