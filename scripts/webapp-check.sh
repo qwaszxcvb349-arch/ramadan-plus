@@ -21,24 +21,57 @@ adb install -r -t "$APK" || { echo "install failed"; exit 1; }
 adb shell pm grant com.ramadanplus.web android.permission.ACCESS_COARSE_LOCATION 2>/dev/null || true
 adb shell pm grant com.ramadanplus.web android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true
 
-echo "--- launching ---"
-adb shell am force-stop com.ramadanplus.web
-adb logcat -c || true
-adb shell am start -W -n com.ramadanplus.web/.MainActivity
-# The page is one 600 KB document with its own splash; twenty seconds is the site booting, not a
-# hopeful sleep.
-sleep 25
-adb exec-out screencap -p > screenshot-webapp-1-loaded.png
+echo "--- waiting for the WebView provider to be settled ---"
+# A fresh emulator installs or updates its WebView provider on first use. The 19:08 run launched
+# into the middle of that (`cr_AWNetworkFetcherTask` downloading the provider at the same second)
+# and photographed the offline screen, which proves nothing about the wrapper. Wait for the package
+# to be there, and if the provider is still updating, give it a moment.
+for i in $(seq 1 30); do
+  if adb shell pm list packages 2>/dev/null | grep -q "com.google.android.webview"; then
+    break
+  fi
+  sleep 2
+done
+adb shell dumpsys webviewupdate 2>/dev/null | head -6 > evidence-webapp-provider.txt || true
 
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_web.xml || true
-tr '<' '\n' < /tmp/ui_web.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > evidence-webapp-words.txt || true
+echo "--- launching ---"
+LOADED=0
+for ATTEMPT in 1 2 3; do
+  adb shell am force-stop com.ramadanplus.web
+  adb logcat -c || true
+  adb shell am start -W -n com.ramadanplus.web/.MainActivity
+  # The page is one 600 KB document with its own splash; twenty-five seconds is the site booting,
+  # not a hopeful sleep.
+  sleep 25
+  adb exec-out screencap -p > "screenshot-webapp-attempt-$ATTEMPT.png"
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_web.xml || true
+  tr '<' '\n' < /tmp/ui_web.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-webapp-words-$ATTEMPT.txt" || true
+  if grep -q "مفيش نت" "evidence-webapp-words-$ATTEMPT.txt" 2>/dev/null; then
+    echo "attempt $ATTEMPT: the offline screen - the page did not load"
+    continue
+  fi
+  if [ "$(wc -l < "evidence-webapp-words-$ATTEMPT.txt" 2>/dev/null || echo 0)" -gt 3 ]; then
+    LOADED=1
+    cp "screenshot-webapp-attempt-$ATTEMPT.png" screenshot-webapp-1-loaded.png
+    cp "evidence-webapp-words-$ATTEMPT.txt" evidence-webapp-words.txt
+    echo "attempt $ATTEMPT: the page drew its own text"
+    break
+  fi
+  echo "attempt $ATTEMPT: the frame drew almost nothing"
+done
+if [ "${LOADED:-0}" -ne 1 ]; then
+  cp screenshot-webapp-attempt-3.png screenshot-webapp-1-loaded.png 2>/dev/null || true
+  cp evidence-webapp-words-3.txt evidence-webapp-words.txt 2>/dev/null || true
+  echo "THE PAGE NEVER LOADED in three attempts - the frame is the offline screen"
+fi
 
 {
   echo "--- the activity on top ---"
   adb shell dumpsys activity activities 2>/dev/null | grep -i "ramadanplus.web" | head -6 || true
   echo "--- webview and chromium lines ---"
-  adb logcat -d 2>/dev/null | grep -i -E "chromium|WebViewFactory|ramadanplus.web" | tail -25 || true
+  adb logcat -d 2>/dev/null | grep -i -E "chromium|cr_|WebViewFactory|net::|ERR_" | tail -40 || true
 } > evidence-webapp-logcat.txt 2>&1 || true
 
 # A second frame after a scroll, so the evidence shows the page is alive and not one painted frame.

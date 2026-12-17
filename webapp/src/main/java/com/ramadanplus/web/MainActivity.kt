@@ -52,6 +52,17 @@ class MainActivity : Activity() {
     private var pendingGeolocation: GeolocationPermissions.Callback? = null
     private var pendingGeolocationOrigin: String? = null
 
+    /**
+     * One automatic retry of the very first load.
+     *
+     * The emulator run of 17 December showed the offline screen while Android was still installing
+     * its WebView provider (`cr_AWNetworkFetcherTask` downloading the WebView APK at the same
+     * second), so the first navigation failed for a reason that was gone a moment later. A phone
+     * that has just been set up can do the same thing. One retry costs nothing and keeps a
+     * transient failure from becoming the screen a person sees.
+     */
+    private var retriedFirstLoad = false
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -117,6 +128,11 @@ class MainActivity : Activity() {
                 // Only the page itself. A failed image is not a failed page, and replacing the
                 // screen because one ayah audio file did not load would be worse than the silence.
                 if (!request.isForMainFrame) return
+                if (!retriedFirstLoad) {
+                    retriedFirstLoad = true
+                    view.postDelayed({ view.loadUrl(START_URL) }, 1500)
+                    return
+                }
                 view.loadUrl(OFFLINE_PAGE)
             }
 
@@ -128,7 +144,14 @@ class MainActivity : Activity() {
                 // A 5xx on the document is the server being down, which reads to a person exactly
                 // like no network. A 4xx is a real answer and is left alone.
                 if (!request.isForMainFrame) return
-                if (errorResponse.statusCode >= 500) view.loadUrl(OFFLINE_PAGE)
+                if (errorResponse.statusCode >= 500) {
+                    if (!retriedFirstLoad) {
+                        retriedFirstLoad = true
+                        view.postDelayed({ view.loadUrl(START_URL) }, 1500)
+                    } else {
+                        view.loadUrl(OFFLINE_PAGE)
+                    }
+                }
             }
         }
 
