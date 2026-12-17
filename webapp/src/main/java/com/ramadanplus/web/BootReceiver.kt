@@ -12,9 +12,12 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        val times = AdhanTimesStore.today(context)
-        if (times.isNotEmpty()) {
-            AdhanScheduler.scheduleToday(context, times)
+        val (times, tomorrowFajr) = AdhanTimesStore.load(context)
+        if (times.isEmpty() && tomorrowFajr == null) {
+            android.util.Log.i("RamadanPlusAdhan", "boot: no times stored yet")
+            return
         }
+        val scheduled = AdhanScheduler.schedule(times, tomorrowFajr, context)
+        android.util.Log.i("RamadanPlusAdhan", "boot: rescheduled " + scheduled + " adhan alarms")
     }
 }

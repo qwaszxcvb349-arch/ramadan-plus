@@ -20,10 +20,10 @@ import android.util.Log
  * `window.RamadanApp.handlesAdhan === true`, with the comment "the bridge owns the adhan, the page
  * does not make a sound". This class is that bridge's other half.
  *
- * The times come from the page itself (`window.state.times`, the five it has already computed for
- * the city it picked), so there is one calculation in the product and not two that can disagree.
- * What this adds is an exact alarm per prayer and a notification that carries the recording, which
- * keeps working when the app is closed.
+ * The times come from the page itself (`window.state.times.at`, the instants it already computed
+ * for the city it picked), so there is one calculation in the product and not two that can
+ * disagree. What this adds is an exact alarm per prayer and a notification that carries the
+ * recording, which keeps working when the app is closed.
  */
 object AdhanScheduler {
 
@@ -31,7 +31,7 @@ object AdhanScheduler {
     const val EXTRA_PRAYER = "prayer"
     private const val TAG = "RamadanPlusAdhan"
 
-    private val PRAYERS = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
+    val PRAYERS = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -52,45 +52,29 @@ object AdhanScheduler {
     }
 
     /**
-     * Schedules every prayer still to come today.
+     * Schedules every instant the page gave that is still to come.
      *
-     * [times] is the page's own map of prayer to hours after midnight, fractional, plus the offset
-     * it used. A prayer with no time is skipped rather than guessed: a null in that map means the
-     * page could not compute it, and inventing a time would ring at the wrong moment.
+     * [times] is the page's own `state.times.at`: prayer to absolute instant. A null in that map
+     * means the page could not compute that prayer, and it is skipped rather than guessed - an
+     * invented time rings at the wrong moment, which is worse than a missing one. [tomorrowFajrAt]
+     * is the one time the page already computed for tomorrow, so the chain does not break overnight.
      */
-    fun scheduleToday(context: Context, times: Map<String, Double>, tomorrowTimes: Map<String, Double> = emptyMap()): Int {
+    fun schedule(times: Map<String, Long>, tomorrowFajrAt: Long?, context: Context): Int {
         val alarm = context.getSystemService(AlarmManager::class.java) ?: return 0
         ensureChannel(context)
-        var scheduled = 0
         val now = System.currentTimeMillis()
+        var scheduled = 0
         for ((index, prayer) in PRAYERS.withIndex()) {
-            val hours = times[prayer] ?: continue
-            var at = startOfToday() + (hours * 3_600_000L).toLong()
-            if (at <= now) {
-                // Already gone today; tomorrow's copy is what matters for the next ring.
-                val tomorrow = tomorrowTimes[prayer] ?: continue
-                at = startOfToday() + 86_400_000L + (tomorrow * 3_600_000L).toLong()
-            }
-            val pending = pendingIntent(context, prayer, index)
-            val exact = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarm.canScheduleExactAlarms()) {
-                AlarmManager.RTC_WAKEUP
-            } else {
-                null
-            }
-            try {
-                if (exact != null) {
-                    alarm.setExactAndAllowWhileIdle(exact, at, pending)
-                } else {
-                    // No exact-alarm permission: still scheduled, but Android may move it. Better a
-                    // late adhan than none, and the log says which one happened.
-                    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-                }
+            val at = times[prayer] ?: continue
+            if (at <= now) continue
+            if (set(alarm, at, pendingIntent(context, prayer, index), prayer)) scheduled++
+        }
+        if (tomorrowFajrAt != null && tomorrowFajrAt > now) {
+            if (set(alarm, tomorrowFajrAt, pendingIntent(context, "Fajr", PRAYERS.size), "Fajr")) {
                 scheduled++
-            } catch (refused: SecurityException) {
-                Log.w(TAG, "the system refused the alarm for " + prayer, refused)
             }
         }
-        Log.i(TAG, "scheduled " + scheduled + " adhan alarms")
+        Log.i(TAG, "scheduled " + scheduled + " adhan alarms: " + times + " tomorrowFajr=" + tomorrowFajrAt)
         return scheduled
     }
 
@@ -100,12 +84,26 @@ object AdhanScheduler {
         ensureChannel(context)
         val at = System.currentTimeMillis() + seconds * 1000L
         val pending = pendingIntent(context, prayer, 90)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarm.canScheduleExactAlarms()) {
-            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-        } else {
-            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        if (set(alarm, at, pending, prayer)) {
+            Log.i(TAG, "test adhan scheduled at " + at + " (" + prayer + ")")
         }
-        Log.i(TAG, "test adhan scheduled at " + at + " (" + prayer + ")")
+    }
+
+    private fun set(alarm: AlarmManager, at: Long, pending: PendingIntent, prayer: String): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarm.canScheduleExactAlarms()) {
+                alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            } else {
+                // No exact-alarm permission: still scheduled, but Android may move it. Better a late
+                // adhan than none, and the log says which of the two happened.
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                Log.w(TAG, "no exact-alarm permission; " + prayer + " may be delayed")
+            }
+            true
+        } catch (refused: SecurityException) {
+            Log.w(TAG, "the system refused the alarm for " + prayer, refused)
+            false
+        }
     }
 
     private fun pendingIntent(context: Context, prayer: String, index: Int): PendingIntent {
@@ -118,14 +116,5 @@ object AdhanScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-    }
-
-    private fun startOfToday(): Long {
-        val calendar = java.util.Calendar.getInstance()
-        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
-        calendar.set(java.util.Calendar.MINUTE, 0)
-        calendar.set(java.util.Calendar.SECOND, 0)
-        calendar.set(java.util.Calendar.MILLISECOND, 0)
-        return calendar.timeInMillis
     }
 }

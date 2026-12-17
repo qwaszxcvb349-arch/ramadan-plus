@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# The adhan, proved the way it will be used: the screen off, the app in the background, an alarm two
+# minutes out, and then the same again after a reboot.
+#
+# The evidence is three things that have to agree: the notification Android is actually holding, the
+# audio player the system reports, and a recording of the screen so a person can watch it happen.
+set -uo pipefail
+
+APK="${1:-}"
+if [ -n "$APK" ] && [ -f "$APK" ]; then
+  echo "--- installing $APK ---"
+  adb install -r -t "$APK" || { echo "install failed"; exit 1; }
+fi
+
+echo "--- granting what the adhan needs, as a person would by tapping allow ---"
+adb shell pm grant com.ramadanplus.web android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+adb shell appops set com.ramadanplus.web SCHEDULE_EXACT_ALARM allow 2>/dev/null || true
+adb shell dumpsys deviceidle whitelist +com.ramadanplus.web >/dev/null 2>&1 || true
+
+echo "--- scheduling two minutes out, then closing the app ---"
+adb shell am force-stop com.ramadanplus.web
+adb logcat -c || true
+adb shell am start -W -n com.ramadanplus.web/.MainActivity --ei adhanInSeconds 120 >/dev/null 2>&1 || true
+sleep 12
+adb shell input keyevent 3 >/dev/null 2>&1 || true   # home
+sleep 2
+adb shell input keyevent 26 >/dev/null 2>&1 || true  # screen off
+adb logcat -d | grep -F "RamadanPlusApp" | grep -i "adhan" | tail -5 > evidence-adhan-scheduled.txt || true
+cat evidence-adhan-scheduled.txt
+
+echo "--- waiting for the ring with the screen off ---"
+adb shell screenrecord --time-limit 40 /sdcard/adhan.mp4 >/dev/null 2>&1 &
+RECORDER=$!
+sleep 130
+wait $RECORDER 2>/dev/null || true
+adb pull /sdcard/adhan.mp4 adhan-ring.mp4 >/dev/null 2>&1 || true
+
+adb shell input keyevent 26 >/dev/null 2>&1 || true  # screen on
+sleep 2
+adb exec-out screencap -p > screenshot-adhan-1-lock-screen.png
+adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > screenshot-adhan-2-notification.png
+{
+  echo "--- the notifications Android is holding for this app ---"
+  adb shell dumpsys notification --noredact 2>/dev/null | grep -i -A6 "com.ramadanplus.web" | grep -i "channel\|android.title\|android.text\|sound" | head -20 || true
+  echo "--- audio players ---"
+  adb shell dumpsys audio 2>/dev/null | grep -i "player piid" | tail -6 || true
+  echo "--- the adhan channel, as the system describes it ---"
+  adb shell dumpsys notification --noredact 2>/dev/null | grep -i -A8 "adhan" | head -25 || true
+} > evidence-adhan-ring.txt 2>&1 || true
+
+echo "--- the same after a reboot ---"
+adb reboot
+adb wait-for-device
+sleep 45
+adb shell dumpsys alarm 2>/dev/null | grep -i -A2 "com.ramadanplus.web" | head -20 > evidence-adhan-after-reboot.txt || true
+cat evidence-adhan-after-reboot.txt
