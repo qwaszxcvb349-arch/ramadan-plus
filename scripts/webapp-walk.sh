@@ -97,7 +97,7 @@ done
 # is: open قرآن, switch to «صوت فقط», press play on what it offers, and let the system's player
 # list say whether sound actually started.
 echo "--- the Quran player ---"
-APP_UID=$(adb shell dumpsys package com.ramadanplus.web 2>/dev/null | grep -m1 "userId=" | tr -d " " | cut -d= -f2)
+APP_UID=$(adb shell pm list packages -U com.ramadanplus.web 2>/dev/null | sed -n "s/.*uid:\([0-9]*\).*/\1/p" | head -1)
 echo "audio: the app's uid is ${APP_UID:-unknown}"
 AUDIO_FOUND=0
 for TRY in 1 2 3; do
@@ -112,10 +112,21 @@ adb exec-out screencap -p > screenshot-walk-5-quran-tab.png
 # no text to tap: the modes above it (صوت وصورة، صوت فقط) only choose what is shown, they do not
 # start the recitation. Both are tried, then the circle itself.
 PLAYED=0
-for LABEL in "صوت وصورة" "صوت فقط"; do
+for LABEL in "صوت فقط" "صوت وصورة"; do
   if dump_ui && tap_words "$LABEL"; then
     echo "audio: chose «$LABEL»"
     sleep 4
+  fi
+done
+# In «صوت فقط» the control is the button labelled «شغّل» in the middle of the screen - the round
+# circle belongs to the mushaf page. The label is the reliable target.
+for LABEL in "شغّل" "تشغيل" "استمع"; do
+  if dump_ui && tap_words "$LABEL"; then
+    echo "audio: pressed «$LABEL»"
+    sleep 8
+    TRACKS=$(adb shell dumpsys audio 2>/dev/null | grep -c "uid/pid:${APP_UID:-none}" || true)
+    echo "audio: after «$LABEL» our players=$TRACKS"
+    if [ "${TRACKS:-0}" -gt 0 ]; then PLAYED=1; break; fi
   fi
 done
 for POS in "50 75" "50 74" "50 76"; do
