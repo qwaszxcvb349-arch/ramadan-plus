@@ -1,0 +1,223 @@
+package com.ramadanplus.web
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.ViewGroup
+import android.webkit.GeolocationPermissions
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ProgressBar
+
+/**
+ * رمضان بلس, the site in a window of its own.
+ *
+ * This is a wrapper, not a second app: the page at [START_URL] is the whole product, and everything
+ * here exists so that page behaves like an app rather than like a browser tab. That is the back
+ * button, the position question the page asks for prayer times, links that belong to other apps,
+ * and a screen that says something in Arabic when the phone has no network.
+ *
+ * What it deliberately does not do, so nobody mistakes it for more: a WebView has no web push, so a
+ * notification from the site cannot arrive while the app is closed, and audio stops when the app
+ * goes to the background. Both come with the Trusted Web Activity build, which runs the same page
+ * inside Chrome. This one is what can be installed tonight.
+ */
+class MainActivity : Activity() {
+
+    companion object {
+        /**
+         * The live site. Hyphens in the account subdomain, not dots: `hmoo-al.king` does not
+         * resolve, `hmoo-al-king` does. The domain was written with a dot once already.
+         */
+        const val START_URL = "https://ramadan-plus.hmoo-al-king.workers.dev/"
+        private const val LOCATION_REQUEST = 41
+        private const val OFFLINE_PAGE = "file:///android_asset/offline.html"
+    }
+
+    private lateinit var webView: WebView
+    private lateinit var progress: ProgressBar
+
+    /** The page asked for the position before Android had been asked for the permission. */
+    private var pendingGeolocation: GeolocationPermissions.Callback? = null
+    private var pendingGeolocationOrigin: String? = null
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val root = FrameLayout(this)
+        webView = WebView(this)
+        root.addView(
+            webView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = ProgressBar.GONE
+        }
+        root.addView(
+            progress,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (4 * resources.displayMetrics.density).toInt(),
+                Gravity.TOP,
+            ),
+        )
+        setContentView(root)
+
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            // The page plays the adhan and the Quran recitations. A gesture requirement would stop
+            // the first ayah until the person taps the screen, which is not how the site behaves in
+            // a browser.
+            mediaPlaybackRequiresUserGesture = false
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            // One marker in the user agent, so the page can tell it is inside the app if it ever
+            // needs to. Nothing else about the agent is changed: a site that sniffs for Chrome
+            // should still see Chrome.
+            userAgentString = userAgentString + " RamadanPlusApp/1.0"
+        }
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest,
+            ): Boolean {
+                val url = request.url
+                // The site's own pages stay inside the app. Anything else belongs to the app that
+                // owns it: a WhatsApp link, a mail address, a recitation host.
+                if (url.host == Uri.parse(START_URL).host) return false
+                return openOutside(url)
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: android.webkit.WebResourceError,
+            ) {
+                // Only the page itself. A failed image is not a failed page, and replacing the
+                // screen because one ayah audio file did not load would be worse than the silence.
+                if (!request.isForMainFrame) return
+                view.loadUrl(OFFLINE_PAGE)
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: WebResourceResponse,
+            ) {
+                // A 5xx on the document is the server being down, which reads to a person exactly
+                // like no network. A 4xx is a real answer and is left alone.
+                if (!request.isForMainFrame) return
+                if (errorResponse.statusCode >= 500) view.loadUrl(OFFLINE_PAGE)
+            }
+        }
+
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                progress.progress = newProgress
+                progress.visibility = if (newProgress in 1..99) ProgressBar.VISIBLE else ProgressBar.GONE
+            }
+
+            /**
+             * The page asked where it is. Android has to be asked first, and the answer has to be
+             * carried back to the page's own callback - a WebView that swallows this leaves the
+             * prayer times stuck on the default city with nothing on screen saying why.
+             */
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String,
+                callback: GeolocationPermissions.Callback,
+            ) {
+                if (hasLocationPermission()) {
+                    callback.invoke(origin, true, false)
+                    return
+                }
+                pendingGeolocation = callback
+                pendingGeolocationOrigin = origin
+                requestPermissions(
+                    arrayOf(
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                    ),
+                    LOCATION_REQUEST,
+                )
+            }
+        }
+
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState)
+        } else {
+            webView.loadUrl(START_URL)
+        }
+    }
+
+    private fun hasLocationPermission(): Boolean {
+        val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        return coarse || fine
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != LOCATION_REQUEST) return
+        val granted = grantResults.isNotEmpty() &&
+            grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+        // Retained either way: a refusal is an answer the page has to hear, or it waits forever.
+        pendingGeolocation?.invoke(pendingGeolocationOrigin, granted, false)
+        pendingGeolocation = null
+        pendingGeolocationOrigin = null
+    }
+
+    private fun openOutside(url: Uri): Boolean {
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, url))
+            true
+        } catch (missing: Exception) {
+            // No app on this phone can open it. Staying on the page is better than a crash.
+            false
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && webView.canGoBack()) {
+            webView.goBack()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        webView.saveState(outState)
+    }
+
+    override fun onDestroy() {
+        webView.destroy()
+        super.onDestroy()
+    }
+}

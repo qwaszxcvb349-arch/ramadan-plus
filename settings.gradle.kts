@@ -21,6 +21,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "RamadanPlus"
 include(":app")
+include(":webapp")
 include(":core:design")
 include(":core:experiment")
 include(":core:model")

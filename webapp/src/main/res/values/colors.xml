@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The site's own theme colour, so the window behind the page is the page's colour and the
+         first frame does not flash white. -->
+    <color name="brand">#080D1C</color>
+</resources>
