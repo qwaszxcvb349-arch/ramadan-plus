@@ -94,12 +94,19 @@ echo "--- the radio, from المزيد ---"
 # «تشغيل», and photographed the challenges screen - filed under the name radio-playing, which is a
 # frame that lies. Now the row is looked for, then scrolled for, and if it is not there the frame is
 # named for what it is instead.
+# «المزيد» is a screen of its own with a long list (التحديات، رسالة اليوم، باب الخير، مساعد التنظيم،
+# العائلة، رفيق الذكر، المساعد الذكي، then «التطبيق»), and the radio sits below what the first frame
+# shows. The 20:28 run scrolled twice and looked before the row existed, so this scrolls until the
+# row is on screen - eight swipes, each followed by a fresh look - before it gives up.
 RADIO_FOUND=0
-for TRY in 1 2 3; do
+for TRY in 1 2 3 4 5 6 7 8; do
   if dump_ui && tap_words "إذاعة القرآن"; then RADIO_FOUND=1; break; fi
-  adb shell input swipe 540 1600 540 900 300
+  adb shell input swipe 540 1700 540 700 300
   sleep 3
 done
+if [ "$RADIO_FOUND" -eq 0 ]; then
+  adb exec-out screencap -p > screenshot-walk-4-9-more-scrolled.png
+fi
 sleep 7
 if [ "$RADIO_FOUND" -eq 1 ]; then
   adb exec-out screencap -p > screenshot-walk-5-radio-screen.png
