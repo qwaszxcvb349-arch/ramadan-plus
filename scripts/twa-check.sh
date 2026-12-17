@@ -39,3 +39,14 @@ adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_twa.xml || true
 tr '<' '\n' < /tmp/ui_twa.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > evidence-twa-words.txt || true
 echo "words the page published: $(wc -l < evidence-twa-words.txt 2>/dev/null || echo 0)"
 head -6 evidence-twa-words.txt 2>/dev/null || true
+
+# The verdict: the Trusted Web Activity hands the page to the browser, so the package on top has to
+# be the browser's, not ours. If our own activity is still on top, the launch failed and the frame
+# is not evidence of anything.
+TOP=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 "topResumedActivity" || true)
+echo "top activity: $TOP" | tee -a evidence-twa.txt
+if printf '%s' "$TOP" | grep -q "com.ramadanplus"; then
+  echo "THE TWA DID NOT OPEN: our own activity is still on top"
+  exit 1
+fi
+echo "the browser is on top, which is what a Trusted Web Activity looks like"

@@ -48,23 +48,28 @@ for ATTEMPT in 1 2 3; do
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui_web.xml || true
   tr '<' '\n' < /tmp/ui_web.xml | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//' > "evidence-webapp-words-$ATTEMPT.txt" || true
-  if grep -q "مفيش نت" "evidence-webapp-words-$ATTEMPT.txt" 2>/dev/null; then
-    echo "attempt $ATTEMPT: the offline screen - the page did not load"
-    continue
-  fi
-  if [ "$(wc -l < "evidence-webapp-words-$ATTEMPT.txt" 2>/dev/null || echo 0)" -gt 3 ]; then
+  # The verdict comes from the app's own log line, not from a uiautomator dump: this page runs a
+  # countdown, so the accessibility service never sees an idle window and the dump comes back empty
+  # even when the page is drawn. The 19:19 run read "0 lines" three times while its own frame showed
+  # the home screen, and the job still went green - both of those are fixed here.
+  adb logcat -d 2>/dev/null | grep -F "RamadanPlusApp" | grep -F "page-finished" | tail -5 > "evidence-webapp-loaded-$ATTEMPT.txt" || true
+  TITLE=$(grep -o 'title=.*' "evidence-webapp-loaded-$ATTEMPT.txt" 2>/dev/null | tail -1 || true)
+  echo "attempt $ATTEMPT: $TITLE"
+  if [ -n "$TITLE" ] && ! printf '%s' "$TITLE" | grep -q 'title=""' && ! printf '%s' "$TITLE" | grep -q 'title=null'; then
     LOADED=1
     cp "screenshot-webapp-attempt-$ATTEMPT.png" screenshot-webapp-1-loaded.png
-    cp "evidence-webapp-words-$ATTEMPT.txt" evidence-webapp-words.txt
-    echo "attempt $ATTEMPT: the page drew its own text"
+    cp "evidence-webapp-words-$ATTEMPT.txt" evidence-webapp-words.txt 2>/dev/null || true
+    echo "attempt $ATTEMPT: the page finished and reported its own title"
     break
   fi
-  echo "attempt $ATTEMPT: the frame drew almost nothing"
+  echo "attempt $ATTEMPT: no page-finished line with a title"
 done
 if [ "${LOADED:-0}" -ne 1 ]; then
   cp screenshot-webapp-attempt-3.png screenshot-webapp-1-loaded.png 2>/dev/null || true
   cp evidence-webapp-words-3.txt evidence-webapp-words.txt 2>/dev/null || true
   echo "THE PAGE NEVER LOADED in three attempts - the frame is the offline screen"
+  # A job that goes green while its own check failed is worse than a red one.
+  exit 1
 fi
 
 {

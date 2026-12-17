@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.ViewGroup
@@ -109,6 +110,21 @@ class MainActivity : Activity() {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            /**
+             * One line in logcat when a page finishes, with the title the page itself reports.
+             *
+             * The check that runs on the emulator cannot ask the WebView anything, and reading the
+             * screen through uiautomator does not work on this page: it keeps a countdown running,
+             * so the accessibility service never sees an idle window and the dump comes back empty.
+             * A log line the app writes itself is a positive signal that the page loaded, rather
+             * than a guess from the absence of an error.
+             */
+            override fun onPageFinished(view: WebView, url: String) {
+                view.evaluateJavascript("document.title") { title ->
+                    Log.i("RamadanPlusApp", "page-finished url=" + url + " title=" + title)
+                }
+            }
+
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest,
