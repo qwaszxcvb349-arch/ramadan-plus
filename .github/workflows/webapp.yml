@@ -12,7 +12,9 @@ on:
     branches: ['**']
     paths:
       - 'webapp/**'
+      - 'twa/**'
       - 'scripts/webapp-check.sh'
+      - 'scripts/twa-check.sh'
       - '.github/workflows/webapp.yml'
 
 permissions:
