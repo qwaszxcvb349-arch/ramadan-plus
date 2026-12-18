@@ -13,7 +13,6 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
-import java.util.Locale
 
 /**
  * The prayer times on the home screen: one widget, four shapes.
@@ -85,10 +84,22 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             return out.toString()
         }
 
-        /** `hh:mm` left, in Arabic-Indic digits. */
+        /**
+         * What is left, in words rather than `hh:mm`.
+         *
+         * The Arabic-Indic zero is a dot, and two of them at the size of the countdown read as two
+         * empty squares. `٢ س ١٣ د` says the same thing and never needs one.
+         */
         fun countdown(until: Long, now: Long): String {
             val total = ((until - now) / 1000L).coerceAtLeast(0L)
-            return arabicDigits(String.format(Locale.US, "%02d:%02d", total / 3600, (total % 3600) / 60))
+            val hours = total / 3600
+            val minutes = (total % 3600) / 60
+            return when {
+                hours > 0 && minutes > 0 -> arabicDigits("$hours س $minutes د")
+                hours > 0 -> arabicDigits("$hours س")
+                minutes > 0 -> arabicDigits("$minutes د")
+                else -> "الآن"
+            }
         }
 
         fun isNight(context: Context): Boolean =
@@ -132,7 +143,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             val layout = when (shape) {
                 Shape.HERO -> R.layout.widget_prayer_hero
                 Shape.STRIP -> R.layout.widget_prayer_strip
-                Shape.FULL -> R.layout.widget_prayer_wide
+                Shape.FULL -> R.layout.widget_prayer_full
                 Shape.BIG -> R.layout.widget_prayer_big
             }
             val background = if (night) NIGHT_BG else DAY_BG

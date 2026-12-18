@@ -430,9 +430,14 @@ class MainActivity : Activity() {
                         "var got=want.filter(function(w){return names.some(function(n){return n.indexOf(w)>=0;});});" +
                         "return got.length+'/'+want.length+':'+got.join(',');}catch(e){return 'unknown';}})()",
                 ) { value -> Log.i("RamadanPlusApp", "page modules=" + value.replace("\"", "")) }
+                // The page prints its build next to «بناء»; innerText misses it when the node is
+                // hidden or split, so the whole document is searched.
                 view.evaluateJavascript(
-                    "(function(){try{var m=document.body.innerText.match(/بناء\\s*([0-9]{6,})/);" +
-                        "return m?m[1]:'';}catch(e){return '';}})()",
+                    "(function(){try{var h=document.documentElement.innerHTML;" +
+                        "var m=h.match(/بناء[^0-9]{0,60}([0-9]{6,})/);" +
+                        "if(m) return m[1];" +
+                        "var c=window.CONFIG&&(window.CONFIG.build||window.CONFIG.BUILD);" +
+                        "return c?String(c):'';}catch(e){return '';}})()",
                 ) { value ->
                     Log.i("RamadanPlusApp", "page build=" + value.replace("\"", ""))
                 }

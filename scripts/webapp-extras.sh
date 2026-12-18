@@ -82,11 +82,19 @@ say "--- the wrapper, past its first-run screens ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 18
-for TRY in 1 2 3; do
-  if [ -n "$(tap_label "تخطي")" ]; then
-    say "first-run: tapped «تخطي» ($TRY)"
-    sleep 4
+# The modal appears only after the page's own scripts run, and it swallows every later tap, so it
+# is dismissed with a text tap and a positional fallback until the bottom bar is reachable.
+for TRY in 1 2 3 4 5 6; do
+  POS=$(tap_label "تخطي")
+  if [ -n "$POS" ]; then
+    say "first-run: tapped «تخطي» at $POS ($TRY)"
   else
+    adb shell input tap 540 1490 >/dev/null 2>&1 || true
+    say "first-run: tapped the skip position ($TRY)"
+  fi
+  sleep 5
+  if [ -n "$(tap_label "الرئيسية")" ]; then
+    say "first-run: the bottom bar is reachable now"
     break
   fi
 done
