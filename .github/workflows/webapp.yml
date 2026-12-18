@@ -185,6 +185,7 @@ jobs:
             # and the repeating dhikr surviving a restart.
             bash scripts/webapp-adhan-real.sh || true
             bash scripts/webapp-repeat-reboot.sh || true
+            bash scripts/webapp-doze-perms.sh || true
             bash scripts/webapp-adhan.sh
             bash scripts/webapp-chat.sh
             bash scripts/webapp-extras.sh
@@ -211,6 +212,7 @@ jobs:
             evidence-release*.txt
             evidence-adhan-real*.txt
             evidence-repeat-reboot*.txt
+            evidence-doze-perms*.txt
             screenshot-adhan-real.png
             screenshot-adhan-3-*.png
             evidence-extras*.txt

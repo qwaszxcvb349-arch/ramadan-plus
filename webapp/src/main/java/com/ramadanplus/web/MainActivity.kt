@@ -679,6 +679,37 @@ class MainActivity : Activity() {
             val placed = DhikrVoice.scheduleRepeatIn(this, repeatIn, words)
             Log.i("RamadanPlusDhikr", "hook: test repeat in " + repeatIn + "s placed=" + placed)
         }
+        //   --es seedPlaceAt "lat,lon,tz"   a place chosen so the next prayer is minutes away
+        val placeAt = intent?.getStringExtra("seedPlaceAt")
+        if (!placeAt.isNullOrBlank()) {
+            val parts = placeAt.split(",")
+            if (parts.size >= 2) {
+                val latitude = parts[0].trim().toDoubleOrNull()
+                val longitude = parts[1].trim().toDoubleOrNull()
+                if (latitude != null && longitude != null) {
+                    AdhanEngine.savePlace(
+                        this,
+                        AdhanEngine.Place(
+                            latitude = latitude,
+                            longitude = longitude,
+                            fajrAngle = 19.5,
+                            ishaAngle = 17.5,
+                            hanafi = false,
+                            adhanOn = true,
+                            prayers = AdhanScheduler.PRAYERS.toSet(),
+                            cityName = parts.getOrNull(2)?.trim() ?: "مكان الاختبار",
+                            timeZoneId = parts.getOrNull(3)?.trim() ?: java.util.TimeZone.getDefault().id,
+                        ),
+                    )
+                    Log.i("RamadanPlusAdhan", "hook: place at " + latitude + "," + longitude + " saved")
+                }
+            }
+        }
+        //   --es openPermission notifications   opens that one system screen
+        intent?.getStringExtra("openPermission")?.takeIf { it.isNotBlank() }?.let { kind ->
+            val opened = openOnePermission(kind)
+            Log.i("RamadanPlusApp", "hook: permission " + kind + " opened=" + opened)
+        }
         //   --ez rearmNow true    re-arms the whole window now, and says how many alarms it placed
         if (intent?.getBooleanExtra("rearmNow", false) == true) {
             val placed = AdhanEngine.rearm(this)
