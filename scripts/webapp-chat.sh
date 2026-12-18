@@ -445,6 +445,57 @@ print("voice present:", any(m.get('type') == 'voice' and m.get('media') for m in
 print("image present:", any(m.get('type') == 'image' and m.get('media') for m in items))
 PYTYPES
 
+say "--- a gift from the phone ---"
+GIFT_TAP=$(tap_label "هدية")
+if [ -n "$GIFT_TAP" ]; then
+  say "gift: pressed «هدية» at $GIFT_TAP"
+  sleep 4
+  adb shell uiautomator dump /sdcard/uigift.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/uigift.xml /tmp/uigift.xml >/dev/null 2>&1 || true
+  if grep -q "ابعت هدية" /tmp/uigift.xml 2>/dev/null; then
+    say "gift: the catalogue is open"
+  else
+    say "gift: no catalogue on screen"
+  fi
+  GIFT_ITEM=$(python3 - <<'PYGIFT'
+import re
+try:
+    text = open('/tmp/uigift.xml', encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    if "فانوس" in m.group(1):
+        x = (int(m.group(2)) + int(m.group(4))) // 2
+        y = (int(m.group(3)) + int(m.group(5))) // 2
+        print(f"{x} {y}"); break
+PYGIFT
+)
+  if [ -n "$GIFT_ITEM" ]; then
+    adb shell input tap $GIFT_ITEM >/dev/null 2>&1 || true
+    say "gift: chose the lantern at $GIFT_ITEM"
+    sleep 6
+  else
+    say "gift: the lantern was not in the catalogue"
+  fi
+  adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -E "gift sent|الهدية" | tail -4 >> "$OUT" || true
+  curl -s -m 20 "$API/gifts/received" -H "Authorization: Bearer $B_TOKEN" -o /tmp/bgifts.json
+  python3 - <<'PYGIFTS' >> "$OUT" 2>&1
+import json
+try:
+    data = json.load(open('/tmp/bgifts.json'))
+except Exception as e:
+    print("could not read B's gifts:", e); raise SystemExit
+items = data.get('items') or []
+print("B received", len(items), "gifts")
+for g in items[:3]:
+    gift = g.get('gift') or {}
+    print("  ", gift.get('id'), gift.get('name_ar'), "from", (g.get('from') or {}).get('display_name'))
+print("lantern received:", any((g.get('gift') or {}).get('id') == 'gift_lantern' for g in items))
+PYGIFTS
+else
+  say "gift: «هدية» was not in the header"
+fi
+
 say "--- and after a restart ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
@@ -495,6 +546,19 @@ adb pull /sdcard/ui3.xml /tmp/ui3.xml >/dev/null 2>&1 || true
 # The list row shows the conversation's last message, which after the reply is the reply itself.
 if grep -q "السلام عليكم\|وصلتني رسالتك" /tmp/ui3.xml 2>/dev/null; then
   say "chat: the message is still on the list after the restart"
+  RECEIVED_TAP=$(tap_label "هدايا")
+  if [ -n "$RECEIVED_TAP" ]; then
+    say "gifts: pressed «هدايا» at $RECEIVED_TAP"
+    sleep 5
+    adb exec-out screencap -p > screenshot-chat-11-gifts.png
+    adb shell uiautomator dump /sdcard/uigifts.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/uigifts.xml /tmp/uigifts.xml >/dev/null 2>&1 || true
+    if grep -q "هدايا وصلتني" /tmp/uigifts.xml 2>/dev/null; then
+      say "gifts: the received list is on screen"
+    else
+      say "gifts: the received list did not appear"
+    fi
+  fi
 else
   say "chat: the message was not found in the hierarchy after the restart"
 fi

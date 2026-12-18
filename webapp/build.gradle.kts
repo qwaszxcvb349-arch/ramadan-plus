@@ -20,8 +20,8 @@ android {
         applicationId = "com.ramadanplus.web"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.3.5-media"
+        versionCode = 10
+        versionName = "1.4.0-gifts"
     }
 
     signingConfigs {

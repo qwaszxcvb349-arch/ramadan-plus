@@ -154,6 +154,28 @@ class SocialApi(private val session: SocialSession) {
         return response.json()
     }
 
+    /** The server's gift list: fifteen Ramadan gifts, its names, its emoji. */
+    fun giftCatalog(): JSONArray = arrayOf(call("GET", "/gifts/catalog"))
+
+    /**
+     * Sending a gift. With a conversation it should also land as a `gift` message in that chat; the
+     * server does not write that row yet, so the chat shows a gift only once it does.
+     */
+    fun sendGift(toUserId: String, giftId: String, conversationId: String?, message: String? = null): JSONObject {
+        val body = JSONObject()
+            .put("to_user_id", toUserId)
+            .put("gift_id", giftId)
+        if (conversationId != null) body.put("conversation_id", conversationId)
+        if (!message.isNullOrBlank()) body.put("message", message)
+        return call("POST", "/gifts", body)
+    }
+
+    fun receivedGifts(): JSONArray = arrayOf(call("GET", "/gifts/received"))
+
+    fun sentGifts(): JSONArray = arrayOf(call("GET", "/gifts/sent"))
+
+    fun thankForGift(userGiftId: String): JSONObject = call("POST", "/gifts/" + userGiftId + "/thank", JSONObject())
+
     fun socketUrl(): String =
         Http.BASE.replaceFirst("https://", "wss://") + "/ws?token=" + requireToken()
 

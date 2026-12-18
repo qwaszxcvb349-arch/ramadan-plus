@@ -69,6 +69,7 @@ class SocialActivity : Activity() {
     private var player: MediaPlayer? = null
     private var pendingConversation: String? = null
     private var config: JSONObject? = null
+    private lateinit var giftButton: TextView
 
     private val listening = AtomicBoolean(false)
     private var socket: ChatSocket? = null
@@ -156,7 +157,19 @@ class SocialActivity : Activity() {
             setPadding(0, 0, 0, 0)
             setOnClickListener { if (openConversation != null) closeChat() else finish() }
         }
+        giftButton = TextView(this).apply {
+            text = "هدايا"
+            setTextColor(Color.parseColor("#8FA3BF"))
+            setPadding(28, 0, 28, 0)
+            setOnClickListener {
+                // Inside a conversation the gifts go to the person in front of you; on the list they
+                // are the ones that arrived.
+                val open = openConversation
+                if (open != null) showGiftSheet(open) else showReceivedGifts()
+            }
+        }
         header.addView(back)
+        header.addView(giftButton)
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         // No second «أصدقائي» in the header: the title says where the person is, and the socket
         // keeps this screen up to date, so a link that only refreshes is a word with no job.
@@ -435,6 +448,7 @@ class SocialActivity : Activity() {
         // The friends screen's rows go with it: a leftover add field on top of a conversation is
         // exactly what the last frame showed.
         extras.removeAllViews()
+        giftButton.text = "هدية"
         showingFriends = false
         val peer = conversation.optJSONObject("peer")
         title.text = displayName(peer?.optString("display_name"))
@@ -486,7 +500,13 @@ class SocialActivity : Activity() {
                 "voice" -> (if (mine) "أنا: رسالة صوتية" else "رسالة صوتية") + mark
                 "video" -> (if (mine) "أنا: فيديو" else "فيديو") + mark
                 "sticker" -> (if (mine) "أنا: ملصق" else "ملصق") + mark
-                "gift" -> (if (mine) "أنا: هدية" else "هدية") + mark
+                "gift" -> {
+                    val meta = message.optJSONObject("metadata")
+                    val name = meta?.optString("name_ar").orEmpty()
+                    val emoji = meta?.optString("emoji").orEmpty()
+                    val what = listOf(emoji, name).filter { it.isNotBlank() }.joinToString(" ")
+                    (if (mine) "أنا: هدية" else "هدية") + (if (what.isBlank()) "" else " " + what) + mark
+                }
                 "card" -> (if (mine) "أنا: بطاقة" else "بطاقة") + mark
                 else -> (if (mine) "أنا: " else "") + message.optString("body") + mark
             }
@@ -584,6 +604,12 @@ class SocialActivity : Activity() {
                     )
                     window.setContentView(holder)
                     window.show()
+                    // The window was drawing a grey band under the button: the dialog took the whole
+                    // height for a video and one button.
+                    window.window?.setLayout(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
                     Log.i("RamadanPlusChat", "video window open " + mediaId)
                 }.onFailure {
                     Log.i("RamadanPlusChat", "video " + mediaId + " did not play - " + it)
@@ -706,6 +732,72 @@ class SocialActivity : Activity() {
             for (index in 0 until list.length()) wanted.add(list.optString(index))
         }
         return if (wanted.isEmpty()) arrayOf("image/*", "video/*") else wanted.toTypedArray()
+    }
+
+    // ---------------------------------------------------------------- gifts
+
+    /** The catalogue is the server's: fifteen Ramadan gifts, its names, its emoji. */
+    private fun showGiftSheet(conversation: JSONObject) {
+        run("بجيب الهدايا…") {
+            val catalog = api.giftCatalog()
+            val peer = conversation.optJSONObject("peer")
+            val peerId = peer?.optString("user_id")?.takeIf { it.isNotBlank() }
+                ?: peer?.optString("id").orEmpty()
+            runOnUiThread {
+                if (catalog.length() == 0) {
+                    say("مفيش هدايا في الكتالوج")
+                    return@runOnUiThread
+                }
+                val labels = ArrayList<String>()
+                val ids = ArrayList<String>()
+                for (index in 0 until catalog.length()) {
+                    val gift = catalog.optJSONObject(index) ?: continue
+                    labels.add(gift.optString("emoji") + "  " + gift.optString("name_ar"))
+                    ids.add(gift.optString("id"))
+                }
+                android.app.AlertDialog.Builder(this@SocialActivity)
+                    .setTitle("ابعت هدية")
+                    .setItems(labels.toTypedArray()) { _, which ->
+                        if (peerId.isBlank()) {
+                            say("مش عارف أبعت لمين في المحادثة دي")
+                            return@setItems
+                        }
+                        run("ببعت الهدية…") {
+                            api.sendGift(peerId, ids[which], conversation.optString("id"))
+                            Log.i("RamadanPlusChat", "gift sent " + ids[which] + " to " + peerId)
+                            messages = api.messages(conversation.optString("id"))
+                            runOnUiThread { showMessages(); say("اتبعتت الهدية") }
+                        }
+                    }
+                    .setNegativeButton("إغلاق", null)
+                    .show()
+            }
+        }
+    }
+
+    private fun showReceivedGifts() {
+        run("بجيب الهدايا اللي وصلت…") {
+            val gifts = api.receivedGifts()
+            runOnUiThread {
+                val rows = ArrayList<String>()
+                for (index in 0 until gifts.length()) {
+                    val item = gifts.optJSONObject(index) ?: continue
+                    val gift = item.optJSONObject("gift")
+                    val from = displayName(item.optJSONObject("from")?.optString("display_name"))
+                    rows.add(
+                        (gift?.optString("emoji").orEmpty()) + " " + (gift?.optString("name_ar") ?: "هدية") +
+                            " — من " + from,
+                    )
+                }
+                if (rows.isEmpty()) rows.add("مفيش هدايا وصلت لسه")
+                extras.removeAllViews()
+                title.text = "هدايا وصلتني"
+                list.adapter = rowAdapter(rows)
+                list.setOnItemClickListener(null)
+                say("")
+                Log.i("RamadanPlusChat", "gifts received=" + gifts.length())
+            }
+        }
     }
 
     // ---------------------------------------------------------------- pictures and voice
@@ -867,6 +959,7 @@ class SocialActivity : Activity() {
 
     private fun closeChat() {
         openConversation = null
+        giftButton.text = "هدايا"
         composer = null
         while (root.childCount > shellChildCount) root.removeViewAt(root.childCount - 1)
         loadConversations()
