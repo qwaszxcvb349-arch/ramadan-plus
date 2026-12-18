@@ -461,6 +461,37 @@ class MainActivity : Activity() {
             Log.i("RamadanPlusApp", "adhan: test alarm scheduled in " + inSeconds + "s")
         }
 
+        // Shell-only hooks, the same kind as the adhan one above: the emulator proves the three
+        // native pieces the page will call, without the page having to be changed first.
+        //   --ei wirdInSeconds 60 --ei wirdPages 20   rings the wird reminder once
+        //   --es adhanVoice adhan_default.mp3         keeps that recording and rings on it
+        //   --es speakText "..."                      says it and logs when the voice is done
+        val wirdIn = intent?.getIntExtra("wirdInSeconds", 0) ?: 0
+        if (wirdIn > 0) {
+            val pages = intent?.getIntExtra("wirdPages", 0) ?: 0
+            val placed = WirdReminder.scheduleIn(this, wirdIn, pages)
+            Log.i("RamadanPlusWird", "hook: test reminder in " + wirdIn + "s (" + pages + " pages) placed=" + placed)
+        }
+        val voiceName = intent?.getStringExtra("adhanVoice")
+        if (!voiceName.isNullOrBlank()) {
+            Thread {
+                val kept = AdhanVoice.set(this, voiceName)
+                Log.i(
+                    "RamadanPlusAdhan",
+                    "hook: adhan voice " + voiceName + " kept=" + kept +
+                        " now=" + AdhanVoice.json(this) + " channel=" + AdhanVoice.channelId(this),
+                )
+            }.start()
+        }
+        val say = intent?.getStringExtra("speakText")
+        if (!say.isNullOrBlank()) {
+            val started = Speech.speak(this, say) { id ->
+                Log.i("RamadanPlusSpeech", "hook: voice finished id=" + id)
+                speechFinished(id)
+            }
+            Log.i("RamadanPlusSpeech", "hook: speak started=" + started + " available=" + Speech.available(this))
+        }
+
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {

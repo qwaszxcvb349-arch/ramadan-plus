@@ -159,6 +159,7 @@ jobs:
             bash scripts/webapp-check.sh "$(ls /tmp/apk/*.apk | head -1)"
             bash scripts/webapp-adhan.sh
             bash scripts/webapp-chat.sh
+            bash scripts/webapp-extras.sh
             bash scripts/webapp-walk.sh
             bash scripts/twa-check.sh "$(ls /tmp/twapk/*.apk | head -1)"
 
@@ -174,6 +175,8 @@ jobs:
             evidence-walk-*.txt
             screenshot-adhan-*.png
             screenshot-chat-*.png
+            screenshot-extras-*.png
+            evidence-extras*.txt
             evidence-chat*.txt
             evidence-adhan*.txt
             adhan-ring.mp4
