@@ -8,45 +8,51 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * The widget's two sizes on screen, for the emulator to photograph.
+ * The widget's four shapes on screen, for the emulator to photograph.
  *
  * The launcher cannot be driven from a shell, so this shows the exact [android.widget.RemoteViews]
- * the widget host receives - the same builder, the same data - at the sizes a 4x2 and a 2x2 widget
- * get. It is a shell-only screen (`am start --es widgetPreview 1`), not part of the app's navigation.
+ * the widget host receives - the same builder, the same times - at the sizes Android gives a 2x2, a
+ * 4x1, a 4x2 and a 4x4. The theme is passed in, so both the night and the day shapes can be seen
+ * without changing the phone's settings.
+ *
+ * A shell-only screen (`am start --es widgetPreview 1 --es widgetTheme night`), not part of the app.
  */
 class WidgetPreviewActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val night = intent?.getStringExtra("widgetTheme") != "day"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#101418"))
+            setBackgroundColor(Color.parseColor(if (night) "#101418" else "#E8E2D6"))
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(16), dp(24), dp(16), dp(24))
+            setPadding(dp(8), dp(10), dp(8), dp(10))
         }
-        root.addView(label("٤×٢"))
-        root.addView(render(wide = true, widthDp = 250, heightDp = 110))
-        root.addView(label("٢×٢"))
-        root.addView(render(wide = false, widthDp = 110, heightDp = 110))
+        for ((label, shape, width, height) in listOf(
+            listOf("hero ٢×٢", PrayerWidgetProvider.Shape.HERO, 110, 110),
+            listOf("strip ٤×١", PrayerWidgetProvider.Shape.STRIP, 250, 60),
+            listOf("full ٤×٢", PrayerWidgetProvider.Shape.FULL, 250, 110),
+            listOf("big ٤×٤", PrayerWidgetProvider.Shape.BIG, 250, 250),
+        )) {
+            root.addView(
+                TextView(this).apply {
+                    text = label as String
+                    setTextColor(Color.parseColor(if (night) "#8FA3BF" else "#5A6472"))
+                    textSize = 12f
+                    setPadding(0, dp(6), 0, dp(3))
+                },
+            )
+            root.addView(
+                render(shape as PrayerWidgetProvider.Shape, night, width as Int, height as Int),
+                LinearLayout.LayoutParams(dp(width as Int), dp(height as Int)),
+            )
+        }
         setContentView(root)
     }
 
-    private fun label(text: String): TextView = TextView(this).apply {
-        this.text = text
-        setTextColor(Color.parseColor("#8FA3BF"))
-        textSize = 14f
-        setPadding(0, dp(8), 0, dp(6))
-    }
-
-    private fun render(wide: Boolean, widthDp: Int, heightDp: Int): android.view.View {
-        val holder = LinearLayout(this)
-        val views = PrayerWidgetProvider.views(this, wide)
-        val inflated = views.apply(this, holder)
-        holder.addView(
-            inflated,
-            LinearLayout.LayoutParams(dp(widthDp), dp(heightDp)).apply { bottomMargin = dp(12) },
-        )
-        return holder
+    private fun render(shape: PrayerWidgetProvider.Shape, night: Boolean, width: Int, height: Int): android.view.View {
+        val views = PrayerWidgetProvider.views(this, shape, night)
+        return views.apply(this, LinearLayout(this))
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

@@ -7,24 +7,27 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
-import java.util.Calendar
+import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * The prayer times on the home screen.
+ * The prayer times on the home screen: one widget, four shapes.
  *
- * The times are the app's own - [AdhanEngine.widgetToday] runs the same calculation the adhan rings
- * on, from the place and angles already on the phone - so the widget cannot show a time the adhan
- * disagrees with. Two sizes: the wide one carries the five times under the countdown, the small one
- * carries the next prayer and its countdown.
+ * Android picks the shape from the size the person gives it - 2x2 is the hero, 4x1 the strip, 4x2 the
+ * full day, 4x4 the big one with the hijri date - so there is one provider and one list of times, not
+ * four widgets to keep in step. The colours follow the phone's own night mode: the same shapes in navy
+ * and cream, with gold on what is next.
  *
- * It is redrawn every minute by a repeating alarm, which is what makes the countdown move while the
- * app is closed, and again at boot. No permission of its own: the alarm is the system's own clock and
- * the tap opens the app that is already there.
+ * The times are the app's own: [AdhanEngine.widgetToday] runs the same calculation the adhan rings on,
+ * from the place and angles already on the phone. The countdown is recomputed from the clock every
+ * minute by a repeating alarm, re-armed at boot, so it moves while the app is closed. With no city
+ * chosen it says «اختار مدينتك» rather than five zeros.
  */
 class PrayerWidgetProvider : AppWidgetProvider() {
 
@@ -50,20 +53,29 @@ class PrayerWidgetProvider : AppWidgetProvider() {
         PrayerWidgetTicker.disarm(context)
     }
 
+    /** The four shapes, in the order a person grows the widget. */
+    enum class Shape { HERO, STRIP, FULL, BIG }
+
     companion object {
         private const val TAG = "RamadanPlusWidget"
 
-        /** The green of the frames this was drawn from, and nothing else except the current prayer. */
-        private const val GREEN = "#2E7D32"
-        private const val BAND = "#276B2A"
-        private const val YELLOW = "#FFD54F"
-        private const val WHITE = "#FFFFFF"
+        private const val NIGHT_BG = "#1C2733"
+        private const val NIGHT_BAND = "#16202B"
+        private const val NIGHT_TEXT = "#F5EFE1"
+        private const val NIGHT_MUTED = "#9FB0C4"
+        private const val DAY_BG = "#FBF6EC"
+        private const val DAY_BAND = "#F2E9D8"
+        private const val DAY_TEXT = "#24303C"
+        private const val DAY_MUTED = "#6B7280"
+        private const val GOLD = "#E0A93B"
 
         private val ARABIC_DIGITS = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
 
-        /** The five rows of the wide widget, in order. */
         private val ROW_IDS = listOf(
             "widget_fajr", "widget_dhuhr", "widget_asr", "widget_maghrib", "widget_isha",
+        )
+        private val ICON_IDS = listOf(
+            "widget_icon_fajr", "widget_icon_dhuhr", "widget_icon_asr", "widget_icon_maghrib", "widget_icon_isha",
         )
 
         fun arabicDigits(text: String): String {
@@ -80,21 +92,53 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             return arabicDigits(String.format(Locale.US, "%02d:%02d", total / 3600, (total % 3600) / 60))
         }
 
+        fun isNight(context: Context): Boolean =
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+
+        /** The shape for the size the widget host gave it. */
+        fun shapeFor(widthDp: Int, heightDp: Int): Shape = when {
+            heightDp in 1..70 -> Shape.STRIP
+            widthDp >= 250 && heightDp >= 220 -> Shape.BIG
+            widthDp >= 250 -> Shape.FULL
+            else -> Shape.HERO
+        }
+
+        /** `٧ رجب ١٤٤٨` — the phone's own hijri calendar, the one the rest of the app counts in. */
+        fun hijriToday(): String = runCatching {
+            val calendar = android.icu.util.IslamicCalendar("islamic-umalqura", Locale("ar"))
+            SimpleDateFormat("d MMMM y", Locale("ar")).apply { this.calendar = calendar }.format(java.util.Date())
+        }.getOrDefault("")
+
         fun draw(context: Context, manager: AppWidgetManager, id: Int) {
             val options = runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
-            val minWidth = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
-            manager.updateAppWidget(id, views(context, minWidth >= 250))
+            val width = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+            val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
+            manager.updateAppWidget(id, views(context, shapeFor(width, height), isNight(context)))
         }
 
         /**
          * The widget as a [RemoteViews], so the same object can be shown by the widget host and by the
          * preview screen the emulator photographs. One builder, no second copy of the layout.
          */
-        fun views(context: Context, wide: Boolean): RemoteViews {
+        fun views(context: Context, shape: Shape, night: Boolean): RemoteViews {
             val day = runCatching { AdhanEngine.widgetToday(context) }.getOrNull()
-            val layout = if (wide) R.layout.widget_prayer_wide else R.layout.widget_prayer_small
+            val layout = when (shape) {
+                Shape.HERO -> R.layout.widget_prayer_hero
+                Shape.STRIP -> R.layout.widget_prayer_strip
+                Shape.FULL -> R.layout.widget_prayer_wide
+                Shape.BIG -> R.layout.widget_prayer_big
+            }
+            val background = if (night) NIGHT_BG else DAY_BG
+            val band = if (night) NIGHT_BAND else DAY_BAND
+            val ink = if (night) NIGHT_TEXT else DAY_TEXT
+            val muted = if (night) NIGHT_MUTED else DAY_MUTED
+            val iconTint = if (night) NIGHT_TEXT else DAY_TEXT
+
             val views = RemoteViews(context.packageName, layout)
-            views.setInt(R.id.widget_root, "setBackgroundColor", android.graphics.Color.parseColor(GREEN))
+            views.setInt(R.id.widget_root, "setBackgroundColor", Color.parseColor(background))
+            val bandId = context.resources.getIdentifier("widget_band", "id", context.packageName)
+            if (bandId != 0) views.setInt(bandId, "setBackgroundColor", Color.parseColor(band))
 
             val open = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -108,12 +152,22 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, tap)
 
+            views.setTextColor(R.id.widget_next, Color.parseColor(ink))
+            views.setTextColor(R.id.widget_countdown, Color.parseColor(ink))
+            val clockId = context.resources.getIdentifier("widget_next_clock", "id", context.packageName)
+            if (clockId != 0) views.setTextColor(clockId, Color.parseColor(GOLD))
+            val dateId = context.resources.getIdentifier("widget_date", "id", context.packageName)
+            if (dateId != 0) {
+                views.setTextColor(dateId, Color.parseColor(muted))
+                views.setTextViewText(dateId, arabicDigits(hijriToday()))
+            }
+
             if (day == null) {
                 // No city yet: say so, rather than showing five zeros that look like a real answer.
                 views.setTextViewText(R.id.widget_countdown, "—")
                 views.setTextViewText(R.id.widget_next, "اختار مدينتك")
-                views.setTextViewText(R.id.widget_next_clock, "")
-                if (wide) {
+                if (clockId != 0) views.setTextViewText(clockId, "")
+                if (shape == Shape.FULL || shape == Shape.BIG) {
                     for (rowId in ROW_IDS) {
                         val row = context.resources.getIdentifier(rowId, "id", context.packageName)
                         if (row != 0) views.setTextViewText(row, "—")
@@ -127,8 +181,10 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             val next = day.next
             views.setTextViewText(R.id.widget_next, if (next != null) "باقي على " + next.name else "—")
             views.setTextViewText(R.id.widget_countdown, if (next != null) countdown(next.at, now) else "—")
-            views.setTextViewText(R.id.widget_next_clock, next?.clock?.let { arabicDigits(it) } ?: "")
-            if (wide) {
+            if (clockId != 0) {
+                views.setTextViewText(clockId, next?.clock?.let { arabicDigits(it) } ?: "")
+            }
+            if (shape == Shape.FULL || shape == Shape.BIG) {
                 for ((index, rowId) in ROW_IDS.withIndex()) {
                     val row = context.resources.getIdentifier(rowId, "id", context.packageName)
                     if (row == 0) continue
@@ -139,7 +195,9 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                     }
                     val current = prayer.name == day.current
                     views.setTextViewText(row, prayer.name + "  " + arabicDigits(prayer.clock))
-                    views.setTextColor(row, android.graphics.Color.parseColor(if (current) YELLOW else WHITE))
+                    views.setTextColor(row, Color.parseColor(if (current) GOLD else ink))
+                    val icon = context.resources.getIdentifier(ICON_IDS[index], "id", context.packageName)
+                    if (icon != 0) views.setInt(icon, "setColorFilter", Color.parseColor(iconTint))
                 }
             }
             return views
@@ -158,14 +216,12 @@ class PrayerWidgetProvider : AppWidgetProvider() {
  * The minute hand.
  *
  * One repeating alarm redraws the widgets; the countdown is computed from the clock each time, so a
- * minute that the system delays shows the right remaining time rather than drifting.
+ * minute the system delays shows the right remaining time rather than drifting.
  */
 class PrayerWidgetTicker : android.content.BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         PrayerWidgetProvider.refreshAll(context)
-        // One minute at a time: the next tick is placed by the tick that just ran, so a missed
-        // minute is a late redraw rather than a stopped clock.
         arm(context)
     }
 

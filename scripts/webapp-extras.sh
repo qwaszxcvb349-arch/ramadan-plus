@@ -12,26 +12,34 @@ say() { echo "$1" | tee -a "$OUT"; }
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
 
-say "--- the prayer widget, before a city is chosen ---"
+say "--- the prayer widget, four shapes, two themes ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" --ez clearPlace true --ez widgetPreview true >/dev/null 2>&1 || true
+# No city first, so the empty state is seen before anything is seeded.
+adb shell am start -n "$PKG/.MainActivity" --ez clearPlace true >/dev/null 2>&1 || true
+sleep 3
+adb shell am start -n "$PKG/.MainActivity" --ez widgetPreview true --es widgetTheme night >/dev/null 2>&1 || true
 sleep 5
-adb exec-out screencap -p > screenshot-widget-1-no-city.png
-adb shell dumpsys appwidget 2>/dev/null | grep -i "ramadanplus" | head -3 >> "$OUT" || true
+adb exec-out screencap -p > screenshot-widget-0-no-city.png
+say "widget: the no-city state photographed"
 
-say "--- the prayer widget with a city ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" --ez seedPlace true >/dev/null 2>&1 || true
 sleep 4
-adb shell am start -n "$PKG/.MainActivity" --ez widgetPreview true >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez widgetPreview true --es widgetTheme night >/dev/null 2>&1 || true
 sleep 5
-adb exec-out screencap -p > screenshot-widget-2-both.png
+adb exec-out screencap -p > screenshot-widget-1-night.png
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez widgetPreview true --es widgetTheme day >/dev/null 2>&1 || true
+sleep 5
+adb exec-out screencap -p > screenshot-widget-2-day.png
 adb logcat -d 2>/dev/null | grep -F "RamadanPlusWidget" | tail -3 >> "$OUT" || true
 if adb shell dumpsys appwidget 2>/dev/null | grep -qi "com.ramadanplus.web"; then
   say "widget: the provider is registered with the system"
+  adb shell dumpsys appwidget 2>/dev/null | grep -i -A2 "com.ramadanplus.web" | head -6 >> "$OUT" || true
 else
   say "widget: the provider is not in dumpsys appwidget"
 fi
+adb shell dumpsys package "$PKG" 2>/dev/null | grep -i "PrayerWidget" | head -4 >> "$OUT" || true
 
 say "--- the wird reminder, with the screen off ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true

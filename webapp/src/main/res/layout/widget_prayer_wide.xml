@@ -10,6 +10,7 @@
     android:padding="10dp">
 
     <LinearLayout
+        android:id="@+id/widget_band"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -60,6 +61,7 @@
             android:gravity="center_vertical">
 
             <ImageView
+                android:id="@+id/widget_icon_fajr"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:src="@drawable/ic_prayer_fajr"
@@ -83,6 +85,7 @@
             android:gravity="center_vertical">
 
             <ImageView
+                android:id="@+id/widget_icon_dhuhr"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:src="@drawable/ic_prayer_dhuhr"
@@ -106,6 +109,7 @@
             android:gravity="center_vertical">
 
             <ImageView
+                android:id="@+id/widget_icon_asr"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:src="@drawable/ic_prayer_asr"
@@ -129,6 +133,7 @@
             android:gravity="center_vertical">
 
             <ImageView
+                android:id="@+id/widget_icon_maghrib"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:src="@drawable/ic_prayer_maghrib"
@@ -152,6 +157,7 @@
             android:gravity="center_vertical">
 
             <ImageView
+                android:id="@+id/widget_icon_isha"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:src="@drawable/ic_prayer_isha"
