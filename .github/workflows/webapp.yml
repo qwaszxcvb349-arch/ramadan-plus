@@ -189,6 +189,8 @@ jobs:
             bash scripts/webapp-adhan-real.sh || true
             bash scripts/webapp-repeat-reboot.sh || true
             bash scripts/webapp-doze-perms.sh || true
+            # Every notification and every sound the app makes, read back from the phone itself.
+            bash scripts/webapp-notify-audit.sh || true
             bash scripts/webapp-adhan.sh
             bash scripts/webapp-chat.sh
             bash scripts/webapp-extras.sh
@@ -216,6 +218,8 @@ jobs:
             evidence-adhan-real*.txt
             evidence-repeat-reboot*.txt
             evidence-doze-perms*.txt
+            evidence-notify-audit*.txt
+            screenshot-notify-*.png
             screenshot-adhan-real.png
             screenshot-adhan-3-*.png
             evidence-extras*.txt
