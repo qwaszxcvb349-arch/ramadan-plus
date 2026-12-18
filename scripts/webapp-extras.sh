@@ -100,6 +100,52 @@ for TRY in 1 2 3 4 5 6; do
   fi
 done
 
+say "--- the new screens, from inside the installed app ---"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 16
+for TRY in 1 2 3 4 5 6; do
+  POS=$(tap_label "تخطي")
+  if [ -n "$POS" ]; then
+    say "first-run: tapped «تخطي» at $POS ($TRY)"
+  else
+    adb shell input tap 540 1490 >/dev/null 2>&1 || true
+  fi
+  sleep 5
+  if [ -n "$(tap_label "الرئيسية")" ]; then
+    say "first-run: the bottom bar is reachable now"
+    break
+  fi
+done
+if [ -n "$(tap_label "المزيد")" ]; then
+  sleep 5
+fi
+if [ -n "$(tap_label "حسابي")" ]; then
+  say "screens: opened «حسابي»"
+  sleep 6
+  adb exec-out screencap -p > screenshot-screens-4-account.png
+fi
+if [ -n "$(tap_label "ذكر متكرر")" ]; then
+  say "screens: opened «ذكر متكرر بالصوت»"
+  sleep 7
+  adb exec-out screencap -p > screenshot-screens-5-repeat.png
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 3
+else
+  say "screens: «ذكر متكرر بالصوت» was not on the account screen"
+fi
+if [ -n "$(tap_label "عبادات")" ]; then
+  sleep 5
+fi
+if [ -n "$(tap_label "أذكار الصباح")" ]; then
+  say "screens: opened «أذكار الصباح»"
+  sleep 9
+  adb exec-out screencap -p > screenshot-screens-6-morning.png
+  adb logcat -d 2>/dev/null | grep -F "RamadanPlusSpeech" | tail -3 >> "$OUT" || true
+else
+  say "screens: «أذكار الصباح» was not reachable"
+fi
+
 say "--- the prayer widget, four shapes, two themes ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 # No city first, so the empty state is seen before anything is seeded.
@@ -152,22 +198,20 @@ else
   say "dhikr: the read did not finish"
 fi
 
-say "--- the repeating dhikr, every few minutes, app closed ---"
+say "--- the repeating dhikr: five minutes, app closed, counted ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" --ei repeatInSeconds 20 >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ei repeatInSeconds 300 >/dev/null 2>&1 || true
 sleep 6
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
 sleep 2
 adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
-say "repeat: armed 20s out, app sent home, screen off"
-sleep 28
+say "repeat: armed five minutes out, app sent home, screen off; waiting seven"
+sleep 420
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-adb logcat -d 2>/dev/null | grep -F "RamadanPlusDhikr" | grep -F "repeating" | tail -4 >> "$OUT" || true
-if adb logcat -d 2>/dev/null | grep -qF "repeating dhikr rang"; then
-  say "repeat: the repeating dhikr rang and was armed again"
-else
-  say "repeat: the repeating dhikr did not ring"
-fi
+RINGS=$(adb logcat -d 2>/dev/null | grep -cF "repeating dhikr rang" || true)
+READS=$(adb logcat -d 2>/dev/null | grep -cF "the dhikr was read to the end" || true)
+say "repeat: rang $RINGS time(s) and finished reading $READS time(s) in seven minutes"
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusDhikr" | grep -F "repeating" | tail -6 >> "$OUT" || true
 
 say "--- the adhan itself: sound, not just a notification ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
