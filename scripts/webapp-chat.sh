@@ -289,7 +289,9 @@ sleep 2
 # last run restarted it with am start, which the system refused - the message was never missing,
 # the app was never open.
 adb shell am start -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 12
+# The page needs its time: the last run pressed the door before the wrapper had drawn and read the
+# launcher instead of the app. Two attempts, each after a real wait.
+sleep 20
 adb shell uiautomator dump /sdcard/uirestart.xml >/dev/null 2>&1 || true
 adb pull /sdcard/uirestart.xml /tmp/uirestart.xml >/dev/null 2>&1 || true
 DOOR2=$(python3 - <<'PYDOOR2'
@@ -304,8 +306,26 @@ for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]
         print(f"{x} {y}"); break
 PYDOOR2
 )
+if [ -z "$DOOR2" ]; then
+  say "chat: the door was not drawn after the restart; waiting and looking again"
+  sleep 12
+  adb shell uiautomator dump /sdcard/uirestart2.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/uirestart2.xml /tmp/uirestart.xml >/dev/null 2>&1 || true
+  DOOR2=$(python3 - <<'PYDOOR3'
+import re
+try:
+    text=open('/tmp/uirestart.xml',encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    if m.group(1).strip() == "شات":
+        x=(int(m.group(2))+int(m.group(4)))//2; y=(int(m.group(3))+int(m.group(5)))//2
+        print(f"{x} {y}"); break
+PYDOOR3
+)
+fi
 if [ -n "$DOOR2" ]; then adb shell input tap $DOOR2 >/dev/null 2>&1 || true; fi
-sleep 12
+sleep 16
 adb exec-out screencap -p > screenshot-chat-5-after-restart.png
 adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui3.xml /tmp/ui3.xml >/dev/null 2>&1 || true
