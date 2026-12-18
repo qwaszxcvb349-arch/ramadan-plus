@@ -56,6 +56,11 @@ object AdhanEngine {
         val timeZoneId: String? = null,
     )
 
+    /** Forgets the city, so the "no city yet" states can be seen and tested. */
+    fun forgetPlace(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
     fun savePlace(context: Context, place: Place) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putFloat("lat", place.latitude.toFloat())
@@ -225,6 +230,65 @@ object AdhanEngine {
      * Not the phone's: a person in Cairo reading a phone set to UTC still needs 05:12 next to Fajr,
      * because that is the time the mosque rings at. The page works this way too, from `place.tz`.
      */
+    /** One prayer on the widget's list: its Arabic name, its clock, and when it is. */
+    data class WidgetPrayer(val name: String, val clock: String, val at: Long)
+
+    /**
+     * Today, for the home-screen widget.
+     *
+     * The same call the adhan is built on - [timesFor] with the place and the angles on the phone -
+     * so the time on the widget and the time that rings can never disagree. Null when no city has
+     * been chosen yet, which the widget shows as «اختار مدينتك» instead of a row of zeros.
+     */
+    data class WidgetDay(
+        val city: String?,
+        val prayers: List<WidgetPrayer>,
+        val next: WidgetPrayer?,
+        val current: String?,
+    )
+
+    fun widgetToday(context: Context): WidgetDay? {
+        val place = place(context) ?: return null
+        val now = System.currentTimeMillis()
+        val calendar = Calendar.getInstance()
+        val today = timesFor(
+            place,
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH) + 1,
+            calendar.get(Calendar.DAY_OF_MONTH),
+        ) ?: return null
+        val zone = place.timeZoneId
+        val todayTimes = PRAYER_ORDER.mapNotNull { name ->
+            instantOf(today, name)?.let { WidgetPrayer(arabicName(name), clockOf(it, zone), it) }
+        }
+        if (todayTimes.isEmpty()) return null
+        val tomorrowCalendar = (calendar.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
+        val tomorrow = timesFor(
+            place,
+            tomorrowCalendar.get(Calendar.YEAR),
+            tomorrowCalendar.get(Calendar.MONTH) + 1,
+            tomorrowCalendar.get(Calendar.DAY_OF_MONTH),
+        )
+        // After Isha the countdown is to tomorrow's Fajr: the widget never sits on zero.
+        val next = todayTimes.firstOrNull { it.at > now }
+            ?: tomorrow?.let { schedule ->
+                instantOf(schedule, PRAYER_ORDER.first())?.let {
+                    WidgetPrayer(arabicName(PRAYER_ORDER.first()), clockOf(it, zone), it)
+                }
+            }
+        val current = todayTimes.lastOrNull { it.at <= now }?.name
+        return WidgetDay(place.cityName, todayTimes, next, current)
+    }
+
+    fun arabicName(name: String): String = when (name) {
+        "Fajr" -> "الفجر"
+        "Dhuhr" -> "الظهر"
+        "Asr" -> "العصر"
+        "Maghrib" -> "المغرب"
+        "Isha" -> "العشاء"
+        else -> name
+    }
+
     fun clockOf(instant: Long, zoneId: String?): String {
         val calendar = Calendar.getInstance(
             if (zoneId.isNullOrBlank()) TimeZone.getDefault() else TimeZone.getTimeZone(zoneId),

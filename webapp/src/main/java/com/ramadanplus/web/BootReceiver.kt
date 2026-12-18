@@ -17,5 +17,9 @@ class BootReceiver : BroadcastReceiver() {
         // The wird reminder is one alarm, and a reboot clears it the same way.
         val wird = WirdReminder.rearm(context)
         android.util.Log.i("RamadanPlusWird", "boot: wird reminder re-armed=" + wird)
+        // The widget's minute hand is an alarm too, and a reboot clears it.
+        PrayerWidgetProvider.refreshAll(context)
+        PrayerWidgetTicker.arm(context)
+        android.util.Log.i("RamadanPlusWidget", "boot: widget redrawn and its tick armed")
     }
 }

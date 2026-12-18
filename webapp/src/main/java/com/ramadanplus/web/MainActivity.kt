@@ -95,6 +95,9 @@ class MainActivity : Activity() {
          */
         private const val VERSION_GLOBAL = "RAMADAN_APP_VERSION"
 
+        /** The widget's tap: open the app and bring the prayer times into view. */
+        const val EXTRA_OPEN_TIMES = "openTimes"
+
         private fun bridgeShim(): String = VERSION_SCRIPT +
             "(function(){" +
             "if (window.RamadanApp && window.RamadanApp.__rpNative) return;" +
@@ -175,6 +178,9 @@ class MainActivity : Activity() {
 
     /** A download waiting on the storage permission on Android 9 and older. */
     private var pendingDownload: Triple<String, String?, String>? = null
+
+    /** The widget's tap: scroll the prayer times into view once the page has drawn. */
+    private var openTimesOnLoad = false
 
     /** The page asked for the position before Android had been asked for the permission. */
     private var pendingGeolocation: GeolocationPermissions.Callback? = null
@@ -347,6 +353,16 @@ class MainActivity : Activity() {
              * than a guess from the absence of an error.
              */
             override fun onPageFinished(view: WebView, url: String) {
+                if (openTimesOnLoad) {
+                    // The times live on the home screen; the card is what the widget is showing.
+                    view.evaluateJavascript(
+                        "try{var el=document.getElementById('times-summary-card')||" +
+                            "document.getElementById('times-settings-card');" +
+                            "if(el){el.scrollIntoView({block:'center'});}}" +
+                            "catch(e){}",
+                        null,
+                    )
+                }
                 view.evaluateJavascript("document.title") { title ->
                     Log.i("RamadanPlusApp", "page-finished url=" + url + " title=" + title)
                 }
@@ -516,6 +532,40 @@ class MainActivity : Activity() {
                 )
             }.start()
         }
+        // Shell-only, for the emulator: the two widget states, and the city they depend on.
+        if (intent?.getBooleanExtra("clearPlace", false) == true) {
+            AdhanEngine.forgetPlace(this)
+            Log.i("RamadanPlusApp", "hook: the place was cleared")
+        }
+        if (intent?.getBooleanExtra("seedPlace", false) == true) {
+            AdhanEngine.savePlace(
+                this,
+                AdhanEngine.Place(
+                    latitude = 30.0444,
+                    longitude = 31.2357,
+                    fajrAngle = 19.5,
+                    ishaAngle = 17.5,
+                    hanafi = false,
+                    adhanOn = true,
+                    prayers = AdhanScheduler.PRAYERS.toSet(),
+                    cityName = "القاهرة",
+                    timeZoneId = "Africa/Cairo",
+                ),
+            )
+            Log.i("RamadanPlusApp", "hook: a Cairo place was seeded for the widget")
+        }
+
+        // A shell-only screen that shows the widget's two sizes: the launcher cannot be driven from
+        // adb, so the emulator photographs the same RemoteViews the widget host gets.
+        if (intent?.getBooleanExtra("widgetPreview", false) == true) {
+            startActivity(Intent(this, WidgetPreviewActivity::class.java))
+            finish()
+            return
+        }
+
+        // The home-screen widget's tap lands here; the page is told once it has drawn. The flag is
+        // set before the WebView client is built, so onPageFinished already knows.
+        openTimesOnLoad = intent?.getBooleanExtra(EXTRA_OPEN_TIMES, false) ?: false
         val say = intent?.getStringExtra("speakText")
         if (!say.isNullOrBlank()) {
             val started = Speech.speak(this, say) { id ->

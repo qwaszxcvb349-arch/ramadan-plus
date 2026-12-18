@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wide widget: the next prayer and its countdown over the five times, on the frame's green. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#2E7D32"
+    android:layoutDirection="rtl"
+    android:padding="10dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#276B2A"
+        android:padding="8dp">
+
+        <TextView
+            android:id="@+id/widget_next"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="باقي على العصر"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:gravity="center" />
+
+        <TextView
+            android:id="@+id/widget_countdown"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="٠٠:٠٠"
+            android:textColor="#FFFFFF"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            android:gravity="center" />
+
+        <TextView
+            android:id="@+id/widget_next_clock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:gravity="center" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingTop="4dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:src="@drawable/ic_prayer_fajr"
+                android:contentDescription="الفجر" />
+
+            <TextView
+                android:id="@+id/widget_fajr"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="الفجر  —"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:paddingStart="6dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:src="@drawable/ic_prayer_dhuhr"
+                android:contentDescription="الظهر" />
+
+            <TextView
+                android:id="@+id/widget_dhuhr"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="الظهر  —"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:paddingStart="6dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:src="@drawable/ic_prayer_asr"
+                android:contentDescription="العصر" />
+
+            <TextView
+                android:id="@+id/widget_asr"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="العصر  —"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:paddingStart="6dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:src="@drawable/ic_prayer_maghrib"
+                android:contentDescription="المغرب" />
+
+            <TextView
+                android:id="@+id/widget_maghrib"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="المغرب  —"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:paddingStart="6dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:src="@drawable/ic_prayer_isha"
+                android:contentDescription="العشاء" />
+
+            <TextView
+                android:id="@+id/widget_isha"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="العشاء  —"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:paddingStart="6dp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -44,6 +44,11 @@
         <!-- RAMADAN CHAT and the friends around it: native screens, because a message has to
              arrive while the phone sits on the chat. -->
         <activity
+            android:name=".WidgetPreviewActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <activity
             android:name=".social.SocialActivity"
             android:exported="false"
             android:label="رمضان شات"
@@ -55,6 +60,21 @@
 
         <!-- A reboot clears every alarm, so the times the page last computed are put back on boot
              rather than waiting for someone to open the app. -->
+        <receiver
+            android:name=".PrayerWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_prayer_info" />
+        </receiver>
+
+        <receiver
+            android:name=".PrayerWidgetTicker"
+            android:exported="false" />
+
         <receiver
             android:name=".WirdReceiver"
             android:exported="false" />
