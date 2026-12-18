@@ -245,11 +245,12 @@ fi
 # what actually sends it. The extra only fills the field - it never sends.
 REPLY="وصلتني رسالتك، جزاك الله خير $STAMP"
 say "chat: the reply in the composer is «$REPLY»"
-# Base64, because an Arabic sentence does not survive the shell's command line: two runs started the
-# app with the extra stripped, and the chat came up as the site with nothing in the composer.
+# Base64, and a broadcast rather than a second `am start`: the launcher is singleTask, so a second
+# start tore the chat down and rebuilt it behind the site's web view (three runs, empty shell, no
+# send button). The broadcast only fills the composer; «إرسال» below is what sends it.
 REPLY_B64=$(printf '%s' "$REPLY" | base64 -w0)
-adb shell am start -n "$PKG/.MainActivity" --es chatWith "$B_ID" --es sayB64 "$REPLY_B64" >/dev/null 2>&1 || true
-sleep 10
+adb shell am broadcast -a com.ramadanplus.web.CHAT_SAY --es sayB64 "$REPLY_B64" >/dev/null 2>&1 || true
+sleep 3
 adb shell dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity >> "$OUT" || true
 adb logcat -d 2>/dev/null | grep -F "hook:" | tail -3 >> "$OUT" || true
 adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | tail -10 >> "$OUT" || true

@@ -1,6 +1,10 @@
 package com.ramadanplus.web.social
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
@@ -28,6 +32,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Everything on screen comes from the server. There is no local sample data anywhere in this file:
  * an empty list means the account has no conversations, and it says so.
  */
+private const val SAY_ACTION = "com.ramadanplus.web.CHAT_SAY"
+
 class SocialActivity : Activity() {
 
     private lateinit var session: SocialSession
@@ -44,6 +50,7 @@ class SocialActivity : Activity() {
     private var openConversation: JSONObject? = null
     private var messages = JSONArray()
     private var shellChildCount = 0
+    private var composer: EditText? = null
 
     private val listening = AtomicBoolean(false)
     private var socket: ChatSocket? = null
@@ -66,6 +73,40 @@ class SocialActivity : Activity() {
             loadConversations()
             if (chatWith != null) Thread { openForTest(chatWith, sayText) }.start()
         }
+    }
+
+    /**
+     * A test hook, and only a test hook: the emulator cannot type Arabic, so
+     * `am broadcast -a com.ramadanplus.web.CHAT_SAY --es sayB64 <base64>` puts an Arabic reply in
+     * the open chat's composer, and «إرسال» is still what sends it.
+     *
+     * A broadcast rather than a second `am start`: the launcher is singleTask, so a second start
+     * brings the task forward, tears the chat down and rebuilds it behind the site's web view. Three
+     * runs came up on an empty shell with no send button because of it.
+     */
+    private val sayReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val encoded = intent?.getStringExtra("sayB64") ?: return
+            val text = String(android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP), Charsets.UTF_8)
+            Log.i("RamadanPlusChat", "broadcast: say length=" + text.length)
+            composer?.setText(text)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val filter = IntentFilter(SAY_ACTION)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(sayReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(sayReceiver, filter)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        runCatching { unregisterReceiver(sayReceiver) }
     }
 
     // ---------------------------------------------------------------- shell
@@ -425,6 +466,7 @@ class SocialActivity : Activity() {
                 sendNow(conversationId, text)
             }
         }
+        composer = input
         if (!prefill.isNullOrEmpty()) input.setText(prefill)
         row.addView(send, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fieldHeight))
         row.addView(input, LinearLayout.LayoutParams(0, fieldHeight, 1f))
@@ -466,6 +508,7 @@ class SocialActivity : Activity() {
 
     private fun closeChat() {
         openConversation = null
+        composer = null
         while (root.childCount > shellChildCount) root.removeViewAt(root.childCount - 1)
         loadConversations()
     }
