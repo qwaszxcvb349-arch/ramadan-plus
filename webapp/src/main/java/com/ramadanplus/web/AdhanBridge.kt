@@ -66,6 +66,10 @@ class AdhanBridge(private val activity: MainActivity) {
      * Opens the one system screen a permission needs: "notifications", "exactAlarm", "battery" or
      * "sound". Asked for when the feature is turned on, never all at once on first launch.
      */
+    /** `{notifications, exactAlarm, battery, sound}` - what the phone allows right now. */
+    @JavascriptInterface
+    fun permissionState(): String = activity.permissionStateJson()
+
     @JavascriptInterface
     fun openPermission(kind: String?): String {
         val opened = activity.openOnePermission(kind ?: "")

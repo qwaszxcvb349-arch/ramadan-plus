@@ -130,6 +130,7 @@ class MainActivity : Activity() {
             "getRepeatingDhikr: function(){ try { return JSON.parse(call('getRepeatingDhikr') || 'null'); } catch (e) { return null; } }," +
             "stopRepeatingDhikr: function(){ return call('stopRepeatingDhikr') === 'true'; }," +
             "openPermission: function(kind){ return call('openPermission', String(kind || '')) === 'true'; }," +
+            "permissionState: function(){ try { return JSON.parse(call('permissionState') || '{}'); } catch (e) { return {}; } }," +
             // The page keeps its switch in localStorage; the app needs it before it can read
             // anything while closed, so the value is mirrored into the app on every load.
             "(function(){ try {" +
@@ -277,6 +278,43 @@ class MainActivity : Activity() {
         return true
     }
 
+    /**
+     * The one permission the app can ask for without a screen of its own: notifications, on the first
+     * launch. The other three are system settings screens, and the page opens them from the card that
+     * explains them, in the order a person can follow.
+     */
+    private fun askForNotificationsOnce() {
+        val prefs = getSharedPreferences("wrapper", MODE_PRIVATE)
+        if (prefs.getBoolean("askedNotifications", false)) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        prefs.edit().putBoolean("askedNotifications", true).apply()
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
+            Log.i("RamadanPlusApp", "permissions: asked for notifications on the first launch")
+        }
+    }
+
+    /** What the phone actually allows right now, for the page to say plainly what is missing. */
+    fun permissionStateJson(): String {
+        val notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val exact = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            true
+        } else {
+            getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() ?: false
+        }
+        val battery = runCatching {
+            val power = getSystemService(android.os.PowerManager::class.java)
+            power?.isIgnoringBatteryOptimizations(packageName) ?: false
+        }.getOrDefault(false)
+        return org.json.JSONObject()
+            .put("notifications", notifications)
+            .put("exactAlarm", exact)
+            .put("battery", battery)
+            .put("sound", true)
+            .toString()
+    }
+
     override fun onResume() {
         super.onResume()
         // Reading is for the moment the reminder arrives; the person opening the app ends it.
@@ -389,6 +427,7 @@ class MainActivity : Activity() {
         }
 
         val root = FrameLayout(this)
+        askForNotificationsOnce()
         webView = WebView(this)
         // A new APK means the page it wraps may also be newer. The HTTP cache from the last version
         // is dropped once, so the app cannot come up on the build before this one.

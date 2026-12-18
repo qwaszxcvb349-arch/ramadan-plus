@@ -55,10 +55,15 @@ class AdhanReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             Notification.Builder(context).setPriority(Notification.PRIORITY_HIGH)
         }
+        // A late adhan is worse than a named one: when the phone will not give exact alarms, the
+        // notification says so instead of arriving quietly and looking on time.
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            (context.getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() ?: false)
+        val body = if (exact) "رمضان بلس — الأذان" else "رمضان بلس — المنبهات الدقيقة مقفولة، الأذان ممكن يتأخر"
         val notification = builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(if (prayer == "Test") "تجربة الأذان" else "حان وقت " + arabicPrayer(prayer))
-            .setContentText("رمضان بلس — الأذان")
+            .setContentText(body)
             .setContentIntent(content)
             .setAutoCancel(true)
             .build()
