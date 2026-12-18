@@ -258,6 +258,14 @@ class MainActivity : Activity() {
 
         val root = FrameLayout(this)
         webView = WebView(this)
+        // A new APK means the page it wraps may also be newer. The HTTP cache from the last version
+        // is dropped once, so the app cannot come up on the build before this one.
+        val seen = getSharedPreferences("wrapper", MODE_PRIVATE)
+        if (seen.getInt("buildCode", -1) != BuildConfig.VERSION_CODE) {
+            webView.clearCache(true)
+            seen.edit().putInt("buildCode", BuildConfig.VERSION_CODE).apply()
+            Log.i("RamadanPlusApp", "cache: cleared for build " + BuildConfig.VERSION_CODE)
+        }
         root.addView(
             webView,
             FrameLayout.LayoutParams(
@@ -353,6 +361,12 @@ class MainActivity : Activity() {
              * than a guess from the absence of an error.
              */
             override fun onPageFinished(view: WebView, url: String) {
+                view.evaluateJavascript(
+                    "(function(){try{var m=document.body.innerText.match(/بناء\\s*([0-9]{6,})/);" +
+                        "return m?m[1]:'';}catch(e){return '';}})()",
+                ) { value ->
+                    Log.i("RamadanPlusApp", "page build=" + value.replace("\"", ""))
+                }
                 if (openTimesOnLoad) {
                     // The times live on the home screen; the card is what the widget is showing.
                     view.evaluateJavascript(

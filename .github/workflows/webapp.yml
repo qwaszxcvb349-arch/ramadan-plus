@@ -177,6 +177,7 @@ jobs:
             screenshot-chat-*.png
             screenshot-extras-*.png
             screenshot-widget-*.png
+            screenshot-screens-*.png
             evidence-extras*.txt
             evidence-chat*.txt
             evidence-adhan*.txt

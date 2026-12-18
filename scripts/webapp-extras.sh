@@ -12,6 +12,69 @@ say() { echo "$1" | tee -a "$OUT"; }
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
 
+tap_label() {
+  adb shell uiautomator dump /sdcard/uix.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/uix.xml /tmp/uix.xml >/dev/null 2>&1 || true
+  POS=$(python3 - "$1" <<'PYTAP'
+import re, sys
+needle = sys.argv[1]
+try:
+    text = open('/tmp/uix.xml', encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    if needle in m.group(1):
+        x = (int(m.group(2)) + int(m.group(4))) // 2
+        y = (int(m.group(3)) + int(m.group(5))) // 2
+        print(f"{x} {y}"); break
+PYTAP
+)
+  [ -n "$POS" ] && adb shell input tap $POS >/dev/null 2>&1 || true
+  echo "$POS"
+}
+
+say "--- the build the wrapper actually loaded ---"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 22
+adb logcat -d 2>/dev/null | grep -F "page build=" | tail -2 >> "$OUT" || true
+adb logcat -d 2>/dev/null | grep -F "cache: cleared" | tail -1 >> "$OUT" || true
+
+say "--- the khatma companion and the achievements board, from the family screen ---"
+if [ -n "$(tap_label "المزيد")" ]; then
+  say "screens: opened «المزيد»"
+  sleep 6
+fi
+if [ -n "$(tap_label "العائلة")" ]; then
+  say "screens: opened «العائلة»"
+  sleep 8
+  adb exec-out screencap -p > screenshot-screens-1-family.png
+fi
+if [ -n "$(tap_label "رفيق الختمة")" ]; then
+  say "screens: opened «رفيق الختمة»"
+  sleep 8
+  adb exec-out screencap -p > screenshot-screens-2-khatma.png
+  adb shell uiautomator dump /sdcard/uik.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/uik.xml /tmp/uik.xml >/dev/null 2>&1 || true
+  grep -o "رفيق الختمة\|صفحاتي\|قريت\|مفيش عيلة\|وزّع الختمة" /tmp/uik.xml 2>/dev/null | sort | uniq -c >> "$OUT" || true
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 4
+else
+  say "screens: «رفيق الختمة» was not on the family screen"
+fi
+if [ -n "$(tap_label "لوحة الإنجازات")" ]; then
+  say "screens: opened «لوحة الإنجازات»"
+  sleep 8
+  adb exec-out screencap -p > screenshot-screens-3-achievements.png
+  adb shell uiautomator dump /sdcard/uia.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/uia.xml /tmp/uia.xml >/dev/null 2>&1 || true
+  grep -o "لوحة الإنجازات\|النقاط\|المستوى\|مفيش عيلة" /tmp/uia.xml 2>/dev/null | sort | uniq -c >> "$OUT" || true
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 4
+else
+  say "screens: «لوحة الإنجازات» was not on the family screen"
+fi
+
 say "--- the prayer widget, four shapes, two themes ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 # No city first, so the empty state is seen before anything is seeded.
