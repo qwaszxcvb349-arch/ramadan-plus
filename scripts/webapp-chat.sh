@@ -198,7 +198,26 @@ PY
 say "--- and after a restart ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
-adb shell am start -W -n "$PKG/.social.SocialActivity" >/dev/null 2>&1 || true
+# The chat screen is not exported, so the restart goes through the same door a person uses. The
+# last run restarted it with am start, which the system refused - the message was never missing,
+# the app was never open.
+adb shell am start -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 12
+adb shell uiautomator dump /sdcard/uirestart.xml >/dev/null 2>&1 || true
+adb pull /sdcard/uirestart.xml /tmp/uirestart.xml >/dev/null 2>&1 || true
+DOOR2=$(python3 - <<'PYDOOR2'
+import re
+try:
+    text=open('/tmp/uirestart.xml',encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    if m.group(1).strip() == "شات":
+        x=(int(m.group(2))+int(m.group(4)))//2; y=(int(m.group(3))+int(m.group(5)))//2
+        print(f"{x} {y}"); break
+PYDOOR2
+)
+if [ -n "$DOOR2" ]; then adb shell input tap $DOOR2 >/dev/null 2>&1 || true; fi
 sleep 12
 adb exec-out screencap -p > screenshot-chat-5-after-restart.png
 adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
