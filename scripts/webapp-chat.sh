@@ -377,11 +377,16 @@ adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -E "picture|media|s
 say "--- a video sent to the phone ---"
 # The limits and the types are the server's; this line proves the app read them.
 adb logcat -d 2>/dev/null | grep -F "config:" | tail -2 >> "$OUT" || true
-if command -v ffmpeg >/dev/null 2>&1; then
+# A two-second test clip lives in the repo, because the runner has no ffmpeg and a video that was
+# never sent proves nothing.
+if [ -f scripts/fixtures/video-probe.mp4 ]; then
+  cp scripts/fixtures/video-probe.mp4 /tmp/chat-video.mp4
+  say "video: using the clip in scripts/fixtures ($(stat -c %s /tmp/chat-video.mp4) bytes)"
+elif command -v ffmpeg >/dev/null 2>&1; then
   ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc=size=160x120:rate=10:duration=2" \
     -c:v libx264 -pix_fmt yuv420p /tmp/chat-video.mp4 -y >/dev/null 2>&1 || true
 else
-  say "video: ffmpeg is not on this runner"
+  say "video: no clip and no ffmpeg - the video path stays unproven"
 fi
 if [ -s /tmp/chat-video.mp4 ]; then
   curl -s -m 40 -X POST "$API/media" -H "Authorization: Bearer $B_TOKEN" \

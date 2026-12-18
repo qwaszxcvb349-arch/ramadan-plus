@@ -146,7 +146,13 @@ class SocialApi(private val session: SocialSession) {
      * types it takes. Read once at open, so a limit lives in one place and a change reaches the app
      * without a new build.
      */
-    fun config(): JSONObject = call("GET", "/config")
+    fun config(): JSONObject {
+        // No token: the route is public, and asking for one made it fail on a first launch, when the
+        // guest account is still being made in the background.
+        val response = Http.request("GET", "/config")
+        if (!response.ok) throw Failure(response.status, null, "HTTP " + response.status)
+        return response.json()
+    }
 
     fun socketUrl(): String =
         Http.BASE.replaceFirst("https://", "wss://") + "/ws?token=" + requireToken()
