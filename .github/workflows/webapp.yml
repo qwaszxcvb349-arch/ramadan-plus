@@ -181,6 +181,10 @@ jobs:
             # The release build is what gets published, so it is the one that has to be seen running:
             # it installs over the debug build (same key) and takes its own frame.
             bash scripts/webapp-release.sh "$(ls /tmp/relapk/*.apk | head -1)"
+            # The three things a person feels once the app is on other phones: a real prayer ringing,
+            # and the repeating dhikr surviving a restart.
+            bash scripts/webapp-adhan-real.sh
+            bash scripts/webapp-repeat-reboot.sh
             bash scripts/webapp-adhan.sh
             bash scripts/webapp-chat.sh
             bash scripts/webapp-extras.sh
@@ -205,6 +209,9 @@ jobs:
             screenshot-dhikr-*.png
             screenshot-release-*.png
             evidence-release*.txt
+            evidence-adhan-real*.txt
+            evidence-repeat-reboot*.txt
+            screenshot-adhan-real.png
             screenshot-adhan-3-*.png
             evidence-extras*.txt
             evidence-chat*.txt

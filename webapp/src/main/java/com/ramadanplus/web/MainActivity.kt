@@ -679,6 +679,18 @@ class MainActivity : Activity() {
             val placed = DhikrVoice.scheduleRepeatIn(this, repeatIn, words)
             Log.i("RamadanPlusDhikr", "hook: test repeat in " + repeatIn + "s placed=" + placed)
         }
+        //   --ez dumpTimes true   prints today's five times and their instants
+        if (intent?.getBooleanExtra("dumpTimes", false) == true) {
+            val day = AdhanEngine.widgetToday(this)
+            if (day == null) {
+                Log.i("RamadanPlusAdhan", "times: no city chosen")
+            } else {
+                Log.i(
+                    "RamadanPlusAdhan",
+                    "times: " + day.prayers.joinToString(" ") { it.name + "@" + it.at },
+                )
+            }
+        }
         val voiceName = intent?.getStringExtra("adhanVoice")
         if (!voiceName.isNullOrBlank()) {
             Thread {
