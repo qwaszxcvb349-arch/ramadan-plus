@@ -216,7 +216,15 @@ class SocialActivity : Activity() {
         title.text = "أصدقائي"
         run("بجيب الأصدقاء…") {
             friends = api.friends()
+            // A request waiting for an answer is the first thing on this screen: without it the
+            // person has no way to accept, and the other side waits forever.
+            val requests = runCatching { api.incomingRequests() }.getOrDefault(JSONArray())
             runOnUiThread {
+                if (requests.length() > 0) {
+                    showIncoming(requests)
+                } else {
+                    while (root.childCount > 4) root.removeViewAt(root.childCount - 1)
+                }
                 val rows = ArrayList<String>()
                 for (index in 0 until friends.length()) {
                     val friend = friends.optJSONObject(index) ?: continue
@@ -237,6 +245,46 @@ class SocialActivity : Activity() {
                 }
                 showAddFriend()
             }
+        }
+    }
+
+    /** One row per waiting request, with the one button that answers it. */
+    private fun showIncoming(requests: JSONArray) {
+        while (root.childCount > 4) root.removeViewAt(root.childCount - 1)
+        for (index in 0 until requests.length()) {
+            val request = requests.optJSONObject(index) ?: continue
+            val from = request.optJSONObject("from") ?: request.optJSONObject("user")
+            val name = displayName(from?.optString("display_name"))
+            val requestId = request.optString("id", request.optString("request_id", ""))
+            if (requestId.isEmpty()) continue
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(28, 16, 28, 16)
+            }
+            row.addView(
+                TextView(this).apply {
+                    text = name + " عايز يبقى صاحبك"
+                    setTextColor(Color.parseColor("#E6EDF7"))
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            row.addView(
+                Button(this).apply {
+                    text = "قبول"
+                    setOnClickListener {
+                        run("بقبل الطلب…") {
+                            val result = api.acceptFriend(requestId)
+                            Log.i("RamadanPlusChat", "accept " + requestId + " -> " + result.toString().take(200))
+                            runOnUiThread {
+                                say("بقيتوا أصدقاء")
+                                toggleFriends()
+                            }
+                        }
+                    }
+                },
+            )
+            root.addView(row, root.childCount - 1)
         }
     }
 

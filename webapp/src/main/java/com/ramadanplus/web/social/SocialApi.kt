@@ -56,7 +56,10 @@ class SocialApi(private val session: SocialSession) {
 
     fun friends(): JSONArray = arrayOf(call("GET", "/friends"))
 
-    fun friendRequests(): JSONArray = arrayOf(call("GET", "/friends/requests"))
+    /** Requests waiting for this account's answer. The route needs the direction spelled out. */
+    fun incomingRequests(): JSONArray = arrayOf(call("GET", "/friends/requests?direction=incoming"))
+
+    fun outgoingRequests(): JSONArray = arrayOf(call("GET", "/friends/requests?direction=outgoing"))
 
     fun addFriend(usernameOrCode: String): JSONObject {
         val trimmed = usernameOrCode.trim()

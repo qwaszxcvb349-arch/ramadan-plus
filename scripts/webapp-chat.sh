@@ -138,7 +138,7 @@ say "--- what the app said about the add ---"
 adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -i "add friend" | tail -4 >> "$OUT" || true
 
 say "--- the other side accepts, and both sides show the friendship ---"
-REQ=$(curl -s -m 20 "$API/friends/requests" -H "Authorization: Bearer $B_TOKEN")
+REQ=$(curl -s -m 20 "$API/friends/requests?direction=incoming" -H "Authorization: Bearer $B_TOKEN")
 echo "B requests: $(echo "$REQ" | head -c 300)" >> "$OUT"
 REQ_ID=$(REQ_JSON="$REQ" python3 -c "
 import json,os
