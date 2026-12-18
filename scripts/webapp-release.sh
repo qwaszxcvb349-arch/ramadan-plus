@@ -31,7 +31,14 @@ fi
 
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 18
+sleep 14
+adb exec-out screencap -p > screenshot-release-0-permission.png
+# The first launch asks for notifications. Allowing it is what a person does, and it clears the
+# system dialog so the frame after it is the app itself.
+adb shell input tap 360 870 >/dev/null 2>&1 || true
+sleep 4
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 8
 adb exec-out screencap -p > screenshot-release-1-home.png
 adb logcat -d 2>/dev/null | grep -F "page state=" | tail -1 >> "$OUT" || true
 adb logcat -d 2>/dev/null | grep -F "page build=" | tail -1 >> "$OUT" || true
