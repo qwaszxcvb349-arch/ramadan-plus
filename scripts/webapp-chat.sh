@@ -303,6 +303,93 @@ for b in bodies[:6]: print("  ", b)
 print("the Arabic reply is on B's list:", any(reply in b for b in bodies))
 PY
 
+say "--- a voice note recorded on the phone ---"
+adb shell pm grant "$PKG" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
+tap_label() {
+  adb shell uiautomator dump /sdcard/uilabel.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/uilabel.xml /tmp/uilabel.xml >/dev/null 2>&1 || true
+  POS=$(python3 - "$1" <<'PYLABEL'
+import re, sys
+needle = sys.argv[1]
+try:
+    text = open('/tmp/uilabel.xml', encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    if m.group(1).strip() == needle:
+        x = (int(m.group(2)) + int(m.group(4))) // 2
+        y = (int(m.group(3)) + int(m.group(5))) // 2
+        print(f"{x} {y}"); break
+PYLABEL
+)
+  [ -n "$POS" ] && adb shell input tap $POS >/dev/null 2>&1 || true
+  echo "$POS"
+}
+VOICE_TAP=$(tap_label "صوت")
+if [ -n "$VOICE_TAP" ]; then
+  say "voice: pressed «صوت» at $VOICE_TAP"
+  sleep 5
+  STOP_TAP=$(tap_label "إيقاف")
+  if [ -n "$STOP_TAP" ]; then
+    say "voice: pressed «إيقاف» at $STOP_TAP"
+  else
+    say "voice: «إيقاف» was not in the hierarchy"
+  fi
+  sleep 10
+else
+  say "voice: «صوت» was not in the hierarchy"
+fi
+adb exec-out screencap -p > screenshot-chat-7-voice.png
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -E "voice|media" | tail -6 >> "$OUT" || true
+
+say "--- an image sent to the phone ---"
+python3 - <<'PYPNG'
+import zlib, struct
+w, h = 240, 160
+rows = b''
+for y in range(h):
+    row = b''
+    for x in range(w):
+        row += bytes((30 + x % 200, 40 + y % 150, 120, 255))
+    rows += b'\x00' + row
+def chunk(kind, data):
+    body = kind + data
+    return struct.pack('>I', len(data)) + body + struct.pack('>I', zlib.crc32(body) & 0xffffffff)
+png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) \
+    + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+open('/tmp/chat-image.png', 'wb').write(png)
+print("made", len(png), "bytes")
+PYPNG
+curl -s -m 30 -X POST "$API/media" -H "Authorization: Bearer $B_TOKEN" \
+  -F "file=@/tmp/chat-image.png;type=image/png" -F "kind=image" -o /tmp/bmedia.json -w "image_upload=%{http_code}\n" | tee -a "$OUT"
+B_MEDIA=$(python3 -c "import json;print(json.load(open('/tmp/bmedia.json')).get('id',''))" 2>/dev/null || true)
+say "image: B uploaded media id=${B_MEDIA:-none}"
+if [ -n "$B_MEDIA" ]; then
+  curl -s -m 20 -X POST "$API/conversations/$CONV/messages" -H "Authorization: Bearer $B_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d "{\"client_id\":\"img-$(date +%s)\",\"type\":\"image\",\"media_id\":\"$B_MEDIA\"}" -o /tmp/bimgmsg.json -w "image_send=%{http_code}\n" | tee -a "$OUT"
+  say "image: B sent it as a message"
+fi
+sleep 8
+adb exec-out screencap -p > screenshot-chat-8-image.png
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -E "picture|media|socket event" | tail -8 >> "$OUT" || true
+
+say "--- what B sees now ---"
+curl -s -m 20 "$API/conversations/$CONV/messages?limit=10" -H "Authorization: Bearer $B_TOKEN" -o /tmp/bmsgs2.json
+python3 - <<'PYTYPES' >> "$OUT" 2>&1
+import json
+try:
+    data = json.load(open('/tmp/bmsgs2.json'))
+except Exception as e:
+    print("could not read B's messages:", e); raise SystemExit
+items = data.get('items') or data.get('messages') or []
+for m in items[:8]:
+    media = m.get('media') or {}
+    print(" ", m.get('type'), "|", (m.get('body') or "")[:40], "| media:", media.get('id'), media.get('kind'))
+print("voice present:", any(m.get('type') == 'voice' and m.get('media') for m in items))
+print("image present:", any(m.get('type') == 'image' and m.get('media') for m in items))
+PYTYPES
+
 say "--- and after a restart ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2

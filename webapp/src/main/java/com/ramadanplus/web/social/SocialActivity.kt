@@ -5,7 +5,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.util.Log
@@ -14,12 +20,15 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.BaseAdapter
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -33,6 +42,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * an empty list means the account has no conversations, and it says so.
  */
 private const val SAY_ACTION = "com.ramadanplus.web.CHAT_SAY"
+private const val REQUEST_PICTURE = 4711
+private const val REQUEST_MIC = 4712
 
 class SocialActivity : Activity() {
 
@@ -51,6 +62,12 @@ class SocialActivity : Activity() {
     private var messages = JSONArray()
     private var shellChildCount = 0
     private var composer: EditText? = null
+    private var pictures = HashMap<String, Bitmap>()
+    private var recorder: MediaRecorder? = null
+    private var recordingFile: File? = null
+    private var recordingButton: Button? = null
+    private var player: MediaPlayer? = null
+    private var pendingConversation: String? = null
 
     private val listening = AtomicBoolean(false)
     private var socket: ChatSocket? = null
@@ -417,28 +434,121 @@ class SocialActivity : Activity() {
     }
 
     private fun showMessages() {
-        val rows = ArrayList<String>()
-        val myId = session.userId
+        val items = ArrayList<JSONObject>()
         for (index in 0 until messages.length()) {
-            val message = messages.optJSONObject(index) ?: continue
-            val sender = message.optJSONObject("sender")?.optString("user_id")
-            val body = message.optString("body").takeIf { it.isNotBlank() }
-                ?: when (message.optString("type")) {
-                    "image" -> "[صورة]"
-                    "voice" -> "[رسالة صوتية]"
-                    "sticker" -> "[ملصق]"
-                    "gift" -> "[هدية]"
-                    "card" -> "[بطاقة]"
-                    else -> "[رسالة]"
-                }
-            // «اتبعتت» belongs on the message it describes. On its own line under the list it
-            // floated in the empty space under the messages and read like a screen state.
-            val mine = sender != null && sender == myId
-            rows.add((if (mine) "أنا: " else "") + body + (if (mine) " · اتبعتت" else ""))
+            messages.optJSONObject(index)?.let { items.add(it) }
         }
-        if (rows.isEmpty()) rows.add("مفيش رسائل — اكتب أول واحدة")
-        list.adapter = rowAdapter(ArrayList(rows.reversed()))
+        items.reverse() // newest first, the way the list has always read
+        if (items.isEmpty()) {
+            items.add(JSONObject().put("type", "text").put("body", "مفيش رسائل — اكتب أول واحدة"))
+        }
+        list.adapter = messageAdapter(items)
         list.setOnItemClickListener(null)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /**
+     * A row is not a string any more: an image message shows the picture and a voice message has a
+     * button that plays it. Text rows keep «اتبعتت» on the message it describes.
+     */
+    private fun messageAdapter(items: List<JSONObject>): BaseAdapter = object : BaseAdapter() {
+        override fun getCount(): Int = items.size
+        override fun getItem(position: Int): Any = items[position]
+        override fun getItemId(position: Int): Long = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val message = items[position]
+            val type = message.optString("type", "text")
+            val mine = message.optJSONObject("sender")?.optString("user_id") == session.userId
+            val mark = if (mine) " · اتبعتت" else ""
+            val row = LinearLayout(this@SocialActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(7), dp(12), dp(7))
+            }
+            val caption = when (type) {
+                "image" -> (if (mine) "أنا: صورة" else "صورة") + mark
+                "voice" -> (if (mine) "أنا: رسالة صوتية" else "رسالة صوتية") + mark
+                "sticker" -> (if (mine) "أنا: ملصق" else "ملصق") + mark
+                "gift" -> (if (mine) "أنا: هدية" else "هدية") + mark
+                "card" -> (if (mine) "أنا: بطاقة" else "بطاقة") + mark
+                else -> (if (mine) "أنا: " else "") + message.optString("body") + mark
+            }
+            row.addView(
+                TextView(this@SocialActivity).apply {
+                    text = caption
+                    setTextColor(Color.parseColor("#E6EDF7"))
+                    textSize = 15f
+                },
+            )
+            val mediaId = message.optJSONObject("media")?.optString("id").orEmpty()
+            when {
+                type == "image" && mediaId.isNotEmpty() -> {
+                    val picture = ImageView(this@SocialActivity).apply {
+                        adjustViewBounds = true
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        tag = mediaId
+                    }
+                    row.addView(picture, LinearLayout.LayoutParams(dp(180), dp(180)))
+                    showPicture(mediaId, picture)
+                }
+                type == "voice" && mediaId.isNotEmpty() -> {
+                    row.addView(
+                        Button(this@SocialActivity).apply {
+                            text = "شغّل"
+                            isAllCaps = false
+                            setBackgroundColor(Color.parseColor("#E8C268"))
+                            setTextColor(Color.parseColor("#0B1220"))
+                            setOnClickListener { playVoice(mediaId) }
+                        },
+                        LinearLayout.LayoutParams(dp(96), dp(44)),
+                    )
+                }
+            }
+            return row
+        }
+    }
+
+    /** The bytes are behind an authorised route, so a picture is downloaded, not pointed at. */
+    private fun showPicture(mediaId: String, view: ImageView) {
+        pictures[mediaId]?.let {
+            view.setImageBitmap(it)
+            return
+        }
+        Thread {
+            val bitmap = runCatching {
+                val bytes = api.mediaBytes(mediaId)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }.getOrNull()
+            if (bitmap == null) {
+                Log.i("RamadanPlusChat", "picture " + mediaId + " did not load")
+                return@Thread
+            }
+            pictures[mediaId] = bitmap
+            runOnUiThread { if (view.tag == mediaId) view.setImageBitmap(bitmap) }
+        }.start()
+    }
+
+    private fun playVoice(mediaId: String) {
+        run("بجيب الرسالة الصوتية…") {
+            val bytes = api.mediaBytes(mediaId)
+            val file = File(cacheDir, "play-" + mediaId + ".m4a")
+            file.writeBytes(bytes)
+            runOnUiThread {
+                runCatching {
+                    player?.release()
+                    player = MediaPlayer().apply {
+                        setDataSource(file.absolutePath)
+                        prepare()
+                        start()
+                    }
+                    say("بشغّل الرسالة الصوتية…")
+                }.onFailure {
+                    Log.i("RamadanPlusChat", "voice " + mediaId + " did not play - " + it)
+                    say("الرسالة الصوتية مش راضية تتشغل")
+                }
+            }
+        }
     }
 
     private fun showComposer(conversationId: String, prefill: String? = null) {
@@ -468,9 +578,134 @@ class SocialActivity : Activity() {
         }
         composer = input
         if (!prefill.isNullOrEmpty()) input.setText(prefill)
+        // A picture and a voice note sit beside the field, the same height as everything else in the
+        // row. A message that is not text is a button here, not a typed word.
+        val picture = Button(this).apply {
+            text = "صورة"
+            isAllCaps = false
+            setBackgroundColor(Color.parseColor("#1B2740"))
+            setTextColor(Color.parseColor("#E8C268"))
+            setPadding(24, 0, 24, 0)
+            setOnClickListener { pickPicture(conversationId) }
+        }
+        val voice = Button(this).apply {
+            text = "صوت"
+            isAllCaps = false
+            setBackgroundColor(Color.parseColor("#1B2740"))
+            setTextColor(Color.parseColor("#E8C268"))
+            setPadding(24, 0, 24, 0)
+            setOnClickListener { toggleRecording(conversationId) }
+        }
+        recordingButton = voice
         row.addView(send, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fieldHeight))
+        row.addView(picture, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fieldHeight))
+        row.addView(voice, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fieldHeight))
         row.addView(input, LinearLayout.LayoutParams(0, fieldHeight, 1f))
         root.addView(row, root.childCount)
+    }
+
+    // ---------------------------------------------------------------- pictures and voice
+
+    /**
+     * A picture goes up as bytes, then a message points at it. It is shrunk first: the route takes
+     * 8 MB and a modern phone photo is bigger than that, so a 1600-pixel JPEG is what travels.
+     */
+    private fun pickPicture(conversationId: String) {
+        pendingConversation = conversationId
+        val picker = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "image/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        runCatching { startActivityForResult(Intent.createChooser(picker, "اختار صورة"), REQUEST_PICTURE) }
+            .onFailure { say("مفيش تطبيق صور على الجهاز") }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_PICTURE || resultCode != RESULT_OK) return
+        val uri: Uri = data?.data ?: return
+        val conversationId = pendingConversation ?: return
+        run("برفع الصورة…") {
+            val original = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("مش قادر أقرا الصورة")
+            val shrunk = shrinkToJpeg(original)
+            val media = api.uploadMedia(shrunk, "صورة.jpg", "image/jpeg", "image")
+            Log.i("RamadanPlusChat", "media uploaded id=" + media.optString("id") + " bytes=" + shrunk.size)
+            api.sendMedia(conversationId, "image", media.optString("id"))
+            messages = api.messages(conversationId)
+            runOnUiThread { showMessages(); say("اتبعتت الصورة") }
+        }
+    }
+
+    private fun shrinkToJpeg(bytes: ByteArray): ByteArray {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: return bytes
+        val out = java.io.ByteArrayOutputStream()
+        decoded.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        return out.toByteArray()
+    }
+
+    private fun toggleRecording(conversationId: String) {
+        if (recorder != null) {
+            stopRecording(conversationId)
+            return
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+            say("محتاج إذن المايك عشان أسجّل")
+            return
+        }
+        val file = File(cacheDir, "voice-" + System.currentTimeMillis() + ".m4a")
+        val started = runCatching {
+            val machine = if (android.os.Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
+            machine.setAudioSource(MediaRecorder.AudioSource.MIC)
+            machine.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            machine.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            machine.setOutputFile(file.absolutePath)
+            machine.prepare()
+            machine.start()
+            machine
+        }.getOrNull()
+        if (started == null) {
+            say("مش قادر أبدأ التسجيل")
+            return
+        }
+        recorder = started
+        recordingFile = file
+        recordingButton?.text = "إيقاف"
+        say("بسجّل… دوس «إيقاف» لما تخلص")
+    }
+
+    private fun stopRecording(conversationId: String) {
+        val machine = recorder ?: return
+        val file = recordingFile
+        recorder = null
+        recordingFile = null
+        recordingButton?.text = "صوت"
+        runCatching { machine.stop() }
+        runCatching { machine.release() }
+        if (file == null || !file.exists() || file.length() == 0L) {
+            say("التسجيل طلع فاضي")
+            return
+        }
+        run("برفع الرسالة الصوتية…") {
+            val media = api.uploadMedia(file.readBytes(), "رسالة.m4a", "audio/m4a", "voice")
+            Log.i("RamadanPlusChat", "voice uploaded id=" + media.optString("id") + " bytes=" + file.length())
+            api.sendMedia(conversationId, "voice", media.optString("id"))
+            messages = api.messages(conversationId)
+            runOnUiThread { showMessages(); say("اتبعتت الرسالة الصوتية") }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_MIC && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            say("الإذن اتقبل — دوس «صوت» تاني")
+        }
     }
 
     /**

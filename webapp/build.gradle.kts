@@ -20,8 +20,8 @@ android {
         applicationId = "com.ramadanplus.web"
         minSdk = 24
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.3.1-chat"
+        versionCode = 6
+        versionName = "1.3.2-media"
     }
 
     signingConfigs {

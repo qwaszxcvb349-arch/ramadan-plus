@@ -110,6 +110,37 @@ class SocialApi(private val session: SocialSession) {
         return response.optJSONObject("message") ?: response
     }
 
+    /**
+     * `POST /media` — the only multipart route. The server reads the real type from the bytes, so the
+     * kind and the limits are its call: image 8 MB, voice 5 MB, sticker 1 MB.
+     */
+    fun uploadMedia(bytes: ByteArray, filename: String, mime: String, kind: String): JSONObject {
+        var response = Http.upload("/media", requireToken(), "file", filename, mime, bytes, mapOf("kind" to kind))
+        if (response.status == 401) {
+            refreshIfPossible()
+            response = Http.upload("/media", requireToken(), "file", filename, mime, bytes, mapOf("kind" to kind))
+        }
+        if (!response.ok) throw failure(response)
+        return response.json()
+    }
+
+    /** A message that points at an uploaded file instead of carrying text. */
+    fun sendMedia(
+        conversationId: String,
+        type: String,
+        mediaId: String,
+        clientId: String = java.util.UUID.randomUUID().toString(),
+    ): JSONObject {
+        val body = JSONObject()
+            .put("client_id", clientId)
+            .put("type", type)
+            .put("media_id", mediaId)
+        val response = call("POST", "/conversations/" + conversationId + "/messages", body)
+        return response.optJSONObject("message") ?: response
+    }
+
+    fun mediaBytes(mediaId: String): ByteArray = Http.bytes("/media/" + mediaId, requireToken())
+
     fun socketUrl(): String =
         Http.BASE.replaceFirst("https://", "wss://") + "/ws?token=" + requireToken()
 
