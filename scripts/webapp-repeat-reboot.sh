@@ -11,6 +11,11 @@ OUT="evidence-repeat-reboot.txt"
 : > "$OUT"
 say() { echo "$1" | tee -a "$OUT"; }
 
+# The exact-alarm permission is what a person taps allow on. The emulator does not have it, and
+# without it Android is free to delay every alarm - so the timing checks grant it first, exactly as
+# the app asks for it on a real phone.
+adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
+
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" --ei repeatInSeconds 300 >/dev/null 2>&1 || true
 sleep 8

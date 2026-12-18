@@ -17,6 +17,11 @@ OUT="evidence-adhan-real.txt"
 : > "$OUT"
 say() { echo "$1" | tee -a "$OUT"; }
 
+# The exact-alarm permission is what a person taps allow on. The emulator does not have it, and
+# without it Android is free to delay every alarm - so the timing checks grant it first, exactly as
+# the app asks for it on a real phone.
+adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
+
 LON=$(python3 - <<'PY'
 import datetime
 now = datetime.datetime.now(datetime.timezone.utc)

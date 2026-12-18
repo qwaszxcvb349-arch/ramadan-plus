@@ -293,6 +293,41 @@ class MainActivity : Activity() {
             startActivity(Intent(this, WidgetPreviewActivity::class.java).putExtra("widgetTheme", intent.getStringExtra("widgetTheme")))
             return
         }
+        intent.getStringExtra("seedPlaceAt")?.takeIf { it.isNotBlank() }?.let { placeAt ->
+            val parts = placeAt.split(",")
+            val latitude = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
+            val longitude = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
+            if (latitude != null && longitude != null) {
+                AdhanEngine.savePlace(
+                    this,
+                    AdhanEngine.Place(
+                        latitude = latitude,
+                        longitude = longitude,
+                        fajrAngle = 19.5,
+                        ishaAngle = 17.5,
+                        hanafi = false,
+                        adhanOn = true,
+                        prayers = AdhanScheduler.PRAYERS.toSet(),
+                        cityName = parts.getOrNull(2)?.trim() ?: "مكان الاختبار",
+                        timeZoneId = parts.getOrNull(3)?.trim() ?: java.util.TimeZone.getDefault().id,
+                    ),
+                )
+                Log.i("RamadanPlusAdhan", "hook: place at " + latitude + "," + longitude + " saved")
+            }
+        }
+        if (intent.getBooleanExtra("rearmNow", false)) {
+            Log.i("RamadanPlusAdhan", "hook: re-armed " + AdhanEngine.rearm(this) + " alarms")
+        }
+        if (intent.getBooleanExtra("dumpTimes", false)) {
+            val day = AdhanEngine.widgetToday(this)
+            Log.i(
+                "RamadanPlusAdhan",
+                "times: " + (day?.prayers?.joinToString(" ") { it.name + "@" + it.at } ?: "no city chosen"),
+            )
+        }
+        intent.getStringExtra("openPermission")?.takeIf { it.isNotBlank() }?.let { kind ->
+            Log.i("RamadanPlusApp", "hook: permission " + kind + " opened=" + openOnePermission(kind))
+        }
         val repeatIn = intent.getIntExtra("repeatInSeconds", 0)
         if (repeatIn > 0) {
             val words = intent.getStringExtra("repeatText") ?: "صلي على محمد"
