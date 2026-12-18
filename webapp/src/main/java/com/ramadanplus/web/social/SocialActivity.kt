@@ -511,7 +511,7 @@ class SocialActivity : Activity() {
                 type == "video" && mediaId.isNotEmpty() -> {
                     row.addView(
                         Button(this@SocialActivity).apply {
-                            text = "شغّل"
+                            text = "شاهد"
                             isAllCaps = false
                             setBackgroundColor(Color.parseColor("#E8C268"))
                             setTextColor(Color.parseColor("#0B1220"))
@@ -523,7 +523,7 @@ class SocialActivity : Activity() {
                 type == "voice" && mediaId.isNotEmpty() -> {
                     row.addView(
                         Button(this@SocialActivity).apply {
-                            text = "شغّل"
+                            text = "سمّع"
                             isAllCaps = false
                             setBackgroundColor(Color.parseColor("#E8C268"))
                             setTextColor(Color.parseColor("#0B1220"))
@@ -584,6 +584,7 @@ class SocialActivity : Activity() {
                     )
                     window.setContentView(holder)
                     window.show()
+                    Log.i("RamadanPlusChat", "video window open " + mediaId)
                 }.onFailure {
                     Log.i("RamadanPlusChat", "video " + mediaId + " did not play - " + it)
                     say("الفيديو مش راضٍ يتشغّل")
@@ -605,6 +606,7 @@ class SocialActivity : Activity() {
                         prepare()
                         start()
                     }
+                    Log.i("RamadanPlusChat", "voice playing " + mediaId)
                     say("بشغّل الرسالة الصوتية…")
                 }.onFailure {
                     Log.i("RamadanPlusChat", "voice " + mediaId + " did not play - " + it)

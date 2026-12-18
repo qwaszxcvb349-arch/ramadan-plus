@@ -342,6 +342,16 @@ fi
 adb exec-out screencap -p > screenshot-chat-7-voice.png
 adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -E "voice|media" | tail -6 >> "$OUT" || true
 
+say "--- playing the voice note back on the phone ---"
+VOICE_PLAY=$(tap_label "سمّع")
+if [ -n "$VOICE_PLAY" ]; then
+  say "voice: pressed «سمّع» at $VOICE_PLAY"
+  sleep 6
+  adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -E "voice playing|did not play|مش راضية" | tail -4 >> "$OUT" || true
+else
+  say "voice: «سمّع» was not in the hierarchy"
+fi
+
 say "--- an image sent to the phone ---"
 python3 - <<'PYPNG'
 import zlib, struct
@@ -400,15 +410,22 @@ if [ -s /tmp/chat-video.mp4 ]; then
   fi
   sleep 8
   adb exec-out screencap -p > screenshot-chat-9-video.png
-  VIDEO_TAP=$(tap_label "شغّل")
+  VIDEO_TAP=$(tap_label "شاهد")
   if [ -n "$VIDEO_TAP" ]; then
-    say "video: pressed «شغّل» at $VIDEO_TAP"
-    sleep 6
+    say "video: pressed «شاهد» at $VIDEO_TAP"
+    sleep 8
     adb exec-out screencap -p > screenshot-chat-10-video-open.png
-    adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -iE "video" | tail -5 >> "$OUT" || true
+    adb shell uiautomator dump /sdcard/uivid.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/uivid.xml /tmp/uivid.xml >/dev/null 2>&1 || true
+    if grep -q "إغلاق" /tmp/uivid.xml 2>/dev/null; then
+      say "video: the window is open (its «إغلاق» button is on screen)"
+    else
+      say "video: no window in the hierarchy"
+    fi
+    adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -E "video window|did not play" | tail -4 >> "$OUT" || true
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   else
-    say "video: «شغّل» was not in the hierarchy"
+    say "video: «شاهد» was not in the hierarchy"
   fi
 fi
 
