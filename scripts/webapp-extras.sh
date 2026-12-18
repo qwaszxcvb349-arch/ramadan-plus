@@ -75,6 +75,20 @@ else
   say "screens: «لوحة الإنجازات» was not on the family screen"
 fi
 
+say "--- the wrapper, past its first-run screens ---"
+# The first-run modal swallows every later tap, so it is dismissed before anything is measured.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 18
+for TRY in 1 2 3; do
+  if [ -n "$(tap_label "تخطي")" ]; then
+    say "first-run: tapped «تخطي» ($TRY)"
+    sleep 4
+  else
+    break
+  fi
+done
+
 say "--- the prayer widget, four shapes, two themes ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 # No city first, so the empty state is seen before anything is seeded.

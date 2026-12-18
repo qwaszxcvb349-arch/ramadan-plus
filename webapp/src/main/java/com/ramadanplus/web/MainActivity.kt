@@ -248,7 +248,47 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openChatFromShell(intent)
+        // This activity is singleTask, so every later `am start` arrives here rather than at
+        // onCreate - the shell hooks have to be read on both paths or they silently do nothing.
+        if (openChatFromShell(intent)) return
+        if (intent.getBooleanExtra("widgetPreview", false)) {
+            startActivity(Intent(this, WidgetPreviewActivity::class.java).putExtra("widgetTheme", intent.getStringExtra("widgetTheme")))
+            return
+        }
+        if (intent.getBooleanExtra("clearPlace", false)) AdhanEngine.forgetPlace(this)
+        if (intent.getBooleanExtra("seedPlace", false)) seedCairo()
+        intent.getStringExtra("adhanVoice")?.takeIf { it.isNotBlank() }?.let { name ->
+            Thread {
+                val kept = AdhanVoice.set(this, name)
+                Log.i("RamadanPlusAdhan", "hook: adhan voice " + name + " kept=" + kept + " channel=" + AdhanVoice.channelId(this))
+            }.start()
+        }
+        intent.getStringExtra("speakText")?.takeIf { it.isNotBlank() }?.let { say ->
+            val started = Speech.speak(this, say) { id ->
+                Log.i("RamadanPlusSpeech", "hook: voice finished id=" + id)
+                speechFinished(id)
+            }
+            Log.i("RamadanPlusSpeech", "hook: speak started=" + started + " available=" + Speech.available(this))
+        }
+    }
+
+    /** The same Cairo place the adhan test seeds, for the widget's filled state. */
+    private fun seedCairo() {
+        AdhanEngine.savePlace(
+            this,
+            AdhanEngine.Place(
+                latitude = 30.0444,
+                longitude = 31.2357,
+                fajrAngle = 19.5,
+                ishaAngle = 17.5,
+                hanafi = false,
+                adhanOn = true,
+                prayers = AdhanScheduler.PRAYERS.toSet(),
+                cityName = "القاهرة",
+                timeZoneId = "Africa/Cairo",
+            ),
+        )
+        Log.i("RamadanPlusApp", "hook: a Cairo place was seeded for the widget")
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -593,7 +633,10 @@ class MainActivity : Activity() {
         // A shell-only screen that shows the widget's two sizes: the launcher cannot be driven from
         // adb, so the emulator photographs the same RemoteViews the widget host gets.
         if (intent?.getBooleanExtra("widgetPreview", false) == true) {
-            startActivity(Intent(this, WidgetPreviewActivity::class.java))
+            startActivity(
+                Intent(this, WidgetPreviewActivity::class.java)
+                    .putExtra("widgetTheme", intent.getStringExtra("widgetTheme")),
+            )
             finish()
             return
         }
