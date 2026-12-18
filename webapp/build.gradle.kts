@@ -20,13 +20,13 @@ android {
         applicationId = "com.ramadanplus.web"
         minSdk = 24
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.4.1-gifts"
+        versionCode = 12
+        versionName = "1.4.2-nochat"
 
         // The chat section (the «شات» door in the wrapper and the friends/chat screens behind it) is
-        // one switch, and it is on: nothing about the app changes today. Turning it off hides the
-        // door and closes the screens without deleting either of them, so it can come back.
-        buildConfigField("boolean", "CHAT_ENABLED", "true")
+        // one switch. Ahmed asked for it to go, so it is off: the door is not drawn and the screens
+        // close themselves. Nothing is deleted - the whole section is still here, behind this line.
+        buildConfigField("boolean", "CHAT_ENABLED", "false")
     }
 
     signingConfigs {

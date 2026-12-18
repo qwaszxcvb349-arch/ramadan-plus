@@ -53,7 +53,11 @@ if [ -n "$DOOR" ]; then
   adb shell input tap $DOOR >/dev/null 2>&1 || true
   say "chat: pressed the «شات» button at $DOOR"
 else
-  say "chat: the «شات» button was not in the hierarchy; the wrapper may not have drawn"
+  # Two reasons for this and the frame tells them apart: the section is off in this build, or the
+  # wrapper never drew its door. Either way there is nothing further to test here.
+  say "chat: no «شات» button on the page - the section is off in this build, or the wrapper did not draw"
+  adb exec-out screencap -p > screenshot-chat-0-door-missing.png
+  exit 0
 fi
 sleep 12
 say "top activity: $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -i "topResumedActivity")"
