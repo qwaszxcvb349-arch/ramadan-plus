@@ -38,6 +38,8 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 22
 adb logcat -d 2>/dev/null | grep -F "page build=" | tail -2 >> "$OUT" || true
+adb logcat -d 2>/dev/null | grep -F "page modules=" | tail -2 >> "$OUT" || true
+adb logcat -d 2>/dev/null | grep -F "reset: service worker" | tail -1 >> "$OUT" || true
 adb logcat -d 2>/dev/null | grep -F "cache: cleared" | tail -1 >> "$OUT" || true
 
 say "--- the khatma companion and the achievements board, from the family screen ---"

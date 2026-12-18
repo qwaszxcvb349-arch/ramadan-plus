@@ -422,6 +422,14 @@ class MainActivity : Activity() {
                     Log.i("RamadanPlusApp", "reset: service worker and its caches dropped for this version")
                     view.postDelayed({ runCatching { view.reload() } }, 1500)
                 }
+                // Which of the page's own modules actually arrived inside the wrapper: a page whose
+                // scripts failed to load looks alive and every screen it opens is empty.
+                view.evaluateJavascript(
+                    "(function(){try{var names=performance.getEntriesByType('resource').map(function(e){return e.name;});" +
+                        "var want=['khatma.js','adhan-voice.js','assistant-voice.js','wird-reminder.js'];" +
+                        "var got=want.filter(function(w){return names.some(function(n){return n.indexOf(w)>=0;});});" +
+                        "return got.length+'/'+want.length+':'+got.join(',');}catch(e){return 'unknown';}})()",
+                ) { value -> Log.i("RamadanPlusApp", "page modules=" + value.replace("\"", "")) }
                 view.evaluateJavascript(
                     "(function(){try{var m=document.body.innerText.match(/بناء\\s*([0-9]{6,})/);" +
                         "return m?m[1]:'';}catch(e){return '';}})()",
