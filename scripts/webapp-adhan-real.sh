@@ -37,7 +37,9 @@ PY
 say "real adhan: planting a place at longitude $LON so sunset is about two minutes away"
 
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" --es seedPlaceAt "21.4225,$LON,مكان الاختبار,UTC" --ez dumpTimes true --ez rearmNow true >/dev/null 2>&1 || true
+# Only numbers on the command line: adb mangles Arabic, and a place whose name breaks is a place
+# that never arrives.
+adb shell am start -n "$PKG/.MainActivity" --es seedPlaceAt "21.4225,$LON" --ez dumpTimes true --ez rearmNow true >/dev/null 2>&1 || true
 sleep 14
 
 TIMES=$(adb logcat -d 2>/dev/null | grep -F "times: " | tail -1 | sed 's/.*times: //')

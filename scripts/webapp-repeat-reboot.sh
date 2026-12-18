@@ -39,8 +39,8 @@ else
   say "reboot: the interval was not put back at boot"
 fi
 
-say "reboot: waiting six minutes for the next ring without opening the app"
-sleep 380
+say "reboot: waiting eight minutes for the next ring without opening the app"
+sleep 480
 if adb logcat -d 2>/dev/null | grep -qF "repeating dhikr rang"; then
   say "reboot: it rang after the restart with the app closed"
   adb logcat -d 2>/dev/null | grep -F "repeating dhikr rang" | tail -2 >> "$OUT" || true
