@@ -160,6 +160,20 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // A test hook, and only a test hook: the chat screens are not exported, so the emulator
+        // reaches them through this one. `am start --es chatWith <user id> --es say <text>` opens
+        // that conversation and sends the text the way the «إرسال» button does.
+        val chatWith = intent?.getStringExtra("chatWith")
+        if (chatWith != null) {
+            startActivity(
+                Intent(this, com.ramadanplus.web.social.SocialActivity::class.java)
+                    .putExtra("chatWith", chatWith)
+                    .putExtra("say", intent?.getStringExtra("say")),
+            )
+            finish()
+            return
+        }
+
         val root = FrameLayout(this)
         webView = WebView(this)
         root.addView(

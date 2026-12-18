@@ -185,7 +185,7 @@ adb exec-out screencap -p > screenshot-chat-2-received.png
 say "--- what the phone logged about the socket ---"
 adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -i "socket" | tail -8 >> "$OUT" || true
 
-say "--- a reply typed on the phone (ASCII: adb input text cannot type Arabic) ---"
+say "--- a reply typed on the phone ---"
 if dump_ui 2>/dev/null || adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
   adb pull /sdcard/ui.xml /tmp/ui-chat.xml >/dev/null 2>&1 || true
 fi
@@ -240,8 +240,12 @@ if [ -n "$FIELD" ]; then
   adb shell input tap $FIELD >/dev/null 2>&1 || true
   say "chat: composer at $FIELD"
 fi
-adb shell input text "reply%sfrom%sA%s$STAMP" >/dev/null 2>&1 || true
-sleep 2
+# adb cannot type Arabic, so the app puts the Arabic reply in the composer itself; «إرسال» below is
+# what actually sends it. The extra only fills the field - it never sends.
+REPLY="وصلتني رسالتك، جزاك الله خير $STAMP"
+say "chat: the reply in the composer is «$REPLY»"
+adb shell am start -n "$PKG/.MainActivity" --es chatWith "$B_ID" --es say "$REPLY" >/dev/null 2>&1 || true
+sleep 10
 adb exec-out screencap -p > screenshot-chat-3-typed.png
 adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui2.xml /tmp/ui2.xml >/dev/null 2>&1 || true
@@ -268,9 +272,9 @@ adb exec-out screencap -p > screenshot-chat-4-sent.png
 
 say "--- did the reply reach the other account? ---"
 curl -s -m 20 "$API/conversations/$CONV/messages?limit=10" -H "Authorization: Bearer $B_TOKEN" -o /tmp/bmsgs.json
-python3 - "$STAMP" <<'PY' >> "$OUT" 2>&1
+python3 - "$STAMP" "$REPLY" <<'PY' >> "$OUT" 2>&1
 import json,sys
-stamp=sys.argv[1]
+stamp=sys.argv[1]; reply=sys.argv[2]
 try:
     data=json.load(open('/tmp/bmsgs.json'))
 except Exception as e:
@@ -279,7 +283,7 @@ items=data.get('items') or data.get('messages') or []
 bodies=[(m.get('sender') or {}).get('user_id','') + " :: " + str(m.get('body')) for m in items]
 print("B sees", len(items), "messages")
 for b in bodies[:6]: print("  ", b)
-print("reply from A present:", any("reply from A " + stamp in b for b in bodies))
+print("the Arabic reply is on B's list:", any(reply in b for b in bodies))
 PY
 
 say "--- and after a restart ---"
@@ -330,7 +334,7 @@ adb exec-out screencap -p > screenshot-chat-5-after-restart.png
 adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui3.xml /tmp/ui3.xml >/dev/null 2>&1 || true
 # The list row shows the conversation's last message, which after the reply is the reply itself.
-if grep -q "السلام عليكم\|reply from A" /tmp/ui3.xml 2>/dev/null; then
+if grep -q "السلام عليكم\|وصلتني رسالتك" /tmp/ui3.xml 2>/dev/null; then
   say "chat: the message is still on the list after the restart"
 else
   say "chat: the message was not found in the hierarchy after the restart"

@@ -43,6 +43,7 @@ class SocialActivity : Activity() {
     private var showingFriends = false
     private var openConversation: JSONObject? = null
     private var messages = JSONArray()
+    private var shellChildCount = 0
 
     private val listening = AtomicBoolean(false)
     private var socket: ChatSocket? = null
@@ -52,10 +53,17 @@ class SocialActivity : Activity() {
         session = SocialSession(this)
         api = SocialApi(session)
         buildShell()
+        val chatWith = intent?.getStringExtra("chatWith")
+        val sayText = intent?.getStringExtra("say")
         if (!session.signedIn) {
-            run("بنجهّز حسابك…") { api.signInAsGuest(); loadConversations() }
+            run("بنجهّز حسابك…") {
+                api.signInAsGuest()
+                loadConversations()
+                openForTest(chatWith, sayText)
+            }
         } else {
             loadConversations()
+            if (chatWith != null) Thread { openForTest(chatWith, sayText) }.start()
         }
     }
 
@@ -107,8 +115,11 @@ class SocialActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(28, 10, 28, 18)
         }
-        root.addView(status)
+        // A footer, not a row of its own: at the bottom of the screen the line sat a whole empty
+        // screen away from the last friend, so it read as a caption for nothing.
+        list.addFooterView(status, null, false)
         setContentView(root)
+        shellChildCount = root.childCount
     }
 
     /**
@@ -297,8 +308,12 @@ class SocialActivity : Activity() {
             extras.addView(row)
         }
 
+        // One row, one height: the button used to be taller than the field it sits beside, which
+        // made a single row read as two stacked ones.
+        val fieldHeight = (52 * resources.displayMetrics.density).toInt()
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(28, 12, 28, 20)
         }
         val input = EditText(this).apply {
@@ -306,14 +321,16 @@ class SocialActivity : Activity() {
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#5C6B82"))
             inputType = InputType.TYPE_CLASS_TEXT
+            gravity = Gravity.CENTER_VERTICAL
         }
-        row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // Added first so it lands on the right in a right-to-left row.
         row.addView(
             Button(this).apply {
                 text = "أضف"
                 setBackgroundColor(Color.parseColor("#E8C268"))
                 setTextColor(Color.parseColor("#0B1220"))
-                setPadding(48, 18, 48, 18)
+                setPadding(48, 0, 48, 0)
+                isAllCaps = false
                 setOnClickListener {
                     val value = input.text.toString().trim()
                     if (value.isEmpty()) return@setOnClickListener
@@ -328,13 +345,15 @@ class SocialActivity : Activity() {
                     }
                 }
             },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fieldHeight),
         )
+        row.addView(input, LinearLayout.LayoutParams(0, fieldHeight, 1f))
         extras.addView(row)
     }
 
     // ---------------------------------------------------------------- one chat
 
-    private fun openChat(conversation: JSONObject) {
+    private fun openChat(conversation: JSONObject, sayAfterOpen: String? = null) {
         openConversation = conversation
         // Anything the friends screen added goes away before the chat's own rows arrive.
         // The friends screen's rows go with it: a leftover add field on top of a conversation is
@@ -348,7 +367,7 @@ class SocialActivity : Activity() {
             messages = api.messages(conversationId)
             runOnUiThread {
                 showMessages()
-                showComposer(conversationId)
+                showComposer(conversationId, sayAfterOpen)
             }
         }
     }
@@ -368,48 +387,75 @@ class SocialActivity : Activity() {
                     "card" -> "[بطاقة]"
                     else -> "[رسالة]"
                 }
-            rows.add((if (sender != null && sender == myId) "أنا: " else "") + body)
+            // «اتبعتت» belongs on the message it describes. On its own line under the list it
+            // floated in the empty space under the messages and read like a screen state.
+            val mine = sender != null && sender == myId
+            rows.add((if (mine) "أنا: " else "") + body + (if (mine) " · اتبعتت" else ""))
         }
         if (rows.isEmpty()) rows.add("مفيش رسائل — اكتب أول واحدة")
         list.adapter = rowAdapter(ArrayList(rows.reversed()))
         list.setOnItemClickListener(null)
     }
 
-    private fun showComposer(conversationId: String) {
+    private fun showComposer(conversationId: String, prefill: String? = null) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(28, 12, 28, 24)
         }
+        val fieldHeight = (52 * resources.displayMetrics.density).toInt()
         val input = EditText(this).apply {
             hint = "اكتب رسالة"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#5C6B82"))
+            gravity = Gravity.CENTER_VERTICAL
         }
         val send = Button(this).apply {
             text = "إرسال"
             setBackgroundColor(Color.parseColor("#E8C268"))
             setTextColor(Color.parseColor("#0B1220"))
-            setPadding(48, 18, 48, 18)
+            setPadding(48, 0, 48, 0)
+            isAllCaps = false
             setOnClickListener {
                 val text = input.text.toString().trim()
                 if (text.isEmpty()) return@setOnClickListener
                 input.setText("")
-                run("ببعت…") {
-                    val sent = api.sendText(conversationId, text)
-                    Log.i("RamadanPlusChat", "sent id=" + sent.optString("id") + " seq=" + sent.optInt("seq"))
-                    messages = api.messages(conversationId)
-                    runOnUiThread { showMessages(); say("اتبعتت") }
-                }
+                sendNow(conversationId, text)
             }
         }
-        row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(send)
+        if (!prefill.isNullOrEmpty()) input.setText(prefill)
+        row.addView(send, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fieldHeight))
+        row.addView(input, LinearLayout.LayoutParams(0, fieldHeight, 1f))
         root.addView(row, root.childCount)
+    }
+
+    /**
+     * The one place a message leaves the phone: the button and the test hook both come through here.
+     */
+    private fun sendNow(conversationId: String, text: String) {
+        run("ببعت…") {
+            val sent = api.sendText(conversationId, text)
+            Log.i("RamadanPlusChat", "sent id=" + sent.optString("id") + " seq=" + sent.optInt("seq"))
+            messages = api.messages(conversationId)
+            runOnUiThread { showMessages() }
+        }
+    }
+
+    /**
+     * A test hook, and only a test hook: `am start --es chatWith <user id> --es say <text>` opens
+     * that conversation with the text already in the composer, so the button - not the hook - is
+     * what sends it. The emulator cannot type Arabic, and every frame of a chat was carrying Latin
+     * test text because of it.
+     */
+    private fun openForTest(userId: String?, text: String?) {
+        if (userId.isNullOrEmpty()) return
+        val conversation = api.openDirect(userId)
+        conversations = api.conversations()
+        runOnUiThread { openChat(conversation, text) }
     }
 
     private fun closeChat() {
         openConversation = null
-        while (root.childCount > 4) root.removeViewAt(root.childCount - 1)
+        while (root.childCount > shellChildCount) root.removeViewAt(root.childCount - 1)
         loadConversations()
     }
 
