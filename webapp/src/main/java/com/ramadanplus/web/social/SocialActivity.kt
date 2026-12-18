@@ -246,7 +246,9 @@ class SocialActivity : Activity() {
                 for (index in 0 until friends.length()) {
                     val friend = friends.optJSONObject(index) ?: continue
                     val name = displayName(friend.optString("display_name"))
-                    val username = friend.optString("username").takeIf { it.isNotBlank() }
+                    // org.json hands back the four letters "null" for a JSON null, which is how a
+                    // friend with no username ended up on the list as «@null».
+                    val username = friend.optString("username").takeIf { it.isNotBlank() && it != "null" }
                     rows.add(name + (if (username != null) "\n@" + username else ""))
                 }
                 if (rows.isEmpty()) rows.add("مفيش أصدقاء لسه — اكتب اسم المستخدم أو كود الصديق تحت")
