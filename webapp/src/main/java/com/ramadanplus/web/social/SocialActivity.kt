@@ -334,7 +334,7 @@ class SocialActivity : Activity() {
     private fun openChat(conversation: JSONObject) {
         openConversation = conversation
         // Anything the friends screen added goes away before the chat's own rows arrive.
-        while (root.childCount > 3) root.removeViewAt(root.childCount - 1)
+        while (root.childCount > 4) root.removeViewAt(root.childCount - 1)
         showingFriends = false
         val peer = conversation.optJSONObject("peer")
         title.text = displayName(peer?.optString("display_name"))
@@ -394,7 +394,7 @@ class SocialActivity : Activity() {
 
     private fun closeChat() {
         openConversation = null
-        while (root.childCount > 3) root.removeViewAt(root.childCount - 1)
+        while (root.childCount > 4) root.removeViewAt(root.childCount - 1)
         loadConversations()
     }
 
