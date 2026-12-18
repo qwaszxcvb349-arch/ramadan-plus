@@ -67,6 +67,17 @@ class AdhanBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun getDhikrVoice(): String = DhikrVoice.json(activity)
 
+    /**
+     * «قف» from the page: both voices stop - the reply being read in the app, and the dhikr being
+     * read by the service with the app closed.
+     */
+    @JavascriptInterface
+    fun stopSpeaking(): String {
+        activity.runOnUiThread { Speech.stop(activity) }
+        DhikrVoice.stop(activity)
+        return "true"
+    }
+
     /** The page's «قف»: the reading stops now, and the person is not read to again until the next time. */
     @JavascriptInterface
     fun stopDhikrVoice(): String {

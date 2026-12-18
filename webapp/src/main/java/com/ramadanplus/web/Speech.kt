@@ -172,6 +172,16 @@ object Speech {
         return heard[0]
     }
 
+    /** «قف» while a reply is being read: the voice stops where it is. */
+    fun stop(activity: Activity) {
+        activity.runOnUiThread {
+            pendingText = null
+            pendingId = -1
+            runCatching { engine?.stop() }
+        }
+        Log.i(TAG, "the voice was stopped by the person")
+    }
+
     fun shutdown() {
         runCatching { engine?.shutdown() }
         engine = null

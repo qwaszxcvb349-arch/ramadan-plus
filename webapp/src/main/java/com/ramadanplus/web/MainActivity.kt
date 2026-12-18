@@ -124,6 +124,22 @@ class MainActivity : Activity() {
             "setDhikrVoice: function(plan){ return call('setDhikrVoice', JSON.stringify(plan || {})) === 'true'; }," +
             "getDhikrVoice: function(){ try { return JSON.parse(call('getDhikrVoice') || 'null'); } catch (e) { return null; } }," +
             "stopDhikrVoice: function(){ return call('stopDhikrVoice') === 'true'; }," +
+            "stopSpeaking: function(){ return call('stopSpeaking') === 'true'; }," +
+            // The page keeps its switch in localStorage; the app needs it before it can read
+            // anything while closed, so the value is mirrored into the app on every load.
+            "(function(){ try {" +
+            "  var raw = window.localStorage && window.localStorage.getItem('rp-dhikr-voice');" +
+            "  if (raw === null) return;" +
+            "  var plan = (window.RamadanApp.getDhikrVoice && window.RamadanApp.getDhikrVoice()) || {};" +
+            "  plan.enabled = (raw === '1');" +
+            "  call('setDhikrVoice', JSON.stringify(plan));" +
+            "} catch (e) {} })();" +
+            "try { window.addEventListener('storage', function(e){" +
+            "  if (!e || e.key !== 'rp-dhikr-voice') return;" +
+            "  var plan = (window.RamadanApp.getDhikrVoice && window.RamadanApp.getDhikrVoice()) || {};" +
+            "  plan.enabled = (e.newValue === '1');" +
+            "  call('setDhikrVoice', JSON.stringify(plan));" +
+            "}); } catch (e) {}" +
             "appVersion: function(){ try { return JSON.parse(call('appVersion') || 'null'); } catch (e) { return null; } }," +
             // The voice: one listen, and one spoken reply that resolves when the voice is done.
             "listenOnce: function(){ return call('listenOnce') || ''; }," +
