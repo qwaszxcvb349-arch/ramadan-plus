@@ -138,7 +138,13 @@ class SocialActivity : Activity() {
     }
 
     private fun describe(failure: Exception): String = when (failure) {
-        is SocialApi.Failure -> "مشكلة من السيرفر (" + failure.status + "): " + (failure.message ?: "")
+        // The server refuses a conversation between two people who are not connected, and it says so
+        // in Arabic. That sentence is shown as it is, with the one thing the person can do about it.
+        is SocialApi.Failure -> if (failure.code == "not_connected") {
+            "مفيش صداقة بينكم، فمش ممكن تبدأ محادثة — ضيفه كصديق الأول من «أصدقائي»."
+        } else {
+            "مشكلة من السيرفر (" + failure.status + "): " + (failure.message ?: "")
+        }
         else -> "مش قادر أكمل: " + (failure.message ?: failure.javaClass.simpleName)
     }
 
