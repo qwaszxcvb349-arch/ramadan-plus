@@ -248,7 +248,6 @@ class SocialActivity : Activity() {
                         runOnUiThread { openChat(conversation) }
                     }
                 }
-                showAddFriend()
             }
         }
     }
