@@ -253,6 +253,7 @@ sleep 10
 adb shell dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity >> "$OUT" || true
 adb logcat -d 2>/dev/null | grep -F "hook:" | tail -3 >> "$OUT" || true
 adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | tail -10 >> "$OUT" || true
+adb logcat -d 2>/dev/null | grep -E "FATAL EXCEPTION|AndroidRuntime: .*Exception|AndroidRuntime: Caused by" | tail -10 >> "$OUT" || true
 adb exec-out screencap -p > screenshot-chat-3-typed.png
 adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui2.xml /tmp/ui2.xml >/dev/null 2>&1 || true

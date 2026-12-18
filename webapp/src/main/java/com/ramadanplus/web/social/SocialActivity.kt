@@ -55,6 +55,7 @@ class SocialActivity : Activity() {
         buildShell()
         val chatWith = intent?.getStringExtra("chatWith")
         val sayText = intent?.getStringExtra("say")
+        Log.i("RamadanPlusChat", "social onCreate chatWith=" + chatWith + " say=" + (sayText?.length ?: -1) + " signedIn=" + session.signedIn)
         if (!session.signedIn) {
             run("بنجهّز حسابك…") {
                 api.signInAsGuest()
@@ -450,8 +451,16 @@ class SocialActivity : Activity() {
      */
     private fun openForTest(userId: String?, text: String?) {
         if (userId.isNullOrEmpty()) return
-        val conversation = api.openDirect(userId)
+        Log.i("RamadanPlusChat", "hook: opening a chat with " + userId)
+        val conversation = try {
+            api.openDirect(userId)
+        } catch (failure: Exception) {
+            Log.i("RamadanPlusChat", "hook: openDirect failed - " + failure)
+            runOnUiThread { say(describe(failure)) }
+            return
+        }
         conversations = api.conversations()
+        Log.i("RamadanPlusChat", "hook: conversation=" + conversation.optString("id"))
         runOnUiThread { openChat(conversation, text) }
     }
 
