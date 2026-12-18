@@ -60,6 +60,19 @@ class AdhanBridge(private val activity: MainActivity) {
         Log.i("RamadanPlusApp", "page state=" + (payload ?: ""))
     }
 
+    // ------------------------------------------------------------ permissions, one at a time
+
+    /**
+     * Opens the one system screen a permission needs: "notifications", "exactAlarm", "battery" or
+     * "sound". Asked for when the feature is turned on, never all at once on first launch.
+     */
+    @JavascriptInterface
+    fun openPermission(kind: String?): String {
+        val opened = activity.openOnePermission(kind ?: "")
+        Log.i("RamadanPlusApp", "permission screen asked for " + kind + " opened=" + opened)
+        return if (opened) "true" else "false"
+    }
+
     // ------------------------------------------------------------ the dhikr read aloud
 
     /**
@@ -78,6 +91,27 @@ class AdhanBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun getDhikrVoice(): String = DhikrVoice.json(activity)
+
+    /**
+     * The repeating dhikr: `{enabled, text, everyMinutes}` - the same voice, on a fixed interval,
+     * with the app closed. The shortest interval the platform honours is five minutes.
+     */
+    @JavascriptInterface
+    fun setRepeatingDhikr(payload: String?): String = try {
+        if (DhikrVoice.setRepeating(activity, payload ?: "")) "true" else "false"
+    } catch (failure: Exception) {
+        Log.w("RamadanPlusDhikr", "setRepeatingDhikr: " + failure.message)
+        "false"
+    }
+
+    @JavascriptInterface
+    fun getRepeatingDhikr(): String = DhikrVoice.repeatingJson(activity)
+
+    @JavascriptInterface
+    fun stopRepeatingDhikr(): String {
+        DhikrVoice.stopRepeating(activity)
+        return "true"
+    }
 
     /**
      * «قف» from the page: both voices stop - the reply being read in the app, and the dhikr being

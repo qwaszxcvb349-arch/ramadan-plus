@@ -15,6 +15,28 @@ import android.util.Log
 class DhikrVoiceReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.getBooleanExtra("repeat", false)) {
+            // The repeating dhikr: same service, a fixed interval, armed again on the way out.
+            if (!DhikrVoice.repeatEnabled(context)) {
+                Log.i("RamadanPlusDhikr", "a repeat rang with the repeating dhikr off; nothing was read")
+                return
+            }
+            val words = DhikrVoice.repeatText(context)
+            runCatching {
+                val service = Intent(context, DhikrVoiceService::class.java)
+                    .setAction(DhikrVoiceService.ACTION_SPEAK)
+                    .putExtra("text", words)
+                    .putExtra("title", "ذكر متكرر")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(service)
+                } else {
+                    context.startService(service)
+                }
+            }.onFailure { Log.w("RamadanPlusDhikr", "could not start the voice service", it) }
+            val again = DhikrVoice.rearmRepeat(context)
+            Log.i("RamadanPlusDhikr", "repeating dhikr rang (" + words.length + " characters); rearmed=" + again)
+            return
+        }
         if (!DhikrVoice.enabled(context)) {
             Log.i("RamadanPlusDhikr", "the reminder rang with the voice off; nothing was read")
             DhikrVoice.cancel(context)

@@ -125,6 +125,11 @@ class MainActivity : Activity() {
             "getDhikrVoice: function(){ try { return JSON.parse(call('getDhikrVoice') || 'null'); } catch (e) { return null; } }," +
             "stopDhikrVoice: function(){ return call('stopDhikrVoice') === 'true'; }," +
             "stopSpeaking: function(){ return call('stopSpeaking') === 'true'; }," +
+            // The repeating dhikr, and one permission screen at a time.
+            "setRepeatingDhikr: function(plan){ return call('setRepeatingDhikr', JSON.stringify(plan || {})) === 'true'; }," +
+            "getRepeatingDhikr: function(){ try { return JSON.parse(call('getRepeatingDhikr') || 'null'); } catch (e) { return null; } }," +
+            "stopRepeatingDhikr: function(){ return call('stopRepeatingDhikr') === 'true'; }," +
+            "openPermission: function(kind){ return call('openPermission', String(kind || '')) === 'true'; }," +
             // The page keeps its switch in localStorage; the app needs it before it can read
             // anything while closed, so the value is mirrored into the app on every load.
             "(function(){ try {" +
@@ -133,6 +138,13 @@ class MainActivity : Activity() {
             "  var plan = (window.RamadanApp.getDhikrVoice && window.RamadanApp.getDhikrVoice()) || {};" +
             "  plan.enabled = (raw === '1');" +
             "  call('setDhikrVoice', JSON.stringify(plan));" +
+            "} catch (e) {} })();" +
+            "(function(){ try {" +
+            "  var raw = window.localStorage && window.localStorage.getItem('rp-repeat-dhikr');" +
+            "  if (raw === null) return;" +
+            "  var plan = {}; try { plan = JSON.parse(raw) || {}; } catch (e) { plan = {}; }" +
+            "  plan.enabled = !!plan.enabled;" +
+            "  call('setRepeatingDhikr', JSON.stringify(plan));" +
             "} catch (e) {} })();" +
             "try { window.addEventListener('storage', function(e){" +
             "  if (!e || e.key !== 'rp-dhikr-voice') return;" +
@@ -280,6 +292,12 @@ class MainActivity : Activity() {
         if (intent.getBooleanExtra("widgetPreview", false)) {
             startActivity(Intent(this, WidgetPreviewActivity::class.java).putExtra("widgetTheme", intent.getStringExtra("widgetTheme")))
             return
+        }
+        val repeatIn = intent.getIntExtra("repeatInSeconds", 0)
+        if (repeatIn > 0) {
+            val words = intent.getStringExtra("repeatText") ?: "صلي على محمد"
+            val placed = DhikrVoice.scheduleRepeatIn(this, repeatIn, words)
+            Log.i("RamadanPlusDhikr", "hook: test repeat in " + repeatIn + "s placed=" + placed)
         }
         val dhikrIn = intent.getIntExtra("dhikrInSeconds", 0)
         if (dhikrIn > 0) {
@@ -654,6 +672,13 @@ class MainActivity : Activity() {
             val placed = DhikrVoice.scheduleIn(this, dhikrIn, words)
             Log.i("RamadanPlusDhikr", "hook: test read in " + dhikrIn + "s placed=" + placed)
         }
+        //   --ei repeatInSeconds 20   reads the repeating dhikr once, app closed
+        val repeatIn = intent?.getIntExtra("repeatInSeconds", 0) ?: 0
+        if (repeatIn > 0) {
+            val words = intent?.getStringExtra("repeatText") ?: "صلي على محمد"
+            val placed = DhikrVoice.scheduleRepeatIn(this, repeatIn, words)
+            Log.i("RamadanPlusDhikr", "hook: test repeat in " + repeatIn + "s placed=" + placed)
+        }
         val voiceName = intent?.getStringExtra("adhanVoice")
         if (!voiceName.isNullOrBlank()) {
             Thread {
@@ -901,6 +926,55 @@ class MainActivity : Activity() {
                     .setData(Uri.parse("package:" + packageName)),
             )
         }
+    }
+
+    /**
+     * One permission's own system screen, for the page to open when the person turns that feature on.
+     *
+     * Notifications are a runtime permission, so that one is requested in place; the rest are system
+     * settings screens, and each is opened only when its feature is asked for.
+     */
+    fun openOnePermission(kind: String): Boolean = when (kind) {
+        "notifications" -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
+                true
+            } else {
+                false
+            }
+        }
+
+        "exactAlarm" -> runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                startActivity(
+                    Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                        .setData(Uri.parse("package:" + packageName)),
+                )
+                true
+            } else {
+                true
+            }
+        }.getOrDefault(false)
+
+        "battery" -> runCatching {
+            startActivity(
+                Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(Uri.parse("package:" + packageName)),
+            )
+            true
+        }.getOrDefault(false)
+
+        "sound" -> runCatching {
+            startActivity(
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.parse("package:" + packageName)),
+            )
+            true
+        }.getOrDefault(false)
+
+        else -> false
     }
 
     /** The page's «جرّب تذكير حقيقي بعد دقيقة»: one real alarm a minute out, sound and all. */

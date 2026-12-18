@@ -98,6 +98,112 @@ object DhikrVoice {
         alarm?.cancel(pending(context))
     }
 
+    // ------------------------------------------------------------------ the repeating dhikr
+
+    /**
+     * The repeating dhikr: `{enabled, text, everyMinutes}`.
+     *
+     * Same voice, different clock - a fixed interval rather than a time of day, so the person can ask
+     * for "every 5 minutes" or "every 2 hours" and have it read with the app closed. The interval is
+     * clamped to at least 5 minutes, which is the shortest the platform honours for a repeating exact
+     * alarm without waking the phone continuously.
+     */
+    fun setRepeating(context: Context, raw: String): Boolean {
+        val parsed = runCatching { JSONObject(raw) }.getOrNull() ?: return false
+        val enabled = parsed.optBoolean("enabled", false)
+        val text = parsed.optString("text", "")
+        val minutes = parsed.optInt("everyMinutes", 0).coerceAtLeast(5)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("repeat_enabled", enabled)
+            .putString("repeat_text", text)
+            .putInt("repeat_minutes", minutes)
+            .apply()
+        if (!enabled) {
+            cancelRepeat(context)
+            Log.i(TAG, "the repeating dhikr is off")
+            return true
+        }
+        ensureChannel(context)
+        val placed = armRepeat(context, minutes * 60_000L)
+        Log.i(TAG, "repeating dhikr every " + minutes + " min placed=" + placed + " text=" + text.take(24))
+        return placed
+    }
+
+    fun repeatingJson(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return JSONObject()
+            .put("enabled", prefs.getBoolean("repeat_enabled", false))
+            .put("text", prefs.getString("repeat_text", "") ?: "")
+            .put("everyMinutes", prefs.getInt("repeat_minutes", 0))
+            .toString()
+    }
+
+    fun stopRepeating(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("repeat_enabled", false).apply()
+        cancelRepeat(context)
+        stop(context)
+        Log.i(TAG, "the repeating dhikr was stopped")
+    }
+
+    /** Called by the receiver after a ring, and at boot: the same interval again. */
+    fun rearmRepeat(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("repeat_enabled", false)) return false
+        val minutes = prefs.getInt("repeat_minutes", 0).coerceAtLeast(5)
+        ensureChannel(context)
+        return armRepeat(context, minutes * 60_000L)
+    }
+
+    fun repeatText(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("repeat_text", "") ?: ""
+
+    fun repeatEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("repeat_enabled", false)
+
+    private fun armRepeat(context: Context, delayMs: Long): Boolean {
+        val alarm = context.getSystemService(AlarmManager::class.java) ?: return false
+        val at = System.currentTimeMillis() + delayMs
+        return try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarm.canScheduleExactAlarms()) {
+                alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, repeatPending(context))
+            } else {
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, repeatPending(context))
+            }
+            true
+        } catch (refused: SecurityException) {
+            Log.w(TAG, "the system refused the repeating dhikr alarm", refused)
+            false
+        }
+    }
+
+    private fun cancelRepeat(context: Context) {
+        context.getSystemService(AlarmManager::class.java)?.cancel(repeatPending(context))
+    }
+
+    private fun repeatPending(context: Context): PendingIntent {
+        val intent = Intent(context, DhikrVoiceReceiver::class.java).putExtra("repeat", true)
+        return PendingIntent.getBroadcast(
+            context,
+            4310,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** One repeat a few seconds out, so the emulator can prove the interval path. */
+    fun scheduleRepeatIn(context: Context, seconds: Int, text: String): Boolean {
+        ensureChannel(context)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("repeat_enabled", true)
+            .putString("repeat_text", text)
+            .putInt("repeat_minutes", 5)
+            .apply()
+        val placed = armRepeat(context, seconds * 1000L)
+        Log.i(TAG, "test repeating dhikr in " + seconds + "s placed=" + placed)
+        return placed
+    }
+
     /** One ring a few seconds out, so the emulator can prove the path with the screen off. */
     fun scheduleIn(context: Context, seconds: Int, text: String): Boolean {
         ensureChannel(context)

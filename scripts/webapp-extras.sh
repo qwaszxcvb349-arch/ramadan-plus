@@ -152,6 +152,43 @@ else
   say "dhikr: the read did not finish"
 fi
 
+say "--- the repeating dhikr, every few minutes, app closed ---"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ei repeatInSeconds 20 >/dev/null 2>&1 || true
+sleep 6
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+sleep 2
+adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
+say "repeat: armed 20s out, app sent home, screen off"
+sleep 28
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusDhikr" | grep -F "repeating" | tail -4 >> "$OUT" || true
+if adb logcat -d 2>/dev/null | grep -qF "repeating dhikr rang"; then
+  say "repeat: the repeating dhikr rang and was armed again"
+else
+  say "repeat: the repeating dhikr did not ring"
+fi
+
+say "--- the adhan itself: sound, not just a notification ---"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ei adhanInSeconds 20 >/dev/null 2>&1 || true
+sleep 6
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+sleep 2
+adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
+say "adhan: armed 20s out, app sent home, screen off"
+sleep 26
+adb shell dumpsys audio > /tmp/audio.txt 2>/dev/null || true
+if grep -qi "com.ramadanplus.web" /tmp/audio.txt; then
+  say "adhan: the system shows the app holding a playing audio stream"
+  grep -i -B2 -A6 "com.ramadanplus.web" /tmp/audio.txt | head -14 >> "$OUT" || true
+else
+  say "adhan: no playing audio stream from the app was seen"
+fi
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb exec-out screencap -p > screenshot-adhan-3-after-ring.png
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusAdhan" | tail -6 >> "$OUT" || true
+
 say "--- the wird reminder, with the screen off ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" --ei wirdInSeconds 45 --ei wirdPages 20 >/dev/null 2>&1 || true
