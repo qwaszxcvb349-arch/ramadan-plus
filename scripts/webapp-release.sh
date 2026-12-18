@@ -29,16 +29,12 @@ else
   exit 1
 fi
 
+# The notification permission is granted up front so the frame is of the app and not of a system
+# dialog; the app asks for it itself on a real phone, which the previous run's frame shows.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 14
-adb exec-out screencap -p > screenshot-release-0-permission.png
-# The first launch asks for notifications. Allowing it is what a person does, and it clears the
-# system dialog so the frame after it is the app itself.
-adb shell input tap 360 870 >/dev/null 2>&1 || true
-sleep 4
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 8
+sleep 20
 adb exec-out screencap -p > screenshot-release-1-home.png
 adb logcat -d 2>/dev/null | grep -F "page state=" | tail -1 >> "$OUT" || true
 adb logcat -d 2>/dev/null | grep -F "page build=" | tail -1 >> "$OUT" || true
