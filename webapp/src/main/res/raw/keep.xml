@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The iqama recording is found by name at runtime, so resource shrinking cannot see it being used.
+     It is the sound of the iqama: without it the channel is silent, which is the one thing it must
+     not be. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/iqama" />

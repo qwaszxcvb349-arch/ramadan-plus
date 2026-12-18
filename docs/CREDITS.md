@@ -129,6 +129,25 @@ Nine reciters have verified, playing audio but no country I could confirm from a
 خالد القحطاني, إبراهيم الدوسري (ورش). Arabic Wikipedia has no article for seven of them, and
 Wikidata only returns namesakes. They go in once their country is confirmed rather than guessed.
 
+## The iqama recording
+
+`webapp/src/main/res/raw/iqama.mp3` — the call that says «قد قامت الصلاة», 19.71 s, 237,341 bytes,
+MP3 96 kbps mono. Taken from the site's own `sounds/iqama.mp3` on 2026-12-19, which is the same file.
+
+| file | what it is | who made it | licence |
+|---|---|---|---|
+| `iqama.mp3` | "Iqama during Ramadan" | daSupremo | CC BY-SA 4.0 |
+
+Reported as Wikimedia Commons, author daSupremo. **The Commons file page itself was not confirmed
+from here** (the category page for Iqama carries only an image, and the file page URL is not known
+yet), so the source line above is the site's copy and the credit as it was given, not a verified
+Commons URL. It goes in as a verified link once the file page is in hand.
+
+CC BY-SA 4.0 makes the credit and the licence a condition of shipping the file, and share-alike
+covers the file itself. The credits screen in the app has to name it and link
+https://creativecommons.org/licenses/by-sa/4.0/ — a line in this repository is not where a listener
+can read it.
+
 ## The adhan recordings
 
 Three recordings are bundled in `app/src/main/res/raw/`, each cut where the call ends and encoded
