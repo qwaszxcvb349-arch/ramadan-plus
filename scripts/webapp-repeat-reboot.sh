@@ -26,7 +26,7 @@ adb reboot >/dev/null 2>&1 || true
 adb wait-for-device >/dev/null 2>&1 || true
 sleep 45
 
-BOOT=$(adb logcat -d 2>/dev/null | grep -F "boot: dhikr voice re-armed" | tail -1)
+BOOT=$(adb logcat -d 2>/dev/null | grep -F "boot: repeating dhikr re-armed" | tail -1)
 echo "boot: ${BOOT:-no line}" >> "$OUT"
 if [ -n "$BOOT" ] && echo "$BOOT" | grep -qF "re-armed=true"; then
   say "reboot: the interval was put back at boot"

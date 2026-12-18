@@ -17,9 +17,12 @@ class BootReceiver : BroadcastReceiver() {
         // The wird reminder is one alarm, and a reboot clears it the same way.
         val wird = WirdReminder.rearm(context)
         android.util.Log.i("RamadanPlusWird", "boot: wird reminder re-armed=" + wird)
-        // The dhikr read aloud is one alarm on the same clock.
+        // The dhikr read aloud is one alarm on the same clock, and the repeating one is another:
+        // a reminder that dies on restart teaches the person to trust something that stops.
         val dhikr = DhikrVoice.rearm(context)
         android.util.Log.i("RamadanPlusDhikr", "boot: dhikr voice re-armed=" + dhikr)
+        val repeat = DhikrVoice.rearmRepeat(context)
+        android.util.Log.i("RamadanPlusDhikr", "boot: repeating dhikr re-armed=" + repeat)
         // The widget's minute hand is an alarm too, and a reboot clears it.
         PrayerWidgetProvider.refreshAll(context)
         PrayerWidgetTicker.arm(context)

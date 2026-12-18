@@ -16,7 +16,11 @@ sleep 3
 adb shell settings put global auto_time 0 >/dev/null 2>&1 || true
 
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" --ez seedPlace true --ez dumpTimes true >/dev/null 2>&1 || true
+# The city first, then the times: the dump reads the place, so it has to exist before it runs.
+adb shell am start -n "$PKG/.MainActivity" --ez seedPlace true >/dev/null 2>&1 || true
+sleep 10
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez dumpTimes true >/dev/null 2>&1 || true
 sleep 12
 TIMES=$(adb logcat -d 2>/dev/null | grep -F "times: " | tail -1 | sed 's/.*times: //')
 echo "times: $TIMES" >> "$OUT"
