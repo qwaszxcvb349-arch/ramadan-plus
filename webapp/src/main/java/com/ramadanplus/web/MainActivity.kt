@@ -179,6 +179,13 @@ class MainActivity : Activity() {
     /** A download waiting on the storage permission on Android 9 and older. */
     private var pendingDownload: Triple<String, String?, String>? = null
 
+    /**
+     * After an app update, the page starts from nothing: the HTTP cache is dropped, and so is the
+     * service worker's own store. A worker left over from the previous version keeps serving the old
+     * page no matter what the network says - the exact reason a fixed site can still look broken.
+     */
+    private var resetPageOnce = false
+
     /** The widget's tap: scroll the prayer times into view once the page has drawn. */
     private var openTimesOnLoad = false
 
@@ -264,6 +271,7 @@ class MainActivity : Activity() {
         if (seen.getInt("buildCode", -1) != BuildConfig.VERSION_CODE) {
             webView.clearCache(true)
             seen.edit().putInt("buildCode", BuildConfig.VERSION_CODE).apply()
+            resetPageOnce = true
             Log.i("RamadanPlusApp", "cache: cleared for build " + BuildConfig.VERSION_CODE)
         }
         root.addView(
@@ -361,6 +369,19 @@ class MainActivity : Activity() {
              * than a guess from the absence of an error.
              */
             override fun onPageFinished(view: WebView, url: String) {
+                if (resetPageOnce) {
+                    resetPageOnce = false
+                    view.evaluateJavascript(
+                        "(function(){try{" +
+                            "if(navigator.serviceWorker){navigator.serviceWorker.getRegistrations()" +
+                            ".then(function(rs){rs.forEach(function(r){r.unregister();});});}" +
+                            "if(window.caches){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}" +
+                            "}catch(e){}})()",
+                        null,
+                    )
+                    Log.i("RamadanPlusApp", "reset: service worker and its caches dropped for this version")
+                    view.postDelayed({ runCatching { view.reload() } }, 1500)
+                }
                 view.evaluateJavascript(
                     "(function(){try{var m=document.body.innerText.match(/بناء\\s*([0-9]{6,})/);" +
                         "return m?m[1]:'';}catch(e){return '';}})()",
