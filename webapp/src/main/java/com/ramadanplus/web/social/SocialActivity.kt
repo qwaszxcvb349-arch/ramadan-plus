@@ -108,6 +108,19 @@ class SocialActivity : Activity() {
         setContentView(root)
     }
 
+    /**
+     * A name a person would recognise.
+     *
+     * A guest account arrives called «ضيف Nvs» - a server-side placeholder, not a name anybody
+     * chose. Showing it makes the screen look like it belongs to a stranger, so an unchosen name is
+     * shown as «مستخدم جديد» and the person is asked for their own name before they message anyone.
+     */
+    private fun displayName(raw: String?): String {
+        val name = raw?.trim().orEmpty()
+        if (name.isEmpty() || name.startsWith("ضيف") || name == "Guest") return "مستخدم جديد"
+        return name
+    }
+
     private fun say(text: String) {
         status.text = text
         Log.i("RamadanPlusChat", text)
@@ -138,7 +151,7 @@ class SocialActivity : Activity() {
             runOnUiThread {
                 showingFriends = false
                 title.text = "رمضان شات"
-                val name = me?.optString("display_name")?.takeIf { it.isNotBlank() } ?: session.displayName
+                val name = displayName(me?.optString("display_name") ?: session.displayName)
                 val code = me?.optString("friend_code")?.takeIf { it.isNotBlank() } ?: session.friendCode
                 Log.i(
                     "RamadanPlusChat",
@@ -152,6 +165,9 @@ class SocialActivity : Activity() {
                 )
                 showConversations()
                 listenForMessages()
+                // Friends are the door, not a side room: with no conversations yet, the screen opens
+                // on «أصدقائي» with the field that adds one. Nobody reaches a stranger from here.
+                if (conversations.length() == 0) toggleFriends()
             }
         }
     }
@@ -162,9 +178,12 @@ class SocialActivity : Activity() {
             val conversation = conversations.optJSONObject(index) ?: continue
             val peer = conversation.optJSONObject("peer")
             val group = conversation.optJSONObject("group")
-            val name = peer?.optString("display_name")?.takeIf { it.isNotBlank() }
-                ?: group?.optString("name")?.takeIf { it.isNotBlank() }
-                ?: "محادثة"
+            val peerName = displayName(peer?.optString("display_name"))
+            val name = if (peerName != "مستخدم جديد") {
+                peerName
+            } else {
+                group?.optString("name")?.takeIf { it.isNotBlank() } ?: peerName
+            }
             val last = conversation.optJSONObject("last_message")?.optString("body")?.takeIf { it.isNotBlank() }
                 ?: conversation.optJSONObject("last_message")?.optString("type")
                 ?: ""
@@ -195,7 +214,7 @@ class SocialActivity : Activity() {
                 val rows = ArrayList<String>()
                 for (index in 0 until friends.length()) {
                     val friend = friends.optJSONObject(index) ?: continue
-                    val name = friend.optString("display_name").takeIf { it.isNotBlank() } ?: "صاحبك"
+                    val name = displayName(friend.optString("display_name"))
                     val username = friend.optString("username").takeIf { it.isNotBlank() }
                     rows.add(name + (if (username != null) "\n@" + username else ""))
                 }
@@ -252,7 +271,7 @@ class SocialActivity : Activity() {
         openConversation = conversation
         showingFriends = false
         val peer = conversation.optJSONObject("peer")
-        title.text = peer?.optString("display_name")?.takeIf { it.isNotBlank() } ?: "محادثة"
+        title.text = displayName(peer?.optString("display_name"))
         val conversationId = conversation.optString("id")
         run("بجيب الرسائل…") {
             messages = api.messages(conversationId)
