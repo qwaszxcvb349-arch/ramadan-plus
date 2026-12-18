@@ -75,11 +75,15 @@ class SocialActivity : Activity() {
             text = "رمضان شات"
             setTextColor(Color.parseColor("#E8C268"))
             textSize = 20f
+            // In an RTL row the back label and the title end up flush against each other; a little
+            // padding on both sides keeps the two words apart without moving either of them.
+            setPadding(28, 0, 28, 0)
+            gravity = Gravity.CENTER
         }
         val back = TextView(this).apply {
             text = "رجوع"
             setTextColor(Color.parseColor("#8FA3BF"))
-            setPadding(0, 0, 28, 0)
+            setPadding(0, 0, 0, 0)
             setOnClickListener { if (openConversation != null) closeChat() else finish() }
         }
         header.addView(back)
