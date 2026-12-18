@@ -35,6 +35,7 @@ class SocialActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var title: TextView
     private lateinit var list: ListView
+    private lateinit var extras: LinearLayout
     private lateinit var status: TextView
 
     private var conversations = JSONArray()
@@ -104,6 +105,9 @@ class SocialActivity : Activity() {
             setPadding(28, 0, 28, 12)
         }
         root.addView(status)
+
+        extras = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(extras)
 
         list = ListView(this)
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -225,11 +229,7 @@ class SocialActivity : Activity() {
             // person has no way to accept, and the other side waits forever.
             val requests = runCatching { api.incomingRequests() }.getOrDefault(JSONArray())
             runOnUiThread {
-                if (requests.length() > 0) {
-                    showIncoming(requests)
-                } else {
-                    while (root.childCount > 4) root.removeViewAt(root.childCount - 1)
-                }
+                renderExtras(requests)
                 val rows = ArrayList<String>()
                 for (index in 0 until friends.length()) {
                     val friend = friends.optJSONObject(index) ?: continue
@@ -253,12 +253,17 @@ class SocialActivity : Activity() {
         }
     }
 
-    /** One row per waiting request, with the one button that answers it. */
-    private fun showIncoming(requests: JSONArray) {
-        while (root.childCount > 4) root.removeViewAt(root.childCount - 1)
+    /**
+     * The rows above the list: the requests waiting for an answer, and the field that sends one.
+     *
+     * Both live in one container and are drawn together, because the last two device runs lost the
+     * request row to a trim that the add field ran afterwards. One container, one clear.
+     */
+    private fun renderExtras(requests: JSONArray) {
+        extras.removeAllViews()
         for (index in 0 until requests.length()) {
             val request = requests.optJSONObject(index) ?: continue
-            val from = request.optJSONObject("from") ?: request.optJSONObject("user")
+            val from = request.optJSONObject("user") ?: request.optJSONObject("from")
             val name = displayName(from?.optString("display_name"))
             val requestId = request.optString("id", request.optString("request_id", ""))
             if (requestId.isEmpty()) continue
@@ -283,20 +288,15 @@ class SocialActivity : Activity() {
                             Log.i("RamadanPlusChat", "accept " + requestId + " -> " + result.toString().take(200))
                             runOnUiThread {
                                 say("بقيتوا أصدقاء")
-                                toggleFriends()
+                                loadFriends()
                             }
                         }
                     }
                 },
             )
-            root.addView(row, root.childCount - 1)
+            extras.addView(row)
         }
-    }
 
-    private fun showAddFriend() {
-        // One row, and only on this screen: a leftover field is how the chat composer ended up
-        // being typed into the friend field in the device test.
-        while (root.childCount > 4) root.removeViewAt(root.childCount - 1)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(28, 12, 28, 20)
@@ -307,26 +307,26 @@ class SocialActivity : Activity() {
             setHintTextColor(Color.parseColor("#5C6B82"))
             inputType = InputType.TYPE_CLASS_TEXT
         }
-        val add = Button(this).apply {
-            text = "ضيف"
-            setOnClickListener {
-                val value = input.text.toString().trim()
-                if (value.isEmpty()) return@setOnClickListener
-                run("ببعت الطلب…") {
-                    val result = api.addFriend(value)
-                    // The server's own answer, in the log, so a request that was refused says why.
-                    Log.i("RamadanPlusChat", "add friend " + value + " -> " + result.toString().take(200))
-                    runOnUiThread {
-                        say(if (result.optBoolean("auto_accepted", false) || result.has("friend")) "بقيتوا أصدقاء" else "الطلب اتبعت")
-                        input.setText("")
-                        toggleFriends()
+        row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(
+            Button(this).apply {
+                text = "ضيف"
+                setOnClickListener {
+                    val value = input.text.toString().trim()
+                    if (value.isEmpty()) return@setOnClickListener
+                    run("ببعت الطلب…") {
+                        val result = api.addFriend(value)
+                        Log.i("RamadanPlusChat", "add friend " + value + " -> " + result.toString().take(200))
+                        runOnUiThread {
+                            say(if (result.has("friend")) "بقيتوا أصدقاء" else "الطلب اتبعت")
+                            input.setText("")
+                            loadFriends()
+                        }
                     }
                 }
-            }
-        }
-        row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(add)
-        root.addView(row, root.childCount)
+            },
+        )
+        extras.addView(row)
     }
 
     // ---------------------------------------------------------------- one chat
