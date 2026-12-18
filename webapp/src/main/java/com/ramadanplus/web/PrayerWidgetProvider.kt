@@ -13,7 +13,6 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
-import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
@@ -107,11 +106,14 @@ class PrayerWidgetProvider : AppWidgetProvider() {
         /** `٧ رجب ١٤٤٨` — the phone's own hijri calendar, the one the rest of the app counts in. */
         fun hijriToday(): String = runCatching {
             // The umalqura calendar by its ICU name, which is the one the rest of the app counts in.
-            val calendar = android.icu.util.Calendar.getInstance(
+            // ICU's own formatter, because java.text's takes a java.util.Calendar and ICU's is a
+            // different type.
+            val format = android.icu.text.SimpleDateFormat("d MMMM y", android.icu.util.ULocale("ar"))
+            format.calendar = android.icu.util.Calendar.getInstance(
                 android.icu.util.TimeZone.getDefault(),
                 android.icu.util.ULocale.forLanguageTag("ar-SA-u-ca-islamic-umalqura"),
             )
-            SimpleDateFormat("d MMMM y", Locale("ar")).apply { this.calendar = calendar }.format(java.util.Date())
+            format.format(java.util.Date())
         }.getOrDefault("")
 
         fun draw(context: Context, manager: AppWidgetManager, id: Int) {
