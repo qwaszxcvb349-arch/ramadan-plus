@@ -121,6 +121,8 @@ fire "adhan, default recording" "adhan for Test posted" 25 --ei adhanInSeconds 2
 fire "wird reminder" "wird reminder posted" 25 --ei wirdInSeconds 25 --ei wirdPages 2
 fire "dhikr read aloud" "dhikr reminder rang" 25 --ei dhikrInSeconds 25
 fire "repeating dhikr" "repeating dhikr rang" 25 --ei repeatInSeconds 25
+fire "iqama" "iqama for Maghrib posted" 25 --ei iqamaInSeconds 25 --es prayer Maghrib
+fire "warning before the adhan" "warning for Maghrib posted" 25 --ei soonInSeconds 25 --es prayer Maghrib
 
 # The chosen recording is its own channel, because a channel's sound is fixed when it is created. The
 # page names the recording; the name the app would take from the page is handed to it here.
@@ -133,7 +135,38 @@ sleep 20
 adb logcat -d 2>/dev/null | grep -E "adhan voice|channel adhan_v_" | tail -3 >> "$OUT" || true
 fire "adhan on the chosen recording" "adhan for Test posted" 25 --ei adhanInSeconds 25
 
+# The stop button: the dump proves it is on the notification; firing its action proves it stops.
 say ""
-say "--- what the app has no sound for ---"
-say "iqama: no alarm, no channel, no recording in the app (the page shows the iqama time only)"
-say "a warning before the adhan: no alarm, no channel in the app"
+say "--- the stop button on the iqama ---"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ei iqamaInSeconds 25 --es prayer Maghrib >/dev/null 2>&1 || true
+sleep 6
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
+waited=0
+while [ "$waited" -lt 95 ]; do
+  sleep 2
+  waited=$((waited + 2))
+  adb logcat -d 2>/dev/null | grep -qF "iqama for Maghrib posted" && break
+done
+adb shell dumpsys notification --noredact > /tmp/notif-stop-before.txt 2>/dev/null || true
+ID=$(grep -o "pkg=com.ramadanplus.web user=[^ ]* id=[0-9]*" /tmp/notif-stop-before.txt | head -1 | grep -o "id=[0-9]*" | cut -d= -f2)
+say "  the notification before stopping: id ${ID:-none}"
+if [ -n "${ID:-}" ]; then
+  adb shell am broadcast -a com.ramadanplus.web.STOP_RINGING -n "$PKG/.StopRingingReceiver" --ei notificationId "$ID" >/dev/null 2>&1 || true
+  sleep 3
+  adb shell dumpsys notification --noredact > /tmp/notif-stop-after.txt 2>/dev/null || true
+  if grep -q "pkg=com.ramadanplus.web" /tmp/notif-stop-after.txt; then
+    say "  it is still in the shade after the stop"
+  else
+    say "  it is gone from the shade after the stop"
+  fi
+  adb logcat -d 2>/dev/null | grep -F "the person stopped the sound" | tail -1 >> "$OUT" || true
+else
+  say "  nothing of the app's was in the shade, so the stop could not be fired"
+fi
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+
+say ""
+say "--- the order of the page's drawing and the location question ---"
+adb logcat -d 2>/dev/null | grep -E "page state=|geolocation: the page asked" | head -4 >> "$OUT" || true

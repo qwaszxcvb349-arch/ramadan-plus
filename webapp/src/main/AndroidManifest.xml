@@ -60,6 +60,20 @@
             android:name=".AdhanReceiver"
             android:exported="false" />
 
+        <!-- The iqama and the warning before the adhan: the same clock as the adhan, two more rings
+             around it, and «إيقاف» on both notifications. -->
+        <receiver
+            android:name=".IqamaReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".AdhanSoonReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".StopRingingReceiver"
+            android:exported="false" />
+
         <!-- A reboot clears every alarm, so the times the page last computed are put back on boot
              rather than waiting for someone to open the app. -->
         <receiver

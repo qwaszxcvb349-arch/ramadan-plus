@@ -129,6 +129,23 @@ class AdhanBridge(private val activity: MainActivity) {
     }
 
     /** The page's «قف»: the reading stops now, and the person is not read to again until the next time. */
+    /**
+     * The iqama gap and the warning before the adhan, as the settings screen sets them.
+     *
+     * `{iqama:{Fajr:20,...}, soonOn:true, soon:{Fajr:10,...}}` - a missing key keeps its value, and a
+     * number out of range is clamped, so a half-built screen cannot leave a prayer with no gap.
+     */
+    @JavascriptInterface
+    fun setReminders(payload: String?): String = try {
+        if (Reminders.set(activity, payload ?: "")) "true" else "false"
+    } catch (failure: Exception) {
+        Log.w("RamadanPlusReminders", "setReminders: " + failure.message)
+        "false"
+    }
+
+    @JavascriptInterface
+    fun getReminders(): String = Reminders.json(activity)
+
     @JavascriptInterface
     fun stopDhikrVoice(): String {
         DhikrVoice.stop(activity)

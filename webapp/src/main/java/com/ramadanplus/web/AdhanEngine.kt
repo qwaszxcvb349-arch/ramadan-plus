@@ -159,6 +159,9 @@ object AdhanEngine {
                     if (at <= now) continue
                     val pending = pendingIntent(context, name, offset * 10 + index)
                     if (set(alarm, at, pending, name)) scheduled++
+                    // The two rings that sit around this one: the warning before it and the iqama
+                    // after it. Same pass, same times, so a place or a reboot puts all three back.
+                    Reminders.arm(context, alarm, name, at, offset * 10 + index)
                 }
             }
             calendar.add(Calendar.DAY_OF_MONTH, 1)
@@ -330,6 +333,7 @@ object AdhanEngine {
         for (offset in 0 until DAYS_AHEAD) {
             for (index in PRAYER_ORDER.indices) {
                 alarm.cancel(pendingIntent(context, PRAYER_ORDER[index], offset * 10 + index))
+                Reminders.cancelFor(context, PRAYER_ORDER[index], offset * 10 + index)
             }
         }
     }

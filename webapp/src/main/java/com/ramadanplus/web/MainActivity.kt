@@ -129,6 +129,10 @@ class MainActivity : Activity() {
             "setRepeatingDhikr: function(plan){ return call('setRepeatingDhikr', JSON.stringify(plan || {})) === 'true'; }," +
             "getRepeatingDhikr: function(){ try { return JSON.parse(call('getRepeatingDhikr') || 'null'); } catch (e) { return null; } }," +
             "stopRepeatingDhikr: function(){ return call('stopRepeatingDhikr') === 'true'; }," +
+            // The iqama gap and the warning before the adhan: the page owns the numbers, the app
+            // owns the rings, and every ring has «إيقاف» on it.
+            "setReminders: function(plan){ return call('setReminders', JSON.stringify(plan || {})) === 'true'; }," +
+            "getReminders: function(){ try { return JSON.parse(call('getReminders') || 'null'); } catch (e) { return null; } }," +
             "openPermission: function(kind){ return call('openPermission', String(kind || '')) === 'true'; }," +
             "permissionState: function(){ try { return JSON.parse(call('permissionState') || '{}'); } catch (e) { return {}; } }," +
             // The page keeps its switch in localStorage; the app needs it before it can read
@@ -377,6 +381,24 @@ class MainActivity : Activity() {
             val words = intent.getStringExtra("dhikrText") ?: "سبحان الله وبحمده"
             val placed = DhikrVoice.scheduleIn(this, dhikrIn, words)
             Log.i("RamadanPlusDhikr", "hook: test read in " + dhikrIn + "s placed=" + placed)
+        }
+        //   --es remindersJson {"iqama":{...},"soonOn":true}   the settings screen's numbers
+        //   --ei iqamaInSeconds 25 --es prayer Maghrib       one iqama, a few seconds out
+        //   --ei soonInSeconds 25 --es prayer Maghrib        one warning, a few seconds out
+        intent.getStringExtra("remindersJson")?.takeIf { it.isNotBlank() }?.let { payload ->
+            val saved = Reminders.set(this, payload)
+            Log.i("RamadanPlusReminders", "hook: reminders saved=" + saved + " now=" + Reminders.json(this))
+        }
+        val hookPrayer = intent.getStringExtra("prayer")?.takeIf { it.isNotBlank() } ?: "Maghrib"
+        val iqamaIn = intent.getIntExtra("iqamaInSeconds", 0)
+        if (iqamaIn > 0) {
+            val placed = Reminders.scheduleIqamaIn(this, iqamaIn, hookPrayer)
+            Log.i("RamadanPlusReminders", "hook: test iqama in " + iqamaIn + "s for " + hookPrayer + " placed=" + placed)
+        }
+        val soonIn = intent.getIntExtra("soonInSeconds", 0)
+        if (soonIn > 0) {
+            val placed = Reminders.scheduleSoonIn(this, soonIn, hookPrayer)
+            Log.i("RamadanPlusReminders", "hook: test warning in " + soonIn + "s for " + hookPrayer + " placed=" + placed)
         }
         if (intent.getBooleanExtra("clearPlace", false)) AdhanEngine.forgetPlace(this)
         if (intent.getBooleanExtra("seedPlace", false)) seedCairo()
@@ -682,6 +704,10 @@ class MainActivity : Activity() {
                 origin: String,
                 callback: GeolocationPermissions.Callback,
             ) {
+                // The app never asks for the position by itself: this is the page asking, which means
+                // the page has already run far enough to want it. The line is here so the order
+                // against the page's own drawing can be read from the log instead of guessed.
+                Log.i("RamadanPlusApp", "geolocation: the page asked for the position")
                 if (hasLocationPermission()) {
                     callback.invoke(origin, true, false)
                     return
@@ -752,6 +778,24 @@ class MainActivity : Activity() {
             val words = intent?.getStringExtra("repeatText") ?: "صلي على محمد"
             val placed = DhikrVoice.scheduleRepeatIn(this, repeatIn, words)
             Log.i("RamadanPlusDhikr", "hook: test repeat in " + repeatIn + "s placed=" + placed)
+        }
+        //   --es remindersJson {...}   the iqama gaps and the warning, as the settings screen sets them
+        //   --ei iqamaInSeconds 25 --es prayer Maghrib   one iqama a few seconds out
+        //   --ei soonInSeconds 25 --es prayer Maghrib    one warning a few seconds out
+        intent?.getStringExtra("remindersJson")?.takeIf { it.isNotBlank() }?.let { payload ->
+            val saved = Reminders.set(this, payload)
+            Log.i("RamadanPlusReminders", "hook: reminders saved=" + saved + " now=" + Reminders.json(this))
+        }
+        val hookPrayer = intent?.getStringExtra("prayer")?.takeIf { it.isNotBlank() } ?: "Maghrib"
+        val iqamaIn = intent?.getIntExtra("iqamaInSeconds", 0) ?: 0
+        if (iqamaIn > 0) {
+            val placed = Reminders.scheduleIqamaIn(this, iqamaIn, hookPrayer)
+            Log.i("RamadanPlusReminders", "hook: test iqama in " + iqamaIn + "s for " + hookPrayer + " placed=" + placed)
+        }
+        val soonIn = intent?.getIntExtra("soonInSeconds", 0) ?: 0
+        if (soonIn > 0) {
+            val placed = Reminders.scheduleSoonIn(this, soonIn, hookPrayer)
+            Log.i("RamadanPlusReminders", "hook: test warning in " + soonIn + "s for " + hookPrayer + " placed=" + placed)
         }
         //   --es seedPlaceAt "lat,lon,tz"   a place chosen so the next prayer is minutes away
         val placeAt = intent?.getStringExtra("seedPlaceAt")
