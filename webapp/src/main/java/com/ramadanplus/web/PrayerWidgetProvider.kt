@@ -106,7 +106,11 @@ class PrayerWidgetProvider : AppWidgetProvider() {
 
         /** `٧ رجب ١٤٤٨` — the phone's own hijri calendar, the one the rest of the app counts in. */
         fun hijriToday(): String = runCatching {
-            val calendar = android.icu.util.IslamicCalendar("islamic-umalqura", Locale("ar"))
+            // The umalqura calendar by its ICU name, which is the one the rest of the app counts in.
+            val calendar = android.icu.util.Calendar.getInstance(
+                android.icu.util.TimeZone.getDefault(),
+                android.icu.util.ULocale.forLanguageTag("ar-SA-u-ca-islamic-umalqura"),
+            )
             SimpleDateFormat("d MMMM y", Locale("ar")).apply { this.calendar = calendar }.format(java.util.Date())
         }.getOrDefault("")
 
