@@ -426,6 +426,15 @@ class SocialActivity : Activity() {
                         val event = runCatching { JSONObject(text) }.getOrNull() ?: continue
                         val kind = event.optString("event")
                         Log.i("RamadanPlusChat", "socket event " + kind)
+                        // A friend request that arrives while the screen is open is the whole
+                        // reason the socket is here: without this the person sees nothing until
+                        // they leave and come back.
+                        if (kind.startsWith("friend.")) {
+                            runOnUiThread {
+                                if (showingFriends) loadFriends() else say("عندك طلب صداقة جديد — افتح «أصدقائي»")
+                            }
+                            continue
+                        }
                         if (kind.startsWith("message.")) {
                             val conversationId = event.optJSONObject("data")?.optString("conversation_id")
                             runOnUiThread {
