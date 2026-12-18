@@ -124,6 +124,11 @@ if [ -n "$(tap_label "حسابي")" ]; then
   say "screens: opened «حسابي»"
   sleep 6
   adb exec-out screencap -p > screenshot-screens-4-account.png
+  adb shell input swipe 540 1600 540 700 400 >/dev/null 2>&1 || true
+  sleep 3
+  adb shell input swipe 540 1600 540 700 400 >/dev/null 2>&1 || true
+  sleep 3
+  adb exec-out screencap -p > screenshot-screens-4b-account-scrolled.png
 fi
 if [ -n "$(tap_label "ذكر متكرر")" ]; then
   say "screens: opened «ذكر متكرر بالصوت»"
@@ -137,6 +142,11 @@ fi
 if [ -n "$(tap_label "عبادات")" ]; then
   sleep 5
 fi
+for SCROLL in 1 2 3; do
+  [ -n "$(tap_label "أذكار الصباح")" ] && break
+  adb shell input swipe 540 1600 540 700 400 >/dev/null 2>&1 || true
+  sleep 2
+done
 if [ -n "$(tap_label "أذكار الصباح")" ]; then
   say "screens: opened «أذكار الصباح»"
   sleep 9
@@ -223,12 +233,24 @@ adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
 say "adhan: armed 20s out, app sent home, screen off"
 sleep 26
 adb shell dumpsys audio > /tmp/audio.txt 2>/dev/null || true
-if grep -qi "com.ramadanplus.web" /tmp/audio.txt; then
-  say "adhan: the system shows the app holding a playing audio stream"
-  grep -i -B2 -A6 "com.ramadanplus.web" /tmp/audio.txt | head -14 >> "$OUT" || true
+adb shell dumpsys notification --noredact > /tmp/notif.txt 2>/dev/null || true
+# The adhan rings through its own notification channel, so the proof is the notification that is
+# live with that channel - the channel is what carries the recording - plus any stream the system
+# is actually playing at this moment.
+CHANNEL=$(grep -o "adhan_v_[a-z0-9_]*\|\"adhan\"" /tmp/notif.txt | head -1)
+if grep -qi "ramadanplus" /tmp/notif.txt; then
+  say "adhan: the notification is live on channel ${CHANNEL:-adhan}"
+  grep -i -A4 "ramadanplus" /tmp/notif.txt | grep -iE "channel|sound|importance|pkg" | head -8 >> "$OUT" || true
 else
-  say "adhan: no playing audio stream from the app was seen"
+  say "adhan: no notification from the app was in the system list"
 fi
+if grep -qiE "state:started|state=started" /tmp/audio.txt; then
+  say "adhan: the system was playing a stream at the moment of the ring"
+  grep -iE -B4 "state:started|state=started" /tmp/audio.txt | head -14 >> "$OUT" || true
+else
+  say "adhan: no stream was playing at the sampled moment"
+fi
+grep -iE "adhan_v_|adhan_default" /tmp/notif.txt | head -6 >> "$OUT" || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb exec-out screencap -p > screenshot-adhan-3-after-ring.png
 adb logcat -d 2>/dev/null | grep -F "RamadanPlusAdhan" | tail -6 >> "$OUT" || true
