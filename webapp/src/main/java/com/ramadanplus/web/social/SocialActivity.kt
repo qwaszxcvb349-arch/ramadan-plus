@@ -213,10 +213,15 @@ class SocialActivity : Activity() {
     private fun describe(failure: Exception): String = when (failure) {
         // The server refuses a conversation between two people who are not connected, and it says so
         // in Arabic. That sentence is shown as it is, with the one thing the person can do about it.
-        is SocialApi.Failure -> if (failure.code == "not_connected") {
-            "مفيش صداقة بينكم، فمش ممكن تبدأ محادثة — ضيفه كصديق الأول من «أصدقائي»."
-        } else {
-            "مشكلة من السيرفر (" + failure.status + "): " + (failure.message ?: "")
+        is SocialApi.Failure -> when {
+            failure.code == "not_connected" ->
+                "مفيش صداقة بينكم، فمش ممكن تبدأ محادثة — ضيفه كصديق الأول من «أصدقائي»."
+            // The three the media route answers with, said in the words the person needs: what was
+            // refused and what to do about it. The server's own sentence is English.
+            failure.status == 413 -> "الملف كبير أو مساحتك خلصت — جرّب حاجة أصغر."
+            failure.status == 415 -> "النوع ده مش مسموح — الصور والرسايل الصوتية بس."
+            failure.status == 429 -> "بعته كتير في وقت قصير — استنى شوية وجرّب تاني."
+            else -> "مشكلة من السيرفر (" + failure.status + "): " + (failure.message ?: "")
         }
         else -> "مش قادر أكمل: " + (failure.message ?: failure.javaClass.simpleName)
     }
@@ -532,7 +537,7 @@ class SocialActivity : Activity() {
     private fun playVoice(mediaId: String) {
         run("بجيب الرسالة الصوتية…") {
             val bytes = api.mediaBytes(mediaId)
-            val file = File(cacheDir, "play-" + mediaId + ".m4a")
+            val file = File(cacheDir, "play-" + mediaId + ".aac")
             file.writeBytes(bytes)
             runOnUiThread {
                 runCatching {
@@ -659,11 +664,13 @@ class SocialActivity : Activity() {
             say("محتاج إذن المايك عشان أسجّل")
             return
         }
-        val file = File(cacheDir, "voice-" + System.currentTimeMillis() + ".m4a")
+        // AAC in an ADTS stream, not an MP4 container: the server reads the real type from the
+        // bytes and refuses `video/mp4` for a voice note, which is what an .m4a sniffs as.
+        val file = File(cacheDir, "voice-" + System.currentTimeMillis() + ".aac")
         val started = runCatching {
             val machine = if (android.os.Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
             machine.setAudioSource(MediaRecorder.AudioSource.MIC)
-            machine.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            machine.setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS)
             machine.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             machine.setOutputFile(file.absolutePath)
             machine.prepare()
@@ -693,7 +700,7 @@ class SocialActivity : Activity() {
             return
         }
         run("برفع الرسالة الصوتية…") {
-            val media = api.uploadMedia(file.readBytes(), "رسالة.m4a", "audio/m4a", "voice")
+            val media = api.uploadMedia(file.readBytes(), "رسالة.aac", "audio/aac", "voice")
             Log.i("RamadanPlusChat", "voice uploaded id=" + media.optString("id") + " bytes=" + file.length())
             api.sendMedia(conversationId, "voice", media.optString("id"))
             messages = api.messages(conversationId)
