@@ -165,11 +165,15 @@ class MainActivity : Activity() {
         // that conversation and sends the text the way the «إرسال» button does.
         val chatWith = intent?.getStringExtra("chatWith")
         if (chatWith != null) {
-            Log.i("RamadanPlusChat", "hook: chatWith=" + chatWith + " say=" + (intent?.getStringExtra("say")?.length ?: -1))
+            // The text arrives base64-encoded: an Arabic sentence on the shell's command line is
+            // mangled before it reaches the app, and the whole intent came through without it.
+            val say = intent?.getStringExtra("sayB64")
+                ?.let { String(android.util.Base64.decode(it, android.util.Base64.NO_WRAP), Charsets.UTF_8) }
+            Log.i("RamadanPlusChat", "hook: chatWith=" + chatWith + " sayLength=" + (say?.length ?: -1))
             startActivity(
                 Intent(this, com.ramadanplus.web.social.SocialActivity::class.java)
                     .putExtra("chatWith", chatWith)
-                    .putExtra("say", intent?.getStringExtra("say")),
+                    .putExtra("say", say),
             )
             finish()
             return

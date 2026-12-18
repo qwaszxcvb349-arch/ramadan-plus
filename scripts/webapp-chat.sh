@@ -245,9 +245,10 @@ fi
 # what actually sends it. The extra only fills the field - it never sends.
 REPLY="وصلتني رسالتك، جزاك الله خير $STAMP"
 say "chat: the reply in the composer is «$REPLY»"
-# One string for the device shell: adb joins its own arguments with spaces, so an unquoted Arabic
-# sentence reaches `am` as five separate words and the whole command fails.
-adb shell "am start -n $PKG/.MainActivity --es chatWith $B_ID --es say '$REPLY'" >/dev/null 2>&1 || true
+# Base64, because an Arabic sentence does not survive the shell's command line: two runs started the
+# app with the extra stripped, and the chat came up as the site with nothing in the composer.
+REPLY_B64=$(printf '%s' "$REPLY" | base64 -w0)
+adb shell am start -n "$PKG/.MainActivity" --es chatWith "$B_ID" --es sayB64 "$REPLY_B64" >/dev/null 2>&1 || true
 sleep 10
 adb shell dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity >> "$OUT" || true
 adb logcat -d 2>/dev/null | grep -E "RamadanPlusChat|AndroidRuntime" | tail -14 >> "$OUT" || true
