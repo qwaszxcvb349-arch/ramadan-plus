@@ -36,31 +36,31 @@
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
             <ImageView android:id="@+id/widget_icon_fajr" android:layout_width="11dp" android:layout_height="11dp" android:src="@drawable/ic_prayer_fajr" android:contentDescription="الفجر" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الفجر" android:textSize="8sp" android:gravity="center" />
+            <TextView android:id="@+id/widget_name_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الفجر" android:textSize="8sp" android:gravity="center" />
             <TextView android:id="@+id/widget_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textSize="10sp" android:gravity="center" />
         </LinearLayout>
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
             <ImageView android:id="@+id/widget_icon_dhuhr" android:layout_width="11dp" android:layout_height="11dp" android:src="@drawable/ic_prayer_dhuhr" android:contentDescription="الظهر" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الظهر" android:textSize="8sp" android:gravity="center" />
+            <TextView android:id="@+id/widget_name_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الظهر" android:textSize="8sp" android:gravity="center" />
             <TextView android:id="@+id/widget_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textSize="10sp" android:gravity="center" />
         </LinearLayout>
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
             <ImageView android:id="@+id/widget_icon_asr" android:layout_width="11dp" android:layout_height="11dp" android:src="@drawable/ic_prayer_asr" android:contentDescription="العصر" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="العصر" android:textSize="8sp" android:gravity="center" />
+            <TextView android:id="@+id/widget_name_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="العصر" android:textSize="8sp" android:gravity="center" />
             <TextView android:id="@+id/widget_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textSize="10sp" android:gravity="center" />
         </LinearLayout>
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
             <ImageView android:id="@+id/widget_icon_maghrib" android:layout_width="11dp" android:layout_height="11dp" android:src="@drawable/ic_prayer_maghrib" android:contentDescription="المغرب" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="المغرب" android:textSize="8sp" android:gravity="center" />
+            <TextView android:id="@+id/widget_name_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="المغرب" android:textSize="8sp" android:gravity="center" />
             <TextView android:id="@+id/widget_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textSize="10sp" android:gravity="center" />
         </LinearLayout>
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
             <ImageView android:id="@+id/widget_icon_isha" android:layout_width="11dp" android:layout_height="11dp" android:src="@drawable/ic_prayer_isha" android:contentDescription="العشاء" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="العشاء" android:textSize="8sp" android:gravity="center" />
+            <TextView android:id="@+id/widget_name_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="العشاء" android:textSize="8sp" android:gravity="center" />
             <TextView android:id="@+id/widget_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textSize="10sp" android:gravity="center" />
         </LinearLayout>
     </LinearLayout>

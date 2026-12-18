@@ -173,6 +173,12 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.widget_countdown, Color.parseColor(ink))
             val clockId = context.resources.getIdentifier("widget_next_clock", "id", context.packageName)
             if (clockId != 0) views.setTextColor(clockId, Color.parseColor(GOLD))
+            // The prayer names are static text in the layout, so their colour is set here: on the
+            // day shape they were light on cream and could not be read.
+            for (name in listOf("fajr", "dhuhr", "asr", "maghrib", "isha")) {
+                val labelId = context.resources.getIdentifier("widget_name_" + name, "id", context.packageName)
+                if (labelId != 0) views.setTextColor(labelId, Color.parseColor(muted))
+            }
             val dateId = context.resources.getIdentifier("widget_date", "id", context.packageName)
             if (dateId != 0) {
                 views.setTextColor(dateId, Color.parseColor(muted))
