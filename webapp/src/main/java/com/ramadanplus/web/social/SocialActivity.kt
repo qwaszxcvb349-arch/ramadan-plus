@@ -68,6 +68,7 @@ class SocialActivity : Activity() {
     private var recordingButton: Button? = null
     private var player: MediaPlayer? = null
     private var pendingConversation: String? = null
+    private var config: JSONObject? = null
 
     private val listening = AtomicBoolean(false)
     private var socket: ChatSocket? = null
@@ -90,6 +91,7 @@ class SocialActivity : Activity() {
             loadConversations()
             if (chatWith != null) Thread { openForTest(chatWith, sayText) }.start()
         }
+        loadConfig()
     }
 
     /**
@@ -213,7 +215,15 @@ class SocialActivity : Activity() {
     private fun describe(failure: Exception): String = when (failure) {
         // The server refuses a conversation between two people who are not connected, and it says so
         // in Arabic. That sentence is shown as it is, with the one thing the person can do about it.
-        is SocialApi.Failure -> when {
+        // When the server answers in Arabic it is saying something more exact than anything written
+        // here, so its sentence is shown as it is.
+        is SocialApi.Failure -> if (
+            !failure.message.isNullOrBlank() &&
+            failure.message.any { it in '\u0600'..'\u06FF' } &&
+            failure.status != 401 && failure.status != 403
+        ) {
+            failure.message
+        } else when {
             failure.code == "not_connected" ->
                 "مفيش صداقة بينكم، فمش ممكن تبدأ محادثة — ضيفه كصديق الأول من «أصدقائي»."
             // The three the media route answers with, said in the words the person needs: what was
@@ -474,6 +484,7 @@ class SocialActivity : Activity() {
             val caption = when (type) {
                 "image" -> (if (mine) "أنا: صورة" else "صورة") + mark
                 "voice" -> (if (mine) "أنا: رسالة صوتية" else "رسالة صوتية") + mark
+                "video" -> (if (mine) "أنا: فيديو" else "فيديو") + mark
                 "sticker" -> (if (mine) "أنا: ملصق" else "ملصق") + mark
                 "gift" -> (if (mine) "أنا: هدية" else "هدية") + mark
                 "card" -> (if (mine) "أنا: بطاقة" else "بطاقة") + mark
@@ -496,6 +507,18 @@ class SocialActivity : Activity() {
                     }
                     row.addView(picture, LinearLayout.LayoutParams(dp(180), dp(180)))
                     showPicture(mediaId, picture)
+                }
+                type == "video" && mediaId.isNotEmpty() -> {
+                    row.addView(
+                        Button(this@SocialActivity).apply {
+                            text = "شغّل"
+                            isAllCaps = false
+                            setBackgroundColor(Color.parseColor("#E8C268"))
+                            setTextColor(Color.parseColor("#0B1220"))
+                            setOnClickListener { playVideo(mediaId) }
+                        },
+                        LinearLayout.LayoutParams(dp(96), dp(44)),
+                    )
                 }
                 type == "voice" && mediaId.isNotEmpty() -> {
                     row.addView(
@@ -532,6 +555,41 @@ class SocialActivity : Activity() {
             pictures[mediaId] = bitmap
             runOnUiThread { if (view.tag == mediaId) view.setImageBitmap(bitmap) }
         }.start()
+    }
+
+    /** A video comes down the same authorised route a picture does, then plays in its own window. */
+    private fun playVideo(mediaId: String) {
+        run("بجيب الفيديو…") {
+            val bytes = api.mediaBytes(mediaId)
+            val file = File(cacheDir, "video-" + mediaId + ".mp4")
+            file.writeBytes(bytes)
+            runOnUiThread {
+                runCatching {
+                    val window = android.app.Dialog(this@SocialActivity)
+                    val holder = LinearLayout(this@SocialActivity).apply { orientation = LinearLayout.VERTICAL }
+                    val screen = android.widget.VideoView(this@SocialActivity).apply {
+                        setVideoPath(file.absolutePath)
+                        val controls = android.widget.MediaController(this@SocialActivity)
+                        controls.setAnchorView(this)
+                        setMediaController(controls)
+                        setOnPreparedListener { it.start() }
+                    }
+                    holder.addView(screen, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320)))
+                    holder.addView(
+                        Button(this@SocialActivity).apply {
+                            text = "إغلاق"
+                            isAllCaps = false
+                            setOnClickListener { screen.stopPlayback(); window.dismiss() }
+                        },
+                    )
+                    window.setContentView(holder)
+                    window.show()
+                }.onFailure {
+                    Log.i("RamadanPlusChat", "video " + mediaId + " did not play - " + it)
+                    say("الفيديو مش راضٍ يتشغّل")
+                }
+            }
+        }
     }
 
     private fun playVoice(mediaId: String) {
@@ -609,6 +667,45 @@ class SocialActivity : Activity() {
         root.addView(row, root.childCount)
     }
 
+    /**
+     * The limits are the server's, not ours: `/config` says what a file may weigh and which types
+     * it takes, so the picker and the size check follow it instead of a number typed into the app.
+     */
+    private fun loadConfig() {
+        Thread {
+            val fetched = runCatching { api.config() }.getOrNull()
+            if (fetched == null) {
+                Log.i("RamadanPlusChat", "config: could not be read; the server still checks every upload")
+                return@Thread
+            }
+            config = fetched
+            val bytes = fetched.optJSONObject("max_media_bytes")
+            val types = fetched.optJSONObject("media_types")
+            Log.i(
+                "RamadanPlusChat",
+                "config: image<=" + bytes?.optLong("image", 0) + " voice<=" + bytes?.optLong("voice", 0) +
+                    " video<=" + bytes?.optLong("video", 0) +
+                    " imageTypes=" + (types?.optJSONArray("image")?.length() ?: 0) +
+                    " videoTypes=" + (types?.optJSONArray("video")?.length() ?: 0),
+            )
+        }.start()
+    }
+
+    private fun limitFor(kind: String): Long =
+        config?.optJSONObject("max_media_bytes")?.optLong(kind, 0L) ?: 0L
+
+    private fun megabytes(bytes: Long): String = (bytes / (1024 * 1024)).toString() + " ميجا"
+
+    private fun pickerTypes(): Array<String> {
+        val types = config?.optJSONObject("media_types")
+        val wanted = ArrayList<String>()
+        for (kind in listOf("image", "video")) {
+            val list = types?.optJSONArray(kind) ?: continue
+            for (index in 0 until list.length()) wanted.add(list.optString(index))
+        }
+        return if (wanted.isEmpty()) arrayOf("image/*", "video/*") else wanted.toTypedArray()
+    }
+
     // ---------------------------------------------------------------- pictures and voice
 
     /**
@@ -618,7 +715,8 @@ class SocialActivity : Activity() {
     private fun pickPicture(conversationId: String) {
         pendingConversation = conversationId
         val picker = Intent(Intent.ACTION_GET_CONTENT).apply {
-            type = "image/*"
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, pickerTypes())
             addCategory(Intent.CATEGORY_OPENABLE)
         }
         runCatching { startActivityForResult(Intent.createChooser(picker, "اختار صورة"), REQUEST_PICTURE) }
@@ -630,15 +728,31 @@ class SocialActivity : Activity() {
         if (requestCode != REQUEST_PICTURE || resultCode != RESULT_OK) return
         val uri: Uri = data?.data ?: return
         val conversationId = pendingConversation ?: return
-        run("برفع الصورة…") {
+        val mime = contentResolver.getType(uri) ?: "image/jpeg"
+        val isVideo = mime.startsWith("video/")
+        run(if (isVideo) "برفع الفيديو…" else "برفع الصورة…") {
+            val size = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+            val limit = limitFor(if (isVideo) "video" else "image")
+            if (limit > 0 && size > limit) {
+                runOnUiThread { say("الملف " + megabytes(size) + " والمسموح " + megabytes(limit)) }
+                return@run
+            }
             val original = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IllegalStateException("مش قادر أقرا الصورة")
-            val shrunk = shrinkToJpeg(original)
-            val media = api.uploadMedia(shrunk, "صورة.jpg", "image/jpeg", "image")
-            Log.i("RamadanPlusChat", "media uploaded id=" + media.optString("id") + " bytes=" + shrunk.size)
-            api.sendMedia(conversationId, "image", media.optString("id"))
+                ?: throw IllegalStateException("مش قادر أقرا الملف")
+            if (isVideo) {
+                // Video is not re-encoded: a phone records it in a type the server takes, and a
+                // second encode would cost minutes and quality for nothing.
+                val media = api.uploadMedia(original, "فيديو.mp4", mime, "video")
+                Log.i("RamadanPlusChat", "video uploaded id=" + media.optString("id") + " bytes=" + original.size)
+                api.sendMedia(conversationId, "video", media.optString("id"))
+            } else {
+                val shrunk = shrinkToJpeg(original)
+                val media = api.uploadMedia(shrunk, "صورة.jpg", "image/jpeg", "image")
+                Log.i("RamadanPlusChat", "picture uploaded id=" + media.optString("id") + " bytes=" + shrunk.size)
+                api.sendMedia(conversationId, "image", media.optString("id"))
+            }
             messages = api.messages(conversationId)
-            runOnUiThread { showMessages(); say("اتبعتت الصورة") }
+            runOnUiThread { showMessages(); say(if (isVideo) "اتبعت الفيديو" else "اتبعتت الصورة") }
         }
     }
 

@@ -141,6 +141,13 @@ class SocialApi(private val session: SocialSession) {
 
     fun mediaBytes(mediaId: String): ByteArray = Http.bytes("/media/" + mediaId, requireToken())
 
+    /**
+     * The server's own numbers: what a file may weigh, how much room the account has, and which
+     * types it takes. Read once at open, so a limit lives in one place and a change reaches the app
+     * without a new build.
+     */
+    fun config(): JSONObject = call("GET", "/config")
+
     fun socketUrl(): String =
         Http.BASE.replaceFirst("https://", "wss://") + "/ws?token=" + requireToken()
 

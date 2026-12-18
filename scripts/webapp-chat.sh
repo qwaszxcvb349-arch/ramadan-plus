@@ -374,6 +374,39 @@ sleep 8
 adb exec-out screencap -p > screenshot-chat-8-image.png
 adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -E "picture|media|socket event" | tail -8 >> "$OUT" || true
 
+say "--- a video sent to the phone ---"
+# The limits and the types are the server's; this line proves the app read them.
+adb logcat -d 2>/dev/null | grep -F "config:" | tail -2 >> "$OUT" || true
+if command -v ffmpeg >/dev/null 2>&1; then
+  ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc=size=160x120:rate=10:duration=2" \
+    -c:v libx264 -pix_fmt yuv420p /tmp/chat-video.mp4 -y >/dev/null 2>&1 || true
+else
+  say "video: ffmpeg is not on this runner"
+fi
+if [ -s /tmp/chat-video.mp4 ]; then
+  curl -s -m 40 -X POST "$API/media" -H "Authorization: Bearer $B_TOKEN" \
+    -F "file=@/tmp/chat-video.mp4;type=video/mp4" -F "kind=video" -o /tmp/bvideo.json -w "video_upload=%{http_code}\n" | tee -a "$OUT"
+  B_VIDEO=$(python3 -c "import json;print(json.load(open('/tmp/bvideo.json')).get('id',''))" 2>/dev/null || true)
+  if [ -n "$B_VIDEO" ]; then
+    curl -s -m 20 -X POST "$API/conversations/$CONV/messages" -H "Authorization: Bearer $B_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d "{\"client_id\":\"vid-$(date +%s)\",\"type\":\"video\",\"media_id\":\"$B_VIDEO\"}" -o /tmp/bvidmsg.json -w "video_send=%{http_code}\n" | tee -a "$OUT"
+    say "video: B sent media id=$B_VIDEO"
+  fi
+  sleep 8
+  adb exec-out screencap -p > screenshot-chat-9-video.png
+  VIDEO_TAP=$(tap_label "شغّل")
+  if [ -n "$VIDEO_TAP" ]; then
+    say "video: pressed «شغّل» at $VIDEO_TAP"
+    sleep 6
+    adb exec-out screencap -p > screenshot-chat-10-video-open.png
+    adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -iE "video" | tail -5 >> "$OUT" || true
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  else
+    say "video: «شغّل» was not in the hierarchy"
+  fi
+fi
+
 say "--- what B sees now ---"
 curl -s -m 20 "$API/conversations/$CONV/messages?limit=10" -H "Authorization: Bearer $B_TOKEN" -o /tmp/bmsgs2.json
 python3 - <<'PYTYPES' >> "$OUT" 2>&1
