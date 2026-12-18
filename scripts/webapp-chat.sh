@@ -93,7 +93,7 @@ say "conversation=${CONV:-none}"
 
 STAMP=$(date +%H%M%S)
 curl -s -m 20 -X POST "$API/conversations/$CONV/messages" -H "Authorization: Bearer $B_TOKEN" -H "Content-Type: application/json" \
-  -d "{\"client_id\":\"$(cat /proc/sys/kernel/random/uuid)\",\"type\":\"text\",\"body\":\"hello from B $STAMP\"}" -o /tmp/sent.json
+  -d "{\"client_id\":\"$(cat /proc/sys/kernel/random/uuid)\",\"type\":\"text\",\"body\":\"السلام عليكم من الحساب التاني $STAMP\"}" -o /tmp/sent.json
 say "B sent: $(head -c 200 /tmp/sent.json)"
 
 sleep 4
@@ -101,7 +101,7 @@ adb exec-out screencap -p > screenshot-chat-2-received.png
 say "--- what the phone logged about the socket ---"
 adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -i "socket" | tail -8 >> "$OUT" || true
 
-say "--- a reply typed on the phone ---"
+say "--- a reply typed on the phone (ASCII: adb input text cannot type Arabic) ---"
 if dump_ui 2>/dev/null || adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
   adb pull /sdcard/ui.xml /tmp/ui-chat.xml >/dev/null 2>&1 || true
 fi
@@ -126,7 +126,7 @@ PYTAP
 }
 adb shell uiautomator dump /sdcard/uirows.xml >/dev/null 2>&1 || true
 adb pull /sdcard/uirows.xml /tmp/ui-chat-rows.xml >/dev/null 2>&1 || true
-ROW=$(tap_text_containing "hello from B")
+ROW=$(tap_text_containing "السلام عليكم")
 if [ -n "$ROW" ]; then
   adb shell input tap $ROW >/dev/null 2>&1 || true
   say "chat: opened the conversation at $ROW"
@@ -222,9 +222,86 @@ sleep 12
 adb exec-out screencap -p > screenshot-chat-5-after-restart.png
 adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui3.xml /tmp/ui3.xml >/dev/null 2>&1 || true
-if grep -q "hello from B" /tmp/ui3.xml 2>/dev/null; then
+if grep -q "السلام عليكم" /tmp/ui3.xml 2>/dev/null; then
   say "chat: the message is still on the list after the restart"
 else
   say "chat: the message was not found in the hierarchy after the restart"
 fi
+say "--- adding a friend by username, from the phone ---"
+tap_text() {
+  python3 - "$1" "$2" <<'PYTAP2'
+import re, sys
+needle, source = sys.argv[1], sys.argv[2]
+try:
+    text = open(source, encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    if m.group(1).strip() == needle:
+        x = (int(m.group(2)) + int(m.group(4))) // 2
+        y = (int(m.group(3)) + int(m.group(5))) // 2
+        print(f"{x} {y}"); break
+PYTAP2
+}
+adb shell uiautomator dump /sdcard/uifr.xml >/dev/null 2>&1 || true
+adb pull /sdcard/uifr.xml /tmp/uifr.xml >/dev/null 2>&1 || true
+FRIENDS_TAB=$(tap_text "أصدقائي" /tmp/uifr.xml)
+if [ -n "$FRIENDS_TAB" ]; then
+  adb shell input tap $FRIENDS_TAB >/dev/null 2>&1 || true
+  say "friends: opened «أصدقائي» at $FRIENDS_TAB"
+  sleep 5
+else
+  say "friends: «أصدقائي» was not on the screen"
+fi
+adb shell uiautomator dump /sdcard/uifr2.xml >/dev/null 2>&1 || true
+adb pull /sdcard/uifr2.xml /tmp/uifr2.xml >/dev/null 2>&1 || true
+FIELD2=$(python3 - <<'PYFIELD2'
+import re
+try:
+    text=open('/tmp/uifr2.xml',encoding='utf-8').read()
+except Exception:
+    print(""); raise SystemExit
+for m in re.finditer(r'class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
+    x=(int(m.group(1))+int(m.group(3)))//2; y=(int(m.group(2))+int(m.group(4)))//2
+    print(f"{x} {y}"); break
+PYFIELD2
+)
+if [ -n "$FIELD2" ]; then
+  adb shell input tap $FIELD2 >/dev/null 2>&1 || true
+  adb shell input text "$B_USER" >/dev/null 2>&1 || true
+  ADD=$(tap_text "ضيف" /tmp/uifr2.xml)
+  [ -n "$ADD" ] && adb shell input tap $ADD >/dev/null 2>&1 || true
+  say "friends: typed $B_USER and pressed «ضيف» at ${ADD:-?}"
+  sleep 6
+else
+  say "friends: the add field was not on the screen"
+fi
+adb exec-out screencap -p > screenshot-chat-6-friend.png
+
+say "--- the other side accepts, and both sides show the friendship ---"
+REQ=$(curl -s -m 20 "$API/friends/requests" -H "Authorization: Bearer $B_TOKEN")
+echo "B requests: $(echo "$REQ" | head -c 300)" >> "$OUT"
+REQ_ID=$(REQ_JSON="$REQ" python3 -c "
+import json,os
+try: data=json.loads(os.environ.get('REQ_JSON','{}'))
+except Exception: data={}
+items=data.get('items') or data.get('requests') or []
+print((items[0].get('id') or items[0].get('request_id') or '') if items else '')
+")
+if [ -n "$REQ_ID" ]; then
+  curl -s -m 20 -X POST "$API/friends/requests/$REQ_ID/accept" -H "Authorization: Bearer $B_TOKEN" -H "Content-Type: application/json" -d "{}" -o /tmp/accept.json
+  say "B accepted: $(head -c 200 /tmp/accept.json)"
+else
+  say "friends: no pending request was visible to B"
+fi
+curl -s -m 20 "$API/friends" -H "Authorization: Bearer $B_TOKEN" -o /tmp/bfriends.json
+say "B's friends: $(head -c 200 /tmp/bfriends.json)"
+adb shell uiautomator dump /sdcard/uifr3.xml >/dev/null 2>&1 || true
+adb pull /sdcard/uifr3.xml /tmp/uifr3.xml >/dev/null 2>&1 || true
+if grep -q "$B_USER" /tmp/uifr3.xml 2>/dev/null; then
+  say "friends: the phone lists $B_USER as a friend"
+else
+  say "friends: $B_USER is not on the phone's friend list yet (the accept may have come after the screen drew)"
+fi
+
 say "--- done ---"
