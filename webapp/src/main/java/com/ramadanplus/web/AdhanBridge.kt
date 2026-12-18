@@ -48,6 +48,18 @@ class AdhanBridge(private val activity: MainActivity) {
         activity.runOnUiThread { activity.runTestAdhan() }
     }
 
+    /**
+     * Whatever the page can tell the app about itself, logged rather than assumed.
+     *
+     * The page's build number is drawn inside its own scripts, so it cannot be read from the
+     * document; its service worker's cache names carry the build instead, and this is how they reach
+     * the log.
+     */
+    @JavascriptInterface
+    fun notePage(payload: String?) {
+        Log.i("RamadanPlusApp", "page state=" + (payload ?: ""))
+    }
+
     // ------------------------------------------------------------ the dhikr read aloud
 
     /**

@@ -465,6 +465,12 @@ class MainActivity : Activity() {
                 // The page prints its build next to «بناء»; innerText misses it when the node is
                 // hidden or split, so the whole document is searched.
                 view.evaluateJavascript(
+                    "(function(){try{if(window.caches){caches.keys().then(function(ks){" +
+                        "try{window.RPNative.notePage(JSON.stringify({caches:ks}));}catch(e){}" +
+                        "});}return 'asked';}catch(e){return '';}})()",
+                    null,
+                )
+                view.evaluateJavascript(
                     "(function(){try{var h=document.documentElement.innerHTML;" +
                         "var m=h.match(/بناء[^0-9]{0,60}([0-9]{6,})/);" +
                         "if(m) return m[1];" +
