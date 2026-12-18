@@ -88,7 +88,15 @@ class MainActivity : Activity() {
          * takes strings only, so this shim is what makes the contract fit: it stringifies on the way
          * in, parses on the way out, and dispatches the event.
          */
-        private const val BRIDGE_SHIM = "(function(){" +
+        /**
+         * The page's own name for the app's version. The site reads `CONFIG.version`, which the
+         * published page does not have, so "عن التطبيق" was saying 1.0 while the APK was 1.3.5. The
+         * wrapper knows the real number and puts it here; the page can read this one instead.
+         */
+        private const val VERSION_GLOBAL = "RAMADAN_APP_VERSION"
+
+        private fun bridgeShim(): String = VERSION_SCRIPT +
+            "(function(){" +
             "if (window.RamadanApp && window.RamadanApp.__rpNative) return;" +
             "var n = window.RPNative; if (!n) return;" +
             "function call(name, arg){ try { return n[name](arg); } catch (e) { return null; } }" +
@@ -109,6 +117,7 @@ class MainActivity : Activity() {
             // Which recording rings: a file name from the site's own /sounds/.
             "setAdhanVoice: function(name){ return call('setAdhanVoice', String(name || '')) === 'true'; }," +
             "getAdhanVoice: function(){ try { return JSON.parse(call('getAdhanVoice') || 'null'); } catch (e) { return null; } }," +
+            "appVersion: function(){ try { return JSON.parse(call('appVersion') || 'null'); } catch (e) { return null; } }," +
             // The voice: one listen, and one spoken reply that resolves when the voice is done.
             "listenOnce: function(){ return call('listenOnce') || ''; }," +
             "speak: function(text){ return new Promise(function(resolve){" +
@@ -125,7 +134,31 @@ class MainActivity : Activity() {
             "};" +
             "try { window.dispatchEvent(new Event('ramadanapp-ready')); } catch (e) {}" +
             "try { document.dispatchEvent(new Event('ramadanapp-ready')); } catch (e) {}" +
+            // A service-worker update makes the page reload itself, which in a wrapper means the
+            // person loses what they were typing. The reload is delayed, not cancelled: it waits
+            // until no field has focus and the app is on screen, then goes through.
+            "(function(){" +
+            "  try {" +
+            "    var real = window.location.reload;" +
+            "    var pending = false;" +
+            "    window.__rpReloadPending = function(){ return pending; };" +
+            "    function busy(){ var el = document.activeElement; return !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)); }" +
+            "    Object.defineProperty(window.location, 'reload', { configurable: true, value: function(){" +
+            "      if (busy() || document.visibilityState !== 'visible') { pending = true; return; }" +
+            "      return real.apply(window.location, arguments);" +
+            "    }});" +
+            "    document.addEventListener('focusout', function(){ if (!pending) return; setTimeout(function(){ if (busy()) return; pending = false; try { real.apply(window.location, []); } catch (e) {} }, 900); }, true);" +
+            "    document.addEventListener('visibilitychange', function(){ if (!pending || document.visibilityState !== 'visible' || busy()) return; pending = false; try { real.apply(window.location, []); } catch (e) {} });" +
+            "  } catch (e) {}" +
+            "})();" +
             "})();"
+
+        /** The version line, injected before anything else so the page can read it on first paint. */
+        private val VERSION_SCRIPT: String
+            get() = "window." + VERSION_GLOBAL + "=" +
+                org.json.JSONObject.quote(BuildConfig.VERSION_NAME) + ";" +
+                "window." + VERSION_GLOBAL + "_CODE=" + BuildConfig.VERSION_CODE + ";" +
+                "try { window.dispatchEvent(new Event('ramadanapp-version')); } catch (e) {}"
     }
 
     private lateinit var webView: WebView
@@ -319,7 +352,7 @@ class MainActivity : Activity() {
                 }
                 // A reload has thrown away the shim with the old document, so it goes back in before
                 // the page can conclude it is running in a browser.
-                if (url.startsWith("http")) view.evaluateJavascript(BRIDGE_SHIM, null)
+                if (url.startsWith("http")) view.evaluateJavascript(bridgeShim(), null)
             }
 
             /**
@@ -329,7 +362,7 @@ class MainActivity : Activity() {
              */
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
-                if (url.startsWith("http")) view.evaluateJavascript(BRIDGE_SHIM, null)
+                if (url.startsWith("http")) view.evaluateJavascript(bridgeShim(), null)
             }
 
             override fun shouldOverrideUrlLoading(

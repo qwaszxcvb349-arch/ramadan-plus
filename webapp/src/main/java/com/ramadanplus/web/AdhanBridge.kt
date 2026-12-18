@@ -80,6 +80,13 @@ class AdhanBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun getAdhanVoice(): String = AdhanVoice.json(activity)
 
+    /** The app's real version, for a page whose own CONFIG.version does not exist. */
+    @JavascriptInterface
+    fun appVersion(): String = JSONObject()
+        .put("name", BuildConfig.VERSION_NAME)
+        .put("code", BuildConfig.VERSION_CODE)
+        .toString()
+
     // ------------------------------------------------------------ the voice
 
     @JavascriptInterface
