@@ -55,6 +55,18 @@ class AdhanBridge(private val activity: MainActivity) {
      * document; its service worker's cache names carry the build instead, and this is how they reach
      * the log.
      */
+    /**
+     * The page's first painted frame.
+     *
+     * One line, and the reason it exists: the location question is the page's to ask, and whether it
+     * arrives before the page has drawn anything is a fact about the product, not an opinion. With
+     * this line next to the geolocation one, the order is readable from the log.
+     */
+    @JavascriptInterface
+    fun firstPaint(unused: String?) {
+        Log.i("RamadanPlusApp", "page first paint")
+    }
+
     @JavascriptInterface
     fun notePage(payload: String?) {
         Log.i("RamadanPlusApp", "page state=" + (payload ?: ""))

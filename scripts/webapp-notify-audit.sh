@@ -31,7 +31,7 @@ found = []
 for i, line in enumerate(lines):
     if "mId='" not in line:
         continue
-    if pkg not in "\n".join(lines[max(0, i - 14): i + 2]):
+    if pkg not in "\n".join(lines[max(0, i - 40): i + 2]):
         continue
     mid = re.search(r"mId='([^']*)'", line)
     name = re.search(r"mName='([^']*)'", line)
@@ -93,6 +93,9 @@ fire() {
   say ""
   say "--- $label: armed ${secs}s out, app closed, screen off ---"
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  # An empty buffer per test: a marker that means "it rang" has to mean it rang now, not half an hour
+  # ago. The first version of this script matched an old line and reported a ring that never happened.
+  adb logcat -c >/dev/null 2>&1 || true
   adb shell am start -n "$PKG/.MainActivity" "$@" >/dev/null 2>&1 || true
   sleep 6
   adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
@@ -109,9 +112,15 @@ fire() {
   else
     say "  it did not ring within $((secs + 70))s"
   fi
+  sleep 2
   adb shell dumpsys notification --noredact > /tmp/notif-fire.txt 2>/dev/null || true
   adb shell dumpsys audio > /tmp/audio-fire.txt 2>/dev/null || true
   read_back
+  # Whether the sound lasted: a channel's recording can be cut short by the next thing that runs, so
+  # the player is asked again a few seconds later.
+  sleep 8
+  adb shell dumpsys audio > /tmp/audio-fire-later.txt 2>/dev/null || true
+  grep -E "player .*event:(started|stopped)" /tmp/audio-fire-later.txt | tail -2 | sed 's/^/  audio eight seconds later: /' >> "$OUT" || true
   adb exec-out screencap -p > "screenshot-notify-${label//[^A-Za-z0-9]/-}.png" 2>/dev/null || true
   adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
   sleep 1
@@ -142,6 +151,7 @@ fire "adhan on the chosen recording" "adhan for Test posted" 25 --ei adhanInSeco
 say ""
 say "--- the stop button, pressed on the screen ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" --ei adhanInSeconds 25 >/dev/null 2>&1 || true
 sleep 6
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
@@ -162,6 +172,14 @@ sleep 3
 adb exec-out screencap -p > screenshot-stop-1-shade.png 2>/dev/null || true
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || true
+# A notification shows its buttons when it is the first one and the shade is open; if the button is not
+# there, the notification is pulled open once and the tree is read again.
+if ! grep -q "إيقاف" /tmp/ui.xml 2>/dev/null; then
+  adb shell input swipe 540 420 540 1100 400 >/dev/null 2>&1 || true
+  sleep 2
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || true
+fi
 rm -f /tmp/tap.txt
 python3 - >> "$OUT" <<'PY'
 import re
@@ -196,6 +214,8 @@ if [ -s /tmp/tap.txt ]; then
   grep -E "player .*event:(started|stopped)" /tmp/audio-stop-after.txt | tail -3 >> "$OUT" || true
 else
   say "  there was no stop button on the screen to press"
+  say "  what the screen shows instead:"
+  grep -oE 'text="[^"]{1,40}"' /tmp/ui.xml 2>/dev/null | head -12 | sed 's/^/    /' >> "$OUT" || true
 fi
 adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 

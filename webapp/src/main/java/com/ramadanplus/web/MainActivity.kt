@@ -158,6 +158,8 @@ class MainActivity : Activity() {
             "  call('setDhikrVoice', JSON.stringify(plan));" +
             "}); } catch (e) {}" +
             "appVersion: function(){ try { return JSON.parse(call('appVersion') || 'null'); } catch (e) { return null; } }," +
+            // The first painted frame, logged once, so the location question's timing can be read.
+            "(function(){ try { requestAnimationFrame(function(){ setTimeout(function(){ try { call('firstPaint', '1'); } catch (e) {} }, 0); }); } catch (e) {} })();" +
             // The voice: one listen, and one spoken reply that resolves when the voice is done.
             "listenOnce: function(){ return call('listenOnce') || ''; }," +
             "speak: function(text){ return new Promise(function(resolve){" +
