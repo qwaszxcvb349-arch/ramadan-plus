@@ -752,7 +752,8 @@ class SocialActivity : Activity() {
                 api.sendMedia(conversationId, "image", media.optString("id"))
             }
             messages = api.messages(conversationId)
-            runOnUiThread { showMessages(); say(if (isVideo) "اتبعت الفيديو" else "اتبعتت الصورة") }
+            // The row already says «اتبعتت»; a line under an empty chat only points at the space.
+            runOnUiThread { showMessages(); say("") }
         }
     }
 
@@ -818,7 +819,7 @@ class SocialActivity : Activity() {
             Log.i("RamadanPlusChat", "voice uploaded id=" + media.optString("id") + " bytes=" + file.length())
             api.sendMedia(conversationId, "voice", media.optString("id"))
             messages = api.messages(conversationId)
-            runOnUiThread { showMessages(); say("اتبعتت الرسالة الصوتية") }
+            runOnUiThread { showMessages(); say("") }
         }
     }
 
