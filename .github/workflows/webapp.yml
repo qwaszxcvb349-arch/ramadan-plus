@@ -94,6 +94,21 @@ jobs:
       - name: Check the signing certificate
         run: python3 scripts/check-signing.py webapp/build/outputs/apk/debug/webapp-debug.apk
 
+      # The release build of the same code, signed with the same preview key - the one the live APK
+      # carries - so it installs over what people already have. minify is off, so the two builds
+      # differ only in debuggable.
+      - name: Assemble the release wrapper
+        run: ./gradlew :webapp:assembleRelease --stacktrace
+
+      - name: Check the release certificate is the same key
+        run: python3 scripts/check-signing.py webapp/build/outputs/apk/release/webapp-release.apk
+
+      - name: Upload the release wrapper APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ramadan-plus-web-release-apk
+          path: webapp/build/outputs/apk/release/webapp-release.apk
+
       - name: Upload the wrapper APK
         uses: actions/upload-artifact@v4
         with:
