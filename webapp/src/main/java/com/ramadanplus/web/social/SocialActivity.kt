@@ -89,28 +89,25 @@ class SocialActivity : Activity() {
         }
         header.addView(back)
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val friendsButton = TextView(this).apply {
-            text = "أصدقائي"
-            setTextColor(Color.parseColor("#8FA3BF"))
-            // On this screen the button refreshes rather than closing: a request that arrived while
-            // the screen was open is the reason to press it a second time.
-            setOnClickListener { if (showingFriends) refreshFriends() else toggleFriends() }
-        }
-        header.addView(friendsButton)
+        // No second «أصدقائي» in the header: the title says where the person is, and the socket
+        // keeps this screen up to date, so a link that only refreshes is a word with no job.
         root.addView(header)
-
-        status = TextView(this).apply {
-            setTextColor(Color.parseColor("#8FA3BF"))
-            textSize = 13f
-            setPadding(28, 0, 28, 12)
-        }
-        root.addView(status)
 
         extras = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(extras)
 
         list = ListView(this)
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // The loading line belongs under the list, not in the title: a status in the header reads as
+        // part of the screen's name.
+        status = TextView(this).apply {
+            setTextColor(Color.parseColor("#8FA3BF"))
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(28, 10, 28, 18)
+        }
+        root.addView(status)
         setContentView(root)
     }
 
@@ -305,7 +302,7 @@ class SocialActivity : Activity() {
             setPadding(28, 12, 28, 20)
         }
         val input = EditText(this).apply {
-            hint = "username أو كود الصديق"
+            hint = "اسم المستخدم أو كود الصديق"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#5C6B82"))
             inputType = InputType.TYPE_CLASS_TEXT
@@ -313,7 +310,10 @@ class SocialActivity : Activity() {
         row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(
             Button(this).apply {
-                text = "ضيف"
+                text = "أضف"
+                setBackgroundColor(Color.parseColor("#E8C268"))
+                setTextColor(Color.parseColor("#0B1220"))
+                setPadding(48, 18, 48, 18)
                 setOnClickListener {
                     val value = input.text.toString().trim()
                     if (value.isEmpty()) return@setOnClickListener
@@ -358,7 +358,14 @@ class SocialActivity : Activity() {
             val message = messages.optJSONObject(index) ?: continue
             val sender = message.optJSONObject("sender")?.optString("user_id")
             val body = message.optString("body").takeIf { it.isNotBlank() }
-                ?: "[" + message.optString("type", "رسالة") + "]"
+                ?: when (message.optString("type")) {
+                    "image" -> "[صورة]"
+                    "voice" -> "[رسالة صوتية]"
+                    "sticker" -> "[ملصق]"
+                    "gift" -> "[هدية]"
+                    "card" -> "[بطاقة]"
+                    else -> "[رسالة]"
+                }
             rows.add((if (sender != null && sender == myId) "أنا: " else "") + body)
         }
         if (rows.isEmpty()) rows.add("مفيش رسائل — اكتب أول واحدة")
