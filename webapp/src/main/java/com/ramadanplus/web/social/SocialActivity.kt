@@ -337,7 +337,9 @@ class SocialActivity : Activity() {
     private fun openChat(conversation: JSONObject) {
         openConversation = conversation
         // Anything the friends screen added goes away before the chat's own rows arrive.
-        while (root.childCount > 4) root.removeViewAt(root.childCount - 1)
+        // The friends screen's rows go with it: a leftover add field on top of a conversation is
+        // exactly what the last frame showed.
+        extras.removeAllViews()
         showingFriends = false
         val peer = conversation.optJSONObject("peer")
         title.text = displayName(peer?.optString("display_name"))
@@ -385,6 +387,9 @@ class SocialActivity : Activity() {
         }
         val send = Button(this).apply {
             text = "إرسال"
+            setBackgroundColor(Color.parseColor("#E8C268"))
+            setTextColor(Color.parseColor("#0B1220"))
+            setPadding(48, 18, 48, 18)
             setOnClickListener {
                 val text = input.text.toString().trim()
                 if (text.isEmpty()) return@setOnClickListener
