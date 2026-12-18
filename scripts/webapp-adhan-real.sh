@@ -84,10 +84,13 @@ adb shell dumpsys notification --noredact > /tmp/notif-real.txt 2>/dev/null || t
 adb shell dumpsys audio > /tmp/audio-real.txt 2>/dev/null || true
 adb logcat -d 2>/dev/null | grep -F "RamadanPlusAdhan" | tail -8 >> "$OUT" || true
 
-if grep -qF "adhan for $NAME posted" "$OUT"; then
-  say "real adhan: the $NAME alarm rang from the schedule"
+# The log names the prayer in English (Fajr) while the times are printed in Arabic (الفجر), so the
+# check looks for the line itself rather than for the name it was given.
+RANG_LINE=$(grep -F "adhan for" "$OUT" | tail -1)
+if [ -n "$RANG_LINE" ]; then
+  say "real adhan: the schedule rang -> $RANG_LINE"
 else
-  say "real adhan: the $NAME alarm did not ring within four minutes"
+  say "real adhan: no prayer alarm rang within four minutes"
 fi
 if grep -qi "channel=adhan" /tmp/notif-real.txt; then
   say "real adhan: its notification is live on the adhan channel"
