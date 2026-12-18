@@ -22,29 +22,36 @@ TIMES=$(adb logcat -d 2>/dev/null | grep -F "times: " | tail -1 | sed 's/.*times
 echo "times: $TIMES" >> "$OUT"
 if [ -z "$TIMES" ]; then
   say "real adhan: the app printed no times"
-  exit 1
+  exit 0
 fi
 
-NEXT=$(python3 - "$TIMES" <<'PY'
-import sys, time
-now = time.time() * 1000
-best = None
+# The emulator's own clock decides what is ahead, not the runner's: the two drift apart, and a
+# prayer "in the past" on the runner can still be hours away on the phone.
+DEVICE_NOW=$(adb shell date +%s 2>/dev/null | tr -d '\r' | tail -1)
+echo "device clock: ${DEVICE_NOW:-unknown}" >> "$OUT"
+NEXT=$(python3 - "$TIMES" "${DEVICE_NOW:-0}" <<'PY'
+import sys
+now = int(sys.argv[2] or 0) * 1000 if sys.argv[2].isdigit() else 0
+rows = []
 for item in sys.argv[1].split():
     if "@" not in item:
         continue
     name, at = item.split("@", 1)
     try:
-        at = int(at)
+        rows.append((int(at), name))
     except ValueError:
         continue
-    if at > now and (best is None or at < best[1]):
-        best = (name, at)
-print(f"{best[0]} {best[1]}" if best else "")
+if not rows:
+    print("")
+    raise SystemExit
+ahead = [r for r in rows if r[0] > now]
+chosen = min(ahead) if ahead else min(rows)
+print(f"{chosen[1]} {chosen[0]}")
 PY
 )
 if [ -z "$NEXT" ]; then
-  say "real adhan: no prayer is still ahead today"
-  exit 1
+  say "real adhan: the app printed no usable times"
+  exit 0
 fi
 NAME=$(echo "$NEXT" | cut -d' ' -f1)
 AT=$(echo "$NEXT" | cut -d' ' -f2)

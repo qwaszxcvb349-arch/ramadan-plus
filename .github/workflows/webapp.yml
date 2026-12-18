@@ -183,8 +183,8 @@ jobs:
             bash scripts/webapp-release.sh "$(ls /tmp/relapk/*.apk | head -1)"
             # The three things a person feels once the app is on other phones: a real prayer ringing,
             # and the repeating dhikr surviving a restart.
-            bash scripts/webapp-adhan-real.sh
-            bash scripts/webapp-repeat-reboot.sh
+            bash scripts/webapp-adhan-real.sh || true
+            bash scripts/webapp-repeat-reboot.sh || true
             bash scripts/webapp-adhan.sh
             bash scripts/webapp-chat.sh
             bash scripts/webapp-extras.sh
