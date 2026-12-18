@@ -1,6 +1,7 @@
 package com.ramadanplus.web.social
 
 import android.app.Activity
+import com.ramadanplus.web.BuildConfig
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -76,6 +77,12 @@ class SocialActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The section's one switch. Off means the screens close themselves; no code is removed, so
+        // the door can be opened again by flipping the flag.
+        if (!BuildConfig.CHAT_ENABLED) {
+            finish()
+            return
+        }
         session = SocialSession(this)
         api = SocialApi(session)
         buildShell()

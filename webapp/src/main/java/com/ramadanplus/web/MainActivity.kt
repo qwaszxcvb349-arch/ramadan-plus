@@ -231,14 +231,16 @@ class MainActivity : Activity() {
                 startActivity(Intent(this@MainActivity, com.ramadanplus.web.social.SocialActivity::class.java))
             }
         }
-        root.addView(
-            chatButton,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM or Gravity.START,
-            ).apply { setMargins(28, 28, 28, 96) },
-        )
+        if (BuildConfig.CHAT_ENABLED) {
+            root.addView(
+                chatButton,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.START,
+                ).apply { setMargins(28, 28, 28, 96) },
+            )
+        }
         setContentView(root)
 
         webView.settings.apply {

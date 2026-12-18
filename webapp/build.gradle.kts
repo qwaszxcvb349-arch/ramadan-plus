@@ -22,6 +22,11 @@ android {
         targetSdk = 35
         versionCode = 11
         versionName = "1.4.1-gifts"
+
+        // The chat section (the «شات» door in the wrapper and the friends/chat screens behind it) is
+        // one switch, and it is on: nothing about the app changes today. Turning it off hides the
+        // door and closes the screens without deleting either of them, so it can come back.
+        buildConfigField("boolean", "CHAT_ENABLED", "true")
     }
 
     signingConfigs {
@@ -31,6 +36,10 @@ android {
             keyAlias = System.getenv("PREVIEW_KEY_ALIAS") ?: "ramadan-preview"
             keyPassword = System.getenv("PREVIEW_KEYSTORE_PASS") ?: "ramadanpreview"
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
