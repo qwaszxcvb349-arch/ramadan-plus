@@ -165,6 +165,7 @@ class MainActivity : Activity() {
         // that conversation and sends the text the way the «إرسال» button does.
         val chatWith = intent?.getStringExtra("chatWith")
         if (chatWith != null) {
+            Log.i("RamadanPlusChat", "hook: chatWith=" + chatWith + " say=" + (intent?.getStringExtra("say")?.length ?: -1))
             startActivity(
                 Intent(this, com.ramadanplus.web.social.SocialActivity::class.java)
                     .putExtra("chatWith", chatWith)

@@ -79,10 +79,11 @@ B_ID=$(python3 -c "import json;u=json.load(open('/tmp/b.json'))['user'];print(u.
 say "account B user_id=${B_ID:-none} token=${B_TOKEN:+present}"
 [ -z "${B_TOKEN:-}" ] && { say "chat: could not make account B"; exit 0; }
 
-B_USER="chatb$(date +%s | tail -c 6)"
-curl -s -m 20 -X PUT "$API/me/username" -H "Authorization: Bearer $B_TOKEN" -H "Content-Type: application/json" \
-  -d "{\"username\":\"$B_USER\"}" -o /tmp/buser.json
-say "account B username=$B_USER ($(head -c 120 /tmp/buser.json))"
+# An Arabic display name, and no username: a Latin handle on the friend row is the one piece of the
+# screen that is not ours to write, so the test account simply does not have one.
+curl -s -m 20 -X PATCH "$API/me" -H "Authorization: Bearer $B_TOKEN" -H "Content-Type: application/json" \
+  -d '{"display_name":"صاحب أحمد"}' -o /tmp/buser.json
+say "account B display_name=صاحب أحمد ($(head -c 120 /tmp/buser.json))"
 
 say "--- a friend request from B, answered on the phone ---"
 # Typing a username into the phone with adb is unreliable (the last two runs typed into a field that
@@ -244,8 +245,12 @@ fi
 # what actually sends it. The extra only fills the field - it never sends.
 REPLY="وصلتني رسالتك، جزاك الله خير $STAMP"
 say "chat: the reply in the composer is «$REPLY»"
-adb shell am start -n "$PKG/.MainActivity" --es chatWith "$B_ID" --es say "$REPLY" >/dev/null 2>&1 || true
+# One string for the device shell: adb joins its own arguments with spaces, so an unquoted Arabic
+# sentence reaches `am` as five separate words and the whole command fails.
+adb shell "am start -n $PKG/.MainActivity --es chatWith $B_ID --es say '$REPLY'" >/dev/null 2>&1 || true
 sleep 10
+adb shell dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity >> "$OUT" || true
+adb logcat -d 2>/dev/null | grep -E "RamadanPlusChat|AndroidRuntime" | tail -14 >> "$OUT" || true
 adb exec-out screencap -p > screenshot-chat-3-typed.png
 adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui2.xml /tmp/ui2.xml >/dev/null 2>&1 || true
