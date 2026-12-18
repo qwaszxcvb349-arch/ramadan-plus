@@ -212,28 +212,28 @@ class SocialActivity : Activity() {
         }.start()
     }
 
-    private fun describe(failure: Exception): String = when (failure) {
-        // The server refuses a conversation between two people who are not connected, and it says so
-        // in Arabic. That sentence is shown as it is, with the one thing the person can do about it.
-        // When the server answers in Arabic it is saying something more exact than anything written
-        // here, so its sentence is shown as it is.
-        is SocialApi.Failure -> if (
-            !failure.message.isNullOrBlank() &&
-            failure.message.any { it in '\u0600'..'\u06FF' } &&
-            failure.status != 401 && failure.status != 403
-        ) {
-            failure.message
-        } else when {
-            failure.code == "not_connected" ->
-                "مفيش صداقة بينكم، فمش ممكن تبدأ محادثة — ضيفه كصديق الأول من «أصدقائي»."
-            // The three the media route answers with, said in the words the person needs: what was
-            // refused and what to do about it. The server's own sentence is English.
-            failure.status == 413 -> "الملف كبير أو مساحتك خلصت — جرّب حاجة أصغر."
-            failure.status == 415 -> "النوع ده مش مسموح — الصور والرسايل الصوتية بس."
-            failure.status == 429 -> "بعته كتير في وقت قصير — استنى شوية وجرّب تاني."
-            else -> "مشكلة من السيرفر (" + failure.status + "): " + (failure.message ?: "")
+    /**
+     * What the person reads when something fails.
+     *
+     * The server's own sentence wins when it is Arabic: it knows more about the refusal than a
+     * sentence written here, and a rule the server owns should not be paraphrased by the app. The
+     * rest are the cases a person can actually hit, said in the words that help.
+     */
+    private fun describe(failure: Exception): String {
+        if (failure is SocialApi.Failure) {
+            val said = failure.message.orEmpty()
+            val arabic = said.any { it in '\u0600'..'\u06FF' }
+            if (said.isNotBlank() && arabic && failure.status != 401 && failure.status != 403) return said
+            return when {
+                failure.code == "not_connected" ->
+                    "مفيش صداقة بينكم، فمش ممكن تبدأ محادثة — ضيفه كصديق الأول من «أصدقائي»."
+                failure.status == 413 -> "الملف كبير أو مساحتك خلصت — جرّب حاجة أصغر."
+                failure.status == 415 -> "النوع ده مش مسموح — جرّب صورة أو تسجيل صوتي أو فيديو."
+                failure.status == 429 -> "بعته كتير في وقت قصير — استنى شوية وجرّب تاني."
+                else -> "مشكلة من السيرفر (" + failure.status + "): " + said
+            }
         }
-        else -> "مش قادر أكمل: " + (failure.message ?: failure.javaClass.simpleName)
+        return "مش قادر أكمل: " + (failure.message ?: failure.javaClass.simpleName)
     }
 
     // ---------------------------------------------------------------- conversations
