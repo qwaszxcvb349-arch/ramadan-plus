@@ -159,7 +159,7 @@ PYACCEPT2
 fi
 adb exec-out screencap -p > screenshot-chat-6-friend.png
 say "--- what the app said about the answer ---"
-adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -i "accept\|add friend" | tail -4 >> "$OUT" || true
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | tail -12 >> "$OUT" || true
 
 say "--- both sides now see the friendship ---"
 curl -s -m 20 "$API/friends" -H "Authorization: Bearer $B_TOKEN" -o /tmp/bfriends.json

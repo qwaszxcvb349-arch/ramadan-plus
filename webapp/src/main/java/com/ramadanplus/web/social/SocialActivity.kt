@@ -229,6 +229,10 @@ class SocialActivity : Activity() {
             // person has no way to accept, and the other side waits forever.
             val requests = runCatching { api.incomingRequests() }.getOrDefault(JSONArray())
             runOnUiThread {
+                Log.i(
+                    "RamadanPlusChat",
+                    "friends=" + friends.length() + " requests=" + requests.length() + " " + requests.toString().take(200),
+                )
                 renderExtras(requests)
                 val rows = ArrayList<String>()
                 for (index in 0 until friends.length()) {
