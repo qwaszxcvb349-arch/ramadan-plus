@@ -329,7 +329,8 @@ sleep 16
 adb exec-out screencap -p > screenshot-chat-5-after-restart.png
 adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui3.xml /tmp/ui3.xml >/dev/null 2>&1 || true
-if grep -q "السلام عليكم" /tmp/ui3.xml 2>/dev/null; then
+# The list row shows the conversation's last message, which after the reply is the reply itself.
+if grep -q "السلام عليكم\|reply from A" /tmp/ui3.xml 2>/dev/null; then
   say "chat: the message is still on the list after the restart"
 else
   say "chat: the message was not found in the hierarchy after the restart"
