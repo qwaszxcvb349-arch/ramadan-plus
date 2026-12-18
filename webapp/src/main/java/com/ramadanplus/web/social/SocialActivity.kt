@@ -502,12 +502,20 @@ class SocialActivity : Activity() {
                 "sticker" -> (if (mine) "أنا: ملصق" else "ملصق") + mark
                 "gift" -> {
                     val meta = message.optJSONObject("metadata")
-                    val name = meta?.optString("name_ar").orEmpty()
-                    val emoji = meta?.optString("emoji").orEmpty()
-                    val what = listOf(emoji, name).filter { it.isNotBlank() }.joinToString(" ")
-                    (if (mine) "أنا: هدية" else "هدية") + (if (what.isBlank()) "" else " " + what) + mark
+                    val what = listOf(meta?.optString("emoji").orEmpty(), meta?.optString("name_ar").orEmpty())
+                        .filter { it.isNotBlank() }.joinToString(" ")
+                    val words = message.optString("body").takeIf { it.isNotBlank() && it != "null" }
+                    (if (mine) "أنا: هدية" else "هدية") + (if (what.isBlank()) "" else " " + what) + mark +
+                        (if (words != null) "\n" + words else "")
                 }
-                "card" -> (if (mine) "أنا: بطاقة" else "بطاقة") + mark
+                "card" -> {
+                    val meta = message.optJSONObject("metadata")
+                    val what = listOf(meta?.optString("emoji").orEmpty(), meta?.optString("name_ar").orEmpty())
+                        .filter { it.isNotBlank() }.joinToString(" ")
+                    val thanking = meta?.optString("card_type") == "thank_you"
+                    (if (mine) "أنا: " else "") + (if (thanking) "شكراً على" else "بطاقة") +
+                        (if (what.isBlank()) "" else " " + what) + mark
+                }
                 else -> (if (mine) "أنا: " else "") + message.optString("body") + mark
             }
             row.addView(
@@ -539,6 +547,21 @@ class SocialActivity : Activity() {
                         },
                         LinearLayout.LayoutParams(dp(96), dp(44)),
                     )
+                }
+                type == "gift" && !mine -> {
+                    val userGiftId = message.optJSONObject("metadata")?.optString("user_gift_id").orEmpty()
+                    if (userGiftId.isNotEmpty()) {
+                        row.addView(
+                            Button(this@SocialActivity).apply {
+                                text = "شكراً"
+                                isAllCaps = false
+                                setBackgroundColor(Color.parseColor("#1B2740"))
+                                setTextColor(Color.parseColor("#E8C268"))
+                                setOnClickListener { thankForGift(userGiftId) }
+                            },
+                            LinearLayout.LayoutParams(dp(96), dp(44)),
+                        )
+                    }
                 }
                 type == "voice" && mediaId.isNotEmpty() -> {
                     row.addView(
@@ -763,15 +786,33 @@ class SocialActivity : Activity() {
                             return@setItems
                         }
                         run("ببعت الهدية…") {
-                            api.sendGift(peerId, ids[which], conversation.optString("id"))
+                            val sent = api.sendGift(peerId, ids[which], conversation.optString("id"))
                             Log.i("RamadanPlusChat", "gift sent " + ids[which] + " to " + peerId)
-                            messages = api.messages(conversation.optString("id"))
-                            runOnUiThread { showMessages(); say("اتبعتت الهدية") }
+                            // The send answers with the message it wrote, so the bubble is drawn from
+                            // that answer instead of waiting for the socket to come back with it.
+                            val written = sent.optJSONObject("chat_message")
+                            if (written != null) {
+                                messages.put(written)
+                                runOnUiThread { showMessages(); say("") }
+                            } else {
+                                messages = api.messages(conversation.optString("id"))
+                                runOnUiThread { showMessages(); say("") }
+                            }
                         }
                     }
                     .setNegativeButton("إغلاق", null)
                     .show()
             }
+        }
+    }
+
+    private fun thankForGift(userGiftId: String) {
+        val conversationId = openConversation?.optString("id") ?: return
+        run("بشكر…") {
+            api.thankForGift(userGiftId)
+            Log.i("RamadanPlusChat", "thanked " + userGiftId)
+            messages = api.messages(conversationId)
+            runOnUiThread { showMessages(); say("") }
         }
     }
 

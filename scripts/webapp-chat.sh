@@ -496,6 +496,25 @@ else
   say "gift: «هدية» was not in the header"
 fi
 
+say "--- the thank-you card comes back ---"
+B_UG=$(curl -s -m 20 "$API/gifts/received" -H "Authorization: Bearer $B_TOKEN" | jq -r '.items[0].id // empty')
+if [ -n "$B_UG" ]; then
+  curl -s -m 20 -X POST "$API/gifts/$B_UG/thank" -H "Authorization: Bearer $B_TOKEN" -o /dev/null -w "thank=%{http_code}\n" | tee -a "$OUT"
+  say "thanks: B thanked gift $B_UG"
+  sleep 7
+  adb exec-out screencap -p > screenshot-chat-12-thanks.png
+  adb shell uiautomator dump /sdcard/uithanks.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/uithanks.xml /tmp/uithanks.xml >/dev/null 2>&1 || true
+  if grep -q "شكراً على" /tmp/uithanks.xml 2>/dev/null; then
+    say "thanks: the card is drawn in the chat"
+  else
+    say "thanks: the card is not in the hierarchy"
+  fi
+  adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | grep -E "socket event message.new" | tail -2 >> "$OUT" || true
+else
+  say "thanks: B has no received gift to thank for"
+fi
+
 say "--- and after a restart ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
