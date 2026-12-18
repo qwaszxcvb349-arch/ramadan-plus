@@ -80,7 +80,7 @@ audio = open('/tmp/audio-fire.txt', errors='replace').read().splitlines()
 played = [l.strip() for l in audio if re.search(r"player .*event:(started|stopped)", l)]
 print("  audio: " + (" | ".join(played[-4:]) if played else "no player started"))
 PY
-  adb logcat -d 2>/dev/null | grep -E "RamadanPlusAdhan|RamadanPlusDhikr|RamadanPlusWird" | tail -4 >> "$OUT" || true
+  adb logcat -d 2>/dev/null | grep -E "RamadanPlusAdhan|RamadanPlusDhikr|RamadanPlusWird|RamadanPlusReminders" | tail -4 >> "$OUT" || true
 }
 
 # fire <label> <log marker that means it rang> <seconds out> [extra am flags...]
@@ -135,11 +135,14 @@ sleep 20
 adb logcat -d 2>/dev/null | grep -E "adhan voice|channel adhan_v_" | tail -3 >> "$OUT" || true
 fire "adhan on the chosen recording" "adhan for Test posted" 25 --ei adhanInSeconds 25
 
-# The stop button: the dump proves it is on the notification; firing its action proves it stops.
+# ------------------------------------------------------------------ the stop button, pressed
+# Opened shade, the button's place read out of the view tree, a real tap, and then the two things that
+# have to be true afterwards: the notification is gone and the sound stopped. The adhan is the sound to
+# press it on, because it is the one that lasts long enough to stop.
 say ""
-say "--- the stop button on the iqama ---"
+say "--- the stop button, pressed on the screen ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" --ei iqamaInSeconds 25 --es prayer Maghrib >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ei adhanInSeconds 25 >/dev/null 2>&1 || true
 sleep 6
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
@@ -147,25 +150,54 @@ waited=0
 while [ "$waited" -lt 95 ]; do
   sleep 2
   waited=$((waited + 2))
-  adb logcat -d 2>/dev/null | grep -qF "iqama for Maghrib posted" && break
+  adb logcat -d 2>/dev/null | grep -qF "adhan for Test posted" && break
 done
-adb shell dumpsys notification --noredact > /tmp/notif-stop-before.txt 2>/dev/null || true
-ID=$(grep -o "pkg=com.ramadanplus.web user=[^ ]* id=[0-9]*" /tmp/notif-stop-before.txt | head -1 | grep -o "id=[0-9]*" | cut -d= -f2)
-say "  the notification before stopping: id ${ID:-none}"
-if [ -n "${ID:-}" ]; then
-  adb shell am broadcast -a com.ramadanplus.web.STOP_RINGING -n "$PKG/.StopRingingReceiver" --ei notificationId "$ID" >/dev/null 2>&1 || true
-  sleep 3
-  adb shell dumpsys notification --noredact > /tmp/notif-stop-after.txt 2>/dev/null || true
-  if grep -q "pkg=com.ramadanplus.web" /tmp/notif-stop-after.txt; then
-    say "  it is still in the shade after the stop"
+say "  ringing: $(adb logcat -d 2>/dev/null | grep -F 'adhan for Test posted' | tail -1)"
+adb shell dumpsys audio > /tmp/audio-stop-before.txt 2>/dev/null || true
+grep -E "player .*event:(started|stopped)" /tmp/audio-stop-before.txt | tail -2 >> "$OUT" || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > screenshot-stop-1-shade.png 2>/dev/null || true
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || true
+rm -f /tmp/tap.txt
+python3 - >> "$OUT" <<'PY'
+import re
+xml = open('/tmp/ui.xml', errors='replace').read()
+point = None
+for node in re.findall(r'<node[^>]*>', xml):
+    if 'إيقاف' not in node and 'ايقاف' not in node:
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        point = ((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+print("  the stop button on the screen: " + (str(point) if point else "not in the view tree"))
+if point:
+    open('/tmp/tap.txt', 'w').write(str(point[0]) + " " + str(point[1]))
+PY
+if [ -s /tmp/tap.txt ]; then
+  read -r X Y < /tmp/tap.txt
+  say "  pressing it at $X,$Y"
+  adb shell input tap "$X" "$Y" >/dev/null 2>&1 || true
+  sleep 4
+  adb exec-out screencap -p > screenshot-stop-2-after-tap.png 2>/dev/null || true
+  adb shell dumpsys notification --noredact > /tmp/notif-after-tap.txt 2>/dev/null || true
+  if grep -q "pkg=com.ramadanplus.web" /tmp/notif-after-tap.txt; then
+    say "  it is still in the shade after the tap"
   else
-    say "  it is gone from the shade after the stop"
+    say "  it is gone from the shade after the tap"
   fi
   adb logcat -d 2>/dev/null | grep -F "the person stopped the sound" | tail -1 >> "$OUT" || true
+  adb shell dumpsys audio > /tmp/audio-stop-after.txt 2>/dev/null || true
+  grep -E "player .*event:(started|stopped)" /tmp/audio-stop-after.txt | tail -3 >> "$OUT" || true
 else
-  say "  nothing of the app's was in the shade, so the stop could not be fired"
+  say "  there was no stop button on the screen to press"
 fi
-adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 
 say ""
 say "--- the order of the page's drawing and the location question ---"

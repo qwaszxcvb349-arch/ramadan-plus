@@ -60,15 +60,19 @@ class AdhanReceiver : BroadcastReceiver() {
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             (context.getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() ?: false)
         val body = if (exact) "رمضان بلس — الأذان" else "رمضان بلس — المنبهات الدقيقة مقفولة، الأذان ممكن يتأخر"
+        val id = 3000 + prayer.hashCode()
         val notification = builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(if (prayer == "Test") "تجربة الأذان" else "حان وقت " + arabicPrayer(prayer))
             .setContentText(body)
             .setContentIntent(content)
             .setAutoCancel(true)
+            // The adhan plays from the channel, and the channel plays for as long as this
+            // notification is there: «إيقاف» takes it away, which is what stops it.
+            .addAction(Reminders.stopAction(context, id))
             .build()
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-            .notify(3000 + prayer.hashCode(), notification)
+            .notify(id, notification)
     }
 
     private fun arabicPrayer(prayer: String): String = when (prayer) {

@@ -272,6 +272,27 @@ object Reminders {
         Log.i(TAG, "warning for " + prayer + " posted " + minutes + " minutes before")
     }
 
+    /**
+     * «إيقاف» on any of the app's notifications.
+     *
+     * The adhan and the wird reminder use it too: every sound the app makes has a way to stop it from
+     * the notification itself, which is a rule of the product. Taking the notification away is what
+     * stops a channel's sound, so the button's whole job is to cancel it.
+     */
+    fun stopAction(context: Context, notificationId: Int): Notification.Action {
+        val stop = Intent(context, StopRingingReceiver::class.java).apply {
+            action = ACTION_STOP
+            putExtra(EXTRA_NOTIFICATION, notificationId)
+        }
+        val stopPending = PendingIntent.getBroadcast(
+            context,
+            8000 + notificationId,
+            stop,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Action.Builder(null, "إيقاف", stopPending).build()
+    }
+
     private fun builder(context: Context, channel: String, id: Int): Notification.Builder {
         val open = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -282,14 +303,13 @@ object Reminders {
             open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val stop = Intent(context, StopRingingReceiver::class.java).apply {
-            action = ACTION_STOP
-            putExtra(EXTRA_NOTIFICATION, id)
-        }
         val stopPending = PendingIntent.getBroadcast(
             context,
             8000 + id,
-            stop,
+            Intent(context, StopRingingReceiver::class.java).apply {
+                action = ACTION_STOP
+                putExtra(EXTRA_NOTIFICATION, id)
+            },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

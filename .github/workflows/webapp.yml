@@ -132,7 +132,7 @@ jobs:
     # The timing checks are waits, not work: a reboot plus nine minutes for the ring, a Doze window,
     # and a real prayer found by the app's own calculation. Forty minutes cut the last run off in the
     # middle of its evidence, so the limit sits above the longest honest run.
-    timeout-minutes: 60
+    timeout-minutes: 75
     needs: build
     if: github.event_name == 'workflow_dispatch'
 

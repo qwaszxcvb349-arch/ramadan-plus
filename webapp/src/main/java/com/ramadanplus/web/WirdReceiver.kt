@@ -56,6 +56,7 @@ class WirdReceiver : BroadcastReceiver() {
             .setContentText(text)
             .setAutoCancel(true)
             .setContentIntent(content)
+            .addAction(Reminders.stopAction(context, 4201))
             .build()
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.notify(4201, notification)
