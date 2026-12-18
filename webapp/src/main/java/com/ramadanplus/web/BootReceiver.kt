@@ -14,5 +14,8 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val scheduled = AdhanEngine.rearm(context)
         android.util.Log.i("RamadanPlusAdhan", "boot: rescheduled " + scheduled + " adhan alarms")
+        // The wird reminder is one alarm, and a reboot clears it the same way.
+        val wird = WirdReminder.rearm(context)
+        android.util.Log.i("RamadanPlusWird", "boot: wird reminder re-armed=" + wird)
     }
 }

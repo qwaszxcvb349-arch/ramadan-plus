@@ -22,6 +22,7 @@ class AdhanReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prayer = intent.getStringExtra(AdhanScheduler.EXTRA_PRAYER) ?: return
         AdhanScheduler.ensureChannel(context)
+        AdhanVoice.ensureChannel(context)
         post(context, prayer)
         val rearmed = AdhanEngine.rearm(context)
         android.util.Log.i("RamadanPlusAdhan", "adhan for " + prayer + " posted; rearmed=" + rearmed)
@@ -47,7 +48,9 @@ class AdhanReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(context, AdhanScheduler.CHANNEL_ID)
+            // The chosen recording has its own channel, because a channel's sound is fixed when it
+            // is created. No choice means the default recording, exactly as before.
+            Notification.Builder(context, AdhanVoice.channelId(context))
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(context).setPriority(Notification.PRIORITY_HIGH)

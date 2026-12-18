@@ -56,11 +56,21 @@
         <!-- A reboot clears every alarm, so the times the page last computed are put back on boot
              rather than waiting for someone to open the app. -->
         <receiver
+            android:name=".WirdReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- The chosen adhan recording, for the notification service: one folder, plain names only. -->
+        <provider
+            android:name=".SoundsProvider"
+            android:authorities="com.ramadanplus.web.sounds"
+            android:exported="true" />
+
     </application>
 </manifest>

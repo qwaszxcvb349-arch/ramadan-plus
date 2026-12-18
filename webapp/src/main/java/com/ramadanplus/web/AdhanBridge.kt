@@ -1,6 +1,8 @@
 package com.ramadanplus.web
 
+import android.util.Log
 import android.webkit.JavascriptInterface
+import org.json.JSONObject
 
 /**
  * What the page sees as `window.RPNative`.
@@ -44,5 +46,62 @@ class AdhanBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun testAdhan() {
         activity.runOnUiThread { activity.runTestAdhan() }
+    }
+
+    // ------------------------------------------------------------ the wird reminder
+
+    /** `{hhmm, pages}` - the page's clock time and its page count, kept and rung by the app. */
+    @JavascriptInterface
+    fun setWirdReminder(payload: String?): String = try {
+        val json = JSONObject(payload ?: "")
+        val placed = WirdReminder.set(activity, json.optString("hhmm"), json.optInt("pages", 0))
+        if (placed) "true" else "false"
+    } catch (failure: Exception) {
+        Log.w("RamadanPlusWird", "setWirdReminder: " + failure.message)
+        "false"
+    }
+
+    @JavascriptInterface
+    fun clearWirdReminder(): String = if (WirdReminder.clear(activity)) "true" else "false"
+
+    @JavascriptInterface
+    fun getWirdReminder(): String = WirdReminder.json(activity)
+
+    // ------------------------------------------------------------ which adhan rings
+
+    @JavascriptInterface
+    fun setAdhanVoice(name: String?): String = try {
+        if (AdhanVoice.set(activity, name ?: "")) "true" else "false"
+    } catch (failure: Exception) {
+        Log.w("RamadanPlusAdhan", "setAdhanVoice: " + failure.message)
+        "false"
+    }
+
+    @JavascriptInterface
+    fun getAdhanVoice(): String = AdhanVoice.json(activity)
+
+    // ------------------------------------------------------------ the voice
+
+    @JavascriptInterface
+    fun voiceAvailable(): String = if (Speech.available(activity)) "true" else "false"
+
+    /** Blocks this WebView thread until the recogniser answers; answers "" when it cannot. */
+    @JavascriptInterface
+    fun listenOnce(): String = try {
+        Speech.listenOnce(activity)
+    } catch (failure: Exception) {
+        Log.w("RamadanPlusSpeech", "listenOnce: " + failure.message)
+        ""
+    }
+
+    /** `{id, text}` - speaks the reply and answers "true"; the shim resolves its promise by id. */
+    @JavascriptInterface
+    fun speak(payload: String?): String = try {
+        val json = JSONObject(payload ?: "")
+        val started = Speech.speak(activity, json.optString("text")) { id -> activity.speechFinished(id) }
+        if (started > 0) "true" else "false"
+    } catch (failure: Exception) {
+        Log.w("RamadanPlusSpeech", "speak: " + failure.message)
+        "false"
     }
 }

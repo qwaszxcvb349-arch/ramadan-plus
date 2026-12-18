@@ -101,7 +101,27 @@ class MainActivity : Activity() {
             "openPermissions: function(){ call('openPermissions'); }," +
             "testReminder: function(){ call('testReminder'); }," +
             "testAdhan: function(){ call('testAdhan'); }," +
-            "voiceAvailable: function(){ return false; }" +
+            "voiceAvailable: function(){ return call('voiceAvailable') === 'true'; }," +
+            // The wird reminder: the page owns the time and the page count, the app owns the ring.
+            "setWirdReminder: function(hhmm, pages){ return call('setWirdReminder', JSON.stringify({hhmm: hhmm, pages: pages})) === 'true'; }," +
+            "clearWirdReminder: function(){ return call('clearWirdReminder') === 'true'; }," +
+            "getWirdReminder: function(){ try { return JSON.parse(call('getWirdReminder') || 'null'); } catch (e) { return null; } }," +
+            // Which recording rings: a file name from the site's own /sounds/.
+            "setAdhanVoice: function(name){ return call('setAdhanVoice', String(name || '')) === 'true'; }," +
+            "getAdhanVoice: function(){ try { return JSON.parse(call('getAdhanVoice') || 'null'); } catch (e) { return null; } }," +
+            // The voice: one listen, and one spoken reply that resolves when the voice is done.
+            "listenOnce: function(){ return call('listenOnce') || ''; }," +
+            "speak: function(text){ return new Promise(function(resolve){" +
+            "  var id = ++__rpSpeakSeq; __rpSpeakWaiters[id] = resolve;" +
+            "  var ok = call('speak', JSON.stringify({id: id, text: String(text || '')}));" +
+            "  if (ok !== 'true') { delete __rpSpeakWaiters[id]; resolve(false); }" +
+            "}); }," +
+            "__rpSpeakSeq: 0," +
+            "__rpSpeakWaiters: {}" +
+            "};" +
+            "window.__ramadanSpeakDone = function(id){" +
+            "  var resolve = window.RamadanApp.__rpSpeakWaiters[id];" +
+            "  if (resolve) { delete window.RamadanApp.__rpSpeakWaiters[id]; resolve(true); }" +
             "};" +
             "try { window.dispatchEvent(new Event('ramadanapp-ready')); } catch (e) {}" +
             "try { document.dispatchEvent(new Event('ramadanapp-ready')); } catch (e) {}" +
@@ -596,6 +616,16 @@ class MainActivity : Activity() {
      * What the page's «افتح أذونات رمضان بلس» button does: the two permissions the adhan needs, in
      * the order that matters, and the app's own settings screen when both are already granted.
      */
+    /** The spoken reply finished: resolve the page's promise by the id it was given. */
+    fun speechFinished(id: Int) {
+        if (id <= 0) return
+        runOnUiThread {
+            runCatching {
+                webView.evaluateJavascript("window.__ramadanSpeakDone && window.__ramadanSpeakDone(" + id + ");", null)
+            }
+        }
+    }
+
     fun openAdhanPermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
