@@ -21,7 +21,7 @@ android {
         applicationId = "com.ramadanplus.web"
         minSdk = 24
         targetSdk = 35
-        versionCode = 25
+        versionCode = 26
         versionName = "1.1.0-twa"
     }
 

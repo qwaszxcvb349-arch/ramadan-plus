@@ -679,6 +679,11 @@ class MainActivity : Activity() {
             val placed = DhikrVoice.scheduleRepeatIn(this, repeatIn, words)
             Log.i("RamadanPlusDhikr", "hook: test repeat in " + repeatIn + "s placed=" + placed)
         }
+        //   --ez rearmNow true    re-arms the whole window now, and says how many alarms it placed
+        if (intent?.getBooleanExtra("rearmNow", false) == true) {
+            val placed = AdhanEngine.rearm(this)
+            Log.i("RamadanPlusAdhan", "hook: re-armed " + placed + " alarms at " + System.currentTimeMillis())
+        }
         //   --ez dumpTimes true   prints today's five times and their instants
         if (intent?.getBooleanExtra("dumpTimes", false) == true) {
             val day = AdhanEngine.widgetToday(this)

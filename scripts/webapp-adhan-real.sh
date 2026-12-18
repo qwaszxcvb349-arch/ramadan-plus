@@ -68,13 +68,14 @@ adb shell date >> "$OUT" 2>&1 || true
 
 # Re-arm on the new clock: the app computes from the clock it now sees.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez rearmNow true >/dev/null 2>&1 || true
 sleep 15
+adb shell dumpsys alarm 2>/dev/null | grep -i "ramadanplus" | head -6 >> "$OUT" || true
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
 sleep 2
 adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
 say "real adhan: armed, app sent home, screen off; waiting for the real time"
-sleep 120
+sleep 200
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 
 adb shell dumpsys notification --noredact > /tmp/notif-real.txt 2>/dev/null || true
