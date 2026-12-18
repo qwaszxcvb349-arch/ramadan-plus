@@ -261,6 +261,8 @@ class SocialActivity : Activity() {
                 if (value.isEmpty()) return@setOnClickListener
                 run("ببعت الطلب…") {
                     val result = api.addFriend(value)
+                    // The server's own answer, in the log, so a request that was refused says why.
+                    Log.i("RamadanPlusChat", "add friend " + value + " -> " + result.toString().take(200))
                     runOnUiThread {
                         say(if (result.optBoolean("auto_accepted", false) || result.has("friend")) "بقيتوا أصدقاء" else "الطلب اتبعت")
                         input.setText("")
