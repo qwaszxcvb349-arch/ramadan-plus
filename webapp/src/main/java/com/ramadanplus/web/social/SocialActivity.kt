@@ -794,7 +794,9 @@ class SocialActivity : Activity() {
                             runOnUiThread {
                                 val open = openConversation?.optString("id")
                                 if (open != null && open == conversationId) {
-                                    run("رسالة جديدة…") {
+                                    // No line for it: the message itself is the news, and a
+                                    // status under an empty chat pointed at nothing.
+                                    run("") {
                                         messages = api.messages(open)
                                         runOnUiThread { showMessages() }
                                     }
