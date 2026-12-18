@@ -156,6 +156,35 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * A test hook, and only a test hook: the chat screens are not exported, so the emulator reaches
+     * them through this one. `am start --es chatWith <user id> --es sayB64 <base64>` opens that
+     * conversation with the text already in the composer, and «إرسال» is what sends it.
+     *
+     * This activity is `singleTask`, so a second `am start` never reaches onCreate - the intent
+     * arrives at onNewIntent, which is why two runs showed the site instead of the chat.
+     */
+    private fun openChatFromShell(intent: Intent?): Boolean {
+        val chatWith = intent?.getStringExtra("chatWith") ?: return false
+        // Base64, because an Arabic sentence on the shell's command line is mangled before it
+        // reaches the app.
+        val say = intent.getStringExtra("sayB64")
+            ?.let { String(android.util.Base64.decode(it, android.util.Base64.NO_WRAP), Charsets.UTF_8) }
+        Log.i("RamadanPlusChat", "hook: chatWith=" + chatWith + " sayLength=" + (say?.length ?: -1))
+        startActivity(
+            Intent(this, com.ramadanplus.web.social.SocialActivity::class.java)
+                .putExtra("chatWith", chatWith)
+                .putExtra("say", say),
+        )
+        return true
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openChatFromShell(intent)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -163,18 +192,7 @@ class MainActivity : Activity() {
         // A test hook, and only a test hook: the chat screens are not exported, so the emulator
         // reaches them through this one. `am start --es chatWith <user id> --es say <text>` opens
         // that conversation and sends the text the way the «إرسال» button does.
-        val chatWith = intent?.getStringExtra("chatWith")
-        if (chatWith != null) {
-            // The text arrives base64-encoded: an Arabic sentence on the shell's command line is
-            // mangled before it reaches the app, and the whole intent came through without it.
-            val say = intent?.getStringExtra("sayB64")
-                ?.let { String(android.util.Base64.decode(it, android.util.Base64.NO_WRAP), Charsets.UTF_8) }
-            Log.i("RamadanPlusChat", "hook: chatWith=" + chatWith + " sayLength=" + (say?.length ?: -1))
-            startActivity(
-                Intent(this, com.ramadanplus.web.social.SocialActivity::class.java)
-                    .putExtra("chatWith", chatWith)
-                    .putExtra("say", say),
-            )
+        if (openChatFromShell(intent)) {
             finish()
             return
         }

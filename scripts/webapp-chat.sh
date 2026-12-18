@@ -251,11 +251,17 @@ REPLY_B64=$(printf '%s' "$REPLY" | base64 -w0)
 adb shell am start -n "$PKG/.MainActivity" --es chatWith "$B_ID" --es sayB64 "$REPLY_B64" >/dev/null 2>&1 || true
 sleep 10
 adb shell dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity >> "$OUT" || true
-adb logcat -d 2>/dev/null | grep -E "RamadanPlusChat|AndroidRuntime" | tail -14 >> "$OUT" || true
+adb logcat -d 2>/dev/null | grep -F "hook:" | tail -3 >> "$OUT" || true
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusChat" | tail -10 >> "$OUT" || true
 adb exec-out screencap -p > screenshot-chat-3-typed.png
 adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui2.xml /tmp/ui2.xml >/dev/null 2>&1 || true
-SEND=$(python3 - <<'PY'
+# The page keeps a countdown running, so a dump can come back empty; three tries, then say so.
+SEND=""
+for ATTEMPT in 1 2 3; do
+  adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui2.xml /tmp/ui2.xml >/dev/null 2>&1 || true
+  SEND=$(python3 - <<'PY'
 import re
 try:
     text=open('/tmp/ui2.xml',encoding='utf-8').read()
@@ -267,6 +273,9 @@ for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]
         print(f"{x} {y}"); break
 PY
 )
+  [ -n "$SEND" ] && break
+  sleep 3
+done
 if [ -n "$SEND" ]; then
   adb shell input tap $SEND >/dev/null 2>&1 || true
   say "chat: pressed إرسال at $SEND"
