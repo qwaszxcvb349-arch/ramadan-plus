@@ -138,15 +138,18 @@ sleep 4
 adb exec-out screencap -p > screenshot-chat-2b-open.png
 adb shell uiautomator dump /sdcard/uifield.xml >/dev/null 2>&1 || true
 adb pull /sdcard/uifield.xml /tmp/uifield.xml >/dev/null 2>&1 || true
+# The composer is the last text field on the screen; an earlier one belongs to another screen.
 FIELD=$(python3 - <<'PYFIELD'
 import re
 try:
     text=open('/tmp/uifield.xml',encoding='utf-8').read()
 except Exception:
     print(""); raise SystemExit
+fields=[]
 for m in re.finditer(r'class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text):
     x=(int(m.group(1))+int(m.group(3)))//2; y=(int(m.group(2))+int(m.group(4)))//2
-    print(f"{x} {y}"); break
+    fields.append(f"{x} {y}")
+print(fields[-1] if fields else "")
 PYFIELD
 )
 if [ -n "$FIELD" ]; then

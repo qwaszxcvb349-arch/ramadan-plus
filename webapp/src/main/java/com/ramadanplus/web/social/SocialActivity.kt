@@ -235,6 +235,9 @@ class SocialActivity : Activity() {
     }
 
     private fun showAddFriend() {
+        // One row, and only on this screen: a leftover field is how the chat composer ended up
+        // being typed into the friend field in the device test.
+        while (root.childCount > 4) root.removeViewAt(root.childCount - 1)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(28, 12, 28, 20)
@@ -269,6 +272,8 @@ class SocialActivity : Activity() {
 
     private fun openChat(conversation: JSONObject) {
         openConversation = conversation
+        // Anything the friends screen added goes away before the chat's own rows arrive.
+        while (root.childCount > 3) root.removeViewAt(root.childCount - 1)
         showingFriends = false
         val peer = conversation.optJSONObject("peer")
         title.text = displayName(peer?.optString("display_name"))
