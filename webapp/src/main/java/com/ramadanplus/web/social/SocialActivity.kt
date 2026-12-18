@@ -91,7 +91,9 @@ class SocialActivity : Activity() {
         val friendsButton = TextView(this).apply {
             text = "أصدقائي"
             setTextColor(Color.parseColor("#8FA3BF"))
-            setOnClickListener { toggleFriends() }
+            // On this screen the button refreshes rather than closing: a request that arrived while
+            // the screen was open is the reason to press it a second time.
+            setOnClickListener { if (showingFriends) refreshFriends() else toggleFriends() }
         }
         header.addView(friendsButton)
         root.addView(header)
@@ -205,14 +207,17 @@ class SocialActivity : Activity() {
 
     // ---------------------------------------------------------------- friends
 
-    private fun toggleFriends() {
-        if (showingFriends) {
-            showingFriends = false
-            title.text = "رمضان شات"
-            showConversations()
-            return
-        }
+    private fun refreshFriends() {
         showingFriends = true
+        loadFriends()
+    }
+
+    private fun toggleFriends() {
+        showingFriends = true
+        loadFriends()
+    }
+
+    private fun loadFriends() {
         title.text = "أصدقائي"
         run("بجيب الأصدقاء…") {
             friends = api.friends()
