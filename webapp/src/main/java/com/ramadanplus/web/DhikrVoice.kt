@@ -1,0 +1,182 @@
+package com.ramadanplus.web
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import org.json.JSONObject
+import java.util.Calendar
+
+/**
+ * The dhikr read aloud: the page's setting, the phone's alarm, the phone's Arabic voice.
+ *
+ * The page owns what is said and when - it passes the reminder times, the current dhikr and whether
+ * the voice is on. This stores that, puts the next ring in the alarm clock, and hands the text to
+ * [DhikrVoiceService] when it fires, so the dhikr is read with the app closed and the screen off.
+ * Every ring is re-armed on the way out and again at boot: a reminder that only lives while the app
+ * runs is not a reminder.
+ *
+ * The switch is the page's key, `dhikrVoice`: while it is off nothing is stored, armed or spoken.
+ */
+object DhikrVoice {
+
+    const val CHANNEL_ID = "dhikr_voice"
+    private const val TAG = "RamadanPlusDhikr"
+    private const val PREFS = "dhikr_voice"
+    private const val EXTRA_ALARM = "dhikr_voice"
+
+    fun json(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return JSONObject()
+            .put("enabled", prefs.getBoolean("enabled", false))
+            .put("slots", prefs.getString("slots", "") ?: "")
+            .put("text", prefs.getString("text", "") ?: "")
+            .put("title", prefs.getString("title", "") ?: "")
+            .toString()
+    }
+
+    /**
+     * The page's `dhikrVoice` object: `{enabled, slots:["06:30","18:00"], text, title}`. Storing it
+     * with the switch off clears the alarm, so turning the voice off really turns it off.
+     */
+    fun set(context: Context, raw: String): Boolean {
+        val parsed = runCatching { JSONObject(raw) }.getOrNull() ?: return false
+        val enabled = parsed.optBoolean("enabled", false)
+        val slots = runCatching {
+            val array = parsed.optJSONArray("slots") ?: return@runCatching ""
+            (0 until array.length()).mapNotNull { array.optString(it).takeIf { s -> s.isNotBlank() } }
+                .joinToString(",")
+        }.getOrDefault("")
+        val text = parsed.optString("text", "")
+        val title = parsed.optString("title", "")
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("enabled", enabled)
+            .putString("slots", slots)
+            .putString("text", text)
+            .putString("title", title)
+            .apply()
+        if (!enabled) {
+            cancel(context)
+            Log.i(TAG, "dhikr voice is off; nothing will be read")
+            return true
+        }
+        ensureChannel(context)
+        val at = nextSlotAt(slots)
+        if (at == null) {
+            Log.w(TAG, "dhikr voice is on but no readable time was given (" + slots + ")")
+            return false
+        }
+        val placed = place(context, at)
+        Log.i(TAG, "dhikr voice on, next read at " + at + " placed=" + placed + " text=" + text.take(24))
+        return placed
+    }
+
+    /** After a ring or a reboot: the next time from the same list. */
+    fun rearm(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("enabled", false)) return false
+        val at = nextSlotAt(prefs.getString("slots", "") ?: "") ?: return false
+        ensureChannel(context)
+        return place(context, at)
+    }
+
+    fun enabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", false)
+
+    fun text(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("text", "") ?: ""
+
+    fun title(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("title", "") ?: ""
+
+    fun cancel(context: Context) {
+        val alarm = context.getSystemService(AlarmManager::class.java)
+        alarm?.cancel(pending(context))
+    }
+
+    /** One ring a few seconds out, so the emulator can prove the path with the screen off. */
+    fun scheduleIn(context: Context, seconds: Int, text: String): Boolean {
+        ensureChannel(context)
+        val at = System.currentTimeMillis() + seconds * 1000L
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("enabled", true)
+            .putString("text", text)
+            .apply()
+        val placed = place(context, at)
+        Log.i(TAG, "test dhikr read in " + seconds + "s placed=" + placed)
+        return placed
+    }
+
+    /** Called when the person opens the app: reading stops the moment they arrive. */
+    fun stop(context: Context) {
+        val intent = Intent(context, DhikrVoiceService::class.java).setAction(DhikrVoiceService.ACTION_STOP)
+        runCatching { context.startService(intent) }
+            .onFailure { Log.w(TAG, "could not reach the voice service to stop it", it) }
+    }
+
+    private fun place(context: Context, at: Long): Boolean {
+        val alarm = context.getSystemService(AlarmManager::class.java) ?: return false
+        return try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarm.canScheduleExactAlarms()) {
+                alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context))
+            } else {
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context))
+                Log.w(TAG, "no exact-alarm permission; the dhikr read may be late")
+            }
+            true
+        } catch (refused: SecurityException) {
+            Log.w(TAG, "the system refused the dhikr alarm", refused)
+            false
+        }
+    }
+
+    private fun pending(context: Context): PendingIntent {
+        val intent = Intent(context, DhikrVoiceReceiver::class.java).putExtra(EXTRA_ALARM, true)
+        return PendingIntent.getBroadcast(
+            context,
+            4300,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** The nearest `hh:mm` in the list, today or tomorrow. */
+    fun nextSlotAt(slots: String): Long? {
+        val times = slots.split(",").mapNotNull { nextAt(it) }
+        return times.minOrNull()
+    }
+
+    private fun nextAt(hhmm: String): Long? {
+        val parts = hhmm.trim().split(":")
+        if (parts.size != 2) return null
+        val hour = parts[0].toIntOrNull() ?: return null
+        val minute = parts[1].toIntOrNull() ?: return null
+        if (hour !in 0..23 || minute !in 0..59) return null
+        val now = Calendar.getInstance()
+        val at = (now.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= now.timeInMillis) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        return at.timeInMillis
+    }
+
+    fun ensureChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "أذكار بالصوت", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "قراءة الأذكار بصوت الجهاز في وقتها"
+                setSound(null, null)
+                enableVibration(false)
+            },
+        )
+    }
+}

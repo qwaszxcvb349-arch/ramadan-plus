@@ -120,6 +120,10 @@ class MainActivity : Activity() {
             // Which recording rings: a file name from the site's own /sounds/.
             "setAdhanVoice: function(name){ return call('setAdhanVoice', String(name || '')) === 'true'; }," +
             "getAdhanVoice: function(){ try { return JSON.parse(call('getAdhanVoice') || 'null'); } catch (e) { return null; } }," +
+            // The dhikr read aloud: the page keeps the switch and the words, the app keeps the clock.
+            "setDhikrVoice: function(plan){ return call('setDhikrVoice', JSON.stringify(plan || {})) === 'true'; }," +
+            "getDhikrVoice: function(){ try { return JSON.parse(call('getDhikrVoice') || 'null'); } catch (e) { return null; } }," +
+            "stopDhikrVoice: function(){ return call('stopDhikrVoice') === 'true'; }," +
             "appVersion: function(){ try { return JSON.parse(call('appVersion') || 'null'); } catch (e) { return null; } }," +
             // The voice: one listen, and one spoken reply that resolves when the voice is done.
             "listenOnce: function(){ return call('listenOnce') || ''; }," +
@@ -245,6 +249,12 @@ class MainActivity : Activity() {
         return true
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Reading is for the moment the reminder arrives; the person opening the app ends it.
+        if (DhikrVoice.enabled(this)) DhikrVoice.stop(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -254,6 +264,12 @@ class MainActivity : Activity() {
         if (intent.getBooleanExtra("widgetPreview", false)) {
             startActivity(Intent(this, WidgetPreviewActivity::class.java).putExtra("widgetTheme", intent.getStringExtra("widgetTheme")))
             return
+        }
+        val dhikrIn = intent.getIntExtra("dhikrInSeconds", 0)
+        if (dhikrIn > 0) {
+            val words = intent.getStringExtra("dhikrText") ?: "سبحان الله وبحمده"
+            val placed = DhikrVoice.scheduleIn(this, dhikrIn, words)
+            Log.i("RamadanPlusDhikr", "hook: test read in " + dhikrIn + "s placed=" + placed)
         }
         if (intent.getBooleanExtra("clearPlace", false)) AdhanEngine.forgetPlace(this)
         if (intent.getBooleanExtra("seedPlace", false)) seedCairo()
@@ -608,6 +624,13 @@ class MainActivity : Activity() {
             val pages = intent?.getIntExtra("wirdPages", 0) ?: 0
             val placed = WirdReminder.scheduleIn(this, wirdIn, pages)
             Log.i("RamadanPlusWird", "hook: test reminder in " + wirdIn + "s (" + pages + " pages) placed=" + placed)
+        }
+        //   --ei dhikrInSeconds 30 --es dhikrText "..."  reads that dhikr once, app closed
+        val dhikrIn = intent?.getIntExtra("dhikrInSeconds", 0) ?: 0
+        if (dhikrIn > 0) {
+            val words = intent?.getStringExtra("dhikrText") ?: "سبحان الله وبحمده"
+            val placed = DhikrVoice.scheduleIn(this, dhikrIn, words)
+            Log.i("RamadanPlusDhikr", "hook: test read in " + dhikrIn + "s placed=" + placed)
         }
         val voiceName = intent?.getStringExtra("adhanVoice")
         if (!voiceName.isNullOrBlank()) {

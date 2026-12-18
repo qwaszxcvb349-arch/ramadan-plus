@@ -21,6 +21,8 @@
 
     <!-- A voice note is recorded on the phone, so the chat asks for the microphone when it needs it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
 <application
         android:allowBackup="true"
@@ -78,6 +80,17 @@
         <receiver
             android:name=".WirdReceiver"
             android:exported="false" />
+
+        <!-- The dhikr read aloud: an alarm, a receiver, and a service that keeps talking with the
+             app closed. Media playback is the closest honest type - it is the phone's voice. -->
+        <receiver
+            android:name=".DhikrVoiceReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".DhikrVoiceService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <receiver
             android:name=".BootReceiver"

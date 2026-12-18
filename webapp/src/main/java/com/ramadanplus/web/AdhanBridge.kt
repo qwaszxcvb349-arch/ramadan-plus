@@ -48,6 +48,32 @@ class AdhanBridge(private val activity: MainActivity) {
         activity.runOnUiThread { activity.runTestAdhan() }
     }
 
+    // ------------------------------------------------------------ the dhikr read aloud
+
+    /**
+     * The page's `dhikrVoice` setting: `{enabled, slots:["06:30","18:00"], text, title}`.
+     *
+     * While it is off nothing is armed and nothing is spoken; while it is on the phone reads the
+     * current dhikr at those times with the app closed.
+     */
+    @JavascriptInterface
+    fun setDhikrVoice(payload: String?): String = try {
+        if (DhikrVoice.set(activity, payload ?: "")) "true" else "false"
+    } catch (failure: Exception) {
+        Log.w("RamadanPlusDhikr", "setDhikrVoice: " + failure.message)
+        "false"
+    }
+
+    @JavascriptInterface
+    fun getDhikrVoice(): String = DhikrVoice.json(activity)
+
+    /** The page's «قف»: the reading stops now, and the person is not read to again until the next time. */
+    @JavascriptInterface
+    fun stopDhikrVoice(): String {
+        DhikrVoice.stop(activity)
+        return "true"
+    }
+
     // ------------------------------------------------------------ the wird reminder
 
     /** `{hhmm, pages}` - the page's clock time and its page count, kept and rung by the app. */

@@ -128,6 +128,29 @@ else
 fi
 adb shell dumpsys package "$PKG" 2>/dev/null | grep -i "PrayerWidget" | head -4 >> "$OUT" || true
 
+say "--- the dhikr read aloud, with the app closed ---"
+# Armed from the shell, then the app is sent home and the screen turned off: what reads the dhikr
+# has to be the receiver and the service, not the activity.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ei dhikrInSeconds 25 >/dev/null 2>&1 || true
+sleep 6
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+sleep 2
+adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
+say "dhikr: armed 25s out, app sent home, screen off"
+sleep 34
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > screenshot-dhikr-1-after-ring.png
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusDhikr" | tail -8 >> "$OUT" || true
+if adb logcat -d 2>/dev/null | grep -qF "the dhikr was read to the end"; then
+  say "dhikr: the voice read it to the end with the app closed"
+elif adb logcat -d 2>/dev/null | grep -qF "no Arabic voice"; then
+  say "dhikr: this phone has no Arabic voice, so nothing was read"
+else
+  say "dhikr: the read did not finish"
+fi
+
 say "--- the wird reminder, with the screen off ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" --ei wirdInSeconds 45 --ei wirdPages 20 >/dev/null 2>&1 || true
