@@ -103,7 +103,7 @@ jobs:
         run: bash scripts/bundle-site.sh
 
       - name: Assemble the wrapper
-        run: ./gradlew :webapp:assembleDebug --stacktrace
+        run: bash scripts/gradle-retry.sh ./gradlew :webapp:assembleDebug --stacktrace
 
       # The Trusted Web Activity build of the same page: same applicationId, same key, higher
       # version code, so it installs over the wrapper with nothing to uninstall.
@@ -119,7 +119,7 @@ jobs:
       # carries - so it installs over what people already have. minify is off, so the two builds
       # differ only in debuggable.
       - name: Assemble the release wrapper
-        run: ./gradlew :webapp:assembleRelease --stacktrace
+        run: bash scripts/gradle-retry.sh ./gradlew :webapp:assembleRelease --stacktrace
 
       - name: Check the release certificate is the same key
         run: python3 scripts/check-signing.py webapp/build/outputs/apk/release/webapp-release.apk
