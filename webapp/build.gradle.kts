@@ -20,8 +20,8 @@ android {
         applicationId = "com.ramadanplus.web"
         minSdk = 24
         targetSdk = 35
-        versionCode = 31
-        versionName = "2.1.11"
+        versionCode = 32
+        versionName = "2.1.12"
 
         // The chat section (the «شات» door in the wrapper and the friends/chat screens behind it) is
         // one switch. Ahmed asked for it to go, so it is off: the door is not drawn and the screens

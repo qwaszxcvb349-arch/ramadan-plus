@@ -255,6 +255,15 @@ class MainActivity : Activity() {
      */
     private var retriedFirstLoad = false
 
+    /**
+     * Whether the site itself has ever finished loading in this launch.
+     *
+     * It is the watchdog's question, not the page's: on 19 Dec the app sat on Chromium's own
+     * "Webpage not available" screen with the phone offline and never called the error callback, so
+     * a page that depends on that callback to show its Arabic message cannot be trusted to appear.
+     */
+    private var pageLoadedOnce = false
+
     /** The last schedule the page sent, which carries the on/off choices for the adhan. */
     private var adhanSchedule: org.json.JSONObject? = null
 
@@ -578,6 +587,7 @@ class MainActivity : Activity() {
              * than a guess from the absence of an error.
              */
             override fun onPageFinished(view: WebView, url: String) {
+                if (url.startsWith("http")) pageLoadedOnce = true
                 if (resetPageOnce) {
                     resetPageOnce = false
                     view.evaluateJavascript(
@@ -641,6 +651,7 @@ class MainActivity : Activity() {
              */
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                Log.i("RamadanPlusApp", "page started url=" + url)
                 if (url.startsWith("http")) view.evaluateJavascript(bridgeShim(), null)
             }
 
@@ -696,6 +707,19 @@ class MainActivity : Activity() {
                 }
                 Log.i("RamadanPlusApp", "page error: showing the app's own offline page")
                 view.loadUrl(OFFLINE_PAGE)
+            }
+
+            @Deprecated("the WebResourceRequest overload above is the one Android 6 and later calls")
+            override fun onReceivedError(
+                view: WebView,
+                errorCode: Int,
+                description: String?,
+                failingUrl: String?,
+            ) {
+                Log.w(
+                    "RamadanPlusApp",
+                    "page error (old callback): " + errorCode + " " + description + " for " + failingUrl,
+                )
             }
 
             override fun onReceivedHttpError(
@@ -964,6 +988,7 @@ class MainActivity : Activity() {
             webView.restoreState(savedInstanceState)
         } else {
             webView.loadUrl(START_URL)
+            watchTheFirstLoad()
         }
 
         askForThePermissionsTheAdhanNeeds()
@@ -1277,6 +1302,30 @@ class MainActivity : Activity() {
     fun runTestAdhan() {
         AdhanScheduler.ensureChannel(this)
         sendBroadcast(Intent(this, AdhanReceiver::class.java).putExtra(AdhanScheduler.EXTRA_PRAYER, "Test"))
+    }
+
+    /**
+     * The safety net under the first load: if nothing has drawn after a while, the app shows its own
+     * page rather than whatever the WebView left on screen.
+     *
+     * With no network the wait is short, because there is nothing to wait for. With a network the
+     * wait is longer than any page should need, so a slow connection is not mistaken for a failure.
+     */
+    private fun watchTheFirstLoad() {
+        val delay = if (hasNetwork()) 25_000L else 6_000L
+        webView.postDelayed({
+            if (pageLoadedOnce || isFinishing || isDestroyed) return@postDelayed
+            Log.i("RamadanPlusApp", "watchdog: no page after " + delay + "ms, showing the app's own page")
+            webView.loadUrl(OFFLINE_PAGE)
+        }, delay)
+    }
+
+    /** Whether the phone has a network that claims to reach the internet. */
+    private fun hasNetwork(): Boolean {
+        val manager = getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     private fun askForThePermissionsTheAdhanNeeds() {
