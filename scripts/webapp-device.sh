@@ -67,6 +67,16 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  realadhan)
+    echo "device: a prayer the app computed, and a phone trying to save battery"
+    bash scripts/webapp-real-adhan.sh || true
+    exit 0
+    ;;
+  datacarry)
+    echo "device: the person's numbers before and after an update, and the card's own text"
+    bash scripts/webapp-data-carry.sh "$APK" || true
+    exit 0
+    ;;
   locked)
     echo "device: a locked phone, the app closed, and the ring that has to reach both"
     bash scripts/webapp-locked.sh || true
