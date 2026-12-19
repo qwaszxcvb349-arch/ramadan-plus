@@ -106,7 +106,9 @@ sleep 4
 say "  the phone is offline: $(adb shell settings get global airplane_mode_on)"
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 35
+# Long enough for the page's own retry screen (it took about sixteen seconds in an earlier run) and
+# for the app's own watchdog, so neither is judged before it has had its turn.
+sleep 45
 settle
 adb exec-out screencap -p > screenshot-update-1-offline-after-update.png 2>/dev/null || true
 

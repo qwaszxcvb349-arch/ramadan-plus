@@ -287,6 +287,9 @@ class MainActivity : Activity() {
      */
     private var pageLoadedOnce = false
 
+    /** Whether any load of the site was started, which is what the watchdog's log line reports. */
+    private var pageStartedSeen = false
+
     /** The last text the times card showed, so a log line means the card changed. */
     private var lastCardText: String? = null
 
@@ -670,6 +673,7 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 Log.i("RamadanPlusApp", "page started url=" + url)
+                if (url.startsWith("http")) pageStartedSeen = true
                 if (url.startsWith("http")) view.evaluateJavascript(bridgeShim(), null)
             }
 
@@ -1359,10 +1363,18 @@ class MainActivity : Activity() {
      * wait is longer than any page should need, so a slow connection is not mistaken for a failure.
      */
     private fun watchTheFirstLoad() {
-        val delay = if (hasNetwork()) 25_000L else 6_000L
+        // The wait is longer than it looks like it needs to be, on purpose: the page's own worker
+        // answers a navigation with a retry screen and takes several seconds to draw it, and the
+        // device run of 19 Dec caught a six-second watchdog replacing that screen before it appeared.
+        // The watchdog is for a WebView that says nothing at all, not for a page that is working.
+        val delay = if (hasNetwork()) 35_000L else 25_000L
         webView.postDelayed({
             if (pageLoadedOnce || isFinishing || isDestroyed) return@postDelayed
-            Log.i("RamadanPlusApp", "watchdog: no page after " + delay + "ms, showing the app's own page")
+            Log.i(
+                "RamadanPlusApp",
+                "watchdog: no page after " + delay + "ms (a load had started: " + pageStartedSeen +
+                    "), showing the app's own page",
+            )
             webView.loadUrl(OFFLINE_PAGE)
         }, delay)
     }
