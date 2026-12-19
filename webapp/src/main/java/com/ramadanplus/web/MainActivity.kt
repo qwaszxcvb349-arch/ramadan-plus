@@ -1372,7 +1372,7 @@ class MainActivity : Activity() {
      * With no network the wait is short, because there is nothing to wait for. With a network the
      * wait is longer than any page should need, so a slow connection is not mistaken for a failure.
      */
-    private fun watchTheFirstLoad(online: Boolean) {
+    private fun watchTheFirstLoad(online: Boolean, secondAttempt: Boolean = false) {
         // The wait is longer than it looks like it needs to be, on purpose: the page's own worker
         // answers a navigation with a retry screen and takes several seconds to draw it, and the
         // device run of 19 Dec caught a six-second watchdog replacing that screen before it appeared.
@@ -1380,6 +1380,18 @@ class MainActivity : Activity() {
         val delay = if (online) 35_000L else 25_000L
         webView.postDelayed({
             if (pageLoadedOnce || isFinishing || isDestroyed) return@postDelayed
+            if (!secondAttempt && !pageStartedSeen) {
+                // The device run of 19 Dec found the WebView taking the call and never starting the
+                // load on the first launch after an update - no page, no error, nothing. One more
+                // ask costs a few seconds and turns "the app gives up" into "the app asked twice".
+                Log.i(
+                    "RamadanPlusApp",
+                    "load: the first attempt was never started by the WebView; asking once more",
+                )
+                webView.loadUrl(START_URL)
+                watchTheFirstLoad(online, secondAttempt = true)
+                return@postDelayed
+            }
             Log.i(
                 "RamadanPlusApp",
                 "load: failed after " + delay + "ms (a load had started: " + pageStartedSeen +

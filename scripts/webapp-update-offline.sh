@@ -124,19 +124,6 @@ if adb logcat -d 2>/dev/null | grep -qF "page-finished url=https"; then after_si
 after_ui=""
 if grep -qF "مواقيت اليوم" "$UI" 2>/dev/null || grep -qF "الرئيسية" "$UI" 2>/dev/null; then after_ui="yes"; fi
 
-# ---------------------------------------------------------------- 4. a tab, still with no network
-say ""
-say "  with no network, the Quran tab:"
-if dump_ui && tap_words "قرآن"; then
-  say "    tapped «قرآن»"
-else
-  say "    «قرآن» was not in the view tree"
-fi
-sleep 10
-adb exec-out screencap -p > screenshot-update-2-quran-offline.png 2>/dev/null || true
-dump_ui || true
-grep -oE 'text="[^"]{1,50}"' "$UI" 2>/dev/null | head -10 | sed 's/^/    /' >> "$OUT" || true
-
 # ---------------------------------------------------------------- 5. back online: how big is the copy
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 sleep 4
@@ -178,6 +165,19 @@ adb exec-out screencap -p > screenshot-update-3-offline-second-try.png 2>/dev/nu
 say "    the log on the second offline launch:"
 adb logcat -d 2>/dev/null | grep -E "load: |page started url=|page-finished url=|offline: cache" | tail -8 | sed 's/^/      /' >> "$OUT" || true
 say "    the screen, as text:"
+grep -oE 'text="[^"]{1,50}"' "$UI" 2>/dev/null | head -10 | sed 's/^/      /' >> "$OUT" || true
+
+# The Quran tab, with the site up and the network still off: a screen that needs data, opened from
+# the copy on the phone.
+say "    with no network, the Quran tab:"
+if dump_ui && tap_words "قرآن"; then
+  say "      tapped «قرآن»"
+else
+  say "      «قرآن» was not in the view tree"
+fi
+sleep 12
+adb exec-out screencap -p > screenshot-update-2-quran-offline.png 2>/dev/null || true
+dump_ui || true
 grep -oE 'text="[^"]{1,50}"' "$UI" 2>/dev/null | head -10 | sed 's/^/      /' >> "$OUT" || true
 second=""
 if adb logcat -d 2>/dev/null | grep -qF "page-finished url=https"; then second="yes"; fi
