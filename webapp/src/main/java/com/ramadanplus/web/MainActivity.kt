@@ -632,7 +632,9 @@ class MainActivity : Activity() {
                         "});}return 'asked';}catch(e){return '';}})()",
                     null,
                 )
-                reportOfflineCache(view)
+                // Only the site's own origin has the worker's caches; the app's offline page is a
+                // file:// document with its own empty storage, and counting there says nothing.
+                if (url.startsWith("http")) reportOfflineCache(view)
                 view.evaluateJavascript(
                     "(function(){try{var h=document.documentElement.innerHTML;" +
                         "var m=h.match(/بناء[^0-9]{0,60}([0-9]{6,})/);" +

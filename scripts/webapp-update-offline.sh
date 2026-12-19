@@ -67,28 +67,35 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 ready=""
+seen=""
 waited=0
-while [ "$waited" -lt 150 ]; do
+while [ "$waited" -lt 180 ]; do
   sleep 5
   waited=$((waited + 5))
+  # Any of the two lines counts as "the question was asked"; only "cache ready" means there is a copy.
+  seen=$(adb logcat -d 2>/dev/null | grep -F "offline: cache" | tail -1)
   ready=$(adb logcat -d 2>/dev/null | grep -F "offline: cache ready" | tail -1)
   [ -n "$ready" ] && break
+  if [ -n "$seen" ] && [ $((waited % 30)) -eq 0 ]; then
+    # The worker stores files one by one; a page reload is what a person would do, and it gives the
+    # worker another start rather than waiting on a page that has gone quiet.
+    adb shell am start -n "$PKG/.MainActivity" --ez reloadPage true >/dev/null 2>&1 || true
+  fi
 done
 settle
-say "  online, the app says: ${ready:-no cache line at all}"
-say "  (empty cache line means the phone never stored a copy, and nothing below can pass)"
+say "  online, the app says: ${ready:-${seen:-no cache line at all}}"
+say "  (a cache-empty line means the phone holds no copy yet, and nothing below can pass)"
 
 # The version bump, as the app sees it: the stored build number no longer matches this build.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell run-as "$PKG" cat shared_prefs/wrapper.xml > /tmp/wrapper.xml 2>/dev/null || true
-if [ -s /tmp/wrapper.xml ]; then
-  sed -E 's/(name="buildCode" value=")[0-9]+(")/\11\2/' /tmp/wrapper.xml > /tmp/wrapper-new.xml
-  adb push /tmp/wrapper-new.xml /data/local/tmp/wrapper.xml >/dev/null 2>&1 || true
-  adb shell run-as "$PKG" sh -c 'cat /data/local/tmp/wrapper.xml > shared_prefs/wrapper.xml' >/dev/null 2>&1 || true
-  say "  the stored build number was set back to 1, so the next launch looks like a new version"
-  say "  what the app now has stored: $(adb shell run-as "$PKG" cat shared_prefs/wrapper.xml 2>/dev/null | tr -d '\n' | head -c 200)"
+# The app stores the build number it last ran as; removing that record is what "this is a new
+# version" looks like to it, and it needs nothing written back into the app's own storage.
+adb shell run-as "$PKG" rm -f shared_prefs/wrapper.xml >/dev/null 2>&1 || true
+left=$(adb shell run-as "$PKG" cat shared_prefs/wrapper.xml 2>/dev/null | tr -d '\n' | head -c 120)
+if [ -z "$left" ]; then
+  say "  the stored build number is gone, so the next launch looks like a new version"
 else
-  say "  the app's preferences could not be read, so the update could not be simulated"
+  say "  the stored build number could not be cleared: $left"
 fi
 
 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
