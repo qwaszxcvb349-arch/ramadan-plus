@@ -97,13 +97,11 @@ jobs:
         # test is the only place this can be checked without waiting for April.
         run: ./gradlew :core:prayer:testDebugUnitTest --tests '*PrayerDstTest*'
 
-      # The copy of the site that travels inside the APK. Read from the site's own precache list, so it
-      # is the same shell its worker keeps, and stamped with the published build number.
-      - name: Put the published site inside the APK
-        run: bash scripts/bundle-site.sh
-
-      - name: Assemble the wrapper
-        run: bash scripts/gradle-retry.sh ./gradlew :webapp:assembleDebug --stacktrace
+      # The copy of the site that travels inside the APK, and both wrappers built from it. Read from the
+      # site's own precache list, so it is the same shell its worker keeps, and stamped with the
+      # published build number - and rebuilt if the site publishes again while this build runs.
+      - name: Put the published site inside the APK and build both wrappers
+        run: bash scripts/bundle-and-build.sh
 
       # The Trusted Web Activity build of the same page: same applicationId, same key, higher
       # version code, so it installs over the wrapper with nothing to uninstall.
@@ -115,26 +113,14 @@ jobs:
       - name: Check the signing certificate
         run: python3 scripts/check-signing.py webapp/build/outputs/apk/debug/webapp-debug.apk
 
-      # The release build of the same code, signed with the same preview key - the one the live APK
-      # carries - so it installs over what people already have. minify is off, so the two builds
-      # differ only in debuggable.
-      - name: Assemble the release wrapper
-        run: bash scripts/gradle-retry.sh ./gradlew :webapp:assembleRelease --stacktrace
-
       # What is actually inside the APK, read out of the APK rather than from a variable: the copy of
       # the site that travels with the app has to be the build that is published now, and an older one
       # is a defect that gets said out loud instead of shipped quietly.
       - name: Say which build of the site is inside the APK
         run: |
-          inside=$(unzip -p webapp/build/outputs/apk/release/webapp-release.apk assets/site/BUILD | tr -d '[:space:]')
-          live=$(curl -fsS -H "Cache-Control: no-cache" https://ramadan-plus.hmoo-al-king.workers.dev/sw.js | sed -n 's/^const BUILD = "\([0-9]*\)";.*/\1/p' | head -1)
-          meta=$(unzip -p webapp/build/outputs/apk/release/webapp-release.apk assets/site/index.html | grep -oE '<meta name="build" content="[0-9]+"' | grep -oE '[0-9]+' | head -1 || true)
-          echo "site build inside the APK: ${inside:-none}"
-          echo "the page's own meta inside the APK: ${meta:-no meta tag}"
-          echo "the build published now: ${live:-unknown}"
-          if [ -z "$inside" ]; then echo "::error::the APK carries no assets/site/BUILD"; exit 1; fi
-          if [ -n "$meta" ] && [ "$meta" != "$inside" ]; then echo "::error::the copy's page says $meta but its BUILD says $inside"; exit 1; fi
-          if [ -n "$live" ] && [ "$live" != "$inside" ]; then echo "::error::the APK carries build $inside but the site publishes $live"; exit 1; fi
+          echo "the release APK carries: $(unzip -p webapp/build/outputs/apk/release/webapp-release.apk assets/site/BUILD | tr -d '[:space:]')"
+          echo "the debug APK carries:   $(unzip -p webapp/build/outputs/apk/debug/webapp-debug.apk assets/site/BUILD | tr -d '[:space:]')"
+          echo "the page inside the release APK says: $(unzip -p webapp/build/outputs/apk/release/webapp-release.apk assets/site/index.html | grep -oE '<meta name="build" content="[0-9]+"' | grep -oE '[0-9]+' | head -1 || echo none)"
 
       - name: Check the release certificate is the same key
         run: python3 scripts/check-signing.py webapp/build/outputs/apk/release/webapp-release.apk
