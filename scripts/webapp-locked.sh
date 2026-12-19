@@ -27,7 +27,9 @@ adb shell settings put secure lock_screen_lock_after_timeout 0 >/dev/null 2>&1 |
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 sleep 2
-say "  a PIN is set: $(adb shell locksettings get-disabled 2>/dev/null | tr -d '\r')"
+say "  a PIN is set: $(adb shell locksettings get-disabled 2>/dev/null | tr -d '\r') (false = the lock screen is not disabled)"
+# `verify` is the proof, not `get-disabled`: it asks the phone whether 1234 is the credential.
+say "  the phone accepts the PIN: $(adb shell locksettings verify --old 1234 2>&1 | tr -d '\r' | head -2 | tr '\n' ' ')"
 
 # The adhan is armed while the app is still in front, then the app goes to the background and the
 # screen is locked, which is the state a person's phone is in when a prayer arrives.
@@ -65,9 +67,15 @@ adb exec-out screencap -p > screenshot-locked-1-ring.png 2>/dev/null || true
 
 say ""
 say "--- what the system says was playing ---"
-grep -E "player [0-9]+ .*event:(started|stopped)|AudioPlaybackConfiguration.*com.ramadanplus" /tmp/audio-locked.txt 2>/dev/null | tail -6 | sed 's/^/  /' >> "$OUT" || true
-grep -E "package=com.ramadanplus|com.ramadanplus.web" /tmp/session-locked.txt 2>/dev/null | head -6 | sed 's/^/  session: /' >> "$OUT" || true
-say "  the ring's own sound player: $(grep -cE 'com.ramadanplus' /tmp/audio-locked.txt 2>/dev/null) lines mention the app in dumpsys audio"
+# The adhan's sound is the notification channel's own recording, played by the system on the app's
+# behalf (`AdhanReceiver` posts on `AdhanVoice.channelId`), so looking for the app's name in the audio
+# dump can never find it - the player belongs to the system. What is read instead: every active player
+# at that moment, whatever its owner, and the channel's own sound.
+sed -n '/players:/,/^$/p' /tmp/audio-locked.txt 2>/dev/null | head -20 | sed 's/^/  audio: /' >> "$OUT" || true
+grep -E "state:started|state:started" /tmp/audio-locked.txt 2>/dev/null | head -6 | sed 's/^/  started: /' >> "$OUT" || true
+grep -E "mSound|sound=" /tmp/notif-locked.txt 2>/dev/null | head -4 | sed 's/^/  channel sound: /' >> "$OUT" || true
+grep -iE "ramadan" /tmp/session-locked.txt 2>/dev/null | head -4 | sed 's/^/  session: /' >> "$OUT" || true
+say "  active players in the audio dump: $(grep -cE 'state:started' /tmp/audio-locked.txt 2>/dev/null)"
 
 say ""
 say "--- the phone's record of the notification, as it is ---"
@@ -82,7 +90,9 @@ for i, line in enumerate(lines):
 if start is None:
     print("  nothing of the app's was posted at that moment")
 else:
-    block = lines[start:start + 28]
+    # The extras block is longer than a fixed window: the title sits below `extras={` and a 28-line
+    # window cut it off, which is why the first run printed `?` for a title that was there.
+    block = lines[start:start + 60]
     for line in block:
         print("  raw: " + line.strip())
     joined = "\n".join(block)
@@ -90,8 +100,9 @@ else:
     when = re.search(r"\bwhen=(\d+)", joined)
     # The extras print as `android.title=String (أذان المغرب)` on this Android, and as
     # `android.title=أذان المغرب` on older ones; both are read, and the raw block above is the evidence.
-    title = re.search(r"android\.title=(?:String \()?([^\n)]*)", joined)
-    text = re.search(r"android\.text=(?:String \()?([^\n)]*)", joined)
+    whole = "\n".join(lines[start:start + 120])
+    title = re.search(r"android\.title=(?:String \()?([^\n)]*)", whole)
+    text = re.search(r"android\.text=(?:String \()?([^\n)]*)", whole)
     print("  channel=" + (chan.group(1) if chan else "?") +
           " | when=" + (when.group(1) if when else "?") +
           " | title=" + (title.group(1).strip() if title else "?") +
@@ -113,6 +124,12 @@ adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 sleep 2
 adb exec-out screencap -p > screenshot-locked-2-lockscreen.png 2>/dev/null || true
 adb shell locksettings clear --old 1234 >/dev/null 2>&1 || true
+
+# The raw dumps travel with the run, so a parse that misses is a parse that can be checked instead of
+# believed: the answer is in these files either way.
+cp /tmp/audio-locked.txt ./evidence-audio-locked.txt 2>/dev/null || true
+cp /tmp/notif-locked.txt ./evidence-notif-locked.txt 2>/dev/null || true
+cp /tmp/window-locked-after.txt ./evidence-window-locked.txt 2>/dev/null || true
 
 say ""
 say "=== the verdict ==="
