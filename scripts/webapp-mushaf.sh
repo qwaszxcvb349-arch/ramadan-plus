@@ -88,7 +88,7 @@ done
 # offline page instead of the site.
 cached=""
 waited=0
-while [ "$waited" -lt 60 ]; do
+while [ "$waited" -lt 120 ]; do
   cached=$(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1)
   case "$cached" in
     *'shell-'*) break;;
@@ -97,7 +97,12 @@ while [ "$waited" -lt 60 ]; do
   waited=$((waited + 5))
 done
 say "  the first launch: $cached"
-sleep 20
+# A shell name in the log is not the whole shell on disk: the worker stores files one by one, and the
+# round of 19 Dec cut the network at that moment and measured an empty cache instead of the app.
+if [ "$waited" -ge 120 ]; then
+  say "  the worker never reported a shell cache in two minutes"
+fi
+sleep 30
 say "  the worker, once it settled: $(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1)"
 
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
