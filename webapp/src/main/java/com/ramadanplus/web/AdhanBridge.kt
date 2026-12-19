@@ -19,7 +19,14 @@ import org.json.JSONObject
 class AdhanBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
-    fun setSchedule(json: String?): String = activity.onSchedulePayload(json)
+    fun setSchedule(json: String?): String {
+        // The page's own bridge module pushes this on every launch and every five seconds while the
+        // page is visible. A line here is the difference between "the page never called" and "the
+        // page called and the schedule was refused", which are two different bugs in two different
+        // repositories.
+        Log.i("RamadanPlusApp", "bridge: setSchedule called with " + (json?.length ?: 0) + " characters")
+        return activity.onSchedulePayload(json)
+    }
 
     @JavascriptInterface
     fun status(): String = activity.adhanStatusJson()

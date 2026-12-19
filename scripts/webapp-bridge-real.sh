@@ -90,6 +90,8 @@ run_case() {
   done
 
   say "  the build the page is on: $(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1 | sed 's/.*page state=//')"
+  say "  whether the page called the bridge at all:"
+  adb logcat -d 2>/dev/null | grep -F "bridge: setSchedule called" | tail -3 | sed 's/^/    /' >> "$OUT" || true
   say "  the page talking to the app:"
   adb logcat -d 2>/dev/null | grep -E "adhan: the page sent|adhan: angles|adhan: the schedule has no place" | tail -3 | sed 's/^/    /' >> "$OUT" || true
   say "  the times the app computed:"
