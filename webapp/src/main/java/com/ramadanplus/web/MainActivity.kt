@@ -264,6 +264,9 @@ class MainActivity : Activity() {
      */
     private var pageLoadedOnce = false
 
+    /** The last text the times card showed, so a log line means the card changed. */
+    private var lastCardText: String? = null
+
     /** The last schedule the page sent, which carries the on/off choices for the adhan. */
     private var adhanSchedule: org.json.JSONObject? = null
 
@@ -1169,6 +1172,30 @@ class MainActivity : Activity() {
         }.getOrDefault("{}")
     }
 
+    /**
+     * The times card's own text, quoted into the log.
+     *
+     * The page draws its card from its own object; the app puts its numbers in that object and asks
+     * the page to draw again. Whether the screen followed is a fact about the page, and the only way
+     * to have it is to read the screen's text back.
+     */
+    private fun readBackTheTimesCard() {
+        if (!this::webView.isInitialized) return
+        webView.evaluateJavascript(
+            "(function(){try{" +
+                "var el=document.getElementById('times-summary-card')||document.getElementById('times-settings-card');" +
+                "if(!el) return 'no-card';" +
+                "return (el.innerText||'').replace(/\\s+/g,' ').slice(0,200);" +
+                "}catch(e){return 'card-failed: '+e;}})()",
+        ) { value ->
+            val text = value?.removeSurrounding("\"") ?: ""
+            if (text != lastCardText) {
+                lastCardText = text
+                Log.i("RamadanPlusApp", "times-card: " + text)
+            }
+        }
+    }
+
     /** Today's computed times, for the bridge's `getSchedule`. */
     fun adhanTodayJson(): String = AdhanEngine.todayAsJson(this)
 
@@ -1197,6 +1224,11 @@ class MainActivity : Activity() {
                 !timesPatched -> {
                     timesPatched = true
                     Log.i("RamadanPlusApp", "times-patched clocks=" + raw)
+                    // What the card actually says after the patch, read back from the page. A patch
+                    // that logs its own success while the screen keeps the old numbers is the exact
+                    // failure the emulator run of 19 Dec showed, and the screen has to be quoted,
+                    // not assumed.
+                    readBackTheTimesCard()
                 }
             }
         }
