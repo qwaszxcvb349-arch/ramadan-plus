@@ -201,6 +201,8 @@ jobs:
             bash scripts/webapp-offline.sh "$(ls /tmp/apk/*.apk | head -1)" || true
             # The same app with the position refused: times, adhan and a sentence about the city.
             bash scripts/webapp-no-location.sh || true
+            # The one that matters: the page arms the adhan with nothing planted, and a restart keeps it.
+            bash scripts/webapp-bridge-real.sh || true
             bash scripts/webapp-adhan.sh
             bash scripts/webapp-chat.sh
             bash scripts/webapp-extras.sh
@@ -233,6 +235,8 @@ jobs:
             screenshot-offline-*.png
             evidence-no-location*.txt
             screenshot-noloc-*.png
+            evidence-bridge-real*.txt
+            screenshot-bridge-*.png
             screenshot-notify-*.png
             screenshot-adhan-real.png
             screenshot-adhan-3-*.png
