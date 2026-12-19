@@ -56,6 +56,11 @@ case "$ONLY" in
     bash scripts/webapp-tz.sh || true
     exit 0
     ;;
+  update)
+    echo "device: a new version, then no network"
+    bash scripts/webapp-update-offline.sh || true
+    exit 0
+    ;;
   offline-round)
     # The three small checks in one sitting: one install, one emulator, one queue slot. They do not
     # share state (each clears the app and sets its own network), so the order is just the order.

@@ -74,6 +74,26 @@ class AdhanBridge(private val activity: MainActivity) {
         Log.i("RamadanPlusApp", "page first paint")
     }
 
+    /**
+     * How much of the site is stored for offline use: `{caches:[...], files:N}`.
+     *
+     * One line, because "does the app open with no network" is answered by whether the phone holds a
+     * copy, and the number is the difference between a guess and a fact.
+     */
+    @JavascriptInterface
+    fun offlineCache(payload: String?) {
+        val json = JsonPayload.objectOf(payload)
+        val files = json?.optInt("files", 0) ?: 0
+        val names = json?.optJSONArray("caches")?.let { array ->
+            (0 until array.length()).map { array.optString(it) }
+        } ?: emptyList()
+        if (files > 0) {
+            Log.i("RamadanPlusApp", "offline: cache ready with " + files + " files in " + names.joinToString(","))
+        } else {
+            Log.i("RamadanPlusApp", "offline: cache empty")
+        }
+    }
+
     @JavascriptInterface
     fun notePage(payload: String?) {
         Log.i("RamadanPlusApp", "page state=" + (payload ?: ""))

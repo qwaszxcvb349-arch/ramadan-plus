@@ -231,11 +231,26 @@ class MainActivity : Activity() {
     private var pendingDownload: Triple<String, String?, String>? = null
 
     /**
-     * After an app update, the page starts from nothing: the HTTP cache is dropped, and so is the
-     * service worker's own store. A worker left over from the previous version keeps serving the old
-     * page no matter what the network says - the exact reason a fixed site can still look broken.
+     * Whether the offline copy is intact, asked of the page after every load.
+     *
+     * The wrapper used to delete the worker and its caches on every new APK, which left the phone
+     * with nothing to open offline until the page had stored itself again. That is gone; this is how
+     * the log says whether there is an offline copy, instead of assuming there is one.
      */
-    private var resetPageOnce = false
+    private fun reportOfflineCache(view: WebView) {
+        view.evaluateJavascript(
+            "(function(){try{if(!window.caches) return 'no-caches';" +
+                "caches.keys().then(function(ks){" +
+                "return Promise.all(ks.map(function(k){" +
+                "return caches.open(k).then(function(c){return c.keys();})" +
+                ".then(function(r){return r.length;}).catch(function(){return 0;});" +
+                "})).then(function(counts){" +
+                "var n=counts.reduce(function(a,b){return a+b;},0);" +
+                "try{window.RPNative.offlineCache(JSON.stringify({caches:ks,files:n}));}catch(e){}" +
+                "});}catch(e){}})()",
+            null,
+        )
+    }
 
     /** The widget's tap: scroll the prayer times into view once the page has drawn. */
     private var openTimesOnLoad = false
@@ -486,14 +501,16 @@ class MainActivity : Activity() {
         val root = FrameLayout(this)
         askForNotificationsOnce()
         webView = WebView(this)
-        // A new APK means the page it wraps may also be newer. The HTTP cache from the last version
-        // is dropped once, so the app cannot come up on the build before this one.
+        // A new APK does NOT mean the offline copy is thrown away. It used to: the wrapper cleared the
+        // HTTP cache and, on the page's first finish, unregistered the service worker and deleted
+        // every cache - so for as long as it took the page to store itself again, the phone had no
+        // app to open with no network. The device run of 19 Dec caught exactly that: the network was
+        // cut while `caches` was `[]`. The page's worker has `skipWaiting` and `clients.claim` and the
+        // site carries its own build number, so it can replace itself; the wrapper stays out of it.
         val seen = getSharedPreferences("wrapper", MODE_PRIVATE)
         if (seen.getInt("buildCode", -1) != BuildConfig.VERSION_CODE) {
-            webView.clearCache(true)
             seen.edit().putInt("buildCode", BuildConfig.VERSION_CODE).apply()
-            resetPageOnce = true
-            Log.i("RamadanPlusApp", "cache: cleared for build " + BuildConfig.VERSION_CODE)
+            Log.i("RamadanPlusApp", "offline: keeping the worker and its caches across the update to build " + BuildConfig.VERSION_CODE)
         }
         root.addView(
             webView,
@@ -591,19 +608,6 @@ class MainActivity : Activity() {
              */
             override fun onPageFinished(view: WebView, url: String) {
                 if (url.startsWith("http")) pageLoadedOnce = true
-                if (resetPageOnce) {
-                    resetPageOnce = false
-                    view.evaluateJavascript(
-                        "(function(){try{" +
-                            "if(navigator.serviceWorker){navigator.serviceWorker.getRegistrations()" +
-                            ".then(function(rs){rs.forEach(function(r){r.unregister();});});}" +
-                            "if(window.caches){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}" +
-                            "}catch(e){}})()",
-                        null,
-                    )
-                    Log.i("RamadanPlusApp", "reset: service worker and its caches dropped for this version")
-                    view.postDelayed({ runCatching { view.reload() } }, 1500)
-                }
                 // Which of the page's own modules actually arrived inside the wrapper: a page whose
                 // scripts failed to load looks alive and every screen it opens is empty.
                 view.evaluateJavascript(
@@ -620,6 +624,7 @@ class MainActivity : Activity() {
                         "});}return 'asked';}catch(e){return '';}})()",
                     null,
                 )
+                reportOfflineCache(view)
                 view.evaluateJavascript(
                     "(function(){try{var h=document.documentElement.innerHTML;" +
                         "var m=h.match(/بناء[^0-9]{0,60}([0-9]{6,})/);" +

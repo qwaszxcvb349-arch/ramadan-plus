@@ -233,6 +233,8 @@ jobs:
             screenshot-netcut-*.png
             evidence-tz*.txt
             screenshot-tz-*.png
+            evidence-update-offline*.txt
+            screenshot-update-*.png
             screenshot-notify-*.png
             screenshot-adhan-real.png
             screenshot-adhan-3-*.png
