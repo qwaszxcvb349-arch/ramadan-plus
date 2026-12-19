@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# The mushaf with no network: does a surah open and show its verses, or does the screen say it cannot.
+#
+# The reading view is drawn from the surah's own verses, which the page fetches; the app ships no copy
+# of the Quran (that was a decision, not an accident: 604 pages is not an APK's business). So the
+# question this answers is not "is the Quran in the app" but "what does a person see when they open a
+# surah with the phone offline", and the answer is read off the screen, not assumed.
+set -uo pipefail
+
+PKG="com.ramadanplus.web"
+OUT="evidence-mushaf.txt"
+: > "$OUT"
+say() { echo "$1" | tee -a "$OUT"; }
+
+UI=/tmp/ui-mushaf.xml
+dump_ui() {
+  local i
+  for i in 1 2 3 4 5; do
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > "$UI" || true
+    if grep -q 'text="[^"]' "$UI" 2>/dev/null; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+tap_words() {
+  local words="$1" bounds
+  bounds=$(tr '<' '\n' < "$UI" | grep -F "text=\"$words\"" \
+    | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+  [ -n "$bounds" ] || return 1
+  set -- $(echo "$bounds" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+
+say "=== the mushaf with the phone offline ==="
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+
+# One online launch, so the page's own worker has the shell: without it there is nothing to open and
+# the test would be measuring the install, not the offline behaviour.
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+waited=0
+while [ "$waited" -lt 80 ]; do
+  sleep 4
+  waited=$((waited + 4))
+  adb logcat -d 2>/dev/null | grep -qF "page-finished" && break
+done
+say "  the first launch: $(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1)"
+
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
+sleep 4
+say "  the phone is offline: $(adb shell settings get global airplane_mode_on)"
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 18
+adb exec-out screencap -p > screenshot-mushaf-1-offline-home.png 2>/dev/null || true
+
+if dump_ui && tap_words "قرآن"; then
+  say "  the Quran tab was tapped"
+else
+  say "  the Quran tab was not in the view tree"
+fi
+sleep 6
+adb exec-out screencap -p > screenshot-mushaf-2-quran-offline.png 2>/dev/null || true
+say "  what the Quran screen shows offline:"
+grep -oE 'text="[^"]{1,40}"' "$UI" 2>/dev/null | head -14 | sed 's/^/    /' >> "$OUT" || true
+
+opened=""
+if dump_ui; then
+  for name in "الفاتحة" "البقرة" "يس"; do
+    if tap_words "$name"; then opened="$name"; break; fi
+  done
+fi
+if [ -n "$opened" ]; then
+  say "  a surah was opened from the list: $opened"
+  sleep 10
+else
+  say "  no surah in the list could be tapped"
+fi
+adb exec-out screencap -p > screenshot-mushaf-3-surah-offline.png 2>/dev/null || true
+dump_ui || true
+
+say "  what the reading screen shows:"
+grep -oE 'text="[^"]{1,60}"' "$UI" 2>/dev/null | head -20 | sed 's/^/    /' >> "$OUT" || true
+
+has_ayah=""
+for fragment in "بِسْمِ" "بسم الله" "الحمد لله" "الم" "الٓمٓ"; do
+  if grep -qF "$fragment" "$UI" 2>/dev/null; then has_ayah="$fragment"; break; fi
+done
+error_line=$(grep -oE 'text="[^"]{0,60}(مش قادر|مش شغال|تعذر|حاول تاني)[^"]{0,40}"' "$UI" 2>/dev/null | head -1 || true)
+
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+adb logcat -d 2>/dev/null | grep -E "RamadanPlusApp|chromium.*ERR_|net::" | tail -8 | sed 's/^/    /' >> "$OUT" || true
+
+say ""
+say "=== the verdict ==="
+if [ -n "$has_ayah" ]; then
+  say "  the mushaf opens offline and shows verses (matched «$has_ayah»)"
+elif [ -n "$error_line" ]; then
+  say "  the mushaf does not open offline, and the screen says so: $error_line"
+else
+  say "  not proven: no verse text and no error sentence was found on the reading screen"
+fi
