@@ -72,6 +72,11 @@ case "$ONLY" in
     bash scripts/webapp-first-run.sh || true
     exit 0
     ;;
+  repair)
+    echo "device: the app putting back what was taken away"
+    bash scripts/webapp-repair.sh || true
+    exit 0
+    ;;
   offline-round)
     # The three small checks in one sitting: one install, one emulator, one queue slot. They do not
     # share state (each clears the app and sets its own network), so the order is just the order.

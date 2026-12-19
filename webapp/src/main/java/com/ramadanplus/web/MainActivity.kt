@@ -130,6 +130,32 @@ class MainActivity : Activity() {
                 "});}).catch(function(){});}catch(e){}})()"
 
         /**
+         * One pass over everything the app needs to have ready, run whenever there is a network.
+         *
+         * Ahmed's rule of 19 Dec: the first online open finishes the phone, and after that the app
+         * looks after itself - a missing Quran text, a missing offline pack, an update the site is
+         * holding: whenever a network appears, one quiet round checks and fixes. Nothing is shown to
+         * the person; the log says what happened.
+         */
+        private const val REPAIR_SCRIPT =
+            "(function(){try{var out=[];" +
+                "var m=window.RP_mushafText;" +
+                "if(!m){if(!window.__rpMushafAsked){window.__rpMushafAsked=1;" +
+                "var sc=document.createElement('script');sc.src='quran-mushaf.js';" +
+                "(document.head||document.documentElement).appendChild(sc);out.push('mushaf module');}}" +
+                "else{Promise.resolve(m.status()).then(function(st){st=st||{};" +
+                "if(!st.ready&&typeof m.download==='function'){m.download();}" +
+                "try{window.RPNative.repairStep(JSON.stringify({what:'mushaf text',count:st.count||0,total:st.total||0,ready:!!st.ready}));}catch(e){}" +
+                "}).catch(function(){});}" +
+                "var d=window.DKOffline;" +
+                "if(d&&typeof d.status==='function'){Promise.resolve(d.status()).then(function(st){st=st||{};" +
+                "var pages=st.pages||0,total=st.pagesTotal||604;" +
+                "if(pages<total&&typeof d.start==='function'){d.start();}" +
+                "try{window.RPNative.repairStep(JSON.stringify({what:'offline pack',count:pages,total:total,ready:pages>=total}));}catch(e){}" +
+                "}).catch(function(){});}" +
+                "return out.join(',')||'checked';}catch(e){return 'failed: '+e;}})()"
+
+        /**
          * The Quran text the page keeps for offline reading, asked for by the app.
          *
          * The bundle is the page's own cache, so the wrapper cannot download it - but it can ask the
@@ -329,6 +355,15 @@ class MainActivity : Activity() {
             .getOrNull()?.takeIf { it.isNotBlank() }
     }
 
+    /** Runs one repair round three seconds after a network appears, and every six hours after that. */
+    private val repairHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** True while a round is running, so two networks appearing at once do not start two rounds. */
+    private var repairRunning = false
+
+    /** How many things this round put right, for the one line it ends with. */
+    private var repairFixed = 0
+
     /** Whether the copy inside the APK has already been shown in this launch. */
     private var localSiteShown = false
 
@@ -508,6 +543,14 @@ class MainActivity : Activity() {
         if (soonIn > 0) {
             val placed = Reminders.scheduleSoonIn(this, soonIn, hookPrayer)
             Log.i("RamadanPlusReminders", "hook: test warning in " + soonIn + "s for " + hookPrayer + " placed=" + placed)
+        }
+        //   --es runJs "<javascript>"   runs it in the page and logs the answer. A test hook, and only
+        //                               a test hook: it is how a device run removes one stored file and
+        //                               checks that the repair round notices and puts it back.
+        intent.getStringExtra("runJs")?.takeIf { it.isNotBlank() }?.let { script ->
+            webView.evaluateJavascript(script) { value ->
+                Log.i("RamadanPlusApp", "hook: runJs answer=" + (value ?: ""))
+            }
         }
         if (intent.getBooleanExtra("clearPlace", false)) AdhanEngine.forgetPlace(this)
         if (intent.getBooleanExtra("seedPlace", false)) seedCairo()
@@ -1124,6 +1167,8 @@ class MainActivity : Activity() {
         }
 
         askForThePermissionsTheAdhanNeeds()
+        watchTheNetwork()
+        scheduleRepair("the app opened")
         timesPoll.postDelayed(timesTick, 4_000L)
     }
 
@@ -1322,6 +1367,57 @@ class MainActivity : Activity() {
                 lastCardText = text
                 Log.i("RamadanPlusApp", "times-card: " + text)
             }
+        }
+    }
+
+    /**
+     * Queues a repair round: three seconds after the network appears, so the app is not fighting the
+     * page for the first seconds of a connection the person is trying to use.
+     */
+    private fun scheduleRepair(reason: String) {
+        if (!hasNetwork()) return
+        repairHandler.postDelayed({ runRepairRound(reason) }, 3_000L)
+    }
+
+    /**
+     * One quiet pass: the update, the shell's files, the Quran text, the offline pack, the place.
+     *
+     * Nothing is shown to the person. Each step is the page's own, asked for through what it exposes;
+     * the log says what was missing and whether it was fixed, and a round that finds nothing says so.
+     */
+    private fun runRepairRound(reason: String) {
+        if (repairRunning || !this::webView.isInitialized || !hasNetwork()) return
+        repairRunning = true
+        repairFixed = 0
+        Log.i("RamadanPlusApp", "repair: check start (" + reason + ")")
+        askServiceWorkerToUpdate()
+        reportOfflineCache(webView)
+        webView.evaluateJavascript(REPAIR_SCRIPT) { value ->
+            val answer = value?.removeSurrounding("\"") ?: ""
+            Log.i("RamadanPlusApp", "repair: page answered " + answer)
+            if (AdhanEngine.place(this) == null) {
+                Log.i("RamadanPlusApp", "repair: missing the place - the page has to ask for a city")
+                repairFixed++
+            }
+            repairRunning = false
+            val outcome = if (repairFixed > 0) "fixed " + repairFixed else "nothing missing"
+            Log.i("RamadanPlusApp", "repair: done (" + outcome + ")")
+        }
+        repairHandler.postDelayed({ scheduleRepair("six hours") }, 6L * 60L * 60L * 1000L)
+    }
+
+    /** Every network that appears is a chance to finish whatever is missing. */
+    private fun watchTheNetwork() {
+        runCatching {
+            val manager = getSystemService(android.net.ConnectivityManager::class.java) ?: return
+            manager.registerDefaultNetworkCallback(
+                object : android.net.ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: android.net.Network) {
+                        Log.i("RamadanPlusApp", "network: available, a repair round is queued")
+                        scheduleRepair("network available")
+                    }
+                },
+            )
         }
     }
 

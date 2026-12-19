@@ -100,6 +100,26 @@ class AdhanBridge(private val activity: MainActivity) {
      * One line per answer, because "the app asked" and "the text is on the phone" are different
      * facts and only the second one means a surah can be read with no network.
      */
+    /**
+     * One thing the repair round looked at: `{what, count, total, ready}`.
+     *
+     * The page reports what it found; the app writes it down. A round that finds the Quran text whole
+     * and the offline pack whole says so, which is how "nothing missing" is a fact rather than a hope.
+     */
+    @JavascriptInterface
+    fun repairStep(payload: String?) {
+        val json = JsonPayload.objectOf(payload)
+        val what = json?.optString("what", "?") ?: "?"
+        val count = json?.optInt("count", 0) ?: 0
+        val total = json?.optInt("total", 0) ?: 0
+        val ready = json?.optBoolean("ready", false) ?: false
+        if (ready) {
+            Log.i("RamadanPlusApp", "repair: " + what + " whole (" + count + "/" + total + ")")
+        } else {
+            Log.i("RamadanPlusApp", "repair: missing " + what + " (" + count + "/" + total + "), asked for it")
+        }
+    }
+
     @JavascriptInterface
     fun mushafText(payload: String?) {
         val json = JsonPayload.objectOf(payload)

@@ -254,6 +254,8 @@ jobs:
             screenshot-quran-*.png
             evidence-first-run*.txt
             screenshot-first-*.png
+            evidence-repair*.txt
+            screenshot-repair-*.png
             screenshot-notify-*.png
             screenshot-adhan-real.png
             screenshot-adhan-3-*.png
