@@ -1389,6 +1389,13 @@ class MainActivity : Activity() {
     private fun runTheShellJs(intent: Intent?) {
         val script = readTheShellJs(intent) ?: return
         if (!this::webView.isInitialized) return
+        // The page's own address and the wrapper's build, because a cache is per-origin and "the page
+        // is at appassets" and "the page is at the site" answer different questions about the same
+        // screen.
+        Log.i(
+            "RamadanPlusApp",
+            "hook: runJs at " + (webView.url ?: "none") + " versionCode=" + BuildConfig.VERSION_CODE,
+        )
         // The page's script may answer with a promise, which evaluateJavascript reports as "{}" and
         // nothing else - and a script that never arrived reports nothing at all. So: wrap it, keep
         // whatever it settles on, and read that back a few seconds later.
@@ -1490,6 +1497,10 @@ class MainActivity : Activity() {
         repairRunning = false
         // "nothing missing" has to mean that. A round that asked the page for the offline pack and
         // left it at 229/604 is not a round that found nothing.
+        // And the count of what is on the phone now, so the log has an answer after the round as
+        // well as the one it had before it: the first line is written before anything is downloaded
+        // and would otherwise be the only word on the subject.
+        if (this::webView.isInitialized) reportOfflineCache(webView)
         val outcome = when {
             repairFixed > 0 -> "fixed " + repairFixed + (if (repairMissing > 0) ", still missing " + repairMissing else "")
             repairMissing > 0 -> "still missing " + repairMissing + ", asked for them"

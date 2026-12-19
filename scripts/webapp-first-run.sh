@@ -78,6 +78,93 @@ open_quran_reading() {
   return 1
 }
 
+# One question, asked of the page itself: which origin am I, is a worker controlling me, which caches
+# exist and how many entries each holds, and does page 1 of the mushaf hit the cache - and if the
+# reading screen still fell back, which of parsePrintedPage's own conditions failed.
+#
+# This is the difference between three stories that look the same on screen: the page is at a
+# different origin (every key differs, every match misses), the cache was not filled yet, or the cache
+# is fine and the parse is what fails.
+PROBE_JS=$(cat <<'JS'
+(function () {
+  var U = "https://api.quran.com/api/v4/verses/by_page/1?mushaf=5&words=true&word_fields=text_qpc_hafs,line_number";
+  var o = [];
+  o.push("origin=" + location.origin);
+  o.push("href=" + String(location.href).slice(0, 70));
+  o.push("online=" + navigator.onLine);
+  o.push("build=" + ((window.CONFIG && (window.CONFIG.build || window.CONFIG.BUILD)) || "none"));
+  var sw = navigator.serviceWorker;
+  o.push("sw=" + (sw && sw.controller ? sw.controller.scriptURL : "no controller"));
+  if (!window.caches) { o.push("no-caches-api"); return o.join(" | "); }
+  var names = [];
+  return caches.keys().then(function (ks) {
+    names = ks;
+    o.push("caches=" + (ks.length ? ks.join(",") : "none"));
+    return Promise.all(ks.map(function (k) {
+      return caches.open(k).then(function (c) { return c.keys(); })
+        .then(function (r) { return k + ":" + r.length; })
+        .catch(function () { return k + ":?"; });
+    }));
+  }).then(function (counts) {
+    o.push("entries=" + (counts.length ? counts.join(",") : "none"));
+    return caches.has("rp-mushaf-pages-v1").then(function (has) {
+      if (!has) { o.push("match=NO CACHE rp-mushaf-pages-v1"); return null; }
+      return caches.open("rp-mushaf-pages-v1").then(function (c) { return c.match(U); });
+    });
+  }).then(function (hit) {
+    if (hit === null) { return o.join(" | "); }
+    if (!hit) { o.push("match=MISS"); return o.join(" | "); }
+    o.push("match=hit type=" + hit.type + " status=" + hit.status + " ct=" + (hit.headers.get("content-type") || "none"));
+    return hit.clone().text().then(function (t) {
+      o.push("len=" + t.length);
+      var j = null;
+      try { j = JSON.parse(t); } catch (e) { o.push("why=json:" + e); return o.join(" | "); }
+      var vs = j.verses;
+      if (!Array.isArray(vs) || !vs.length) { o.push("why=no-verses"); return o.join(" | "); }
+      o.push("verses=" + vs.length);
+      var bad = null;
+      for (var i = 0; i < vs.length && !bad; i++) {
+        var v = vs[i], key = String(v.verse_key || "").split(":");
+        var s = Number(key[0]), a = Number(key[1]);
+        if (!s || !a) { bad = "verse_key:" + v.verse_key; break; }
+        var ws = v.words;
+        if (!Array.isArray(ws)) { bad = "no-words at " + v.verse_key; break; }
+        for (var w = 0; w < ws.length; w++) {
+          var wd = ws[w], line = Number(wd.line_number), txt = wd.text_qpc_hafs;
+          if (!(line >= 1 && line <= 15)) { bad = "line=" + wd.line_number + " at " + v.verse_key; break; }
+          if (!txt) { bad = "no-hafs at " + v.verse_key; break; }
+        }
+      }
+      o.push("why=" + (bad || "none"));
+      var w0 = ((vs[0] && vs[0].words) || [])[0] || {};
+      o.push("w0keys=" + Object.keys(w0).join(","));
+      return o.join(" | ");
+    });
+  }).catch(function (e) { o.push("failed:" + e); return o.join(" | "); });
+})()
+JS
+)
+
+# Sends the probe and leaves the page's answer in $probe. $1 is a label for the log line.
+run_probe() {
+  local label="$1"
+  local b64 waited answer
+  b64=$(printf '%s' "$PROBE_JS" | base64 -w0)
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$b64" >/dev/null 2>&1 || true
+  waited=0
+  answer=""
+  while [ "$waited" -lt 60 ]; do
+    sleep 10
+    waited=$((waited + 10))
+    answer=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*hook: runJs result=//')
+    [ -n "$answer" ] && break
+  done
+  probe="$answer"
+  say "  the page, ${label}: ${answer:-NO ANSWER}"
+  say "    the wrapper's address: $(adb logcat -d 2>/dev/null | grep -F 'hook: runJs at ' | tail -1 | sed 's/.*RamadanPlusApp: //')"
+}
+
 say "=== the first launch, online: is everything ready by the end of it ==="
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 sleep 2
@@ -146,6 +233,7 @@ while [ "$waited" -lt 480 ]; do
   esac
 done
 say "    the offline pages at the end of the first online open: ${pack:-no answer}"
+run_probe "online, after the first open"
 adb exec-out screencap -p > screenshot-first-1-online-ready.png 2>/dev/null || true
 
 # ---------------------------------------------------------------- no network, opened again
@@ -166,6 +254,7 @@ say "  the app's own screens offline: ${offline_ui:-no}"
 
 # ---------------------------------------------------------------- a surah, still offline
 open_quran_reading
+run_probe "offline, on the reading screen"
 adb exec-out screencap -p > screenshot-first-3-offline-reading.png 2>/dev/null || true
 say "  the reading screen, as text:"
 grep -oE 'text="[^"]{1,70}"' "$UI" 2>/dev/null | head -12 | sed 's/^/    /' >> "$OUT" || true
@@ -173,57 +262,11 @@ verses=""
 for fragment in "بِسْمِ اللَّهِ" "بسم الله الرحمن" "الْحَمْدُ لِلَّهِ" "الحمد لله رب" "ٱلْحَمْدُ"; do
   if grep -qF "$fragment" "$UI" 2>/dev/null; then verses="$fragment"; break; fi
 done
-# The reading screen can say «دى مش نسخة المصحف» while the pack reports 604/604, and the two answers
-# come from different places: the count is the cache's keys, the box is the page deciding its own
-# fetch or parse failed. This asks the page, with no network, which of the two is true.
-PROBE_JS=$(cat <<'JS'
-(function () {
-  var U = "https://api.quran.com/api/v4/verses/by_page/1?mushaf=5&words=true&word_fields=text_qpc_hafs,line_number";
-  var out = ["online=" + navigator.onLine];
-  if (!window.caches) { return "no caches api"; }
-  return caches.keys().then(function (ks) {
-    out.push("caches=" + ks.join(","));
-    return caches.open("rp-mushaf-pages-v1");
-  }).then(function (c) {
-    return c.keys().then(function (k) {
-      out.push("pages=" + k.filter(function (r) { return /by_page\//.test(r.url); }).length);
-      out.push("first=" + (k[0] ? k[0].url : "none"));
-      return c.match(U);
-    });
-  }).then(function (hit) {
-    if (!hit) { out.push("match=MISS"); return out.join(" | "); }
-    out.push("match=hit status=" + hit.status + " type=" + (hit.headers.get("content-type") || "none"));
-    return hit.clone().text().then(function (t) {
-      out.push("len=" + t.length);
-      try {
-        var j = JSON.parse(t);
-        var v = j.verses && j.verses[0];
-        var w = v && v.words && v.words[0];
-        out.push("verses=" + (j.verses ? j.verses.length : 0));
-        out.push("w0=" + (w ? ((w.text_qpc_hafs ? "hafs" : "no-hafs") + ",line=" + w.line_number) : "no words"));
-      } catch (e) { out.push("json=" + e); }
-      return out.join(" | ");
-    });
-  }).catch(function (e) { return "failed:" + e; });
-})()
-JS
-)
-probe_b64=$(printf '%s' "$PROBE_JS" | base64 -w0)
-adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$probe_b64" >/dev/null 2>&1 || true
-waited=0
-probe=""
-while [ "$waited" -lt 60 ]; do
-  sleep 10
-  waited=$((waited + 10))
-  probe=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*hook: runJs result=//')
-  [ -n "$probe" ] && break
-done
-say "  the page's own answer about page 1, with no network: ${probe:-NO ANSWER}"
-adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 
 
 say ""
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+
 say "=== the verdict ==="
 case "$cache_line" in
   *ready*) cache_state="ready";;
@@ -231,7 +274,9 @@ case "$cache_line" in
   "") cache_state="no line";;
   *) cache_state="$cache_line";;
 esac
+cache_after=$(adb logcat -d 2>/dev/null | grep -F 'offline: cache' | tail -1)
 say "  the first online open prepared: cache=$cache_state bundle=${bundle_line:+yes} place=${place_line:+yes}"
+say "  the cache line at the end of the run: ${cache_after:-no line}"
 say "  the offline pages after the first open: ${pack:-no answer}"
 say "  the app opened with no network afterwards: ${offline_ui:-no}"
 if [ -n "$verses" ]; then

@@ -87,10 +87,14 @@ class AdhanBridge(private val activity: MainActivity) {
         val names = json?.optJSONArray("caches")?.let { array ->
             (0 until array.length()).map { array.optString(it) }
         } ?: emptyList()
+        // The names go on both lines. "cache empty" alone says nothing about which origin filled
+        // what: a page at a different origin has its own caches, and an empty list is the difference
+        // between "not filled yet" and "filled somewhere else".
+        val where = if (names.isEmpty()) "none" else names.joinToString(",")
         if (files > 0) {
-            Log.i("RamadanPlusApp", "offline: cache ready with " + files + " files in " + names.joinToString(","))
+            Log.i("RamadanPlusApp", "offline: cache ready with " + files + " files in " + where)
         } else {
-            Log.i("RamadanPlusApp", "offline: cache empty")
+            Log.i("RamadanPlusApp", "offline: cache empty (caches: " + where + ")")
         }
     }
 
