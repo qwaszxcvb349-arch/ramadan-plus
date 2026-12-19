@@ -138,18 +138,20 @@ class MainActivity : Activity() {
          * phone that never did has no Quran to read with no network.
          */
         private const val MUSHAF_TEXT_ASK_SCRIPT =
-            "(function(){try{var m=window.RP_mushafText;if(!m) return 'no-api';" +
-                "var s=(typeof m.status==='function')?m.status():null;" +
-                "if(s&&s.ready) return 'ready:'+(s.count||0)+'/'+(s.total||0);" +
-                "if(typeof m.download==='function'){m.download();return 'asked';}" +
-                "return 'no-download';}catch(e){return 'failed: '+e;}})()"
-
-        /** How far the bundle has got: `ready:N/4` when it is done, `busy:N/4` while it is running. */
-        private const val MUSHAF_TEXT_STATUS_SCRIPT =
-            "(function(){try{var m=window.RP_mushafText;if(!m||typeof m.status!=='function') return 'no-api';" +
-                "var s=m.status()||{};" +
-                "return (s.ready?'ready:':'busy:')+(s.count||0)+'/'+(s.total||0);" +
-                "}catch(e){return 'failed';}})()"
+            "(function(){try{" +
+                "function report(s){try{window.RPNative.mushafText(JSON.stringify(s||{}));}catch(e){}}" +
+                "var m=window.RP_mushafText;" +
+                // The module that keeps the text lives in quran-mushaf.js, which the page loads when
+                // the Quran screen opens. On the home screen it is not there yet, so the app loads it
+                // - the module downloads the text by itself once it runs.
+                "if(!m){if(!window.__rpMushafAsked){window.__rpMushafAsked=1;" +
+                "var sc=document.createElement('script');sc.src='quran-mushaf.js';" +
+                "(document.head||document.documentElement).appendChild(sc);return 'asked-module';}" +
+                "return 'waiting-module';}" +
+                "Promise.resolve(m.status()).then(function(st){st=st||{};" +
+                "if(st.ready){report(st);}else if(typeof m.download==='function'){m.download();report({asked:true});}" +
+                "}).catch(function(){});" +
+                "return 'ok';}catch(e){return 'failed: '+e;}})()"
 
         /** The page's own convention table, asked for its two angles. */
         private const val ANGLES_SCRIPT =
@@ -1327,18 +1329,13 @@ class MainActivity : Activity() {
         webView.evaluateJavascript(MUSHAF_TEXT_ASK_SCRIPT) { value ->
             val answer = value?.removeSurrounding("\"") ?: ""
             when {
-                answer.startsWith("ready:") ->
-                    Log.i("RamadanPlusApp", "offline: mushaf bundle " + answer.removePrefix("ready:"))
-                answer == "asked" -> {
-                    Log.i("RamadanPlusApp", "offline: mushaf bundle asked")
+                answer == "asked-module" -> {
+                    Log.i("RamadanPlusApp", "offline: mushaf bundle module asked for")
                     pollTheMushafText()
                 }
-                answer == "no-api" ->
-                    Log.i("RamadanPlusApp", "offline: mushaf bundle has no api on this page")
-                answer == "no-download" ->
-                    Log.i("RamadanPlusApp", "offline: mushaf bundle has no download on this page")
-                else ->
-                    Log.w("RamadanPlusApp", "offline: mushaf bundle ask failed: " + answer)
+                answer == "waiting-module" -> pollTheMushafText()
+                answer == "ok" -> pollTheMushafText()
+                else -> Log.w("RamadanPlusApp", "offline: mushaf bundle ask failed: " + answer)
             }
         }
     }
@@ -1349,20 +1346,9 @@ class MainActivity : Activity() {
         mushafTextPolls++
         webView.postDelayed({
             if (!hasNetwork() || isFinishing || isDestroyed) return@postDelayed
-            webView.evaluateJavascript(MUSHAF_TEXT_STATUS_SCRIPT) { value ->
-                val answer = value?.removeSurrounding("\"") ?: ""
-                when {
-                    answer.startsWith("ready:") -> Log.i(
-                        "RamadanPlusApp",
-                        "offline: mushaf bundle " + answer.removePrefix("ready:"),
-                    )
-                    answer.startsWith("busy:") -> {
-                        Log.i("RamadanPlusApp", "offline: mushaf bundle busy " + answer.removePrefix("busy:"))
-                        pollTheMushafText()
-                    }
-                    else -> Unit
-                }
-            }
+            // Asking again is what reports again: the page answers through the bridge, and the
+            // bridge writes the line.
+            webView.evaluateJavascript(MUSHAF_TEXT_ASK_SCRIPT) { _ -> pollTheMushafText() }
         }, 10_000L)
     }
 

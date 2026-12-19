@@ -115,11 +115,15 @@ grep -oE 'text="[^"]{1,60}"' "$UI" 2>/dev/null | head -12 | sed 's/^/    /' >> "
 say "  the cache: $(adb logcat -d 2>/dev/null | grep -F 'offline: cache ready' | tail -1)"
 adb exec-out screencap -p > screenshot-quran-1-online.png 2>/dev/null || true
 
-# ---------------------------------------------------------------- a surah, online, as the baseline
-if dump_ui && tap_words "الفاتحة"; then
-  say "  opened «الفاتحة» online"
+# ---------------------------------------------------------------- the reading view, online, as the baseline
+# The Quran screen is a hub now: «اقرأ — ابدأ من صفحة ١» opens the reading view, and «المصحف» is the
+# page-based one. The surah list is not on this screen, so the run opens the reading view itself.
+if dump_ui && tap_words "اقرأ — ابدأ من صفحة ١"; then
+  say "  opened the reading view online («اقرأ — ابدأ من صفحة ١»)"
+elif dump_ui && tap_words "المصحف"; then
+  say "  opened «المصحف» online"
 else
-  say "  «الفاتحة» was not in the list"
+  say "  neither the reading view nor «المصحف» was on the screen"
 fi
 sleep 12
 adb exec-out screencap -p > screenshot-quran-2-online-surah.png 2>/dev/null || true
@@ -147,10 +151,12 @@ else
   say "  the Quran tab did not open with no network"
 fi
 sleep 8
-if dump_ui && tap_words "الفاتحة"; then
-  say "  opened «الفاتحة» with no network"
+if dump_ui && tap_words "اقرأ — ابدأ من صفحة ١"; then
+  say "  opened the reading view with no network"
+elif dump_ui && tap_words "المصحف"; then
+  say "  opened «المصحف» with no network"
 else
-  say "  «الفاتحة» was not in the list with no network"
+  say "  neither the reading view nor «المصحف» was on the screen with no network"
 fi
 sleep 15
 adb exec-out screencap -p > screenshot-quran-3-offline-surah.png 2>/dev/null || true

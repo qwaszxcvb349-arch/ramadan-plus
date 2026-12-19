@@ -94,6 +94,27 @@ class AdhanBridge(private val activity: MainActivity) {
         }
     }
 
+    /**
+     * How the page's Quran text bundle is doing: `{ready, count, total}` or `{asked:true}`.
+     *
+     * One line per answer, because "the app asked" and "the text is on the phone" are different
+     * facts and only the second one means a surah can be read with no network.
+     */
+    @JavascriptInterface
+    fun mushafText(payload: String?) {
+        val json = JsonPayload.objectOf(payload)
+        val count = json?.optInt("count", 0) ?: 0
+        val total = json?.optInt("total", 0) ?: 0
+        when {
+            json?.optBoolean("asked", false) == true ->
+                Log.i("RamadanPlusApp", "offline: mushaf bundle asked")
+            json?.optBoolean("ready", false) == true ->
+                Log.i("RamadanPlusApp", "offline: mushaf bundle " + count + "/" + total)
+            else ->
+                Log.i("RamadanPlusApp", "offline: mushaf bundle busy " + count + "/" + total)
+        }
+    }
+
     @JavascriptInterface
     fun notePage(payload: String?) {
         Log.i("RamadanPlusApp", "page state=" + (payload ?: ""))

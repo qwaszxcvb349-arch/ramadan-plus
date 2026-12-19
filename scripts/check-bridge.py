@@ -42,14 +42,24 @@ def script_constants() -> list[tuple[str, str]]:
     a syntax error on 19 Dec 2026 and the run reported "no cache line at all" - a silent failure that
     read like a fact about the phone. They are checked the same way the shim is.
     """
-    text = MAIN.read_text(encoding="utf-8")
+    lines = MAIN.read_text(encoding="utf-8").splitlines()
+    declaration = re.compile(r"^\s+(private |internal |public |override |)(fun|val|var|const val)\b")
     found = []
-    for match in re.finditer(
-        r"private const val (\w*_SCRIPT) =\s*((?:\s*\"(?:[^\"\\]|\\.)*\"\s*\+?)+)",
-        text,
-    ):
+    for index, line in enumerate(lines):
+        match = re.search(r"private const val (\w*_SCRIPT) =", line)
+        if not match:
+            continue
         name = match.group(1)
-        literals = re.findall(r'"((?:[^"\\]|\\.)*)"', match.group(2))
+        # The value runs until the next declaration. Comments inside it are part of the source and
+        # not part of the string, so the literals are picked out in order rather than the block being
+        # read whole - the first version of this check stopped at the first comment and reported a
+        # string that was cut in half.
+        block = [line]
+        for following in lines[index + 1:]:
+            if declaration.match(following):
+                break
+            block.append(following)
+        literals = re.findall(r'"((?:[^"\\]|\\.)*)"', "\n".join(block))
         body = "".join(l.encode().decode("unicode_escape") for l in literals)
         found.append((name, body))
     return found
