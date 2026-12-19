@@ -59,6 +59,7 @@ class MainActivity : Activity() {
          * origin - the one WebViewAssetLoader uses - gives the copy the ordinary web rules, and the
          * app answers those requests itself from `assets/site/`.
          */
+        private const val SITE_HOST = "ramadan-plus.hmoo-al-king.workers.dev"
         private const val LOCAL_SITE_HOST = "appassets.androidplatform.net"
         private const val LOCAL_SITE_PREFIX = "https://" + LOCAL_SITE_HOST + "/site/"
         private const val LOCAL_SITE_URL = LOCAL_SITE_PREFIX + "index.html"
@@ -792,11 +793,19 @@ class MainActivity : Activity() {
                 request: WebResourceRequest,
             ): WebResourceResponse? {
                 val url = request.url?.toString() ?: return null
-                if (!url.startsWith(LOCAL_SITE_PREFIX)) return null
-                val path = url.removePrefix(LOCAL_SITE_PREFIX)
-                    .substringBefore('?')
-                    .substringBefore('#')
-                    .ifBlank { "index.html" }
+                val path = when {
+                    url.startsWith(LOCAL_SITE_PREFIX) -> url.removePrefix(LOCAL_SITE_PREFIX)
+                    // The site's own address, answered from the copy while there is no network. The
+                    // address is the point: a cache belongs to an origin, so serving the copy from
+                    // appassets.androidplatform.net put the phone in a second, empty storage while
+                    // 604 mushaf pages sat in the first one. The run of 19 Dec measured exactly that
+                    // - online: origin ...workers.dev, 604 pages, shell 85, sounds 33; offline after a
+                    // restart: origin appassets, rp-mushaf-pages-v1 with 0 entries, match=MISS - and
+                    // the reading screen told the person the page was not stored on the phone.
+                    url.startsWith("https://" + SITE_HOST) && !hasNetwork() ->
+                        url.removePrefix("https://" + SITE_HOST)
+                    else -> return null
+                }.substringBefore('?').substringBefore('#').trimStart('/').ifBlank { "index.html" }
                 return runCatching {
                     WebResourceResponse(
                         mimeOf(path),
@@ -823,10 +832,11 @@ class MainActivity : Activity() {
                     when (url.host) {
                         "retry" -> {
                             if (!hasNetwork() && localSiteBuild != null) {
-                                // «جرّب تاني» with the phone still offline: the copy is the only thing
-                                // that can open, and it is the whole app rather than a sentence.
-                                Log.i("RamadanPlusApp", "load: no network, opening the app's own copy")
-                                view.loadUrl(LOCAL_SITE_URL)
+                                // «جرّب تاني» with the phone still offline: the site's address again,
+                                // which the copy answers - the whole app rather than a sentence, and
+                                // under the origin that already holds the stored pages.
+                                Log.i("RamadanPlusApp", "load: no network, asking the site's address again")
+                                view.loadUrl(START_URL)
                             } else {
                                 Log.i("RamadanPlusApp", "load: attempting " + START_URL + " again from the app's own page")
                                 view.loadUrl(START_URL)
@@ -1159,14 +1169,16 @@ class MainActivity : Activity() {
             // the load is attempted whatever the phone thinks of its connection.
             val online = hasNetwork()
             if (!online && localSiteBuild != null) {
-                // No network, and the app carries the site: open it. Waiting for the WebView to fetch
-                // something it cannot reach is what left a phone that had just updated with nothing
-                // to show, and no error to explain it.
+                // No network: the site's own address, answered by the copy inside the APK through
+                // shouldInterceptRequest. Opening the copy at its own address instead would start a
+                // second origin with its own empty storage, which is what made a phone that had
+                // already stored 604 mushaf pages say the page was not on it.
                 Log.i(
                     "RamadanPlusApp",
-                    "load: the app's own copy of the site (build " + localSiteBuild + ", network: no)",
+                    "load: the site's address, answered by the app's own copy (build " +
+                        localSiteBuild + ", network: no)",
                 )
-                webView.loadUrl(LOCAL_SITE_URL)
+                webView.loadUrl(START_URL)
                 watchTheFirstLoad(false)
             } else {
                 Log.i("RamadanPlusApp", "load: attempting " + START_URL + " (network: " + (if (online) "yes" else "no") + ")")
@@ -1731,10 +1743,10 @@ class MainActivity : Activity() {
                 Log.i(
                     "RamadanPlusApp",
                     "load: failed after " + delay + "ms (a load had started: " + pageStartedSeen +
-                        "), opening the app's own copy of the site instead",
+                        "), asking the site's address again so the app's own copy answers it",
                 )
                 runCatching { webView.stopLoading() }
-                webView.loadUrl(LOCAL_SITE_URL)
+                webView.loadUrl(START_URL)
                 return@postDelayed
             }
             Log.i(
