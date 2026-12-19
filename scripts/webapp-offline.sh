@@ -59,7 +59,21 @@ fi
 
 adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+# The page asks for the position on its first load, and Android's dialog is modal: it swallows every
+# tap behind it. One run was lost to that - the Quran tab was pressed and nothing happened. The grant
+# goes in first, and anything that still comes up is answered.
+adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+
+dismiss_dialog() {
+  if dump_ui && grep -q "While using the app" "$UI" 2>/dev/null; then
+    if tap_words "While using the app"; then
+      echo "  answered the location dialog with «While using the app»" >> "$OUT"
+      sleep 2
+    fi
+  fi
+}
 
 # ---------------------------------------------------------------- 1. warm the cache, then fly
 say ""
@@ -68,6 +82,7 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 30
+dismiss_dialog
 page_lines >> "$OUT" || true
 adb exec-out screencap -p > screenshot-offline-1-online.png 2>/dev/null || true
 say "  the build the page is on: $(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1 | sed 's/.*page state=//')"
@@ -80,6 +95,7 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 28
+dismiss_dialog
 page_lines >> "$OUT" || true
 if adb logcat -d 2>/dev/null | grep -qF "page state="; then
   say "  the site itself came up from the cache: its own script reported in"
@@ -145,6 +161,7 @@ adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 25
+dismiss_dialog
 adb logcat -c >/dev/null 2>&1 || true
 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
 say "  network off with the app open; asking it for a screen that needs the network"

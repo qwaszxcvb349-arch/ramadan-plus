@@ -193,6 +193,8 @@ jobs:
             bash scripts/webapp-notify-audit.sh || true
             # No network at all: what opens, what still works, and what the person is told.
             bash scripts/webapp-offline.sh "$(ls /tmp/apk/*.apk | head -1)" || true
+            # The same app with the position refused: times, adhan and a sentence about the city.
+            bash scripts/webapp-no-location.sh || true
             bash scripts/webapp-adhan.sh
             bash scripts/webapp-chat.sh
             bash scripts/webapp-extras.sh
@@ -223,6 +225,8 @@ jobs:
             evidence-notify-audit*.txt
             evidence-offline*.txt
             screenshot-offline-*.png
+            evidence-no-location*.txt
+            screenshot-noloc-*.png
             screenshot-notify-*.png
             screenshot-adhan-real.png
             screenshot-adhan-3-*.png
