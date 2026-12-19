@@ -23,21 +23,39 @@ OLD_URL="https://ramadan-plus.hmoo-al-king.workers.dev/download/ramadan-plus.apk
 # points are what they earned, day is how far they are.
 read_state() {
   local tag="$1"
-  adb shell "grep -a -o '\"points\":[0-9]*' '/data/data/$PKG/app_webview/Local Storage/leveldb/'* 2>/dev/null | head -1" 2>/dev/null | tr -d '\r' | sed "s/^/  $tag points: /" >> "$OUT"
-  adb shell "grep -a -o '\"day\":\"[^\"]*\"' '/data/data/$PKG/app_webview/Local Storage/leveldb/'* 2>/dev/null | head -1" 2>/dev/null | tr -d '\r' | sed "s/^/  $tag day: /" >> "$OUT"
-  adb shell "grep -a -o '\"quranMarks\":\[[^]]*\]' '/data/data/$PKG/app_webview/Local Storage/leveldb/'* 2>/dev/null | head -c 120" 2>/dev/null | tr -d '\r' | sed "s/^/  $tag marks: /" >> "$OUT"
-  adb shell "grep -a -c 'ramadan_plus_v1' '/data/data/$PKG/app_webview/Local Storage/leveldb/'* 2>/dev/null | head -3" 2>/dev/null | tr -d '\r' | sed "s/^/  $tag files holding the state: /" >> "$OUT"
+  # Recursive over the whole WebView directory: newer WebView versions keep the same database under
+  # `app_webview/Default/Local Storage/leveldb/`, and the first version of this read a fixed path with
+  # a space in it and came back with nothing at all.
+  adb shell "grep -ra -o '\"points\":[0-9]*' /data/data/$PKG/app_webview 2>/dev/null | head -1" 2>/dev/null | tr -d '\r' | sed "s/^/  $tag points: /" >> "$OUT"
+  adb shell "grep -ra -o '\"day\":\"[^\"]*\"' /data/data/$PKG/app_webview 2>/dev/null | head -1" 2>/dev/null | tr -d '\r' | sed "s/^/  $tag day: /" >> "$OUT"
+  adb shell "grep -ra -o '\"khatma\":[^,}]*' /data/data/$PKG/app_webview 2>/dev/null | head -1" 2>/dev/null | tr -d '\r' | sed "s/^/  $tag khatma: /" >> "$OUT"
+  adb shell "grep -ra -c 'ramadan_plus_v1' /data/data/$PKG/app_webview 2>/dev/null | head -3" 2>/dev/null | tr -d '\r' | sed "s/^/  $tag files holding the state: /" >> "$OUT"
 }
 
 PROBE_JS=$(cat <<'JS'
 (function () {
   var o = [];
-  var cd = document.getElementById("countdown");
+  // The app reopens on the last screen the person used, and the times card lives on the home screen.
+  // A probe that reads the DOM where it lands finds no card and says so, which is what happened on
+  // 19 Dec (`card=none`) while the card was perfectly fine one tab away.
+  function goHome() {
+    var tabs = document.querySelectorAll("[data-nav],[data-screen],nav a,nav button");
+    for (var i = 0; i < tabs.length; i++) {
+      var t = tabs[i];
+      var key = (t.getAttribute("data-nav") || t.getAttribute("data-screen") || "");
+      var txt = String(t.textContent || "").trim();
+      if (key === "home" || txt === "الرئيسية") { try { t.click(); } catch (e) {} return "clicked"; }
+    }
+    return "no home tab found";
+  }
+  o.push("home=" + goHome());
+  var cd = document.getElementById("countdown") || document.querySelector(".countdown");
   o.push("countdown=" + (cd ? String(cd.textContent).trim() : "no #countdown"));
   var next = document.querySelector(".pc-next");
   o.push("next=" + (next ? String(next.textContent).trim() : "none"));
   var when = document.querySelector(".pc-when");
   o.push("when=" + (when ? String(when.textContent).trim() : "none"));
+  o.push("cards=" + document.querySelectorAll(".pc").length);
   var raw = null;
   try { raw = localStorage.getItem("ramadan_plus_v1"); } catch (e) {}
   o.push("stored=" + (raw ? raw.length : 0) + "bytes");
@@ -57,6 +75,8 @@ run_probe() {
   local label="$1" b64 waited answer
   b64=$(printf '%s' "$PROBE_JS" | base64 -w0)
   adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+  sleep 8
   adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$b64" >/dev/null 2>&1 || true
   waited=0
   answer=""
