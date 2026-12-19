@@ -20,6 +20,12 @@ OUT="evidence-bridge-real.txt"
 : > "$OUT"
 say() { echo "$1" | tee -a "$OUT"; }
 
+# A clean app, because every other script in this run plants a place with a shell hook, and a place
+# left in the app's own storage makes "the alarms came back after the restart" true for the wrong
+# reason. The clear also takes the page's cache, so the launch below is a first launch in every sense.
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+sleep 2
+
 # The two permissions a person would tap allow on, so the run tests the bridge and not the dialogs.
 adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
@@ -37,7 +43,13 @@ say "--- a plain launch: no extras, no planted place, no test hook ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 35
+sleep 40
+# A first launch with a fresh cache has more to fetch than a warm one; give the page a second window
+# before calling it a miss.
+if ! adb logcat -d 2>/dev/null | grep -qF "adhan: angles"; then
+  say "  no schedule in the first forty seconds; giving the page another forty"
+  sleep 40
+fi
 
 say "  the page talking to the app:"
 adb logcat -d 2>/dev/null | grep -E "adhan: the page sent|adhan: angles|adhan: the schedule has no place|adhan: no place" | tail -4 >> "$OUT" || true
