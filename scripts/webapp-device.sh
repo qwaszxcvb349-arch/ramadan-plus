@@ -67,6 +67,11 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  locked)
+    echo "device: a locked phone, the app closed, and the ring that has to reach both"
+    bash scripts/webapp-locked.sh || true
+    exit 0
+    ;;
   restore)
     echo "device: the times after a restart, and the phone's own record of a ring"
     bash scripts/webapp-restore.sh || true

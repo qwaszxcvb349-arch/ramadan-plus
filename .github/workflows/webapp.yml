@@ -259,6 +259,8 @@ jobs:
             screenshot-repair-*.png
             evidence-restore*.txt
             screenshot-restore-*.png
+            evidence-locked*.txt
+            screenshot-locked-*.png
             screenshot-notify-*.png
             screenshot-adhan-real.png
             screenshot-adhan-3-*.png
