@@ -291,10 +291,19 @@ say "  the first online open prepared: cache=$cache_state bundle=${bundle_line:+
 say "  the cache line at the end of the run: ${cache_after:-no line}"
 say "  the offline pages after the first open: ${pack:-no answer}"
 say "  the app opened with no network afterwards: ${offline_ui:-no}"
+# The verdict comes from the page's own answer, not from the accessibility tree: a WebView does not
+# put the verses it draws into `uiautomator`, so a dump that finds no verse text is a fact about the
+# dump, not about the screen. The run of 19 Dec said "not readable" while the photograph showed the
+# whole page - that is the kind of wrong answer this file must never give again.
+case "$probe" in
+  *"why=none"*) say "  a surah is readable with no network (the page: match=hit, why=none)";;
+  *"match=hit"*) say "  the page found the page in its cache but the parse failed: $probe";;
+  *) say "  not proven: the page did not report a stored page 1 (${probe:-no answer})";;
+esac
 if [ -n "$verses" ]; then
-  say "  a surah is readable with no network (matched «$verses»)"
+  say "  the accessibility tree also carried «$verses»"
 else
-  say "  a surah was not readable with no network"
+  say "  the accessibility tree carried no verse text (a WebView often does not; the photograph is the evidence)"
 fi
 say "  the page 1 probe: ${probe:-NO ANSWER}"
 say "  the build the page reported offline: $(printf '%s' "$probe" | grep -oE 'build=[^ ]+' | head -1)"
