@@ -35,23 +35,57 @@ def shim_source() -> str:
     return "".join(l.encode().decode("unicode_escape") for l in literals)
 
 
-def main() -> int:
-    js = shim_source().replace("VERSION_SCRIPT", 'var RAMADAN_APP_VERSION = "check";')
-    if not js.strip():
-        print("check-bridge: the shim is empty", file=sys.stderr)
-        return 1
+def script_constants() -> list[tuple[str, str]]:
+    """Every `private const val ..._SCRIPT = "..."` in MainActivity, name and body.
+
+    These are the other strings the app hands to `evaluateJavascript`. The cache-counting one shipped
+    a syntax error on 19 Dec 2026 and the run reported "no cache line at all" - a silent failure that
+    read like a fact about the phone. They are checked the same way the shim is.
+    """
+    text = MAIN.read_text(encoding="utf-8")
+    found = []
+    for match in re.finditer(
+        r"private const val (\w*_SCRIPT) =\s*((?:\s*\"(?:[^\"\\]|\\.)*\"\s*\+?)+)",
+        text,
+    ):
+        name = match.group(1)
+        literals = re.findall(r'"((?:[^"\\]|\\.)*)"', match.group(2))
+        body = "".join(l.encode().decode("unicode_escape") for l in literals)
+        found.append((name, body))
+    return found
+
+
+def check_one(label: str, js: str) -> bool:
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as handle:
         handle.write(js)
         path = handle.name
     result = subprocess.run(["node", "--check", path], capture_output=True, text=True)
     if result.returncode != 0:
-        print("check-bridge: the page's bridge is not valid JavaScript", file=sys.stderr)
+        print("check-bridge: " + label + " is not valid JavaScript", file=sys.stderr)
         print(result.stderr.strip(), file=sys.stderr)
         print("\n--- the string that was checked ---", file=sys.stderr)
         print(js, file=sys.stderr)
+        return False
+    print("check-bridge: " + label + " is valid JavaScript (" + str(len(js)) + " bytes)")
+    return True
+
+
+def main() -> int:
+    js = shim_source().replace("VERSION_SCRIPT", 'var RAMADAN_APP_VERSION = "check";')
+    if not js.strip():
+        print("check-bridge: the shim is empty", file=sys.stderr)
         return 1
-    print("check-bridge: the page's bridge is valid JavaScript (" + str(len(js)) + " bytes)")
-    return 0
+    if not check_one("the page's bridge", js):
+        return 1
+    failed = False
+    for name, body in script_constants():
+        if not body.strip():
+            print("check-bridge: " + name + " is empty", file=sys.stderr)
+            failed = True
+            continue
+        if not check_one(name, body):
+            failed = True
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

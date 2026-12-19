@@ -98,6 +98,25 @@ class MainActivity : Activity() {
         /** The widget's tap: open the app and bring the prayer times into view. */
         const val EXTRA_OPEN_TIMES = "openTimes"
 
+        /**
+         * How many files the page has stored for offline use.
+         *
+         * The first version of this string was a syntax error, which `evaluateJavascript` reports
+         * nothing about: the run said "no cache line at all" and looked like the phone had stored
+         * nothing, when the question had never been asked. It lives here so scripts/check-bridge.py
+         * can hand it to node before the build ships.
+         */
+        private const val OFFLINE_CACHE_SCRIPT =
+            "(function(){try{if(!window.caches){return;}" +
+                "caches.keys().then(function(ks){" +
+                "return Promise.all(ks.map(function(k){" +
+                "return caches.open(k).then(function(c){return c.keys();})" +
+                ".then(function(r){return r.length;}).catch(function(){return 0;});" +
+                "})).then(function(counts){" +
+                "var n=0;for(var i=0;i<counts.length;i++){n+=counts[i];}" +
+                "try{window.RPNative.offlineCache(JSON.stringify({caches:ks,files:n}));}catch(e){}" +
+                "});}).catch(function(){});}catch(e){}})()"
+
         /** The page's own convention table, asked for its two angles. */
         private const val ANGLES_SCRIPT =
             "(function(){try{" +
@@ -238,18 +257,7 @@ class MainActivity : Activity() {
      * the log says whether there is an offline copy, instead of assuming there is one.
      */
     private fun reportOfflineCache(view: WebView) {
-        view.evaluateJavascript(
-            "(function(){try{if(!window.caches) return 'no-caches';" +
-                "caches.keys().then(function(ks){" +
-                "return Promise.all(ks.map(function(k){" +
-                "return caches.open(k).then(function(c){return c.keys();})" +
-                ".then(function(r){return r.length;}).catch(function(){return 0;});" +
-                "})).then(function(counts){" +
-                "var n=counts.reduce(function(a,b){return a+b;},0);" +
-                "try{window.RPNative.offlineCache(JSON.stringify({caches:ks,files:n}));}catch(e){}" +
-                "});}catch(e){}})()",
-            null,
-        )
+        view.evaluateJavascript(OFFLINE_CACHE_SCRIPT, null)
     }
 
     /** The widget's tap: scroll the prayer times into view once the page has drawn. */

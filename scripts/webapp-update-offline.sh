@@ -82,7 +82,7 @@ say "  (empty cache line means the phone never stored a copy, and nothing below 
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell run-as "$PKG" cat shared_prefs/wrapper.xml > /tmp/wrapper.xml 2>/dev/null || true
 if [ -s /tmp/wrapper.xml ]; then
-  sed -E 's/(name="buildCode" value=")[0-9]+(")/\g<1>1\g<2>/' /tmp/wrapper.xml > /tmp/wrapper-new.xml
+  sed -E 's/(name="buildCode" value=")[0-9]+(")/\11\2/' /tmp/wrapper.xml > /tmp/wrapper-new.xml
   adb push /tmp/wrapper-new.xml /data/local/tmp/wrapper.xml >/dev/null 2>&1 || true
   adb shell run-as "$PKG" sh -c 'cat /data/local/tmp/wrapper.xml > shared_prefs/wrapper.xml' >/dev/null 2>&1 || true
   say "  the stored build number was set back to 1, so the next launch looks like a new version"
