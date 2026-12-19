@@ -367,6 +367,12 @@ class MainActivity : Activity() {
     /** How many answers the round is still waiting for from the page. */
     private var repairPending = 0
 
+    /** How many things the round found missing and asked the page for. */
+    private var repairMissing = 0
+
+    /** When the last round started, so two network events a second apart cannot queue two rounds. */
+    private var repairLastAt = 0L
+
     /** Whether the copy inside the APK has already been shown in this launch. */
     private var localSiteShown = false
 
@@ -1375,11 +1381,42 @@ class MainActivity : Activity() {
      * activity is singleTask and a second `am start` arrives at onNewIntent.
      */
     private fun runTheShellJs(intent: Intent?) {
-        val script = intent?.getStringExtra("runJs")?.takeIf { it.isNotBlank() } ?: return
+        val script = readTheShellJs(intent) ?: return
         if (!this::webView.isInitialized) return
-        webView.evaluateJavascript(script) { value ->
+        // The page's script may answer with a promise, which evaluateJavascript reports as "{}" and
+        // nothing else - and a script that never arrived reports nothing at all. So: wrap it, keep
+        // whatever it settles on, and read that back a few seconds later.
+        webView.evaluateJavascript(
+            "(function(){try{var r=(" + script + ");" +
+                "if(r&&typeof r.then==='function'){r.then(function(v){window.__rpJsAnswer=String(v);}," +
+                "function(e){window.__rpJsAnswer='rejected:'+e;});return 'promise';}" +
+                "return 'value:'+String(r);}catch(e){return 'threw:'+e;}})()"
+        ) { value ->
             Log.i("RamadanPlusApp", "hook: runJs answer=" + (value ?: ""))
+            repairHandler.postDelayed({
+                if (!this::webView.isInitialized) return@postDelayed
+                webView.evaluateJavascript("String(window.__rpJsAnswer||'')") { settled ->
+                    val answer = (settled ?: "").removeSurrounding("\"")
+                    Log.i("RamadanPlusApp", "hook: runJs result=" + answer)
+                }
+            }, 4_000L)
         }
+    }
+
+    /**
+     * The script for the test hook, from `--es runJsB64` (base64) or `--es runJs` (plain).
+     *
+     * Base64 exists because adb hands an extra to the device's own shell first: a script full of
+     * brackets, semicolons and quotes arrives mangled or empty, and an empty extra used to look
+     * exactly like a hook that ran and answered nothing.
+     */
+    private fun readTheShellJs(intent: Intent?): String? {
+        intent?.getStringExtra("runJsB64")?.takeIf { it.isNotBlank() }?.let { encoded ->
+            runCatching {
+                return String(android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP), Charsets.UTF_8)
+            }.onFailure { Log.i("RamadanPlusApp", "hook: runJsB64 did not decode - " + it) }
+        }
+        return intent?.getStringExtra("runJs")?.takeIf { it.isNotBlank() }
     }
 
     /**
@@ -1399,8 +1436,12 @@ class MainActivity : Activity() {
      */
     private fun runRepairRound(reason: String) {
         if (repairRunning || !this::webView.isInitialized || !hasNetwork()) return
+        val now = System.currentTimeMillis()
+        if (now - repairLastAt < 10_000L) return
+        repairLastAt = now
         repairRunning = true
         repairFixed = 0
+        repairMissing = 0
         Log.i("RamadanPlusApp", "repair: check start (" + reason + ")")
         askServiceWorkerToUpdate()
         reportOfflineCache(webView)
@@ -1422,15 +1463,24 @@ class MainActivity : Activity() {
     }
 
     /** Called from the bridge when the page reports one of the things the round checks. */
-    fun repairStepAnswered() {
-        runOnUiThread { repairAnswered() }
+    fun repairStepAnswered(ready: Boolean) {
+        runOnUiThread {
+            if (!ready) repairMissing++
+            repairAnswered()
+        }
     }
 
     /** Ends the round with one line: what was missing, and whether it was put right. */
     private fun finishRepair(note: String? = null) {
         if (!repairRunning) return
         repairRunning = false
-        val outcome = if (repairFixed > 0) "fixed " + repairFixed else "nothing missing"
+        // "nothing missing" has to mean that. A round that asked the page for the offline pack and
+        // left it at 229/604 is not a round that found nothing.
+        val outcome = when {
+            repairFixed > 0 -> "fixed " + repairFixed + (if (repairMissing > 0) ", still missing " + repairMissing else "")
+            repairMissing > 0 -> "still missing " + repairMissing + ", asked for it"
+            else -> "nothing missing"
+        }
         Log.i("RamadanPlusApp", "repair: done (" + outcome + (if (note != null) ", " + note else "") + ")")
     }
 

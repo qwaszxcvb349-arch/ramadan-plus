@@ -118,7 +118,7 @@ class AdhanBridge(private val activity: MainActivity) {
         } else {
             Log.i("RamadanPlusApp", "repair: missing " + what + " (" + count + "/" + total + "), asked for it")
         }
-        activity.repairStepAnswered()
+        activity.repairStepAnswered(ready)
     }
 
     @JavascriptInterface

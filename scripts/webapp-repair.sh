@@ -83,10 +83,25 @@ say "  the caches on the phone: ${names:-unknown}"
 
 adb logcat -c >/dev/null 2>&1 || true
 # A cache the text lives in is emptied through the page, which is the only thing that owns it.
-adb shell am start -n "$PKG/.MainActivity" --es runJs "(function(){try{var ks=caches.keys();return ks.then(function(n){return Promise.all(n.filter(function(k){return /text|mushaf|quran/.test(k);}).map(function(k){return caches.delete(k);})).then(function(){return 'deleted:'+n.join(',');});});}catch(e){return 'failed:'+e;}})()" >/dev/null 2>&1 || true
-sleep 6
-say "  the page's answer to taking it away: $(adb logcat -d 2>/dev/null | grep -F 'hook: runJs answer' | tail -1)"
+# The script goes over as base64: adb hands a plain extra to the device's own shell, which eats the
+# brackets and semicolons and delivers an empty string - which looked exactly like a hook that ran.
+TAKE_AWAY_JS='(function(){var out=[];var p=[];'\
+'if(window.caches&&caches.keys){p.push(caches.keys().then(function(ns){return Promise.all(ns.filter(function(k){return /text|mushaf|quran|offline|pack/i.test(k);}).map(function(k){out.push("cache:"+k);return caches.delete(k);}));}));}'\
+'if(window.indexedDB&&indexedDB.databases){p.push(indexedDB.databases().then(function(dbs){return Promise.all((dbs||[]).filter(function(d){return /text|mushaf|quran|offline|pack/i.test(d.name||"");}).map(function(d){out.push("idb:"+d.name);return new Promise(function(r){var q=indexedDB.deleteDatabase(d.name);q.onsuccess=q.onerror=q.onblocked=function(){r();};});}));}));}'\
+'return Promise.all(p).then(function(){return out.length?out.join(" "):"nothing matched";},function(e){return "failed:"+e;});'\
+'})()'
+encoded=$(printf '%s' "$TAKE_AWAY_JS" | base64 -w0)
+adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$encoded" >/dev/null 2>&1 || true
+sleep 8
+hook=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1)
+say "  the page's answer to taking it away: ${hook:-NO ANSWER - the hook never ran}"
 say "  the text now: $(adb logcat -d 2>/dev/null | grep -E 'offline: mushaf bundle' | tail -1)"
+say "  the pack now: $(adb logcat -d 2>/dev/null | grep -E 'repair: (missing )?offline pack' | tail -1)"
+case "$hook" in
+  *"nothing matched"*) say "  !! nothing was taken away, so the round below has nothing to repair";;
+  *"hook: runJs result="*) : ;;
+  *) say "  !! no answer from the hook - this run does not prove the repair round";;
+esac
 
 # ---------------------------------------------------------------- the network appears, the round runs
 say ""
