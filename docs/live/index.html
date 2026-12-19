@@ -133,6 +133,24 @@
   .netwarn.on{display:block}
   .hidden{display:none !important}
 
+  .web-release{background:var(--card,#121b25);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;min-width:0}
+  .web-release header{position:static;background:transparent;border:0;display:flex;gap:8px 14px;justify-content:space-between;align-items:baseline;flex-wrap:wrap;padding:0}
+  .web-release h2,.web-release h3{margin:0 0 8px;color:var(--tx);line-height:1.4}
+  .web-release h2{font-size:19px}.web-release h3{font-size:14px}
+  .web-release p,.web-release ul{margin:6px 0 15px;line-height:1.7;font-size:13px;color:var(--tx2)}
+  .web-release ul{padding-inline-start:20px}
+  .web-release select{color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;min-height:44px}
+  .web-release time,.web-release output{color:var(--tx2)}
+  .web-frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .web-frames button{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;color:inherit;font:inherit;min-width:0;text-align:start}
+  .web-frames button img{width:100%;height:138px;object-fit:contain;display:block;border-radius:6px;background:#0a0d12}
+  .web-frames button span{display:block;overflow-wrap:anywhere;font-size:12px;padding-top:6px}
+  .web-frame-modal{max-width:min(660px,95vw);max-height:90vh;border:1px solid var(--line);color:var(--tx);background:#111923;border-radius:12px;padding:12px}
+  .web-frame-modal::backdrop{background:rgba(0,0,0,.75)}
+  .web-frame-modal img{display:block;max-width:100%;max-height:72vh;object-fit:contain;margin:8px auto 0}
+  .web-frame-modal button{min-height:44px;background:transparent;border:1px solid var(--line);border-radius:8px;color:inherit;padding:0 12px;font:inherit}
+  @media(max-width:580px){.web-frames{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
   @media (min-width:900px){
     .wrap{max-width:1180px}
     .hrow,.tabs{max-width:1180px}
@@ -158,6 +176,13 @@
 </header>
 
 <div class="wrap">
+  <section id="webRelease" class="web-release" aria-labelledby="webReleaseTitle">
+    <header><h2 id="webReleaseTitle">آخر بناء ويب متحقق منه</h2><label id="webHistoryLabel" hidden>البناء <select id="webHistory" dir="ltr"></select></label></header>
+    <output id="webReportStatus" aria-live="polite">جارٍ جلب سجل نشر الويب…</output>
+    <div id="webReportBody"></div>
+    <dialog id="webFrameModal" class="web-frame-modal" aria-label="لقطة من البناء المنشور"><form method="dialog"><button>إغلاق اللقطة</button></form><img id="webFramePreview" alt=""></dialog>
+  </section>
+  <h2>سجل بناء التطبيق ولقطاته</h2>
   <div id="banner" class="banner idle">جارٍ تحميل الحالة…</div>
   <div id="netwarn" class="netwarn">تعذّر جلب تحديث. المعروض قد يكون قديماً.</div>
   <div id="filterline" class="filterline">جارٍ التحقق من التصفية…</div>
@@ -620,6 +645,87 @@
   function renderAll(forceMain){
     renderBanner(); renderFilter(); renderMain(forceMain); renderStrip(); renderLog(); renderCode();
   }
+
+  // Web releases are separate from the older Android build and code feeds.
+  var webIndex = [], webSelected = null, webLoaded = null, webRequest = 0;
+  function webAdd(parent, tag, text){
+    var el = document.createElement(tag);
+    if (text != null) el.textContent = String(text);
+    parent.appendChild(el);
+    return el;
+  }
+  function webItems(parent, title, values){
+    webAdd(parent, "h3", title);
+    var ul = webAdd(parent, "ul");
+    (Array.isArray(values) ? values : []).forEach(function(v){ if(typeof v === "string") webAdd(ul, "li", v); });
+  }
+  function webTime(value){
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return "وقت غير متاح";
+    return new Intl.DateTimeFormat("ar-EG", {dateStyle:"medium", timeStyle:"short", timeZone:"Africa/Cairo"}).format(d);
+  }
+  function renderWebBuild(r){
+    var body = $("webReportBody");
+    body.replaceChildren();
+    var line = webAdd(body,"p","البناء ");
+    var id = webAdd(line,"bdi",r.build);
+    id.dir = "ltr";
+    line.appendChild(document.createTextNode(" · النشر تأكد "));
+    var sent = webAdd(line,"time",webTime(r.publishedAt)); sent.dateTime = r.publishedAt;
+    $("webReportStatus").textContent = "نشر ويب متحقق منه. لقطات من قياس نفس البناء، مش بث مباشر.";
+    webItems(body,"اللي اتغيّر في البناء",r.changes);
+    webItems(body,"بوابات النشر",r.gates);
+    if (r.notes && r.notes.length) webItems(body,"اللي لسه مفتوح أو ما اتقاسش",r.notes);
+    var frames = (r.frames || []).filter(function(f){
+      return typeof f.label === "string" && /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(f.src || "");
+    });
+    if (!frames.length) { webAdd(body,"p","مفيش لقطات متاحة للبناء ده."); return; }
+    webAdd(body,"h3","لقطات القياس من المنشور");
+    var gallery = webAdd(body,"div"); gallery.className = "web-frames";
+    frames.forEach(function(f){
+      var btn = webAdd(gallery,"button"); btn.type = "button";
+      var img = webAdd(btn,"img"); img.alt = ""; img.loading = "lazy"; img.src = f.src;
+      webAdd(btn,"span",f.label);
+      btn.addEventListener("click",function(){
+        var dialog = $("webFrameModal"), preview = $("webFramePreview");
+        preview.alt = f.label; preview.src = f.src;
+        dialog.showModal();
+      });
+    });
+  }
+  function loadWebSelection(build){
+    var request = ++webRequest;
+    webSelected = build;
+    return getJSON("web-" + build + ".json").then(function(r){
+      if (request !== webRequest) return;
+      if (!r || r.build !== build || r.verification !== "published-and-measured") throw new Error("unverified release");
+      renderWebBuild(r); webLoaded = build;
+    }).catch(function(){
+      if (request === webRequest) $("webReportStatus").textContent = webLoaded ? "تعذّر جلب البناء المختار. المعروض آخر بناء متاح." : "تعذّر جلب سجل النشر.";
+    });
+  }
+  function pollWebBuilds(){
+    if (document.hidden) return;
+    return getJSON("web-builds.json").then(function(data){
+      var ids = Array.isArray(data.builds) ? data.builds.filter(function(id){return typeof id === "string" && /^\d{10,13}$/.test(id);}) : [];
+      if (!ids.length) { $("webReportStatus").textContent = "مفيش نشر ويب مسجّل لسه."; return; }
+      var wasLatest = !webSelected || webSelected === webIndex[0];
+      if (ids.join("/") !== webIndex.join("/")) {
+        webIndex = ids;
+        var select = $("webHistory"); select.replaceChildren();
+        ids.forEach(function(id){ var option = webAdd(select,"option",id); option.value = id; });
+        $("webHistoryLabel").hidden = ids.length < 2;
+      }
+      var want = wasLatest ? ids[0] : (ids.indexOf(webSelected) >= 0 ? webSelected : ids[0]);
+      $("webHistory").value = want;
+      if (webLoaded !== want) return loadWebSelection(want);
+    }).catch(function(){
+      $("webReportStatus").textContent = webLoaded ? "تعذّر تحديث سجل الويب. المعروض آخر بناء متاح." : "تعذّر جلب سجل النشر.";
+    });
+  }
+  $("webHistory").addEventListener("change",function(){ loadWebSelection(this.value); });
+  pollWebBuilds(); setInterval(pollWebBuilds,60000);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden) pollWebBuilds();});
 
   // ---- polling ------------------------------------------------------------
   var busy = false;
