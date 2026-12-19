@@ -51,6 +51,10 @@ settle() {
       tap_words "Wait" || true
     elif grep -qF "Close app" "$UI" 2>/dev/null; then
       adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    elif grep -qF "تخطي" "$UI" 2>/dev/null; then
+      # The app's own first-run sheet ("ما تناديك إيه؟") is modal: every tap behind it is swallowed,
+      # and two rounds were lost tapping tabs that never received the tap.
+      tap_words "تخطي" || true
     else
       return 0
     fi
@@ -104,7 +108,20 @@ adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 18
 adb exec-out screencap -p > screenshot-mushaf-1-offline-home.png 2>/dev/null || true
-say "  the offline launch landed on: $(adb logcat -d 2>/dev/null | grep -F 'page-finished url=' | tail -1)"
+landed=$(adb logcat -d 2>/dev/null | grep -F 'page-finished url=' | tail -1)
+say "  the offline launch landed on: ${landed:-nothing reported}"
+settle
+if grep -qF "Webpage not available" "$UI" 2>/dev/null || grep -qF "net::ERR_" "$UI" 2>/dev/null; then
+  say "  the screen is the browser's own error page, not the app: $(grep -oE 'net::ERR_[A-Z_]+' "$UI" | head -1)"
+  adb exec-out screencap -p > screenshot-mushaf-0-browser-error.png 2>/dev/null || true
+  # The app's own reload, once: an error page that clears on the second try is a different problem
+  # from one that stays.
+  adb shell am start -n "$PKG/.MainActivity" --ez reloadPage true >/dev/null 2>&1 || true
+  sleep 20
+  settle
+  adb exec-out screencap -p > screenshot-mushaf-0b-after-reload.png 2>/dev/null || true
+  say "  after one reload: $(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1)"
+fi
 
 # A permission dialog is in front of the page on a fresh install; it is not part of the question, so
 # it is answered before anything is tapped.

@@ -51,6 +51,10 @@ settle() {
       tap_words "Wait" || true
     elif grep -qF "Close app" "$UI" 2>/dev/null; then
       adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    elif grep -qF "تخطي" "$UI" 2>/dev/null; then
+      # The app's own first-run sheet ("ما تناديك إيه؟") is modal: every tap behind it is swallowed,
+      # and two rounds were lost tapping tabs that never received the tap.
+      tap_words "تخطي" || true
     else
       return 0
     fi
