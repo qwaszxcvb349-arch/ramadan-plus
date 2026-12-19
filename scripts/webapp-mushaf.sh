@@ -52,7 +52,22 @@ while [ "$waited" -lt 80 ]; do
   waited=$((waited + 4))
   adb logcat -d 2>/dev/null | grep -qF "page-finished" && break
 done
-say "  the first launch: $(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1)"
+# The worker needs its own time to cache the shell, and a launch cut short of that leaves nothing to
+# open offline - the first version of this script did exactly that and photographed the app's own
+# offline page instead of the site.
+cached=""
+waited=0
+while [ "$waited" -lt 60 ]; do
+  cached=$(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1)
+  case "$cached" in
+    *'shell-'*) break;;
+  esac
+  sleep 5
+  waited=$((waited + 5))
+done
+say "  the first launch: $cached"
+sleep 20
+say "  the worker, once it settled: $(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1)"
 
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
@@ -62,6 +77,16 @@ adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 18
 adb exec-out screencap -p > screenshot-mushaf-1-offline-home.png 2>/dev/null || true
+say "  the offline launch landed on: $(adb logcat -d 2>/dev/null | grep -F 'page-finished url=' | tail -1)"
+
+# A permission dialog is in front of the page on a fresh install; it is not part of the question, so
+# it is answered before anything is tapped.
+if dump_ui && grep -qF "مش دلوقتي" "$UI"; then
+  tap_words "مش دلوقتي" || true
+  say "  a permission dialog was answered with «مش دلوقتي»"
+  sleep 3
+  dump_ui || true
+fi
 
 if dump_ui && tap_words "قرآن"; then
   say "  the Quran tab was tapped"
@@ -92,7 +117,7 @@ say "  what the reading screen shows:"
 grep -oE 'text="[^"]{1,60}"' "$UI" 2>/dev/null | head -20 | sed 's/^/    /' >> "$OUT" || true
 
 has_ayah=""
-for fragment in "بِسْمِ" "بسم الله" "الحمد لله" "الم" "الٓمٓ"; do
+for fragment in "بِسْمِ اللَّهِ" "بسم الله الرحمن" "الْحَمْدُ لِلَّهِ" "الحمد لله رب"; do
   if grep -qF "$fragment" "$UI" 2>/dev/null; then has_ayah="$fragment"; break; fi
 done
 error_line=$(grep -oE 'text="[^"]{0,60}(مش قادر|مش شغال|تعذر|حاول تاني)[^"]{0,40}"' "$UI" 2>/dev/null | head -1 || true)
