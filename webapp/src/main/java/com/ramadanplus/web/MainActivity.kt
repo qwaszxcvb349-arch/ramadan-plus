@@ -1372,31 +1372,27 @@ class MainActivity : Activity() {
      * With no network the wait is short, because there is nothing to wait for. With a network the
      * wait is longer than any page should need, so a slow connection is not mistaken for a failure.
      */
-    private fun watchTheFirstLoad(online: Boolean, secondAttempt: Boolean = false) {
+    private fun watchTheFirstLoad(online: Boolean) {
         // The wait is longer than it looks like it needs to be, on purpose: the page's own worker
         // answers a navigation with a retry screen and takes several seconds to draw it, and the
         // device run of 19 Dec caught a six-second watchdog replacing that screen before it appeared.
         // The watchdog is for a WebView that says nothing at all, not for a page that is working.
-        val delay = if (online) 35_000L else 25_000L
+        // With no network the wait is short, because there is nothing to wait for: the page's worker
+        // either answers at once or the WebView has dropped the call. Asking a second time was tried
+        // on 19 Dec and changed nothing - the call is accepted and never started - so the app goes to
+        // its own page instead of making the person stare at a blank screen.
+        val delay = if (online) 35_000L else 10_000L
         webView.postDelayed({
             if (pageLoadedOnce || isFinishing || isDestroyed) return@postDelayed
-            if (!secondAttempt && !pageStartedSeen) {
-                // The device run of 19 Dec found the WebView taking the call and never starting the
-                // load on the first launch after an update - no page, no error, nothing. One more
-                // ask costs a few seconds and turns "the app gives up" into "the app asked twice".
-                Log.i(
-                    "RamadanPlusApp",
-                    "load: the first attempt was never started by the WebView; asking once more",
-                )
-                webView.loadUrl(START_URL)
-                watchTheFirstLoad(online, secondAttempt = true)
-                return@postDelayed
-            }
             Log.i(
                 "RamadanPlusApp",
                 "load: failed after " + delay + "ms (a load had started: " + pageStartedSeen +
                     "), showing the app's own page",
             )
+            // The navigation that never started can still fail later and paint the browser's own
+            // error page over the app's, which is what the run of 19 Dec photographed. Stopping the
+            // load first means nothing is left to replace it.
+            runCatching { webView.stopLoading() }
             webView.loadUrl(OFFLINE_PAGE)
         }, delay)
     }
