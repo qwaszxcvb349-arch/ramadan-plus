@@ -222,6 +222,12 @@ jobs:
             screenshot-noloc-*.png
             evidence-bridge-real*.txt
             screenshot-bridge-*.png
+            evidence-stop-live*.txt
+            screenshot-stop-live-*.png
+            evidence-mushaf*.txt
+            screenshot-mushaf-*.png
+            evidence-netcut*.txt
+            screenshot-netcut-*.png
             screenshot-notify-*.png
             screenshot-adhan-real.png
             screenshot-adhan-3-*.png

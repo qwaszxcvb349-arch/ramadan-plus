@@ -36,6 +36,21 @@ case "$ONLY" in
     bash scripts/webapp-notify-audit.sh || true
     exit 0
     ;;
+  stop)
+    echo "device: «إيقاف» on a sound that is playing"
+    bash scripts/webapp-stop-live.sh || true
+    exit 0
+    ;;
+  mushaf)
+    echo "device: the mushaf with no network"
+    bash scripts/webapp-mushaf.sh || true
+    exit 0
+    ;;
+  netcut)
+    echo "device: the network cut in the middle of using it"
+    bash scripts/webapp-netcut.sh || true
+    exit 0
+    ;;
 esac
 
 # The release build is what gets published, so it is the one that has to be seen running: it installs
