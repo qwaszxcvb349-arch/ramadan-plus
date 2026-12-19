@@ -364,6 +364,9 @@ class MainActivity : Activity() {
     /** How many things this round put right, for the one line it ends with. */
     private var repairFixed = 0
 
+    /** How many answers the round is still waiting for from the page. */
+    private var repairPending = 0
+
     /** Whether the copy inside the APK has already been shown in this launch. */
     private var localSiteShown = false
 
@@ -470,6 +473,7 @@ class MainActivity : Activity() {
             startActivity(Intent(this, WidgetPreviewActivity::class.java).putExtra("widgetTheme", intent.getStringExtra("widgetTheme")))
             return
         }
+        runTheShellJs(intent)
         intent.getStringExtra("seedPlaceAt")?.takeIf { it.isNotBlank() }?.let { placeAt ->
             val parts = placeAt.split(",")
             val latitude = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
@@ -544,14 +548,7 @@ class MainActivity : Activity() {
             val placed = Reminders.scheduleSoonIn(this, soonIn, hookPrayer)
             Log.i("RamadanPlusReminders", "hook: test warning in " + soonIn + "s for " + hookPrayer + " placed=" + placed)
         }
-        //   --es runJs "<javascript>"   runs it in the page and logs the answer. A test hook, and only
-        //                               a test hook: it is how a device run removes one stored file and
-        //                               checks that the repair round notices and puts it back.
-        intent.getStringExtra("runJs")?.takeIf { it.isNotBlank() }?.let { script ->
-            webView.evaluateJavascript(script) { value ->
-                Log.i("RamadanPlusApp", "hook: runJs answer=" + (value ?: ""))
-            }
-        }
+        runTheShellJs(intent)
         if (intent.getBooleanExtra("clearPlace", false)) AdhanEngine.forgetPlace(this)
         if (intent.getBooleanExtra("seedPlace", false)) seedCairo()
         intent.getStringExtra("adhanVoice")?.takeIf { it.isNotBlank() }?.let { name ->
@@ -1371,6 +1368,21 @@ class MainActivity : Activity() {
     }
 
     /**
+     * `--es runJs "<javascript>"`: runs it in the page and logs the answer.
+     *
+     * A test hook, and only a test hook: it is how a device run takes one stored file away and checks
+     * that the repair round notices and puts it back. It is read on both entry points, because this
+     * activity is singleTask and a second `am start` arrives at onNewIntent.
+     */
+    private fun runTheShellJs(intent: Intent?) {
+        val script = intent?.getStringExtra("runJs")?.takeIf { it.isNotBlank() } ?: return
+        if (!this::webView.isInitialized) return
+        webView.evaluateJavascript(script) { value ->
+            Log.i("RamadanPlusApp", "hook: runJs answer=" + (value ?: ""))
+        }
+    }
+
+    /**
      * Queues a repair round: three seconds after the network appears, so the app is not fighting the
      * page for the first seconds of a connection the person is trying to use.
      */
@@ -1392,6 +1404,10 @@ class MainActivity : Activity() {
         Log.i("RamadanPlusApp", "repair: check start (" + reason + ")")
         askServiceWorkerToUpdate()
         reportOfflineCache(webView)
+        // Two things the page reports on: the Quran text and the offline pack. The round ends when
+        // both have answered, not when the script returns - the first version said "nothing missing"
+        // in the same millisecond it had asked, before either answer was in.
+        repairPending = 2
         webView.evaluateJavascript(REPAIR_SCRIPT) { value ->
             val answer = value?.removeSurrounding("\"") ?: ""
             Log.i("RamadanPlusApp", "repair: page answered " + answer)
@@ -1399,11 +1415,29 @@ class MainActivity : Activity() {
                 Log.i("RamadanPlusApp", "repair: missing the place - the page has to ask for a city")
                 repairFixed++
             }
-            repairRunning = false
-            val outcome = if (repairFixed > 0) "fixed " + repairFixed else "nothing missing"
-            Log.i("RamadanPlusApp", "repair: done (" + outcome + ")")
+            // A page that has no such modules at all never reports, so the round cannot wait forever.
+            repairHandler.postDelayed({ finishRepair("the page did not answer in time") }, 8_000L)
         }
         repairHandler.postDelayed({ scheduleRepair("six hours") }, 6L * 60L * 60L * 1000L)
+    }
+
+    /** Called from the bridge when the page reports one of the things the round checks. */
+    fun repairStepAnswered() {
+        runOnUiThread { repairAnswered() }
+    }
+
+    /** Ends the round with one line: what was missing, and whether it was put right. */
+    private fun finishRepair(note: String? = null) {
+        if (!repairRunning) return
+        repairRunning = false
+        val outcome = if (repairFixed > 0) "fixed " + repairFixed else "nothing missing"
+        Log.i("RamadanPlusApp", "repair: done (" + outcome + (if (note != null) ", " + note else "") + ")")
+    }
+
+    /** One of the page's answers arrived; the round ends when they all have. */
+    private fun repairAnswered() {
+        if (repairPending > 0) repairPending--
+        if (repairPending == 0) finishRepair()
     }
 
     /** Every network that appears is a chance to finish whatever is missing. */
