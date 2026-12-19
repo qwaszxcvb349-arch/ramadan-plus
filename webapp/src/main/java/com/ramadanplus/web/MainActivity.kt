@@ -364,11 +364,11 @@ class MainActivity : Activity() {
     /** How many things this round put right, for the one line it ends with. */
     private var repairFixed = 0
 
-    /** How many answers the round is still waiting for from the page. */
-    private var repairPending = 0
-
     /** How many things the round found missing and asked the page for. */
     private var repairMissing = 0
+
+    /** The things the page has not reported on yet in this round, by the name it uses. */
+    private val repairAwait = mutableSetOf<String>()
 
     /** When the last round started, so two network events a second apart cannot queue two rounds. */
     private var repairLastAt = 0L
@@ -1448,30 +1448,38 @@ class MainActivity : Activity() {
         repairRunning = true
         repairFixed = 0
         repairMissing = 0
+        repairAwait.clear()
+        repairAwait.add("mushaf text")
+        repairAwait.add("offline pack")
         Log.i("RamadanPlusApp", "repair: check start (" + reason + ")")
         askServiceWorkerToUpdate()
         reportOfflineCache(webView)
-        // Two things the page reports on: the Quran text and the offline pack. The round ends when
-        // both have answered, not when the script returns - the first version said "nothing missing"
-        // in the same millisecond it had asked, before either answer was in.
-        repairPending = 2
+        // The round ends when the page has reported on both things it checks, not when the script
+        // returns - the first version said "nothing missing" in the same millisecond it had asked.
         webView.evaluateJavascript(REPAIR_SCRIPT) { value ->
             val answer = value?.removeSurrounding("\"") ?: ""
             Log.i("RamadanPlusApp", "repair: page answered " + answer)
             if (AdhanEngine.place(this) == null) {
+                // The wrapper cannot choose a city for a person, so this is missing, not fixed: the
+                // page has to ask, and the round says so rather than counting it as its own work.
                 Log.i("RamadanPlusApp", "repair: missing the place - the page has to ask for a city")
-                repairFixed++
+                repairMissing++
             }
             // A page that has no such modules at all never reports, so the round cannot wait forever.
-            repairHandler.postDelayed({ finishRepair("the page did not answer in time") }, 8_000L)
+            repairHandler.postDelayed({
+                if (repairAwait.isNotEmpty()) {
+                    finishRepair("the page did not answer about " + repairAwait.joinToString(", "))
+                }
+            }, 20_000L)
         }
         repairHandler.postDelayed({ scheduleRepair("six hours") }, 6L * 60L * 60L * 1000L)
     }
 
     /** Called from the bridge when the page reports one of the things the round checks. */
-    fun repairStepAnswered(ready: Boolean) {
+    fun repairStepAnswered(what: String, ready: Boolean) {
         runOnUiThread {
             if (!ready) repairMissing++
+            repairAwait.remove(what)
             repairAnswered()
         }
     }
@@ -1484,7 +1492,8 @@ class MainActivity : Activity() {
         // left it at 229/604 is not a round that found nothing.
         val outcome = when {
             repairFixed > 0 -> "fixed " + repairFixed + (if (repairMissing > 0) ", still missing " + repairMissing else "")
-            repairMissing > 0 -> "still missing " + repairMissing + ", asked for it"
+            repairMissing > 0 -> "still missing " + repairMissing + ", asked for them"
+            repairAwait.isNotEmpty() -> "unanswered: " + repairAwait.joinToString(", ")
             else -> "nothing missing"
         }
         Log.i("RamadanPlusApp", "repair: done (" + outcome + (if (note != null) ", " + note else "") + ")")
@@ -1492,8 +1501,7 @@ class MainActivity : Activity() {
 
     /** One of the page's answers arrived; the round ends when they all have. */
     private fun repairAnswered() {
-        if (repairPending > 0) repairPending--
-        if (repairPending == 0) finishRepair()
+        if (repairAwait.isEmpty()) finishRepair()
     }
 
     /** Every network that appears is a chance to finish whatever is missing. */

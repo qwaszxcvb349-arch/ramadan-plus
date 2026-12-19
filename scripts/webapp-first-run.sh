@@ -128,14 +128,22 @@ PACK_JS=$(cat <<'JS'
 JS
 )
 pack_b64=$(printf '%s' "$PACK_JS" | base64 -w0)
-adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$pack_b64" >/dev/null 2>&1 || true
+# The download is the page's own and takes minutes (604 pages). Cutting the network while it is
+# still running is a test of the middle of the download, not of a finished first open - the last run
+# did exactly that at 143/604 and the reading screen still had the site's warning box.
 waited=0
 pack=""
-while [ "$waited" -lt 60 ]; do
-  sleep 10
-  waited=$((waited + 10))
+while [ "$waited" -lt 480 ]; do
+  sleep 20
+  waited=$((waited + 20))
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$pack_b64" >/dev/null 2>&1 || true
+  sleep 12
   pack=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*hook: runJs result=//')
-  case "$pack" in pages=*) break;; esac
+  say "    the offline pages, ${waited}s in: ${pack:-no answer}"
+  case "$pack" in
+    *"604/604"*) break;;
+  esac
 done
 say "    the offline pages at the end of the first online open: ${pack:-no answer}"
 adb exec-out screencap -p > screenshot-first-1-online-ready.png 2>/dev/null || true
