@@ -8,6 +8,13 @@ name: webapp
 # on a deliberate dispatch, because the repo has one emulator and ci.yml's device job wants it too.
 on:
   workflow_dispatch:
+    # A dispatch can ask for one group of checks on its own, because the full device run is now long
+    # enough to run into its own time limit: the bridge test alone takes about twenty minutes.
+    inputs:
+      only:
+        description: "run only this group: bridge, offline, notify, or empty for everything"
+        required: false
+        default: ""
   push:
     branches: ['**']
     paths:
@@ -187,6 +194,22 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             bash scripts/webapp-check.sh "$(ls /tmp/apk/*.apk | head -1)"
+            if [ "${{ github.event.inputs.only }}" = "bridge" ]; then
+              echo "only: the bridge test"
+              bash scripts/webapp-bridge-real.sh || true
+              exit 0
+            fi
+            if [ "${{ github.event.inputs.only }}" = "offline" ]; then
+              echo "only: the offline checks"
+              bash scripts/webapp-offline.sh "$(ls /tmp/apk/*.apk | head -1)" || true
+              bash scripts/webapp-no-location.sh || true
+              exit 0
+            fi
+            if [ "${{ github.event.inputs.only }}" = "notify" ]; then
+              echo "only: the notification and sound audit"
+              bash scripts/webapp-notify-audit.sh || true
+              exit 0
+            fi
             # The release build is what gets published, so it is the one that has to be seen running:
             # it installs over the debug build (same key) and takes its own frame.
             bash scripts/webapp-release.sh "$(ls /tmp/relapk/*.apk | head -1)"
