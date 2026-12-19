@@ -384,6 +384,15 @@ class MainActivity : Activity() {
             val placed = DhikrVoice.scheduleIn(this, dhikrIn, words)
             Log.i("RamadanPlusDhikr", "hook: test read in " + dhikrIn + "s placed=" + placed)
         }
+        //   --ez updateNow true   asks the page's service worker to check for a new build
+        //   --ez reloadPage true  reloads the page the way the page's own update banner does
+        if (intent.getBooleanExtra("updateNow", false)) {
+            askServiceWorkerToUpdate()
+        }
+        if (intent.getBooleanExtra("reloadPage", false)) {
+            webView.reload()
+            Log.i("RamadanPlusApp", "hook: the page was reloaded")
+        }
         //   --es remindersJson {"iqama":{...},"soonOn":true}   the settings screen's numbers
         //   --ei iqamaInSeconds 25 --es prayer Maghrib       one iqama, a few seconds out
         //   --ei soonInSeconds 25 --es prayer Maghrib        one warning, a few seconds out
@@ -781,6 +790,14 @@ class MainActivity : Activity() {
             val placed = DhikrVoice.scheduleRepeatIn(this, repeatIn, words)
             Log.i("RamadanPlusDhikr", "hook: test repeat in " + repeatIn + "s placed=" + placed)
         }
+        //   --ez updateNow true / --ez reloadPage true   the update path, from a shell
+        if (intent?.getBooleanExtra("updateNow", false) == true) {
+            askServiceWorkerToUpdate()
+        }
+        if (intent?.getBooleanExtra("reloadPage", false) == true) {
+            webView.reload()
+            Log.i("RamadanPlusApp", "hook: the page was reloaded")
+        }
         //   --es remindersJson {...}   the iqama gaps and the warning, as the settings screen sets them
         //   --ei iqamaInSeconds 25 --es prayer Maghrib   one iqama a few seconds out
         //   --ei soonInSeconds 25 --es prayer Maghrib    one warning a few seconds out
@@ -929,6 +946,32 @@ class MainActivity : Activity() {
      * Returning `true` means accepted. Whether anything is really registered is what
      * [adhanStatusJson] reports, and the page's own card shows that number.
      */
+    /**
+     * Asks the page's service worker to look for a new build.
+     *
+     * The app does not ship a copy of the site: it opens the live address and the page's own service
+     * worker keeps the shell for offline use. That means the question "does an update reach the app"
+     * is really "does the worker pick up a new build", and this is the call that asks it. The answer
+     * comes back through the page's own note, so the log shows what the worker said.
+     */
+    private fun askServiceWorkerToUpdate() {
+        if (!::webView.isInitialized) {
+            Log.i("RamadanPlusApp", "hook: the page is not up yet, nothing to ask")
+            return
+        }
+        webView.evaluateJavascript(
+            "(function(){try{" +
+                "if(!navigator.serviceWorker){RPNative.notePage(JSON.stringify({swUpdate:'no service worker'}));return;}" +
+                "navigator.serviceWorker.getRegistrations().then(function(rs){" +
+                "return Promise.all(rs.map(function(r){return r.update();}));" +
+                "}).then(function(){RPNative.notePage(JSON.stringify({swUpdate:'asked'}));" +
+                "}).catch(function(e){RPNative.notePage(JSON.stringify({swUpdate:'failed: '+e}));});" +
+                "}catch(e){}})();",
+            null,
+        )
+        Log.i("RamadanPlusApp", "hook: asked the page's service worker to update")
+    }
+
     fun onSchedulePayload(json: String?): String {
         val parsed = runCatching { org.json.JSONObject(json ?: "null") }.getOrNull()
         if (parsed == null) {
