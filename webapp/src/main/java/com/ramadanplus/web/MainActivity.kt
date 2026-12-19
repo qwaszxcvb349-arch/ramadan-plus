@@ -1415,7 +1415,7 @@ class MainActivity : Activity() {
             "(function(){try{var r=(" + script + ");" +
                 "if(r&&typeof r.then==='function'){r.then(function(v){window.__rpJsAnswer=String(v);}," +
                 "function(e){window.__rpJsAnswer='rejected:'+e;});return 'promise';}" +
-                "return 'value:'+String(r);}catch(e){return 'threw:'+e;}})()"
+                "window.__rpJsAnswer=String(r);return 'value:'+String(r);}catch(e){return 'threw:'+e;}})()"
         ) { value ->
             Log.i("RamadanPlusApp", "hook: runJs answer=" + (value ?: ""))
             repairHandler.postDelayed({

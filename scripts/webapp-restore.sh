@@ -184,16 +184,18 @@ for i, line in enumerate(lines):
     if "pkg=com.ramadanplus.web" not in line:
         continue
     window = "\n".join(lines[i:i + 30])
-    title = re.search(r'android\.title=(?:"([^"]*)"|\{([^}]*)\})', window)
-    text = re.search(r'android\.text=(?:"([^"]*)"|\{([^}]*)\})', window)
+    # The dump prints the extras either inline (`android.title=String (text)`) or as a small block, so
+    # both shapes are read; a `?` here means the parse missed, not that the phone has no title.
+    title = re.search(r'android\.title=(?:String \()?([^)\n]*)\)?', window)
+    text = re.search(r'android\.text=(?:String \()?([^)\n]*)\)?', window)
     when = re.search(r"\bwhen=(\d+)", window)
     chan = re.search(r"channel=([A-Za-z0-9_]+)", line)
     imp = re.search(r"mImportance=(\d+)", window)
     found.append("  the phone's record: channel={c} | importance={i} | title={t} | text={x} | when={w}".format(
         c=(chan.group(1) if chan else "?"),
         i=(imp.group(1) if imp else "?"),
-        t=((title.group(1) or title.group(2)) if title else "?"),
-        x=((text.group(1) or text.group(2)) if text else "?"),
+        t=(title.group(1).strip() if title else "?"),
+        x=(text.group(1).strip() if text else "?"),
         w=(when.group(1) if when else "?")))
 if not found:
     found.append("  the phone's record: nothing of the app's was posted at that moment")
