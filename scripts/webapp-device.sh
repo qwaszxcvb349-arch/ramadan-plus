@@ -56,6 +56,15 @@ case "$ONLY" in
     bash scripts/webapp-tz.sh || true
     exit 0
     ;;
+  offline-round)
+    # The three small checks in one sitting: one install, one emulator, one queue slot. They do not
+    # share state (each clears the app and sets its own network), so the order is just the order.
+    echo "device: the mushaf offline, the network cut mid-use, and the clock difference"
+    bash scripts/webapp-mushaf.sh || true
+    bash scripts/webapp-netcut.sh || true
+    bash scripts/webapp-tz.sh || true
+    exit 0
+    ;;
 esac
 
 # The release build is what gets published, so it is the one that has to be seen running: it installs

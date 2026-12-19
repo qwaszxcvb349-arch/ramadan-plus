@@ -12,7 +12,7 @@ on:
     # enough to run into its own time limit: the bridge test alone takes about twenty minutes.
     inputs:
       only:
-        description: "run only this group: bridge, offline, notify, or empty for everything"
+        description: "run only this group: bridge, offline, notify, offline-round, or empty for everything"
         required: false
         default: ""
   push:
@@ -32,9 +32,12 @@ on:
 permissions:
   contents: read
 
+# One group per kind of dispatch, and nothing cancels anything. The emulator is a single queue, so a
+# second dispatch waits its turn instead of silently killing the run that is already holding it - three
+# checks were lost that way on 19 Dec, and the fix is here rather than in the habit of not dispatching.
 concurrency:
-  group: webapp-${{ github.ref }}-${{ github.event_name }}-${{ github.sha }}
-  cancel-in-progress: true
+  group: webapp-${{ github.ref }}-${{ github.event_name }}-${{ github.sha }}-${{ inputs.only }}
+  cancel-in-progress: false
 
 jobs:
   build:
