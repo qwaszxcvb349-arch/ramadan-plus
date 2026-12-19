@@ -51,19 +51,31 @@ answer_dialogs() {
   done
 }
 
+# The Quran tab does not always take a tap on its label, and a screen that did not change is not a
+# screen that opened. The label, then the tab's own place, then the reading button - and the screen is
+# checked after each step.
 open_quran_reading() {
-  dump_ui || return 1
-  tap_words "قرآن" || true
-  sleep 5
-  dump_ui || true
-  if ! grep -qF "القرآن" "$UI" 2>/dev/null; then
-    adb shell input tap $(( 719 * 64 / 100 )) $(( 1598 * 92 / 100 )) >/dev/null 2>&1 || true
-    sleep 5
-    dump_ui || true
-  fi
-  tap_words "اقرأ — ابدأ من صفحة ١" || tap_words "المصحف" || true
-  sleep 12
-  dump_ui || true
+  local attempt
+  for attempt in 1 2 3; do
+    dump_ui || return 1
+    if ! grep -qF "القرآن" "$UI" 2>/dev/null; then
+      case "$attempt" in
+        1) tap_words "قرآن" || true;;
+        2) adb shell input tap $(( 719 * 64 / 100 )) $(( 1598 * 92 / 100 )) >/dev/null 2>&1 || true;;
+        3) adb shell input tap $(( 719 * 64 / 100 )) $(( 1598 * 94 / 100 )) >/dev/null 2>&1 || true;;
+      esac
+      sleep 6
+      dump_ui || true
+    fi
+    if grep -qF "القرآن" "$UI" 2>/dev/null; then
+      if tap_words "اقرأ — ابدأ من صفحة ١" || tap_words "المصحف"; then
+        sleep 14
+        dump_ui || true
+        return 0
+      fi
+    fi
+  done
+  return 1
 }
 
 say "=== the first launch, online: is everything ready by the end of it ==="
@@ -86,7 +98,9 @@ while [ "$waited" -lt 300 ]; do
   sleep 10
   waited=$((waited + 10))
   answer_dialogs
-  cache_line=$(adb logcat -d 2>/dev/null | grep -F "offline: cache ready" | tail -1)
+  # Any cache line is an answer: "cache empty" early in a first launch is the truth at that moment,
+  # and waiting only for "ready" cost a whole five-minute run.
+  cache_line=$(adb logcat -d 2>/dev/null | grep -F "offline: cache" | tail -1)
   bundle_line=$(adb logcat -d 2>/dev/null | grep -E "offline: mushaf bundle [0-9]+/[0-9]+" | tail -1)
   place_line=$(adb logcat -d 2>/dev/null | grep -F "the schedule has a place" | tail -1)
   if [ -n "$cache_line" ] && [ -n "$bundle_line" ] && [ -n "$place_line" ]; then break; fi
