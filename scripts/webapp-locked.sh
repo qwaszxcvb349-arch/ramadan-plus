@@ -76,6 +76,13 @@ grep -E "state:started|state:started" /tmp/audio-locked.txt 2>/dev/null | head -
 grep -E "mSound|sound=" /tmp/notif-locked.txt 2>/dev/null | head -4 | sed 's/^/  channel sound: /' >> "$OUT" || true
 grep -iE "ramadan" /tmp/session-locked.txt 2>/dev/null | head -4 | sed 's/^/  session: /' >> "$OUT" || true
 say "  active players in the audio dump: $(grep -cE 'state:started' /tmp/audio-locked.txt 2>/dev/null)"
+say "  the emulator's audio devices: $(grep -cE 'Audio device|deviceId' /tmp/audio-locked.txt 2>/dev/null) device lines"
+# The player is read twice: once the moment the notification appears, once three seconds later, because
+# a notification's sound starts a player and a single read can land before it does.
+sleep 3
+adb shell dumpsys audio > /tmp/audio-locked-2.txt 2>/dev/null || true
+say "  players started three seconds after the ring: $(grep -cE 'state:started' /tmp/audio-locked-2.txt 2>/dev/null)"
+grep -E "state:started" /tmp/audio-locked-2.txt 2>/dev/null | head -4 | sed 's/^/  playing: /' >> "$OUT" || true
 
 say ""
 say "--- the phone's record of the notification, as it is ---"
