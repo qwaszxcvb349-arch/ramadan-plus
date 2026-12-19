@@ -114,8 +114,8 @@ adb exec-out screencap -p > screenshot-update-1-offline-after-update.png 2>/dev/
 
 say "  what the app said on the way up:"
 adb logcat -d 2>/dev/null \
-  | grep -E "offline: keeping|offline: cache|page started url=|page-finished url=|watchdog:" \
-  | tail -10 | sed 's/^/    /' >> "$OUT" || true
+  | grep -E "load: |offline: keeping|offline: cache|page started url=|page-finished url=|watchdog:" \
+  | tail -14 | sed 's/^/    /' >> "$OUT" || true
 say "  the screen, as text:"
 grep -oE 'text="[^"]{1,50}"' "$UI" 2>/dev/null | head -12 | sed 's/^/    /' >> "$OUT" || true
 
@@ -176,7 +176,7 @@ sleep 40
 settle
 adb exec-out screencap -p > screenshot-update-3-offline-second-try.png 2>/dev/null || true
 say "    the log on the second offline launch:"
-adb logcat -d 2>/dev/null | grep -E "page started url=|page-finished url=|watchdog:|offline: cache" | tail -6 | sed 's/^/      /' >> "$OUT" || true
+adb logcat -d 2>/dev/null | grep -E "load: |page started url=|page-finished url=|offline: cache" | tail -8 | sed 's/^/      /' >> "$OUT" || true
 say "    the screen, as text:"
 grep -oE 'text="[^"]{1,50}"' "$UI" 2>/dev/null | head -10 | sed 's/^/      /' >> "$OUT" || true
 second=""

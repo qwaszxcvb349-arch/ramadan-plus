@@ -659,6 +659,7 @@ class MainActivity : Activity() {
                 }
                 view.evaluateJavascript("document.title") { title ->
                     Log.i("RamadanPlusApp", "page-finished url=" + url + " title=" + title)
+                if (url.startsWith("http")) Log.i("RamadanPlusApp", "load: finished " + url)
                 }
                 // A reload has thrown away the shim with the old document, so it goes back in before
                 // the page can conclude it is running in a browser.
@@ -687,7 +688,10 @@ class MainActivity : Activity() {
                 // person's own two ways out of "no network", and neither leaves the app by accident.
                 if (url.scheme == "ramadanplus") {
                     when (url.host) {
-                        "retry" -> view.loadUrl(START_URL)
+                        "retry" -> {
+                            Log.i("RamadanPlusApp", "load: attempting " + START_URL + " again from the app's own page")
+                            view.loadUrl(START_URL)
+                        }
                         "settings" -> {
                             val opened = runCatching {
                                 startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))
@@ -1009,8 +1013,14 @@ class MainActivity : Activity() {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {
+            // One line before the attempt, because "the page never loaded" and "the app never asked"
+            // are different bugs, and the device run of 19 Dec could not tell them apart. The network
+            // is reported and NOT acted on: the cached shell is served by the page's own worker, so
+            // the load is attempted whatever the phone thinks of its connection.
+            val online = hasNetwork()
+            Log.i("RamadanPlusApp", "load: attempting " + START_URL + " (network: " + (if (online) "yes" else "no") + ")")
             webView.loadUrl(START_URL)
-            watchTheFirstLoad()
+            watchTheFirstLoad(online)
         }
 
         askForThePermissionsTheAdhanNeeds()
@@ -1362,17 +1372,17 @@ class MainActivity : Activity() {
      * With no network the wait is short, because there is nothing to wait for. With a network the
      * wait is longer than any page should need, so a slow connection is not mistaken for a failure.
      */
-    private fun watchTheFirstLoad() {
+    private fun watchTheFirstLoad(online: Boolean) {
         // The wait is longer than it looks like it needs to be, on purpose: the page's own worker
         // answers a navigation with a retry screen and takes several seconds to draw it, and the
         // device run of 19 Dec caught a six-second watchdog replacing that screen before it appeared.
         // The watchdog is for a WebView that says nothing at all, not for a page that is working.
-        val delay = if (hasNetwork()) 35_000L else 25_000L
+        val delay = if (online) 35_000L else 25_000L
         webView.postDelayed({
             if (pageLoadedOnce || isFinishing || isDestroyed) return@postDelayed
             Log.i(
                 "RamadanPlusApp",
-                "watchdog: no page after " + delay + "ms (a load had started: " + pageStartedSeen +
+                "load: failed after " + delay + "ms (a load had started: " + pageStartedSeen +
                     "), showing the app's own page",
             )
             webView.loadUrl(OFFLINE_PAGE)
