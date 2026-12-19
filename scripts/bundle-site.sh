@@ -21,7 +21,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 
 echo "bundle-site: reading the shell list from $BASE/sw.js"
-curl -fsS "$BASE/sw.js" -o /tmp/sw-bundle.js
+curl -fsS -H "Cache-Control: no-cache" "$BASE/sw.js" -o /tmp/sw-bundle.js
 BUILD=$(sed -n 's/^const BUILD = "\([0-9]*\)";.*/\1/p' /tmp/sw-bundle.js | head -1)
 [ -n "$BUILD" ] || { echo "bundle-site: no BUILD in sw.js" >&2; exit 1; }
 echo "bundle-site: the published build is $BUILD"
@@ -50,7 +50,7 @@ while read -r path; do
     url="$BASE/"
   fi
   mkdir -p "$OUT/$(dirname "$rel")"
-  if ! curl -fsS "$url" -o "$OUT/$rel"; then
+  if ! curl -fsS -H "Cache-Control: no-cache" "$url" -o "$OUT/$rel"; then
     echo "bundle-site: could not fetch $path" >&2
     missing=$((missing + 1))
     continue
@@ -65,9 +65,19 @@ done < /tmp/shell-list.txt
 
 # The page registers `sw.js` on load. The copy carries it as well, so the registration resolves
 # instead of failing against a file the copy does not have.
-curl -fsS "$BASE/sw.js" -o "$OUT/sw.js" || { echo "bundle-site: could not fetch sw.js" >&2; exit 1; }
+curl -fsS -H "Cache-Control: no-cache" "$BASE/sw.js" -o "$OUT/sw.js" || { echo "bundle-site: could not fetch sw.js" >&2; exit 1; }
 
 echo "$BUILD" > "$OUT/BUILD"
+
+# The copy has to be the build it says it is. The page carries its own number in
+# `<meta name="build">`, and that is the number the app and the report compare against the live site -
+# so a page whose meta disagrees with the sw.js it was fetched with is a bundle that must not ship.
+page_build=$(grep -oE '<meta name="build" content="[0-9]+"' "$OUT/index.html" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+if [ -n "$page_build" ] && [ "$page_build" != "$BUILD" ]; then
+  echo "bundle-site: the page says build $page_build but sw.js says $BUILD" >&2
+  exit 1
+fi
+echo "bundle-site: the page inside the copy says build ${page_build:-no meta tag}"
 size=$(du -sh "$OUT" | cut -f1)
 echo "bundle-site: $files files, $size, build $BUILD"
 if [ "$missing" -gt 0 ]; then

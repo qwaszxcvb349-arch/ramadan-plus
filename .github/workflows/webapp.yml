@@ -121,6 +121,21 @@ jobs:
       - name: Assemble the release wrapper
         run: bash scripts/gradle-retry.sh ./gradlew :webapp:assembleRelease --stacktrace
 
+      # What is actually inside the APK, read out of the APK rather than from a variable: the copy of
+      # the site that travels with the app has to be the build that is published now, and an older one
+      # is a defect that gets said out loud instead of shipped quietly.
+      - name: Say which build of the site is inside the APK
+        run: |
+          inside=$(unzip -p webapp/build/outputs/apk/release/webapp-release.apk assets/site/BUILD | tr -d '[:space:]')
+          live=$(curl -fsS -H "Cache-Control: no-cache" https://ramadan-plus.hmoo-al-king.workers.dev/sw.js | sed -n 's/^const BUILD = "\([0-9]*\)";.*/\1/p' | head -1)
+          meta=$(unzip -p webapp/build/outputs/apk/release/webapp-release.apk assets/site/index.html | grep -oE '<meta name="build" content="[0-9]+"' | grep -oE '[0-9]+' | head -1 || true)
+          echo "site build inside the APK: ${inside:-none}"
+          echo "the page's own meta inside the APK: ${meta:-no meta tag}"
+          echo "the build published now: ${live:-unknown}"
+          if [ -z "$inside" ]; then echo "::error::the APK carries no assets/site/BUILD"; exit 1; fi
+          if [ -n "$meta" ] && [ "$meta" != "$inside" ]; then echo "::error::the copy's page says $meta but its BUILD says $inside"; exit 1; fi
+          if [ -n "$live" ] && [ "$live" != "$inside" ]; then echo "::error::the APK carries build $inside but the site publishes $live"; exit 1; fi
+
       - name: Check the release certificate is the same key
         run: python3 scripts/check-signing.py webapp/build/outputs/apk/release/webapp-release.apk
 

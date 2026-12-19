@@ -207,7 +207,8 @@ say "  after ${waited}s online:"
 say "    the site: ${cache_line:-no cache line}"
 say "    the Quran text: ${bundle_line:-no bundle line}"
 say "    the place: ${place_line:-no place line}"
-say "    the app's copy inside the APK: $(adb logcat -d 2>/dev/null | grep -F "load: the app's own copy" | tail -1)"
+say "    the app's copy inside the APK: $(adb logcat -d 2>/dev/null | grep -E "load: the site's address, answered by the app's own copy|load: the app's own copy" | tail -1)"
+say "    the build of the copy, as the app reads it: $(adb logcat -d 2>/dev/null | grep -oE 'build [0-9]+' | head -1)"
 say "    the repair round: $(adb logcat -d 2>/dev/null | grep -E 'repair: |network: available' | tail -6 | tr '\n' ' ')"
 # The 604-page pack is the page's own download, and the app's only job is to ask for it. Asked is
 # not stored, so the count is read from the page: pages=0/604 after a first online open means the
@@ -296,3 +297,4 @@ else
   say "  a surah was not readable with no network"
 fi
 say "  the page 1 probe: ${probe:-NO ANSWER}"
+say "  the build the page reported offline: $(printf '%s' "$probe" | grep -oE 'build=[^ ]+' | head -1)"
