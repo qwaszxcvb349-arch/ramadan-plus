@@ -86,6 +86,14 @@ dismiss_dialog
 page_lines >> "$OUT" || true
 adb exec-out screencap -p > screenshot-offline-1-online.png 2>/dev/null || true
 say "  the build the page is on: $(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1 | sed 's/.*page state=//')"
+# The bridge, end to end: the page sends its schedule, the app answers with the angles it computed.
+say "  the page talking to the app:"
+adb logcat -d 2>/dev/null | grep -E "adhan: the page sent|adhan: angles|adhan: the schedule has no place" | tail -3 | sed 's/^/    /' >> "$OUT" || true
+if adb logcat -d 2>/dev/null | grep -qF "adhan: angles"; then
+  say "    the bridge is alive: the page's schedule reached the app"
+else
+  say "    the page's schedule did not reach the app in this launch"
+fi
 
 say ""
 say "--- airplane mode on, app closed, opened again ---"

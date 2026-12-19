@@ -99,101 +99,105 @@ class MainActivity : Activity() {
         const val EXTRA_OPEN_TIMES = "openTimes"
 
         private fun bridgeShim(): String = VERSION_SCRIPT +
-            "(function(){" +
-            "if (window.RamadanApp && window.RamadanApp.__rpNative) return;" +
-            "var n = window.RPNative; if (!n) return;" +
-            "function call(name, arg){ try { return n[name](arg); } catch (e) { return null; } }" +
-            "window.RamadanApp = {" +
-            "__rpNative: true," +
-            "isApp: true," +
-            "handlesAdhan: false," +
-            "setSchedule: function(data){ return call('setSchedule', JSON.stringify(data)) === 'true'; }," +
-            "status: function(){ try { return JSON.parse(call('status') || '{}'); } catch (e) { return {}; } }," +
-            "openPermissions: function(){ call('openPermissions'); }," +
-            "testReminder: function(){ call('testReminder'); }," +
-            "testAdhan: function(){ call('testAdhan'); }," +
-            "voiceAvailable: function(){ return call('voiceAvailable') === 'true'; }," +
-            // The wird reminder: the page owns the time and the page count, the app owns the ring.
-            "setWirdReminder: function(hhmm, pages){ return call('setWirdReminder', JSON.stringify({hhmm: hhmm, pages: pages})) === 'true'; }," +
-            "clearWirdReminder: function(){ return call('clearWirdReminder') === 'true'; }," +
-            "getWirdReminder: function(){ try { return JSON.parse(call('getWirdReminder') || 'null'); } catch (e) { return null; } }," +
-            // Which recording rings: a file name from the site's own /sounds/.
-            "setAdhanVoice: function(name){ return call('setAdhanVoice', String(name || '')) === 'true'; }," +
-            "getAdhanVoice: function(){ try { return JSON.parse(call('getAdhanVoice') || 'null'); } catch (e) { return null; } }," +
-            // The dhikr read aloud: the page keeps the switch and the words, the app keeps the clock.
-            "setDhikrVoice: function(plan){ return call('setDhikrVoice', JSON.stringify(plan || {})) === 'true'; }," +
-            "getDhikrVoice: function(){ try { return JSON.parse(call('getDhikrVoice') || 'null'); } catch (e) { return null; } }," +
-            "stopDhikrVoice: function(){ return call('stopDhikrVoice') === 'true'; }," +
-            "stopSpeaking: function(){ return call('stopSpeaking') === 'true'; }," +
-            // The repeating dhikr, and one permission screen at a time.
-            "setRepeatingDhikr: function(plan){ return call('setRepeatingDhikr', JSON.stringify(plan || {})) === 'true'; }," +
-            "getRepeatingDhikr: function(){ try { return JSON.parse(call('getRepeatingDhikr') || 'null'); } catch (e) { return null; } }," +
-            "stopRepeatingDhikr: function(){ return call('stopRepeatingDhikr') === 'true'; }," +
-            // The iqama gap and the warning before the adhan: the page owns the numbers, the app
-            // owns the rings, and every ring has «إيقاف» on it.
-            "setReminders: function(plan){ return call('setReminders', JSON.stringify(plan || {})) === 'true'; }," +
-            "getReminders: function(){ try { return JSON.parse(call('getReminders') || 'null'); } catch (e) { return null; } }," +
-            "openPermission: function(kind){ return call('openPermission', String(kind || '')) === 'true'; }," +
-            "permissionState: function(){ try { return JSON.parse(call('permissionState') || '{}'); } catch (e) { return {}; } }," +
-            // The page keeps its switch in localStorage; the app needs it before it can read
-            // anything while closed, so the value is mirrored into the app on every load.
-            "(function(){ try {" +
-            "  var raw = window.localStorage && window.localStorage.getItem('rp-dhikr-voice');" +
-            "  if (raw === null) return;" +
-            "  var plan = (window.RamadanApp.getDhikrVoice && window.RamadanApp.getDhikrVoice()) || {};" +
-            "  plan.enabled = (raw === '1');" +
-            "  call('setDhikrVoice', JSON.stringify(plan));" +
-            "} catch (e) {} })();" +
-            "(function(){ try {" +
-            "  var raw = window.localStorage && window.localStorage.getItem('rp-repeat-dhikr');" +
-            "  if (raw === null) return;" +
-            "  var plan = {}; try { plan = JSON.parse(raw) || {}; } catch (e) { plan = {}; }" +
-            "  plan.enabled = !!plan.enabled;" +
-            "  call('setRepeatingDhikr', JSON.stringify(plan));" +
-            "} catch (e) {} })();" +
-            "try { window.addEventListener('storage', function(e){" +
-            "  if (!e || e.key !== 'rp-dhikr-voice') return;" +
-            "  var plan = (window.RamadanApp.getDhikrVoice && window.RamadanApp.getDhikrVoice()) || {};" +
-            "  plan.enabled = (e.newValue === '1');" +
-            "  call('setDhikrVoice', JSON.stringify(plan));" +
-            "}); } catch (e) {}" +
-            "appVersion: function(){ try { return JSON.parse(call('appVersion') || 'null'); } catch (e) { return null; } }," +
-            // The first painted frame, logged once, so the location question's timing can be read.
-            "(function(){ try { requestAnimationFrame(function(){ setTimeout(function(){ try { call('firstPaint', '1'); } catch (e) {} }, 0); }); } catch (e) {} })();" +
-            // The voice: one listen, and one spoken reply that resolves when the voice is done.
-            "listenOnce: function(){ return call('listenOnce') || ''; }," +
-            "speak: function(text){ return new Promise(function(resolve){" +
-            "  var id = ++__rpSpeakSeq; __rpSpeakWaiters[id] = resolve;" +
-            "  var ok = call('speak', JSON.stringify({id: id, text: String(text || '')}));" +
-            "  if (ok !== 'true') { delete __rpSpeakWaiters[id]; resolve(false); }" +
-            "}); }," +
-            "__rpSpeakSeq: 0," +
-            "__rpSpeakWaiters: {}" +
-            "};" +
-            "window.__ramadanSpeakDone = function(id){" +
-            "  var resolve = window.RamadanApp.__rpSpeakWaiters[id];" +
-            "  if (resolve) { delete window.RamadanApp.__rpSpeakWaiters[id]; resolve(true); }" +
-            "};" +
-            "try { window.dispatchEvent(new Event('ramadanapp-ready')); } catch (e) {}" +
-            "try { document.dispatchEvent(new Event('ramadanapp-ready')); } catch (e) {}" +
-            // A service-worker update makes the page reload itself, which in a wrapper means the
-            // person loses what they were typing. The reload is delayed, not cancelled: it waits
-            // until no field has focus and the app is on screen, then goes through.
-            "(function(){" +
-            "  try {" +
-            "    var real = window.location.reload;" +
-            "    var pending = false;" +
-            "    window.__rpReloadPending = function(){ return pending; };" +
-            "    function busy(){ var el = document.activeElement; return !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)); }" +
-            "    Object.defineProperty(window.location, 'reload', { configurable: true, value: function(){" +
-            "      if (busy() || document.visibilityState !== 'visible') { pending = true; return; }" +
-            "      return real.apply(window.location, arguments);" +
-            "    }});" +
-            "    document.addEventListener('focusout', function(){ if (!pending) return; setTimeout(function(){ if (busy()) return; pending = false; try { real.apply(window.location, []); } catch (e) {} }, 900); }, true);" +
-            "    document.addEventListener('visibilitychange', function(){ if (!pending || document.visibilityState !== 'visible' || busy()) return; pending = false; try { real.apply(window.location, []); } catch (e) {} });" +
-            "  } catch (e) {}" +
-            "})();" +
-            "})();"
+        // The shape matters: the object is closed before anything that runs, because a statement in the
+        // middle of an object literal is a syntax error, and a syntax error here fails silently - the
+        // page simply never sees window.RamadanApp and falls back to behaving like a browser, while the
+        // app goes on looking healthy. scripts/check-bridge.py runs node --check over this string for
+        // exactly that reason.
+        "(function(){" +
+        "if (window.RamadanApp && window.RamadanApp.__rpNative) return;" +
+        "var n = window.RPNative; if (!n) return;" +
+        "function call(name, arg){ try { return n[name](arg); } catch (e) { return null; } }" +
+        "window.RamadanApp = {" +
+        "__rpNative: true," +
+        "isApp: true," +
+        "handlesAdhan: false," +
+        "setSchedule: function(data){ return call('setSchedule', JSON.stringify(data)) === 'true'; }," +
+        "status: function(){ try { return JSON.parse(call('status') || '{}'); } catch (e) { return {}; } }," +
+        "openPermissions: function(){ call('openPermissions'); }," +
+        "testReminder: function(){ call('testReminder'); }," +
+        "testAdhan: function(){ call('testAdhan'); }," +
+        "voiceAvailable: function(){ return call('voiceAvailable') === 'true'; }," +
+        // The wird reminder: the page owns the time and the page count, the app owns the ring.
+        "setWirdReminder: function(hhmm, pages){ return call('setWirdReminder', JSON.stringify({hhmm: hhmm, pages: pages})) === 'true'; }," +
+        "clearWirdReminder: function(){ return call('clearWirdReminder') === 'true'; }," +
+        "getWirdReminder: function(){ try { return JSON.parse(call('getWirdReminder') || 'null'); } catch (e) { return null; } }," +
+        // Which recording rings: a file name from the site's own /sounds/.
+        "setAdhanVoice: function(name){ return call('setAdhanVoice', String(name || '')) === 'true'; }," +
+        "getAdhanVoice: function(){ try { return JSON.parse(call('getAdhanVoice') || 'null'); } catch (e) { return null; } }," +
+        // The dhikr read aloud: the page keeps the switch and the words, the app keeps the clock.
+        "setDhikrVoice: function(plan){ return call('setDhikrVoice', JSON.stringify(plan || {})) === 'true'; }," +
+        "getDhikrVoice: function(){ try { return JSON.parse(call('getDhikrVoice') || 'null'); } catch (e) { return null; } }," +
+        "stopDhikrVoice: function(){ return call('stopDhikrVoice') === 'true'; }," +
+        "stopSpeaking: function(){ return call('stopSpeaking') === 'true'; }," +
+        // The repeating dhikr, and one permission screen at a time.
+        "setRepeatingDhikr: function(plan){ return call('setRepeatingDhikr', JSON.stringify(plan || {})) === 'true'; }," +
+        "getRepeatingDhikr: function(){ try { return JSON.parse(call('getRepeatingDhikr') || 'null'); } catch (e) { return null; } }," +
+        "stopRepeatingDhikr: function(){ return call('stopRepeatingDhikr') === 'true'; }," +
+        // The iqama gap and the warning before the adhan: the page owns the numbers, the app owns the
+        // rings, and every ring has «إيقاف» on it.
+        "setReminders: function(plan){ return call('setReminders', JSON.stringify(plan || {})) === 'true'; }," +
+        "getReminders: function(){ try { return JSON.parse(call('getReminders') || 'null'); } catch (e) { return null; } }," +
+        "openPermission: function(kind){ return call('openPermission', String(kind || '')) === 'true'; }," +
+        "permissionState: function(){ try { return JSON.parse(call('permissionState') || '{}'); } catch (e) { return {}; } }," +
+        "appVersion: function(){ try { return JSON.parse(call('appVersion') || 'null'); } catch (e) { return null; } }," +
+        // The voice: one listen, and one spoken reply that resolves when the voice is done.
+        "listenOnce: function(){ return call('listenOnce') || ''; }," +
+        "speak: function(text){ return new Promise(function(resolve){" +
+        "  var id = ++window.RamadanApp.__rpSpeakSeq; window.RamadanApp.__rpSpeakWaiters[id] = resolve;" +
+        "  var ok = call('speak', JSON.stringify({id: id, text: String(text || '')}));" +
+        "  if (ok !== 'true') { delete window.RamadanApp.__rpSpeakWaiters[id]; resolve(false); }" +
+        "}); }," +
+        "__rpSpeakSeq: 0," +
+        "__rpSpeakWaiters: {}" +
+        "};" +
+        // From here on, statements: the mirrors, the first paint, the event, the reload guard.
+        "(function(){ try {" +
+        "  var raw = window.localStorage && window.localStorage.getItem('rp-dhikr-voice');" +
+        "  if (raw === null) return;" +
+        "  var plan = (window.RamadanApp.getDhikrVoice && window.RamadanApp.getDhikrVoice()) || {};" +
+        "  plan.enabled = (raw === '1');" +
+        "  call('setDhikrVoice', JSON.stringify(plan));" +
+        "} catch (e) {} })();" +
+        "(function(){ try {" +
+        "  var raw = window.localStorage && window.localStorage.getItem('rp-repeat-dhikr');" +
+        "  if (raw === null) return;" +
+        "  var plan = {}; try { plan = JSON.parse(raw) || {}; } catch (e) { plan = {}; }" +
+        "  plan.enabled = !!plan.enabled;" +
+        "  call('setRepeatingDhikr', JSON.stringify(plan));" +
+        "} catch (e) {} })();" +
+        "try { window.addEventListener('storage', function(e){" +
+        "  if (!e || e.key !== 'rp-dhikr-voice') return;" +
+        "  var plan = (window.RamadanApp.getDhikrVoice && window.RamadanApp.getDhikrVoice()) || {};" +
+        "  plan.enabled = (e.newValue === '1');" +
+        "  call('setDhikrVoice', JSON.stringify(plan));" +
+        "}); } catch (e) {}" +
+        // The first painted frame, logged once, so the location question's timing can be read.
+        "(function(){ try { requestAnimationFrame(function(){ setTimeout(function(){ try { call('firstPaint', '1'); } catch (e) {} }, 0); }); } catch (e) {} })();" +
+        "window.__ramadanSpeakDone = function(id){" +
+        "  var resolve = window.RamadanApp.__rpSpeakWaiters[id];" +
+        "  if (resolve) { delete window.RamadanApp.__rpSpeakWaiters[id]; resolve(true); }" +
+        "};" +
+        "try { window.dispatchEvent(new Event('ramadanapp-ready')); } catch (e) {}" +
+        "try { document.dispatchEvent(new Event('ramadanapp-ready')); } catch (e) {}" +
+        // A service-worker update makes the page reload itself, which in a wrapper means the person
+        // loses what they were typing. The reload is delayed, not cancelled: it waits until no field
+        // has focus and the app is on screen, then goes through.
+        "(function(){" +
+        "  try {" +
+        "    var real = window.location.reload;" +
+        "    var pending = false;" +
+        "    window.__rpReloadPending = function(){ return pending; };" +
+        "    function busy(){ var el = document.activeElement; return !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)); }" +
+        "    Object.defineProperty(window.location, 'reload', { configurable: true, value: function(){" +
+        "      if (busy() || document.visibilityState !== 'visible') { pending = true; return; }" +
+        "      return real.apply(window.location, arguments);" +
+        "    }});" +
+        "    document.addEventListener('focusout', function(){ if (!pending) return; setTimeout(function(){ if (busy()) return; pending = false; try { real.apply(window.location, []); } catch (e) {} }, 900); }, true);" +
+        "    document.addEventListener('visibilitychange', function(){ if (!pending || document.visibilityState !== 'visible' || busy()) return; pending = false; try { real.apply(window.location, []); } catch (e) {} });" +
+        "  } catch (e) {}" +
+        "})();" +
+        "})();"
 
         /** The version line, injected before anything else so the page can read it on first paint. */
         private val VERSION_SCRIPT: String

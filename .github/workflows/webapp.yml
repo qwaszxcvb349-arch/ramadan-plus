@@ -76,6 +76,12 @@ jobs:
           path: ~/.ramadan-preview
           key: ramadan-preview-keystore-v1
 
+      # The page's bridge is a JavaScript string built in Kotlin. A syntax error in it fails silently:
+      # the page never sees window.RamadanApp, no schedule reaches the app, and no adhan is armed while
+      # every log line still looks healthy. This has happened once; the check is what stops it twice.
+      - name: Check the page's bridge is valid JavaScript
+        run: python3 scripts/check-bridge.py
+
       - name: Check the calculator's clock changes
         # The wrapper rings by this calculator, and Egypt changes its clocks twice a year. A unit
         # test is the only place this can be checked without waiting for April.
