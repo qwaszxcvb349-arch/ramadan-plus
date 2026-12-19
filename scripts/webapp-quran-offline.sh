@@ -72,6 +72,23 @@ done
 settle
 say "  the app is up: $(adb logcat -d 2>/dev/null | grep -F 'load: finished' | tail -1)"
 
+# The app asks the page for the bundle itself as soon as the site finishes loading, so the wait is on
+# the app's own lines: `offline: mushaf bundle asked` and then `offline: mushaf bundle 4/4`.
+say "  the app and the bundle:"
+adb logcat -d 2>/dev/null | grep -F "offline: mushaf bundle" | tail -4 | sed 's/^/    /' >> "$OUT" || true
+progress=""
+waited=0
+while [ "$waited" -lt 240 ]; do
+  sleep 10
+  waited=$((waited + 10))
+  progress=$(adb logcat -d 2>/dev/null | grep -F "offline: mushaf bundle" | tail -1)
+  case "$progress" in
+    *"bundle 4/4"*|*"bundle 3/3"*) break;;
+  esac
+done
+say "  the bundle after waiting ${waited}s: ${progress:-no line from the app at all}"
+adb exec-out screencap -p > screenshot-quran-0-home-online.png 2>/dev/null || true
+
 if dump_ui && tap_words "قرآن"; then
   say "  opened the Quran tab"
 else
@@ -81,24 +98,6 @@ sleep 6
 dump_ui || true
 say "  the Quran screen, first look:"
 grep -oE 'text="[^"]{1,60}"' "$UI" 2>/dev/null | head -12 | sed 's/^/    /' >> "$OUT" || true
-
-# The text pack is a handful of files; the banner over the screen counts them. The wait is for the
-# banner to stop saying "من N" with a smaller number, or to disappear.
-progress=""
-waited=0
-while [ "$waited" -lt 240 ]; do
-  dump_ui || true
-  line=$(grep -oE 'text="[^"]*(من|ملف)[^"]*"' "$UI" 2>/dev/null | head -1 || true)
-  if [ -n "$line" ]; then
-    progress="$line"
-    case "$line" in
-      *"٤ من ٤"*|*"4 من 4"*) break;;
-    esac
-  fi
-  sleep 10
-  waited=$((waited + 10))
-done
-say "  the pack after waiting ${waited}s: ${progress:-no banner any more}"
 say "  the cache: $(adb logcat -d 2>/dev/null | grep -F 'offline: cache ready' | tail -1)"
 adb exec-out screencap -p > screenshot-quran-1-online.png 2>/dev/null || true
 

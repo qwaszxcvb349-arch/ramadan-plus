@@ -117,6 +117,28 @@ class MainActivity : Activity() {
                 "try{window.RPNative.offlineCache(JSON.stringify({caches:ks,files:n}));}catch(e){}" +
                 "});}).catch(function(){});}catch(e){}})()"
 
+        /**
+         * The Quran text the page keeps for offline reading, asked for by the app.
+         *
+         * The bundle is the page's own cache, so the wrapper cannot download it - but it can ask the
+         * page to. The site exposes `window.RP_mushafText = {status, download}`; without this call the
+         * bundle is only fetched when a person happens to open the Quran screen while online, and a
+         * phone that never did has no Quran to read with no network.
+         */
+        private const val MUSHAF_TEXT_ASK_SCRIPT =
+            "(function(){try{var m=window.RP_mushafText;if(!m) return 'no-api';" +
+                "var s=(typeof m.status==='function')?m.status():null;" +
+                "if(s&&s.ready) return 'ready:'+(s.count||0)+'/'+(s.total||0);" +
+                "if(typeof m.download==='function'){m.download();return 'asked';}" +
+                "return 'no-download';}catch(e){return 'failed: '+e;}})()"
+
+        /** How far the bundle has got: `ready:N/4` when it is done, `busy:N/4` while it is running. */
+        private const val MUSHAF_TEXT_STATUS_SCRIPT =
+            "(function(){try{var m=window.RP_mushafText;if(!m||typeof m.status!=='function') return 'no-api';" +
+                "var s=m.status()||{};" +
+                "return (s.ready?'ready:':'busy:')+(s.count||0)+'/'+(s.total||0);" +
+                "}catch(e){return 'failed';}})()"
+
         /** The page's own convention table, asked for its two angles. */
         private const val ANGLES_SCRIPT =
             "(function(){try{" +
@@ -286,6 +308,9 @@ class MainActivity : Activity() {
      * a page that depends on that callback to show its Arabic message cannot be trusted to appear.
      */
     private var pageLoadedOnce = false
+
+    /** How many times the Quran bundle has been asked about in this launch. */
+    private var mushafTextPolls = 0
 
     /** Whether any load of the site was started, which is what the watchdog's log line reports. */
     private var pageStartedSeen = false
@@ -660,6 +685,9 @@ class MainActivity : Activity() {
                 view.evaluateJavascript("document.title") { title ->
                     Log.i("RamadanPlusApp", "page-finished url=" + url + " title=" + title)
                 if (url.startsWith("http")) Log.i("RamadanPlusApp", "load: finished " + url)
+                // Every finished load of the site is a chance to make sure the Quran text is on the
+                // phone: one online open is all a person should need.
+                if (url.startsWith("http")) askForTheMushafText()
                 }
                 // A reload has thrown away the shim with the old document, so it goes back in before
                 // the page can conclude it is running in a browser.
@@ -1223,6 +1251,59 @@ class MainActivity : Activity() {
                 Log.i("RamadanPlusApp", "times-card: " + text)
             }
         }
+    }
+
+    /**
+     * Asks the page for the Quran text it keeps for offline reading, and says what it answered.
+     *
+     * Asked only while the phone has a network: with none, the page shows its own line about needing
+     * one, and asking would just add noise to the log.
+     */
+    private fun askForTheMushafText() {
+        if (!hasNetwork()) {
+            Log.i("RamadanPlusApp", "offline: mushaf bundle not asked (no network)")
+            return
+        }
+        webView.evaluateJavascript(MUSHAF_TEXT_ASK_SCRIPT) { value ->
+            val answer = value?.removeSurrounding("\"") ?: ""
+            when {
+                answer.startsWith("ready:") ->
+                    Log.i("RamadanPlusApp", "offline: mushaf bundle " + answer.removePrefix("ready:"))
+                answer == "asked" -> {
+                    Log.i("RamadanPlusApp", "offline: mushaf bundle asked")
+                    pollTheMushafText()
+                }
+                answer == "no-api" ->
+                    Log.i("RamadanPlusApp", "offline: mushaf bundle has no api on this page")
+                answer == "no-download" ->
+                    Log.i("RamadanPlusApp", "offline: mushaf bundle has no download on this page")
+                else ->
+                    Log.w("RamadanPlusApp", "offline: mushaf bundle ask failed: " + answer)
+            }
+        }
+    }
+
+    /** Follows the bundle until it is ready, so the log carries the number and not just the request. */
+    private fun pollTheMushafText() {
+        if (mushafTextPolls >= 24 || !this::webView.isInitialized) return
+        mushafTextPolls++
+        webView.postDelayed({
+            if (!hasNetwork() || isFinishing || isDestroyed) return@postDelayed
+            webView.evaluateJavascript(MUSHAF_TEXT_STATUS_SCRIPT) { value ->
+                val answer = value?.removeSurrounding("\"") ?: ""
+                when {
+                    answer.startsWith("ready:") -> Log.i(
+                        "RamadanPlusApp",
+                        "offline: mushaf bundle " + answer.removePrefix("ready:"),
+                    )
+                    answer.startsWith("busy:") -> {
+                        Log.i("RamadanPlusApp", "offline: mushaf bundle busy " + answer.removePrefix("busy:"))
+                        pollTheMushafText()
+                    }
+                    else -> Unit
+                }
+            }
+        }, 10_000L)
     }
 
     /** Today's computed times, for the bridge's `getSchedule`. */
