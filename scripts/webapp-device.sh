@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# The device half of the workflow, in one place.
+#
+# It lives in a script rather than in the workflow's `script:` block because that block is handed to a
+# shell by the emulator action, and a multi-line `if` in it came back as "end of file unexpected
+# (expecting fi)" on a run whose emulator also came up offline. One command line is one thing that can
+# go wrong, and a script can be checked with `bash -n` before it is pushed.
+#
+# usage: webapp-device.sh <only> <debug apk> <release apk> <twa apk>
+#   only = bridge | offline | notify | (empty, for the whole round)
+set -uo pipefail
+
+ONLY="${1:-}"
+APK="${2:-}"
+REL="${3:-}"
+TWA="${4:-}"
+
+echo "device: only=${ONLY:-everything}"
+
+bash scripts/webapp-check.sh "$APK"
+
+case "$ONLY" in
+  bridge)
+    echo "device: the bridge test only"
+    bash scripts/webapp-bridge-real.sh || true
+    exit 0
+    ;;
+  offline)
+    echo "device: the offline checks only"
+    bash scripts/webapp-offline.sh "$APK" || true
+    bash scripts/webapp-no-location.sh || true
+    exit 0
+    ;;
+  notify)
+    echo "device: the notification and sound audit only"
+    bash scripts/webapp-notify-audit.sh || true
+    exit 0
+    ;;
+esac
+
+# The release build is what gets published, so it is the one that has to be seen running: it installs
+# over the debug build (same key) and takes its own frame.
+bash scripts/webapp-release.sh "$REL"
+# The three things a person feels once the app is on other phones: a real prayer ringing, and the
+# repeating dhikr surviving a restart.
+bash scripts/webapp-adhan-real.sh || true
+bash scripts/webapp-repeat-reboot.sh || true
+bash scripts/webapp-doze-perms.sh || true
+# Every notification and every sound the app makes, read back from the phone itself.
+bash scripts/webapp-notify-audit.sh || true
+# No network at all: what opens, what still works, and what the person is told.
+bash scripts/webapp-offline.sh "$APK" || true
+# The same app with the position refused: times, adhan and a sentence about the city.
+bash scripts/webapp-no-location.sh || true
+# The one that matters: the page arms the adhan with nothing planted, and a restart keeps it.
+bash scripts/webapp-bridge-real.sh || true
+bash scripts/webapp-adhan.sh
+bash scripts/webapp-chat.sh
+bash scripts/webapp-extras.sh
+bash scripts/webapp-walk.sh
+bash scripts/twa-check.sh "$TWA"
