@@ -186,6 +186,16 @@ jobs:
           name: ramadan-plus-web-release-apk
           path: /tmp/relapk
 
+      # The version the app is updating FROM, taken from the download link the person actually uses.
+      # A real install of a real older build is the only honest way to test an update.
+      - name: Download the published APK, the one already on phones
+        run: |
+          mkdir -p /tmp/oldapk
+          curl -fsSL -o /tmp/oldapk/ramadan-plus-published.apk \
+            https://ramadan-plus.hmoo-al-king.workers.dev/download/ramadan-plus.apk
+          ls -l /tmp/oldapk
+          sha256sum /tmp/oldapk/ramadan-plus-published.apk
+
       - name: Install it and photograph the site inside it
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
@@ -195,7 +205,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/webapp-device.sh "${{ github.event.inputs.only }}" "$(ls /tmp/apk/*.apk | head -1)" "$(ls /tmp/relapk/*.apk | head -1)" "$(ls /tmp/twapk/*.apk | head -1)"
+          script: bash scripts/webapp-device.sh "${{ github.event.inputs.only }}" "$(ls /tmp/apk/*.apk | head -1)" "$(ls /tmp/relapk/*.apk | head -1)" "$(ls /tmp/twapk/*.apk | head -1)" "$(ls /tmp/oldapk/*.apk 2>/dev/null | head -1)"
 
       - name: Upload the frames and the words
         if: always()

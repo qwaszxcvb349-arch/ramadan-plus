@@ -14,6 +14,7 @@ ONLY="${1:-}"
 APK="${2:-}"
 REL="${3:-}"
 TWA="${4:-}"
+OLD="${5:-}"
 
 echo "device: only=${ONLY:-everything}"
 
@@ -57,8 +58,8 @@ case "$ONLY" in
     exit 0
     ;;
   update)
-    echo "device: a new version, then no network"
-    bash scripts/webapp-update-offline.sh || true
+    echo "device: a real update, then no network"
+    bash scripts/webapp-update-offline.sh "$APK" "$OLD" || true
     exit 0
     ;;
   offline-round)

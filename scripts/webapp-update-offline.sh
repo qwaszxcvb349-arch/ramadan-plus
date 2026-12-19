@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# A new APK, then no network: does the app still open?
+# A real update, then no network: the phone keeps its offline copy or it does not.
 #
-# The wrapper used to answer that question for itself by throwing the offline copy away: on the first
-# page finish after a version change it unregistered the service worker and deleted every cache. The
-# device run of 19 Dec caught the result - the network was cut while `caches` was `[]`, and the phone
-# had nothing to open. That code is gone; this run proves the phone keeps its copy across an update.
+# No simulation. The APK the person already has is downloaded from the download link the app is
+# published on, installed on a clean emulator, opened online until the page has stored itself, and then
+# replaced by this build with `adb install -r` - which is what an update is. Nothing in the app's own
+# storage is touched, and the question is answered by cutting the network right after the update.
 #
-# The update is simulated the way the app sees one: its stored build number is set to something that
-# is not this build, which is exactly the condition the old code reacted to. The debug APK is the one
-# installed here, so its own preferences can be read and written by the shell.
+# usage: webapp-update-offline.sh <new apk> <published older apk>
 set -uo pipefail
 
+NEW="${1:-}"
+OLD="${2:-}"
 PKG="com.ramadanplus.web"
 OUT="evidence-update-offline.txt"
 : > "$OUT"
@@ -44,6 +44,7 @@ settle() {
   for i in 1 2 3; do
     dump_ui || return 0
     if grep -qF "مش دلوقتي" "$UI" 2>/dev/null; then tap_words "مش دلوقتي" || true
+    elif grep -qF "Don’t allow" "$UI" 2>/dev/null; then tap_words "Don’t allow" || true
     elif grep -qF "أثناء استخدام التطبيق" "$UI" 2>/dev/null; then tap_words "أثناء استخدام التطبيق" || true
     elif grep -qF "تخطي" "$UI" 2>/dev/null; then tap_words "تخطي" || true
     else return 0
@@ -52,52 +53,54 @@ settle() {
   done
 }
 
-say "=== a new version, then no network ==="
-adb shell pm clear "$PKG" >/dev/null 2>&1 || true
-sleep 2
-adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
-adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
-adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
-adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
+say "=== a real update, then no network ==="
+if [ -z "$OLD" ] || [ ! -f "$OLD" ]; then
+  say "  the published APK was not given to this run, so there is nothing to update from"
+  exit 0
+fi
+say "  the version already on phones: $OLD ($(sha256sum "$OLD" | cut -c1-16)…)"
+say "  this build: $NEW ($(sha256sum "$NEW" | cut -c1-16)…)"
+
 adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 
+# ---------------------------------------------------------------- 1. the old version, online
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+sleep 2
+say "  installing the old version: $(adb install -r -d "$OLD" 2>&1 | tail -1)"
+sleep 2
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
+adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
+say "  the old version's build: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -E 'versionCode|versionName' | head -2 | tr -d '\n')"
+
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-ready=""
-seen=""
+# The old build has no cache counter, so the wait is on the page itself: it has drawn and its worker
+# has had time to store the shell.
 waited=0
-while [ "$waited" -lt 180 ]; do
-  sleep 5
-  waited=$((waited + 5))
-  # Any of the two lines counts as "the question was asked"; only "cache ready" means there is a copy.
-  seen=$(adb logcat -d 2>/dev/null | grep -F "offline: cache" | tail -1)
-  ready=$(adb logcat -d 2>/dev/null | grep -F "offline: cache ready" | tail -1)
-  [ -n "$ready" ] && break
-  if [ -n "$seen" ] && [ $((waited % 30)) -eq 0 ]; then
-    # The worker stores files one by one; a page reload is what a person would do, and it gives the
-    # worker another start rather than waiting on a page that has gone quiet.
-    adb shell am start -n "$PKG/.MainActivity" --ez reloadPage true >/dev/null 2>&1 || true
+while [ "$waited" -lt 120 ]; do
+  sleep 10
+  waited=$((waited + 10))
+  if adb logcat -d 2>/dev/null | grep -qF "page-finished url=https"; then
+    settle
+    if adb logcat -d 2>/dev/null | grep -qF "page state="; then break; fi
   fi
 done
 settle
-say "  online, the app says: ${ready:-${seen:-no cache line at all}}"
-say "  (a cache-empty line means the phone holds no copy yet, and nothing below can pass)"
+say "  the old version online: $(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1)"
+sleep 30
 
-# The version bump, as the app sees it: the stored build number no longer matches this build.
+# ---------------------------------------------------------------- 2. the update
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-# The app stores the build number it last ran as; removing that record is what "this is a new
-# version" looks like to it, and it needs nothing written back into the app's own storage.
-adb shell run-as "$PKG" rm -f shared_prefs/wrapper.xml >/dev/null 2>&1 || true
-left=$(adb shell run-as "$PKG" cat shared_prefs/wrapper.xml 2>/dev/null | tr -d '\n' | head -c 120)
-if [ -z "$left" ]; then
-  say "  the stored build number is gone, so the next launch looks like a new version"
-else
-  say "  the stored build number could not be cleared: $left"
-fi
+say "  updating with this build: $(adb install -r -d "$NEW" 2>&1 | tail -1)"
+sleep 3
+say "  the version on the phone now: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -E 'versionCode|versionName' | head -2 | tr -d '\n')"
 
+# ---------------------------------------------------------------- 3. no network, straight away
 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
 sleep 4
 say "  the phone is offline: $(adb shell settings get global airplane_mode_on)"
@@ -114,18 +117,48 @@ adb logcat -d 2>/dev/null \
 say "  the screen, as text:"
 grep -oE 'text="[^"]{1,50}"' "$UI" 2>/dev/null | head -12 | sed 's/^/    /' >> "$OUT" || true
 
-site=""
-if adb logcat -d 2>/dev/null | grep -qF "page-finished url=https"; then site="yes"; fi
-nav=""
-if grep -qF "الرئيسية" "$UI" 2>/dev/null || grep -qF "مواقيت اليوم" "$UI" 2>/dev/null; then nav="yes"; fi
+after_site=""
+if adb logcat -d 2>/dev/null | grep -qF "page-finished url=https"; then after_site="yes"; fi
+after_ui=""
+if grep -qF "مواقيت اليوم" "$UI" 2>/dev/null || grep -qF "الرئيسية" "$UI" 2>/dev/null; then after_ui="yes"; fi
+
+# ---------------------------------------------------------------- 4. a tab, still with no network
+say ""
+say "  with no network, the Quran tab:"
+if dump_ui && tap_words "قرآن"; then
+  say "    tapped «قرآن»"
+else
+  say "    «قرآن» was not in the view tree"
+fi
+sleep 10
+adb exec-out screencap -p > screenshot-update-2-quran-offline.png 2>/dev/null || true
+dump_ui || true
+grep -oE 'text="[^"]{1,50}"' "$UI" 2>/dev/null | head -10 | sed 's/^/    /' >> "$OUT" || true
+
+# ---------------------------------------------------------------- 5. back online: how big is the copy
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+sleep 4
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+ready=""
+waited=0
+while [ "$waited" -lt 120 ]; do
+  sleep 5
+  waited=$((waited + 5))
+  ready=$(adb logcat -d 2>/dev/null | grep -F "offline: cache ready" | tail -1)
+  [ -n "$ready" ] && break
+done
+say ""
+say "  back online, the app says: ${ready:-$(adb logcat -d 2>/dev/null | grep -F 'offline: cache' | tail -1)}"
 
 say ""
 say "=== the verdict ==="
-say "  the site's own page finished loading: ${site:-no}"
-say "  the app's own screens were on it: ${nav:-no}"
-if [ -n "$site" ] && [ -n "$nav" ]; then
-  say "  the app opens with no network after a version change"
+say "  after the update with no network, the site's page loaded: ${after_site:-no}"
+say "  the app's own screens were on it: ${after_ui:-no}"
+say "  the cache after the update: ${ready:-not reported}"
+if [ -n "$after_site" ] && [ -n "$after_ui" ]; then
+  say "  the phone kept its offline copy across a real update"
 else
-  say "  not proven: the app did not come up on its own screens after the version change"
+  say "  the phone did not open on its own screens right after the update"
 fi
