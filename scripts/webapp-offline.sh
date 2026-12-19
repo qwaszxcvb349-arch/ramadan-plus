@@ -159,12 +159,32 @@ fi
 
 # ---------------------------------------------------------------- 4. the network back
 say ""
-say "--- the network back, app left as it is ---"
+say "--- the network back: does it come back, and does it take the newest build ---"
+# What the site is serving right now, read from the runner rather than from the phone: this is the
+# build the person should end up on.
+LIVE=$(curl -s --max-time 20 https://ramadan-plus.hmoo-al-king.workers.dev/sw.js 2>/dev/null | grep -oE "ramadan-plus-shell-[0-9]+" | head -1)
+say "  the site is serving: ${LIVE:-could not be read}"
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 sleep 25
 adb exec-out screencap -p > screenshot-offline-6-network-back.png 2>/dev/null || true
-adb logcat -d 2>/dev/null | grep -E "page state=|page build=|controllerchange|reload" | tail -4 >> "$OUT" || true
+say "  what the app is on once the network is back: $(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1 | sed 's/.*page state=//')"
 if dump_ui; then
   say "  what the screen says once the network is back:"
   grep -oE 'text="[^"]{2,60}"' "$UI" 2>/dev/null | head -10 | sed 's/^/    /' >> "$OUT" || true
 fi
+
+say ""
+say "--- asking the page for a new build, the way its own update banner does ---"
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez updateNow true >/dev/null 2>&1 || true
+sleep 10
+adb logcat -d 2>/dev/null | grep -E "swUpdate|asked the page's service worker" | tail -3 >> "$OUT" || true
+adb shell am start -n "$PKG/.MainActivity" --ez reloadPage true >/dev/null 2>&1 || true
+sleep 25
+AFTER=$(adb logcat -d 2>/dev/null | grep -F 'page state=' | tail -1 | sed 's/.*page state=//')
+say "  after asking and reloading, the app is on: ${AFTER:-no line}"
+case "$AFTER" in
+  *"${LIVE#ramadan-plus-shell-}"*) say "  it is on the build the site is serving now" ;;
+  *) say "  it is not on the build the site is serving now" ;;
+esac
+adb exec-out screencap -p > screenshot-offline-7-after-update.png 2>/dev/null || true
