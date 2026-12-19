@@ -102,8 +102,6 @@ say "  the published APK: $(sha256sum /tmp/old-data.apk | cut -c1-16)…"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r -t /tmp/old-data.apk >/dev/null 2>&1 || { say "  the published APK did not install"; exit 1; }
 say "  installed: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | tr -d '\r')"
-
-# A person uses it: the app is opened with a network, the place is found, and its own state is written.
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 waited=0
@@ -113,38 +111,68 @@ while [ "$waited" -lt 150 ]; do
   adb logcat -d 2>/dev/null | grep -qF "the schedule has a place" && break
 done
 say "  the place on the old build: $(adb logcat -d 2>/dev/null | grep -F 'the schedule has a place' | tail -1)"
-sleep 5
 adb root >/dev/null 2>&1 || true
 sleep 3
-say "  root for reading the storage: $(adb shell id 2>/dev/null | tr -d '\r')"
 say ""
-say "  --- the person's numbers on the old build ---"
-read_state "before"
+say "  --- what the old build left in the phone's storage ---"
+adb shell "grep -ra -o '\"points\":[0-9]*' /data/data/$PKG/app_webview 2>/dev/null | head -2" 2>/dev/null | tr -d '\r' | sed 's/^/  old: /' >> "$OUT"
+adb shell "grep -ra -o '\"day\":\"[^\"]*\"' /data/data/$PKG/app_webview 2>/dev/null | head -2" 2>/dev/null | tr -d '\r' | sed 's/^/  old: /' >> "$OUT"
+adb shell "grep -rla 'ramadan_plus_v1' /data/data/$PKG/app_webview 2>/dev/null | head -3" 2>/dev/null | tr -d '\r' | sed 's/^/  old: state file /' >> "$OUT"
 
 say ""
-say "=== the update, over it, without uninstalling ==="
+say "=== the update over it, without uninstalling ==="
 [ -n "$NEW_APK" ] || { say "  no new APK was given"; exit 1; }
 adb install -r -t "$NEW_APK" >/dev/null 2>&1 || { say "  the update did not install"; exit 1; }
 say "  installed: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | tr -d '\r')"
 
 say ""
-say "  --- the same numbers after the update ---"
-read_state "after"
+say "=== a marker, written by the app's own storage, across an update in place ==="
+# A value this run writes through the page's own localStorage, then a second install of the same APK
+# over the top. That is the question "does an update keep what the person had" with a value whose
+# presence cannot be a coincidence - unlike `points`, which a fresh install also has at zero.
+MARK_JS='(function(){try{localStorage.setItem("rp-carry-marker","carry-1799-ok");return "written:"+localStorage.getItem("rp-carry-marker");}catch(e){return "failed:"+e;}})()'
+READ_JS='(function(){var o=[];try{o.push("marker="+(localStorage.getItem("rp-carry-marker")||"none"));var raw=localStorage.getItem("ramadan_plus_v1");var st=raw?JSON.parse(raw):null;o.push("points="+(st&&st.points!==undefined?st.points:"none"));o.push("day="+(st&&st.day?st.day:"none"));o.push("stored="+(raw?raw.length:0)+"bytes");}catch(e){o.push("failed:"+e);}return o.join(" | ");})()'
+run_js() {
+  local label="$1" script="$2" b64 waited answer
+  b64=$(printf '%s' "$script" | base64 -w0)
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$b64" >/dev/null 2>&1 || true
+  waited=0
+  answer=""
+  while [ "$waited" -lt 50 ]; do
+    sleep 10
+    waited=$((waited + 10))
+    answer=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*hook: runJs result=//')
+    [ -n "$answer" ] && break
+  done
+  say "  $label: ${answer:-NO ANSWER}"
+}
+
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+run_js "the marker written" "$MARK_JS"
+say "  installing the same APK over it, the way an update arrives"
+adb install -r -t "$NEW_APK" >/dev/null 2>&1 || say "  the reinstall failed"
+say "  installed: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | tr -d '\r')"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+run_js "the marker after the update" "$READ_JS"
 
 say ""
-say "=== the card, read by its real element ==="
+say "=== the card, from the screen itself ==="
 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
 sleep 3
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 25
+sleep 30
 say "  offline, the app said: $(adb logcat -d 2>/dev/null | grep -E 'load: finished|load: failed' | tail -1)"
-run_probe "the card after the update, no network"
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml > /tmp/ui-carry.xml 2>/dev/null || true
+say "  the times card, as the screen shows it:"
+grep -oE 'text="[^"]{1,60}"' /tmp/ui-carry.xml 2>/dev/null | grep -E "باقي|الأذان|ساعة|دقيقة|ثانية|مواقيت" | head -8 | sed 's/^/    /' >> "$OUT" || true
+run_js "the page's own numbers" "$READ_JS"
 adb exec-out screencap -p > screenshot-data-carry-1-after-update.png 2>/dev/null || true
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 
 say ""
 say "=== the verdict ==="
-say "  the numbers before the update and after it are the lines above"
-say "  the card's countdown, next prayer and time are in the probe line above"
+say "  the marker before and after the update, and the card's lines, are above"
