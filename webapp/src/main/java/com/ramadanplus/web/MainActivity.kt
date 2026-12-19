@@ -329,6 +329,9 @@ class MainActivity : Activity() {
             .getOrNull()?.takeIf { it.isNotBlank() }
     }
 
+    /** Whether the copy inside the APK has already been shown in this launch. */
+    private var localSiteShown = false
+
     /** How many times the Quran bundle has been asked about in this launch. */
     private var mushafTextPolls = 0
 
@@ -767,8 +770,15 @@ class MainActivity : Activity() {
                 if (url.scheme == "ramadanplus") {
                     when (url.host) {
                         "retry" -> {
-                            Log.i("RamadanPlusApp", "load: attempting " + START_URL + " again from the app's own page")
-                            view.loadUrl(START_URL)
+                            if (!hasNetwork() && localSiteBuild != null) {
+                                // «جرّب تاني» with the phone still offline: the copy is the only thing
+                                // that can open, and it is the whole app rather than a sentence.
+                                Log.i("RamadanPlusApp", "load: no network, opening the app's own copy")
+                                view.loadUrl(LOCAL_SITE_URL)
+                            } else {
+                                Log.i("RamadanPlusApp", "load: attempting " + START_URL + " again from the app's own page")
+                                view.loadUrl(START_URL)
+                            }
                         }
                         "settings" -> {
                             val opened = runCatching {
@@ -1511,6 +1521,17 @@ class MainActivity : Activity() {
         val delay = if (online) 35_000L else 10_000L
         webView.postDelayed({
             if (pageLoadedOnce || isFinishing || isDestroyed) return@postDelayed
+            if (localSiteBuild != null && !localSiteShown) {
+                localSiteShown = true
+                Log.i(
+                    "RamadanPlusApp",
+                    "load: failed after " + delay + "ms (a load had started: " + pageStartedSeen +
+                        "), opening the app's own copy of the site instead",
+                )
+                runCatching { webView.stopLoading() }
+                webView.loadUrl(LOCAL_SITE_URL)
+                return@postDelayed
+            }
             Log.i(
                 "RamadanPlusApp",
                 "load: failed after " + delay + "ms (a load had started: " + pageStartedSeen +

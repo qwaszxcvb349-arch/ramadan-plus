@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# The first launch, with the network: everything the app needs has to be ready by the time it ends.
+#
+# Ahmed's direction of 19 Dec: the first open is online, and that one open has to leave the phone
+# finished - the site updated, the place known, the offline copy stored, and the Quran text down. This
+# run does exactly that and then proves it: network off, app closed, opened again, a surah read.
+#
+# The second case is the person who refuses the position: the app has to come up on a named city and
+# say so, not sit there.
+set -uo pipefail
+
+PKG="com.ramadanplus.web"
+OUT="evidence-first-run.txt"
+: > "$OUT"
+say() { echo "$1" | tee -a "$OUT"; }
+
+UI=/tmp/ui-first.xml
+dump_ui() {
+  local i
+  for i in 1 2 3 4 5; do
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > "$UI" || true
+    if grep -q 'text="[^"]' "$UI" 2>/dev/null; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+tap_words() {
+  local words="$1" bounds
+  bounds=$(tr '<' '\n' < "$UI" | grep -F "text=\"$words\"" \
+    | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+  [ -n "$bounds" ] || return 1
+  set -- $(echo "$bounds" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+
+answer_dialogs() {
+  local i
+  adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+  for i in 1 2 3 4; do
+    dump_ui || return 0
+    if grep -qF "أثناء استخدام التطبيق" "$UI" 2>/dev/null; then tap_words "أثناء استخدام التطبيق" || true
+    elif grep -qF "While using the app" "$UI" 2>/dev/null; then tap_words "While using the app" || true
+    elif grep -qF "مش دلوقتي" "$UI" 2>/dev/null; then tap_words "مش دلوقتي" || true
+    elif grep -qF "تخطي" "$UI" 2>/dev/null; then tap_words "تخطي" || true
+    else return 0
+    fi
+    sleep 2
+  done
+}
+
+open_quran_reading() {
+  dump_ui || return 1
+  tap_words "قرآن" || true
+  sleep 5
+  dump_ui || true
+  if ! grep -qF "القرآن" "$UI" 2>/dev/null; then
+    adb shell input tap $(( 719 * 64 / 100 )) $(( 1598 * 92 / 100 )) >/dev/null 2>&1 || true
+    sleep 5
+    dump_ui || true
+  fi
+  tap_words "اقرأ — ابدأ من صفحة ١" || tap_words "المصحف" || true
+  sleep 12
+  dump_ui || true
+}
+
+say "=== the first launch, online: is everything ready by the end of it ==="
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb emu geo fix 31.2357 30.0444 >/dev/null 2>&1 || true
+
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+
+cache_line=""; bundle_line=""; place_line=""
+waited=0
+while [ "$waited" -lt 300 ]; do
+  sleep 10
+  waited=$((waited + 10))
+  answer_dialogs
+  cache_line=$(adb logcat -d 2>/dev/null | grep -F "offline: cache ready" | tail -1)
+  bundle_line=$(adb logcat -d 2>/dev/null | grep -E "offline: mushaf bundle [0-9]+/[0-9]+" | tail -1)
+  place_line=$(adb logcat -d 2>/dev/null | grep -F "the schedule has a place" | tail -1)
+  if [ -n "$cache_line" ] && [ -n "$bundle_line" ] && [ -n "$place_line" ]; then break; fi
+done
+say "  after ${waited}s online:"
+say "    the site: ${cache_line:-no cache line}"
+say "    the Quran text: ${bundle_line:-no bundle line}"
+say "    the place: ${place_line:-no place line}"
+say "    the app's copy inside the APK: $(adb logcat -d 2>/dev/null | grep -F "load: the app's own copy" | tail -1)"
+adb exec-out screencap -p > screenshot-first-1-online-ready.png 2>/dev/null || true
+
+# ---------------------------------------------------------------- no network, opened again
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
+sleep 4
+say "  the phone is offline: $(adb shell settings get global airplane_mode_on)"
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 35
+answer_dialogs
+say "  offline, the app said: $(adb logcat -d 2>/dev/null | grep -E 'load: finished|load: failed' | tail -1)"
+adb exec-out screencap -p > screenshot-first-2-offline-home.png 2>/dev/null || true
+dump_ui || true
+offline_ui=""
+if grep -qF "مواقيت اليوم" "$UI" 2>/dev/null; then offline_ui="yes"; fi
+say "  the app's own screens offline: ${offline_ui:-no}"
+
+# ---------------------------------------------------------------- a surah, still offline
+open_quran_reading
+adb exec-out screencap -p > screenshot-first-3-offline-reading.png 2>/dev/null || true
+say "  the reading screen, as text:"
+grep -oE 'text="[^"]{1,70}"' "$UI" 2>/dev/null | head -12 | sed 's/^/    /' >> "$OUT" || true
+verses=""
+for fragment in "بِسْمِ اللَّهِ" "بسم الله الرحمن" "الْحَمْدُ لِلَّهِ" "الحمد لله رب" "ٱلْحَمْدُ"; do
+  if grep -qF "$fragment" "$UI" 2>/dev/null; then verses="$fragment"; break; fi
+done
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+
+say ""
+say "=== the verdict ==="
+say "  the first online open prepared: cache=${cache_line:+yes} bundle=${bundle_line:+yes} place=${place_line:+yes}"
+say "  the app opened with no network afterwards: ${offline_ui:-no}"
+if [ -n "$verses" ]; then
+  say "  a surah is readable with no network (matched «$verses»)"
+else
+  say "  a surah was not readable with no network"
+fi

@@ -63,6 +63,10 @@ while read -r path; do
   files=$((files + 1))
 done < /tmp/shell-list.txt
 
+# The page registers `sw.js` on load. The copy carries it as well, so the registration resolves
+# instead of failing against a file the copy does not have.
+curl -fsS "$BASE/sw.js" -o "$OUT/sw.js" || { echo "bundle-site: could not fetch sw.js" >&2; exit 1; }
+
 echo "$BUILD" > "$OUT/BUILD"
 size=$(du -sh "$OUT" | cut -f1)
 echo "bundle-site: $files files, $size, build $BUILD"

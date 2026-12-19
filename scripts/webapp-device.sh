@@ -67,6 +67,11 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  firstrun)
+    echo "device: the first launch online, and what it leaves behind"
+    bash scripts/webapp-first-run.sh || true
+    exit 0
+    ;;
   offline-round)
     # The three small checks in one sitting: one install, one emulator, one queue slot. They do not
     # share state (each clears the app and sets its own network), so the order is just the order.
