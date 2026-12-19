@@ -48,6 +48,20 @@ settle() {
   done
 }
 
+# The bottom bar's «قرآن» does not always take a tap on its label, so the label is tried first and the
+# place of the tab itself second. A screen that did not change is not a screen that opened.
+open_quran() {
+  dump_ui || return 1
+  tap_words "قرآن" || true
+  sleep 5
+  dump_ui || true
+  if grep -qF "القرآن" "$UI" 2>/dev/null; then return 0; fi
+  adb shell input tap $(( 719 * 64 / 100 )) $(( 1598 * 92 / 100 )) >/dev/null 2>&1 || true
+  sleep 5
+  dump_ui || true
+  grep -qF "القرآن" "$UI" 2>/dev/null
+}
+
 say "=== the Quran text with no network ==="
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 sleep 2
@@ -89,10 +103,10 @@ done
 say "  the bundle after waiting ${waited}s: ${progress:-no line from the app at all}"
 adb exec-out screencap -p > screenshot-quran-0-home-online.png 2>/dev/null || true
 
-if dump_ui && tap_words "قرآن"; then
+if open_quran; then
   say "  opened the Quran tab"
 else
-  say "  the Quran tab was not in the view tree"
+  say "  the Quran tab did not open (tried its label and its place)"
 fi
 sleep 6
 dump_ui || true
@@ -127,10 +141,10 @@ sleep 30
 settle
 say "  offline, the app: $(adb logcat -d 2>/dev/null | grep -F 'load: finished' | tail -1)"
 
-if dump_ui && tap_words "قرآن"; then
+if open_quran; then
   say "  opened the Quran tab with no network"
 else
-  say "  the Quran tab was not in the view tree with no network"
+  say "  the Quran tab did not open with no network"
 fi
 sleep 8
 if dump_ui && tap_words "الفاتحة"; then
