@@ -62,6 +62,11 @@ case "$ONLY" in
     bash scripts/webapp-update-offline.sh "$APK" "$OLD" || true
     exit 0
     ;;
+  quran)
+    echo "device: the Quran text with no network"
+    bash scripts/webapp-quran-offline.sh || true
+    exit 0
+    ;;
   offline-round)
     # The three small checks in one sitting: one install, one emulator, one queue slot. They do not
     # share state (each clears the app and sets its own network), so the order is just the order.

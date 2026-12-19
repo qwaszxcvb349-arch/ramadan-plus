@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# The Quran text with no network, inside the app: is a surah readable from what the phone stored.
+#
+# The reading view fetches a surah's verses, and the site now also keeps a text pack. Neither is on the
+# phone until it has been downloaded once, so this run does what a person does: open the Quran online,
+# let the pack finish, then cut the network and open a surah. The answer is the verses on the screen,
+# and - when they are not there - the exact sentence the screen shows instead.
+set -uo pipefail
+
+PKG="com.ramadanplus.web"
+OUT="evidence-quran-offline.txt"
+: > "$OUT"
+say() { echo "$1" | tee -a "$OUT"; }
+
+UI=/tmp/ui-quran.xml
+dump_ui() {
+  local i
+  for i in 1 2 3 4 5; do
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml 2>/dev/null > "$UI" || true
+    if grep -q 'text="[^"]' "$UI" 2>/dev/null; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+tap_words() {
+  local words="$1" bounds
+  bounds=$(tr '<' '\n' < "$UI" | grep -F "text=\"$words\"" \
+    | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+  [ -n "$bounds" ] || return 1
+  set -- $(echo "$bounds" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+
+settle() {
+  local i
+  adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+  for i in 1 2 3; do
+    dump_ui || return 0
+    if grep -qF "مش دلوقتي" "$UI" 2>/dev/null; then tap_words "مش دلوقتي" || true
+    elif grep -qF "أثناء استخدام التطبيق" "$UI" 2>/dev/null; then tap_words "أثناء استخدام التطبيق" || true
+    elif grep -qF "تخطي" "$UI" 2>/dev/null; then tap_words "تخطي" || true
+    else return 0
+    fi
+    sleep 2
+  done
+}
+
+say "=== the Quran text with no network ==="
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
+adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+
+# ---------------------------------------------------------------- online: the Quran, and its pack
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+waited=0
+while [ "$waited" -lt 120 ]; do
+  sleep 5
+  waited=$((waited + 5))
+  adb logcat -d 2>/dev/null | grep -qF "load: finished" && break
+done
+settle
+say "  the app is up: $(adb logcat -d 2>/dev/null | grep -F 'load: finished' | tail -1)"
+
+if dump_ui && tap_words "قرآن"; then
+  say "  opened the Quran tab"
+else
+  say "  the Quran tab was not in the view tree"
+fi
+sleep 6
+dump_ui || true
+say "  the Quran screen, first look:"
+grep -oE 'text="[^"]{1,60}"' "$UI" 2>/dev/null | head -12 | sed 's/^/    /' >> "$OUT" || true
+
+# The text pack is a handful of files; the banner over the screen counts them. The wait is for the
+# banner to stop saying "من N" with a smaller number, or to disappear.
+progress=""
+waited=0
+while [ "$waited" -lt 240 ]; do
+  dump_ui || true
+  line=$(grep -oE 'text="[^"]*(من|ملف)[^"]*"' "$UI" 2>/dev/null | head -1 || true)
+  if [ -n "$line" ]; then
+    progress="$line"
+    case "$line" in
+      *"٤ من ٤"*|*"4 من 4"*) break;;
+    esac
+  fi
+  sleep 10
+  waited=$((waited + 10))
+done
+say "  the pack after waiting ${waited}s: ${progress:-no banner any more}"
+say "  the cache: $(adb logcat -d 2>/dev/null | grep -F 'offline: cache ready' | tail -1)"
+adb exec-out screencap -p > screenshot-quran-1-online.png 2>/dev/null || true
+
+# ---------------------------------------------------------------- a surah, online, as the baseline
+if dump_ui && tap_words "الفاتحة"; then
+  say "  opened «الفاتحة» online"
+else
+  say "  «الفاتحة» was not in the list"
+fi
+sleep 12
+adb exec-out screencap -p > screenshot-quran-2-online-surah.png 2>/dev/null || true
+dump_ui || true
+say "  the surah online, as text:"
+grep -oE 'text="[^"]{1,60}"' "$UI" 2>/dev/null | head -10 | sed 's/^/    /' >> "$OUT" || true
+
+# ---------------------------------------------------------------- the network off, the surah again
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
+sleep 4
+say "  the phone is offline: $(adb shell settings get global airplane_mode_on)"
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 30
+settle
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 30
+settle
+say "  offline, the app: $(adb logcat -d 2>/dev/null | grep -F 'load: finished' | tail -1)"
+
+if dump_ui && tap_words "قرآن"; then
+  say "  opened the Quran tab with no network"
+else
+  say "  the Quran tab was not in the view tree with no network"
+fi
+sleep 8
+if dump_ui && tap_words "الفاتحة"; then
+  say "  opened «الفاتحة» with no network"
+else
+  say "  «الفاتحة» was not in the list with no network"
+fi
+sleep 15
+adb exec-out screencap -p > screenshot-quran-3-offline-surah.png 2>/dev/null || true
+dump_ui || true
+say "  the surah with no network, as text:"
+grep -oE 'text="[^"]{1,70}"' "$UI" 2>/dev/null | head -14 | sed 's/^/    /' >> "$OUT" || true
+
+verses=""
+for fragment in "بِسْمِ اللَّهِ" "بسم الله الرحمن" "الْحَمْدُ لِلَّهِ" "الحمد لله رب" "ٱلْحَمْدُ"; do
+  if grep -qF "$fragment" "$UI" 2>/dev/null; then verses="$fragment"; break; fi
+done
+refusal=$(grep -oE 'text="[^"]*(تعذّر|مش محفوظ|غير متاح|504|السيرفر رفض)[^"]*"' "$UI" 2>/dev/null | head -1 || true)
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+
+say ""
+say "=== the verdict ==="
+if [ -n "$verses" ]; then
+  say "  the surah is readable with no network (matched «$verses»)"
+elif [ -n "$refusal" ]; then
+  say "  the surah is not readable with no network, and the screen says: $refusal"
+else
+  say "  not proven: neither verses nor a refusal sentence were on the screen"
+fi

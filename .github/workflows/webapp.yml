@@ -245,6 +245,8 @@ jobs:
             screenshot-tz-*.png
             evidence-update-offline*.txt
             screenshot-update-*.png
+            evidence-quran-offline*.txt
+            screenshot-quran-*.png
             screenshot-notify-*.png
             screenshot-adhan-real.png
             screenshot-adhan-3-*.png
