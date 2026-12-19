@@ -154,11 +154,41 @@ done
 say ""
 say "  back online, the app says: ${ready:-$(adb logcat -d 2>/dev/null | grep -F 'offline: cache' | tail -1)}"
 
+# ---------------------------------------------------------------- 6. online once, then offline again
+# The first launch after an update with no network is the harshest case: the page has never run under
+# this build. One online launch, then the same cut, tells apart "the update broke the copy" from "the
+# first launch after an update needs the network once".
+say ""
+say "  one online launch, then the network off again:"
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+sleep 3
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 45
+settle
+say "    online: $(adb logcat -d 2>/dev/null | grep -F 'offline: cache' | tail -1)"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
+sleep 4
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 40
+settle
+adb exec-out screencap -p > screenshot-update-3-offline-second-try.png 2>/dev/null || true
+say "    the log on the second offline launch:"
+adb logcat -d 2>/dev/null | grep -E "page started url=|page-finished url=|watchdog:|offline: cache" | tail -6 | sed 's/^/      /' >> "$OUT" || true
+say "    the screen, as text:"
+grep -oE 'text="[^"]{1,50}"' "$UI" 2>/dev/null | head -10 | sed 's/^/      /' >> "$OUT" || true
+second=""
+if adb logcat -d 2>/dev/null | grep -qF "page-finished url=https"; then second="yes"; fi
+adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+
 say ""
 say "=== the verdict ==="
 say "  after the update with no network, the site's page loaded: ${after_site:-no}"
 say "  the app's own screens were on it: ${after_ui:-no}"
 say "  the cache after the update: ${ready:-not reported}"
+say "  the second offline launch, after one online launch: ${second:-no}"
 if [ -n "$after_site" ] && [ -n "$after_ui" ]; then
   say "  the phone kept its offline copy across a real update"
 else
