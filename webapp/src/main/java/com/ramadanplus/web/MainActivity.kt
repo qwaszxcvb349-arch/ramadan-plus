@@ -757,6 +757,12 @@ class MainActivity : Activity() {
                 // Every finished load of the site is a chance to make sure the Quran text is on the
                 // phone: one online open is all a person should need.
                 if (url.startsWith("http")) askForTheMushafText()
+                // And a repair round, because a phone that is already online when the app opens never
+                // fires the network callback: the first launch of 19 Dec asked for the Quran text and
+                // left the 604-page pack at zero, and the site answered the reader with "دى مش نسخة
+                // المصحف" while the text on the screen was perfectly readable. One round per open,
+                // and it does nothing when nothing is missing.
+                if (url.startsWith("http") && hasNetwork()) scheduleRepair("the app opened with a network")
                 }
                 // A reload has thrown away the shim with the old document, so it goes back in before
                 // the page can conclude it is running in a browser.

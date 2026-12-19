@@ -110,6 +110,34 @@ say "    the site: ${cache_line:-no cache line}"
 say "    the Quran text: ${bundle_line:-no bundle line}"
 say "    the place: ${place_line:-no place line}"
 say "    the app's copy inside the APK: $(adb logcat -d 2>/dev/null | grep -F "load: the app's own copy" | tail -1)"
+say "    the repair round: $(adb logcat -d 2>/dev/null | grep -E 'repair: |network: available' | tail -6 | tr '\n' ' ')"
+# The 604-page pack is the page's own download, and the app's only job is to ask for it. Asked is
+# not stored, so the count is read from the page: pages=0/604 after a first online open means the
+# reader will see the site's own "دى مش نسخة المصحف" box the moment they open the Quran screen.
+PACK_JS=$(cat <<'JS'
+(function () {
+  try {
+    var d = window.DKOffline;
+    if (!d || !d.status) { return "no module"; }
+    return Promise.resolve(d.status()).then(function (s) {
+      s = s || {};
+      return "pages=" + (s.pages || 0) + "/" + (s.pagesTotal || 604) + " running=" + (!!s.running);
+    }, function (e) { return "status failed:" + e; });
+  } catch (e) { return "failed:" + e; }
+})()
+JS
+)
+pack_b64=$(printf '%s' "$PACK_JS" | base64 -w0)
+adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$pack_b64" >/dev/null 2>&1 || true
+waited=0
+pack=""
+while [ "$waited" -lt 60 ]; do
+  sleep 10
+  waited=$((waited + 10))
+  pack=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*hook: runJs result=//')
+  case "$pack" in pages=*) break;; esac
+done
+say "    the offline pages at the end of the first online open: ${pack:-no answer}"
 adb exec-out screencap -p > screenshot-first-1-online-ready.png 2>/dev/null || true
 
 # ---------------------------------------------------------------- no network, opened again
@@ -141,7 +169,14 @@ adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 
 say ""
 say "=== the verdict ==="
-say "  the first online open prepared: cache=${cache_line:+yes} bundle=${bundle_line:+yes} place=${place_line:+yes}"
+case "$cache_line" in
+  *ready*) cache_state="ready";;
+  *empty*) cache_state="empty - the site's own cache was not filled";;
+  "") cache_state="no line";;
+  *) cache_state="$cache_line";;
+esac
+say "  the first online open prepared: cache=$cache_state bundle=${bundle_line:+yes} place=${place_line:+yes}"
+say "  the offline pages after the first open: ${pack:-no answer}"
 say "  the app opened with no network afterwards: ${offline_ui:-no}"
 if [ -n "$verses" ]; then
   say "  a surah is readable with no network (matched «$verses»)"
