@@ -1,0 +1,38 @@
+/* ===== الحركة — آيفون، وبتحفظ الوقار =====
+   ظهور 180ms، شيت 260ms، نفس المنحنى. مفيش سبرينج غير على الشريط.
+   تظليل المصحف ممنوع يتحرك. وprefers-reduced-motion بيقفل كله. */
+:root{
+  --rp-ease:cubic-bezier(.2,0,0,1);
+  --rp-spring:cubic-bezier(.34,1.35,.64,1);
+}
+@keyframes rp-appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes rp-sheet-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes rp-fade{from{opacity:0}to{opacity:1}}
+
+/* تبديل الشاشات: كروس-فيد 160ms، مش سلايد */
+.screen.active{animation:rp-fade 160ms var(--rp-ease) both}
+
+/* الكروت بتظهر مع الشاشة، مش لوحدها */
+.card,.ios-group{animation:rp-appear 200ms var(--rp-ease) both}
+
+/* الشيتات: من الحافة بس، 260ms */
+.notif-sheet,.sheet,.city-ask-card,.modal{animation:rp-sheet-in 260ms var(--rp-ease) both}
+.sheet-scrim,.city-ask-overlay{animation:rp-fade 260ms var(--rp-ease) both;background:rgba(0,0,0,.4)}
+
+/* الشريط: السبرينج الوحيد المسموح */
+body #nav{transition:transform 260ms var(--rp-spring),opacity 200ms var(--rp-ease)}
+body #nav.nav-collapsed{transition:transform 260ms var(--rp-spring)}
+
+/* المصحف: التظليل بيتحرك مع الصوت، مش بأنيميشن */
+.qz-ayah,.qz-ayah.on,.qz-word,.qz-word.on{transition:none !important;animation:none !important}
+.qz-page,.qz-page *{animation:none !important}
+.qz-skel,.qz-spin{animation:none !important}
+
+/* السبحة: نبضة 90ms وبس (اللمسة في الـJS) */
+.tasbih-tap,.tasbih-btn{transition:transform 90ms var(--rp-ease)}
+.tasbih-tap:active,.tasbih-btn:active{transform:scale(.97)}
+
+/* مفيش لوب ولا نبض ولا شيمر */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important}
+}

@@ -186,6 +186,7 @@ adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 say ""
 say "=== the verdict ==="
 say "  after the update with no network, the site's page loaded: ${after_site:-no}"
+say "  the app's own copy of the site: $(adb logcat -d 2>/dev/null | grep -F "load: the app's own copy" | tail -1)"
 say "  the app's own screens were on it: ${after_ui:-no}"
 say "  the cache after the update: ${ready:-not reported}"
 say "  the second offline launch, after one online launch: ${second:-no}"

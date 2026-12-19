@@ -51,6 +51,18 @@ class MainActivity : Activity() {
         private const val NOTIFICATION_REQUEST = 44
         private const val OFFLINE_PAGE = "file:///android_asset/offline.html"
 
+        /**
+         * The copy of the site that travels inside the APK, served as if it were a web address.
+         *
+         * `assets/` has no origin of its own: a `file://` page cannot register a service worker, and
+         * its scripts run with rules no site was written for. Serving the same files under an https
+         * origin - the one WebViewAssetLoader uses - gives the copy the ordinary web rules, and the
+         * app answers those requests itself from `assets/site/`.
+         */
+        private const val LOCAL_SITE_HOST = "appassets.androidplatform.net"
+        private const val LOCAL_SITE_PREFIX = "https://" + LOCAL_SITE_HOST + "/site/"
+        private const val LOCAL_SITE_URL = LOCAL_SITE_PREFIX + "index.html"
+
         /** How often the app puts its own times in front of the page's. */
         private const val TIMES_PATCH_MS = 10_000L
 
@@ -308,6 +320,12 @@ class MainActivity : Activity() {
      * a page that depends on that callback to show its Arabic message cannot be trusted to appear.
      */
     private var pageLoadedOnce = false
+
+    /** The build of the site that came inside this APK, or null when there is no copy in it. */
+    private val localSiteBuild: String? by lazy {
+        runCatching { assets.open("site/BUILD").bufferedReader().use { it.readLine().trim() } }
+            .getOrNull()?.takeIf { it.isNotBlank() }
+    }
 
     /** How many times the Quran bundle has been asked about in this launch. */
     private var mushafTextPolls = 0
@@ -706,11 +724,41 @@ class MainActivity : Activity() {
                 if (url.startsWith("http")) view.evaluateJavascript(bridgeShim(), null)
             }
 
+            /**
+             * Answers the copy's own requests from `assets/site/`.
+             *
+             * Every file the site's precache list names is in there, so a page opened from the copy
+             * finds its scripts, styles, font and text without a single network call.
+             */
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? {
+                val url = request.url?.toString() ?: return null
+                if (!url.startsWith(LOCAL_SITE_PREFIX)) return null
+                val path = url.removePrefix(LOCAL_SITE_PREFIX)
+                    .substringBefore('?')
+                    .substringBefore('#')
+                    .ifBlank { "index.html" }
+                return runCatching {
+                    WebResourceResponse(
+                        mimeOf(path),
+                        null,
+                        200,
+                        "OK",
+                        mapOf("Cache-Control" to "no-store"),
+                        assets.open("site/" + path),
+                    )
+                }.getOrNull()
+            }
+
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest,
             ): Boolean {
                 val url = request.url
+                // The copy inside the APK is part of the app, not something to hand to a browser.
+                if (url.host == LOCAL_SITE_HOST) return false
                 // The app's own offline page talks back through this scheme: «جرّب تاني» asks for the
                 // site again, and «افتح الإعدادات» opens the phone's network settings. Both are the
                 // person's own two ways out of "no network", and neither leaves the app by accident.
@@ -1046,9 +1094,21 @@ class MainActivity : Activity() {
             // is reported and NOT acted on: the cached shell is served by the page's own worker, so
             // the load is attempted whatever the phone thinks of its connection.
             val online = hasNetwork()
-            Log.i("RamadanPlusApp", "load: attempting " + START_URL + " (network: " + (if (online) "yes" else "no") + ")")
-            webView.loadUrl(START_URL)
-            watchTheFirstLoad(online)
+            if (!online && localSiteBuild != null) {
+                // No network, and the app carries the site: open it. Waiting for the WebView to fetch
+                // something it cannot reach is what left a phone that had just updated with nothing
+                // to show, and no error to explain it.
+                Log.i(
+                    "RamadanPlusApp",
+                    "load: the app's own copy of the site (build " + localSiteBuild + ", network: no)",
+                )
+                webView.loadUrl(LOCAL_SITE_URL)
+                watchTheFirstLoad(false)
+            } else {
+                Log.i("RamadanPlusApp", "load: attempting " + START_URL + " (network: " + (if (online) "yes" else "no") + ")")
+                webView.loadUrl(START_URL)
+                watchTheFirstLoad(online)
+            }
         }
 
         askForThePermissionsTheAdhanNeeds()
@@ -1476,6 +1536,20 @@ class MainActivity : Activity() {
             runCatching { webView.stopLoading() }
             webView.loadUrl(OFFLINE_PAGE)
         }, delay)
+    }
+
+    /** The type of one of the copy's own files, from its name. */
+    private fun mimeOf(path: String): String = when (path.substringAfterLast('.', "").lowercase()) {
+        "html" -> "text/html"
+        "js" -> "application/javascript"
+        "css" -> "text/css"
+        "json", "webmanifest" -> "application/json"
+        "png" -> "image/png"
+        "svg" -> "image/svg+xml"
+        "mp3" -> "audio/mpeg"
+        "ttf" -> "font/ttf"
+        "txt", "tsv" -> "text/plain; charset=utf-8"
+        else -> "application/octet-stream"
     }
 
     /** Whether the phone has a network that claims to reach the internet. */

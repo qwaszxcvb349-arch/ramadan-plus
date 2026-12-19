@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Puts a copy of the published site inside the APK.
+#
+# Why: the wrapper opens the live address, and with no network the WebView on a phone that has just
+# been updated would not even start the navigation - the device run of 19 Dec showed the call being
+# accepted and never started, with the page's own worker ready and 66 files on the phone. A copy of
+# the shell inside the APK is the one answer that does not depend on the WebView's network stack: the
+# app opens the copy when there is no network, and the live site when there is.
+#
+# The file list is the site's own precache list, read from its `sw.js`, so the copy is exactly the
+# shell the worker keeps - not a hand-written list that drifts. The build number is written next to it
+# so the log can say which build is inside.
+#
+# usage: bundle-site.sh [output dir]
+set -euo pipefail
+
+BASE="${SITE_BASE:-https://ramadan-plus.hmoo-al-king.workers.dev}"
+OUT="${1:-webapp/src/main/assets/site}"
+
+rm -rf "$OUT"
+mkdir -p "$OUT"
+
+echo "bundle-site: reading the shell list from $BASE/sw.js"
+curl -fsS "$BASE/sw.js" -o /tmp/sw-bundle.js
+BUILD=$(sed -n 's/^const BUILD = "\([0-9]*\)";.*/\1/p' /tmp/sw-bundle.js | head -1)
+[ -n "$BUILD" ] || { echo "bundle-site: no BUILD in sw.js" >&2; exit 1; }
+echo "bundle-site: the published build is $BUILD"
+
+# The list lives between `const SHELL = [` and the closing `];`.
+python3 - <<'PY' > /tmp/shell-list.txt
+import re
+text = open('/tmp/sw-bundle.js', encoding='utf-8').read()
+block = re.search(r'const SHELL = \[(.*?)\];', text, re.S)
+if not block:
+    raise SystemExit('no SHELL list in sw.js')
+for item in re.findall(r'"([^"]+)"', block.group(1)):
+    print(item)
+PY
+
+files=0
+missing=0
+while read -r path; do
+  [ -n "$path" ] || continue
+  rel="${path#./}"
+  url="$BASE/${path#./}"
+  # "./" is the site's root, which is index.html - and the list carries both names, so both are read
+  # from the root. Asking for /index.html directly comes back empty, which cost a build once.
+  if [ -z "$rel" ] || [ "$rel" = "index.html" ]; then
+    rel="index.html"
+    url="$BASE/"
+  fi
+  mkdir -p "$OUT/$(dirname "$rel")"
+  if ! curl -fsS "$url" -o "$OUT/$rel"; then
+    echo "bundle-site: could not fetch $path" >&2
+    missing=$((missing + 1))
+    continue
+  fi
+  if [ ! -s "$OUT/$rel" ]; then
+    echo "bundle-site: $path came back empty" >&2
+    missing=$((missing + 1))
+    continue
+  fi
+  files=$((files + 1))
+done < /tmp/shell-list.txt
+
+echo "$BUILD" > "$OUT/BUILD"
+size=$(du -sh "$OUT" | cut -f1)
+echo "bundle-site: $files files, $size, build $BUILD"
+if [ "$missing" -gt 0 ]; then
+  echo "bundle-site: $missing files could not be fetched" >&2
+  exit 1
+fi

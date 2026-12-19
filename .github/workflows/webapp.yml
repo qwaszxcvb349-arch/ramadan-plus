@@ -97,6 +97,11 @@ jobs:
         # test is the only place this can be checked without waiting for April.
         run: ./gradlew :core:prayer:testDebugUnitTest --tests '*PrayerDstTest*'
 
+      # The copy of the site that travels inside the APK. Read from the site's own precache list, so it
+      # is the same shell its worker keeps, and stamped with the published build number.
+      - name: Put the published site inside the APK
+        run: bash scripts/bundle-site.sh
+
       - name: Assemble the wrapper
         run: ./gradlew :webapp:assembleDebug --stacktrace
 

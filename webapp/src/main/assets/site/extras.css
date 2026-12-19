@@ -1,0 +1,348 @@
+/* ============================================================
+   إذاعة القرآن + مفاجأة اليوم + ملاحظات قرآنية
+   كل الألوان ماشية على نفس دهبي التطبيق (‎#e8c268) بدل ألوان جديدة.
+   ============================================================ */
+
+/* ---------- إذاعة القرآن ---------- */
+.rd-hero .row { align-items: center; gap: 12px; }
+.rd-badge {
+  display: inline-block; font-size: 11px; letter-spacing: .2px; padding: 3px 9px;
+  border-radius: 999px; color: #e8c268; border: 1px solid rgba(232, 194, 104, .45);
+  background: rgba(232, 194, 104, .08); margin-bottom: 8px;
+}
+.rd-name { display: block; font-size: 17px; line-height: 1.5; }
+.rd-play {
+  flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%;
+  border: 1px solid rgba(232, 194, 104, .55); color: #1a1206;
+  background: linear-gradient(180deg, #f0cf82, #d9ad55);
+  font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35); cursor: pointer;
+}
+.rd-play.on { background: transparent; color: #e8c268; }
+.rd-live { color: #8fe0a6; font-size: 13px; }
+.rd-err { color: #ff9d9d; font-size: 13px; }
+
+.rd-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.rd-station {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name eq" "sub eq";
+  align-items: center; gap: 2px 10px; text-align: right; width: 100%;
+  padding: 12px 14px; border-radius: 16px; cursor: pointer; font: inherit;
+  color: inherit; border: 1px solid rgba(255, 255, 255, .07);
+  background: rgba(255, 255, 255, .035);
+}
+.rd-station.on { border-color: rgba(232, 194, 104, .55); background: rgba(232, 194, 104, .08); }
+.rd-st-name { grid-area: name; font-size: 14px; }
+.rd-st-sub { grid-area: sub; font-size: 11px; opacity: .6; }
+.rd-eq { grid-area: eq; display: flex; align-items: flex-end; gap: 2px; height: 16px; }
+.rd-eq i { display: block; width: 3px; background: #e8c268; border-radius: 2px; animation: rd-eq 900ms ease-in-out infinite; }
+.rd-eq i:nth-child(1) { height: 8px; animation-delay: 0ms; }
+.rd-eq i:nth-child(2) { height: 14px; animation-delay: 150ms; }
+.rd-eq i:nth-child(3) { height: 6px; animation-delay: 300ms; }
+@keyframes rd-eq { 0%, 100% { transform: scaleY(.5); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .rd-eq i { animation: none; } }
+
+.rd-credits { margin-top: 14px; }
+.rd-credits .muted { line-height: 1.7; }
+
+/* ---------- مفاجأة اليوم ---------- */
+.sp-verse {
+  font-family: "Amiri Quran", "Amiri", "Scheherazade New", serif;
+  font-size: 21px; line-height: 2.1; text-align: center; margin: 12px 4px 4px;
+  color: inherit;
+}
+
+/* ---------- ملاحظات قرآنية ---------- */
+/* العلامة: نقطة دهبية جنب رقم الآية — واضحة ومش بتقطع السطر */
+.qz-ayah.rp-has-note .num::after {
+  content: "•";
+  color: #e8c268;
+  margin-inline-start: 4px;
+  font-size: .8em;
+  vertical-align: middle;
+}
+.rp-note-scrim {
+  position: fixed; inset: 0; z-index: 400; display: flex; align-items: flex-end;
+  background: rgba(4, 6, 12, .62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+}
+.rp-note-sheet {
+  width: 100%; max-height: 82vh; overflow: auto; padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0; background: #11161f; border-top: 1px solid rgba(232, 194, 104, .35);
+  color: #f2ead8; display: flex; flex-direction: column; gap: 10px;
+}
+.rp-note-head { display: flex; align-items: center; gap: 8px; }
+.rp-note-head b { flex: 1; font-size: 15px; }
+.rp-note-x {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .12);
+  background: transparent; color: inherit; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.rp-note-ayah {
+  font-family: "Amiri Quran", "Amiri", "Scheherazade New", serif;
+  font-size: 17px; line-height: 2; padding: 10px 12px; border-radius: 14px;
+  background: rgba(232, 194, 104, .07); border: 1px solid rgba(232, 194, 104, .2);
+}
+.rp-note-input {
+  width: 100%; box-sizing: border-box; padding: 12px; border-radius: 14px; font: inherit;
+  font-size: 14px; color: inherit; background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .12); resize: vertical; min-height: 84px;
+}
+.rp-note-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rp-note-all {
+  margin-top: 4px; padding: 10px; border-radius: 14px; font: inherit; font-size: 13px; cursor: pointer;
+  color: inherit; background: transparent; border: 1px dashed rgba(232, 194, 104, .35);
+}
+.rp-note-item {
+  display: flex; flex-direction: column; gap: 4px; text-align: right; width: 100%;
+  padding: 12px 14px; border-radius: 14px; font: inherit; cursor: pointer; color: inherit;
+  border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .035);
+}
+.rp-ni-head { font-size: 12px; color: #e8c268; }
+.rp-ni-text { font-size: 14px; line-height: 1.7; }
+
+/* ---------- منبه الورد ---------- */
+.wird-rem { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.07); }
+.wird-rem-row { display: flex; gap: 10px; align-items: flex-end; }
+.wird-rem-field { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.wird-rem-field input {
+  font: inherit; font-size: 15px; padding: 9px 12px; border-radius: 12px; color: inherit;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14);
+}
+.wird-rem-field input[type="time"] { direction: ltr; text-align: center; }
+.wird-rem-state { font-size: 12px; opacity: .75; line-height: 1.5; }
+.wird-rem-state.ok { color: #8fe0a6; opacity: 1; }
+.wird-rem-state.warn { color: #e8c268; opacity: 1; }
+
+/* ---------- أزرار الصوت في المساعد ---------- */
+.chat-bar .btn.voice { flex: 0 0 auto; padding: 0; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; }
+/* display:flex فوق كان بيلغي [hidden] — أزرار الصوت كانت بتظهر في المتصفح */
+.chat-bar .btn.voice[hidden] { display: none !important; }
+.chat-bar .btn.voice svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- اختيار المؤذن ---------- */
+.av-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 16px;
+  border: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.035); }
+.av-row.on { border-color: rgba(232,194,104,.55); background: rgba(232,194,104,.08); }
+.av-pick { flex: 1; display: flex; flex-direction: column; gap: 3px; text-align: right; font: inherit;
+  color: inherit; background: transparent; border: 0; cursor: pointer; padding: 0; }
+.av-name { font-size: 14px; }
+.av-sub { font-size: 11px; opacity: .6; }
+.av-play { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(232,194,104,.45); background: transparent; color: #e8c268; font-size: 13px; }
+.av-on { flex: 0 0 auto; font-size: 11px; color: #8fe0a6; }
+.chat-bar .btn.voice.busy { opacity: .55; }
+.wird-rem-clock { display: flex; align-items: center; gap: 4px; }
+.wird-rem-clock select {
+  font: inherit; font-size: 16px; padding: 9px 10px; border-radius: 12px; color: inherit;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); min-width: 62px;
+}
+.wird-rem-colon { opacity: .7; }
+
+/* ---------- شريط التحديث الجاهز ---------- */
+.rp-update-bar { position: relative; top: auto; left: auto; right: auto; max-width:calc(var(--app-max) - 24px); margin-inline:auto; bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 300; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 16px; bottom: auto;
+  background: rgba(18,22,34,.96); border: 1px solid rgba(232,194,104,.45); color: #f4ead2;
+  box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 12.5px; }
+.rp-up-text { flex: 1; line-height: 1.5; }
+.rp-up-btn { flex: 0 0 auto; padding: 7px 14px; border-radius: 12px; border: 1px solid rgba(232,194,104,.5);
+  background: #e8c268; color: #1a1206; font: inherit; font-weight: 600; cursor: pointer; }
+.rp-up-x { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(255,255,255,.15);
+  background: transparent; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+
+/* ---------- البسملة سطر مستقل فوق السورة ---------- */
+.qz-basmala { text-align: center; font-size: 19px; line-height: 2; opacity: .9; margin-bottom: 10px; }
+
+/* ---------- مساحة تحت المحتوى: شرائح القرآن ومشغل الإذاعة ---------- */
+#screen-quran { padding-bottom: 190px; }
+body.rd-bar-on .screen.active { padding-bottom: calc(190px + 52px); }
+
+/* ---------- رفيق الختمة + لوحة الإنجازات ---------- */
+.kh-group { margin: -6px 4px 10px; opacity: .8; }
+.kh-big { font-size: 26px; font-weight: 700; margin-top: 6px; }
+.kh-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 8px; }
+.kh-bar span { display: block; height: 100%; background: linear-gradient(90deg, #e8c268, #d9ad55); border-radius: 999px; }
+.kh-list { display: flex; flex-direction: column; gap: 8px; }
+.kh-row { padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.03); }
+.kh-row.on { border-color: rgba(232,194,104,.55); background: rgba(232,194,104,.08); }
+.kh-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.kh-name { font-size: 14px; }
+.kh-points { font-size: 13px; color: #e8c268; }
+.kh-pages { width: 84px; text-align: center; }
+/* شريط التحديث عائم فوق المحتوى — بنسيب مساحة تحته عشان ما يغطيش آخر صف */
+body.has-update-bar .screen.active { padding-bottom: calc(var(--tabbar-real,74px) + 24px); }
+.kh-back { margin: -4px 4px 10px; }
+
+/* شريط التحديث كان بيغطي زرار المساعد العائم — الزرار بيطلع فوقه */
+body.has-update-bar .assist-fab { bottom: calc(var(--tabbar-real, 74px) + 26px + env(safe-area-inset-bottom)); }
+.qz-load-bar { position: sticky; top: 0; z-index: 5; margin: 0 4px 8px; padding: 8px 12px; border-radius: 12px;
+  font-size: 12px; background: rgba(232,194,104,.12); border: 1px solid rgba(232,194,104,.35); color: #f0d79a; }
+/* ذكر متكرر */
+.rp-now{margin:12px 0 4px;padding:14px;border-radius:16px;text-align:center;font-size:19px;line-height:1.9;
+  background:rgba(232,194,104,.10);border:1px solid rgba(232,194,104,.30);color:#f4e6c4}
+.rp-dur{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.rp-dur label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted,#b9ac93)}
+.rp-dur .field{width:100%;text-align:center;font-size:18px}
+.rp-list{max-height:52vh;overflow:auto;margin-top:8px;border-radius:14px}
+.rp-dh.on{background:rgba(232,194,104,.14)}
+.rp-dh .ios-row-label{font-size:14px}
+.rp-back{margin:0 4px 10px}
+/* الزرار العائم كان بيغطي كارت «اختار الذكر» — مساحة زيادة تحت الشاشة */
+#screen-dhikr-repeat.active{padding-bottom:calc(var(--tabbar-real,74px) + 130px)}
+.rp-dur .field{font-size:20px;letter-spacing:1px}
+/* حسابي: مجموعات مطوية */
+.acc-search{margin:2px 4px 10px;width:calc(100% - 8px)}
+.acc-fold{border-radius:16px}
+.acc-fold > summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.acc-fold > summary::-webkit-details-marker{display:none}
+.acc-sum::after{content:"›";font-size:18px;opacity:.5;transition:transform .15s ease;margin-inline-start:6px}
+.acc-fold[open] > summary::after{transform:rotate(90deg)}
+.acc-count{font-size:12px;font-weight:600;color:var(--muted,#b9ac93);background:rgba(255,255,255,.06);
+  border-radius:999px;padding:2px 8px;margin-inline-start:auto}
+.acc-badges-fold > summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.acc-badges-fold > summary::-webkit-details-marker{display:none}
+.acc-badges-fold .acc-badges-title{margin:8px 0 4px}
+/* ١٠) أوسمة الفجر: النص كان بيتقطع في الشريط الضيق */
+.fajr-badge, .fajr-badges .chip, .badge-chip { white-space: normal; line-height: 1.6; font-size: 12px; }
+.fajr-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.fajr-badges > * { flex: 0 1 auto; min-width: 0; }
+/* ٦) صفحة المصحف: لو السطور قليلة المحتوى يتوسّط بدل فراغ ضخم تحته */
+.qz-page { display: flex; flex-direction: column; justify-content: center; min-height: 62vh; }
+/* ١٠) أوسمة الفجر في الشريط الضيق: النص كان بيتقطع («٣. أيام») */
+#screen-challenges .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+#screen-challenges .badges .badge { white-space: normal; line-height: 1.5; font-size: 11.5px; text-align: center; max-width: 100%; }
+/* الملف الشخصي */
+.pf-head{display:flex;flex-direction:column;align-items:center;gap:10px}
+.pf-ava{width:96px;height:96px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  background:rgba(232,194,104,.15);border:2px solid rgba(232,194,104,.45);font-size:36px;line-height:1;
+  font-family:"SF Arabic","Noto Naskh Arabic",system-ui,-apple-system,inherit;color:#f0d79a;font-weight:600}
+.pf-ava span{display:block;line-height:1;padding-top:2px}
+.pf-ava img{width:100%;height:100%;object-fit:cover}
+.pf-pick{position:relative;cursor:pointer}
+/* نبضة السبحة بدل وميض الشاشة */
+.tasbih-button.tap{animation:tasbihTap .22s ease-out}
+@keyframes tasbihTap{0%{transform:scale(1)}45%{transform:scale(.94)}100%{transform:scale(1)}}
+
+/* البسملة سطر لوحدها فوق أول آية في كل سورة */
+.qz-basmala-inline{display:block;text-align:center;margin:0;font-size:1.05em;opacity:.95}
+.qz-basmala-line{display:block;text-align:center;line-height:1.9}
+
+/* خانة كتابة سؤال المساعد فوق شريط التنقل — كانت تحته */
+#screen-assistant{padding-bottom:calc(var(--tabbar-real,74px) + 96px)}
+#screen-assistant .chat-bar{
+  position:sticky;bottom:calc(var(--tabbar-real,74px) + env(safe-area-inset-bottom) + 10px);
+  z-index:6;background:var(--card,#141414);padding:8px;border-radius:18px;
+  box-shadow:0 10px 24px rgba(0,0,0,.45);margin-top:10px}
+body.has-update-bar #screen-assistant .chat-bar{
+  bottom:calc(var(--tabbar-real,74px) + 62px + env(safe-area-inset-bottom) + 10px)}
+/* الكيبورد مفتوح: الشريط السفلي يختفي والخانة تنزل لتحت */
+body.kb-open .tabbar,body.kb-open .assist-fab{display:none !important}
+body.kb-open #screen-assistant .chat-bar{bottom:calc(env(safe-area-inset-bottom) + 8px)}
+/* زرار القارئ ظاهر — في صوت فقط وفي شريط القراءة */
+.qz-rec-open{margin-top:10px;display:flex;justify-content:space-between}
+.qz-readbar{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.qz-readbar .btn{flex:1}
+/* صف العمل: الاسم نفسه بيعلّم، و«بدّل» أيقونة صغيرة مش ٣٠ زرار */
+.deed{align-items:center}
+.deed .deed-text{background:none;border:0;padding:0;text-align:right;color:inherit;font:inherit;flex:1;cursor:pointer;
+  font-size:13.5px;line-height:1.6;min-height:34px;display:flex;align-items:center}
+.deed .swap-deed{width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.12);
+  background:transparent;color:var(--muted,#8b93a1);font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.deed .swap-deed:active{background:rgba(232,194,104,.15);color:#e8c268}
+/* عنوان التحديات في سطر واحد */
+.app-bar.fajr-title .screen-title{font-size:15px;white-space:nowrap;letter-spacing:0}
+.app-bar.fajr-title .screen-title .mark{width:16px;height:16px}
+/* لاندسكيب: المحتوى ما يستخبّاش ورا الشرايط */
+@media (orientation:landscape) and (max-height:560px){
+  .app-bar{padding-top:calc(env(safe-area-inset-top) + 6px);padding-bottom:6px;margin-bottom:8px}
+  .screen-title{font-size:16px}
+  .tabbar{height:54px}
+  .screen{padding-bottom:calc(54px + env(safe-area-inset-bottom) + 16px)}
+  .card{padding:12px}
+  #screen-assistant .chat-bar{bottom:calc(54px + env(safe-area-inset-bottom) + 6px)}
+}
+/* وضع القراءة: شريط علوي ثابت وزرار رجوع ظاهر */
+#screen-quran .qz-back{position:sticky;top:calc(env(safe-area-inset-top) + 56px);z-index:30}
+.pc-city-btn{display:block;width:100%;text-align:right;background:rgba(232,194,104,.10);border:1px solid rgba(232,194,104,.25);
+  color:#e8c268;border-radius:12px;padding:9px 12px;font:inherit;font-size:12.5px;margin-top:8px}
+.acc-count{font-weight:600;font-size:11.5px;color:var(--muted,#8b93a1)}
+
+/* ===== الألقاب والشهادات والإطارات ===== */
+.rw-hero{padding:16px 14px;text-align:center}
+.rw-hero-title{display:block;font-size:22px;color:#e8c268;margin-top:4px}
+.rw-sec{margin:16px 0 6px}
+.rw-sec-h{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;margin:0 4px 8px}
+.rw-row{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:11px 12px;margin-bottom:8px}
+.rw-row.locked{opacity:.45}
+.rw-ico{width:26px;height:26px;flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:#e8c268}
+.rw-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rw-row.locked .rw-ico{color:#8f8a7c}
+.rw-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rw-main b{font-size:14.5px;font-weight:700}
+.rw-main i{font-style:normal;font-size:11.5px;color:#8f8a7c}
+.rw-right{flex:0 0 auto}
+.rw-chip{font-size:11px;color:#8f8a7c;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.rw-chip.on{color:#0e1524;background:#e8c268;border-color:#e8c268;font-weight:700}
+.rw-cert{background:linear-gradient(180deg,rgba(232,194,104,.10),rgba(232,194,104,.03));border:1px solid rgba(232,194,104,.45);border-radius:18px;padding:16px;text-align:center;margin-bottom:10px}
+.rw-cert-top{font-size:11px;letter-spacing:3px;color:#e8c268;font-weight:800}
+.rw-cert-title{font-size:17px;font-weight:800;margin-top:6px}
+.rw-cert-name{font-size:15px;color:#e8c268;margin-top:6px}
+.rw-cert-date{font-size:11.5px;color:#8f8a7c;margin-top:4px}
+.btn.tiny{padding:5px 10px;font-size:12px;border-radius:10px}
+.pf-ava.frame-gold{box-shadow:0 0 0 3px #e8c268,0 0 18px rgba(232,194,104,.45)}
+.pf-ava.frame-fajr{box-shadow:0 0 0 3px #8fb7ff,0 0 18px rgba(143,183,255,.35)}
+.pf-ava.frame-khatma{box-shadow:0 0 0 3px #9ee0b0,0 0 18px rgba(158,224,176,.35)}
+
+/* ===== كارت الصلاحيات ===== */
+.pm-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
+.pm-row:last-of-type{border-bottom:0}
+.pm-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pm-main b{font-size:14.5px;font-weight:700}
+.pm-main i{font-style:normal;font-size:11.5px;color:#8f8a7c}
+.pm-chip{font-size:11px;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px 9px;color:#8f8a7c;white-space:nowrap}
+.pm-chip.on{color:#0e1524;background:#9ee0b0;border-color:#9ee0b0;font-weight:700}
+.pm-chip.off{color:#fff;background:#b3543f;border-color:#b3543f;font-weight:700}
+.pm-late{border-color:rgba(232,194,104,.55);background:linear-gradient(180deg,rgba(232,194,104,.12),rgba(232,194,104,.03));color:#f0d9a0}
+.pm-note{color:#8f8a7c;font-size:12px}
+.pm-foot{margin:10px 4px 0}
+
+/* ===== مقاسات الشاشة: مساحة أسفل كل قائمة عشان الشريط السفلي ما يغطيش المحتوى ===== */
+.screen{padding-bottom:calc(var(--tabbar-real,74px) + 24px)}
+#screen-assistant .chat-bar{position:sticky;bottom:0}
+
+/* شريط التحديث فوق الشريط السفلي، والمحتوى لازم يخلص قبله */
+body.has-update-bar .screen.active{padding-bottom:calc(var(--tabbar-real,74px) + 24px)}
+.rp-update-bar{bottom:auto !important;position:sticky !important;top:var(--rp-bar-top,60px) !important;z-index:44;
+  margin:8px 12px}
+/* الشاشات اللي عندها شرايط أوضاع بنفسها مش محتاجة الزرار العائم فوقها */
+body.has-fab #screen-quran.active{padding-bottom:calc(var(--tabbar-real,74px) + 24px)}
+
+/* ===== المساعد: الشيت بيتقاس على الفيوبورت، والخانة ما تنزلش بره الشاشة ===== */
+.assist-sheet{display:flex;flex-direction:column;height:100dvh;max-height:100dvh;overflow:hidden;z-index:460}
+.assist-sheet-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#screen-assistant.active{display:flex;flex-direction:column;min-height:100%;padding-bottom:0}
+#screen-assistant .chat-card{flex:1;min-height:0;display:flex;flex-direction:column}
+#screen-assistant .chat-scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#screen-assistant .chat-bar{position:sticky;bottom:0;flex:0 0 auto;z-index:6}
+body:has(.assist-sheet) .rp-update-bar{display:none}
+@media (max-width:340px){body.has-fab .screen.active{padding-bottom:calc(var(--tabbar-real,74px) + 190px)}}
+
+/* التوست ما يقعدش على شريط التنقل */
+#toast{bottom:calc(var(--tabbar-real,74px) + 16px + env(safe-area-inset-bottom));z-index:520}
+/* لاندسكيب: العمود ما يتوسّعش لآخر الشاشة، والزرار العائم ما يطفوش */
+@media (orientation:landscape){
+  html,body{max-width:100%}
+  .app,.wrap,#app{max-width:var(--app-max);margin:0 auto}
+  body.has-fab .assist-fab{display:none}
+  .city-ask-card,.notif-sheet{max-width:min(560px,92vw);max-height:86vh;overflow:auto}
+}
+
+/* كل شيت لازم يبقى فيه مخرج ظاهر */
+.city-ask-card{position:relative}
+.city-ask-x{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:inherit;
+  font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.city-ask-x:active{transform:scale(.94)}
+
+/* شريط كتابة المساعد ما يغطيش شرائح الاقتراح */
+#screen-assistant .chat-bar{position:sticky;bottom:0;z-index:6;background:var(--bg,#0b1220)}
+#screen-assistant .assist-suggestions,
+#screen-assistant .chat-suggestions{padding-bottom:8px}
+#screen-assistant .screen-scroll{padding-bottom:84px}

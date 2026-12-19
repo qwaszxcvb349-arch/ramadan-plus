@@ -1,0 +1,873 @@
+/*
+THEME-IOS.CSS — RAMADAN+ / iOS-inspired system appearance
+================================================================
+دمج الملف الحالي (index.html المرفق بتاريخ 2026-12-16) — ست كتل CSS:
+
+1) <style> الأساسي، الأسطر 41–437:
+   هذه الكتلة تحتوي خليطًا من قواعد المظهر وقواعد المكونات الوظيفية.
+   هذا الملف يستبدل مظهر القواعد العامة فقط: body, main, .screen-title,
+   .card, .hero, .btn, .pill, .field, nav, .nav-btn, .tabs, .tab.
+   اترك قواعد .mushaf و.ayah و.ayah-run و.surah-row كما هي؛ اترك أيضًا
+   .city-wrap و.city-map و.city-node و.node-* و.city-area و.city-flash
+   ورسومها المتحركة كما هي. لا تحذف #splash أو أنماط الفانوس.
+
+2) #rp-design-v2، الأسطر 439–581:
+   استبدال طبقة التجميل v2 بالكامل بهذا الملف بعد اختبار المقاسات.
+   لا تنقل منها التدرجات الذهبية والظلال القديمة؛ تُعاد صياغة الأسطح هنا.
+
+3) #rp-ios-v3، الأسطر 583–647:
+   استبدال الألوان والقوائم والسويتش وقواعد nav/card هنا.
+   احتفظ بأسماء الكلاسات الحقيقية .ios-group/.ios-list/.ios-row/.ios-switch.
+
+4) #rp-ios-v4، الأسطر 648–695:
+   استبدال قواعد العنوان والـ segmented tabs والـ bottom nav هنا.
+   .tabs/.tab هي أسماء المكونات الموجودة فعلًا في التطبيق.
+
+5) #rp-icons، الأسطر 696–703:
+   لا تحذف قواعد .ico و.more-icon .ico و.pill .ico و.btn .ico و.ar-date.
+   الملف لا يغيّر أشكال SVG أو أحجام الأيقونات المضمنة إلا عند الحاجة.
+
+6) #rp-theme-v6، الأسطر 704–1011:
+   استبدال طبقة التصميم العامة والتوافق البصري بهذا الملف بعد الاختبار.
+   لا تحذف قواعد المكونات الخاصة بالمصحف والخريطة ومشغل الصوت/التلاوة
+   (مثل .mushaf و.city-map و.city-node و.player و.player-* و.audio-card).
+   أبقِ قواعد splash والفانوس إذا كنت تريد الشاشة الافتتاحية الحالية.
+
+طريقة التركيب الآمنة:
+- أضف <link rel="stylesheet" href="theme-ios.css"> بعد كتل CSS الست في <head>.
+- لا تمسح أي كتلة من index.html قبل اختبار الشاشات الـ13 والوظائف.
+- بعد التحقق، يمكن حذف طبقات المظهر 2 و3 و4 فقط، ثم دمج قواعد الأيقونات
+  والوظائف في ملفاتها. لا تحذف الكتلة 1 أو 6 كاملة؛ فيهما قواعد وظيفية.
+- هذا الملف لا يضيف JavaScript ولا يغيّر البيانات أو أسماء data-action.
+================================================================
+*/
+
+:root {
+  color-scheme: dark;
+  --ios-bg: #000000;
+  --ios-grouped-bg: #000000;
+  --ios-surface: #1c1c1e;
+  --ios-surface-2: #2c2c2e;
+  --ios-surface-3: #3a3a3c;
+  --ios-label: #f5f5f7;
+  --ios-secondary: #98989f;
+  --ios-tertiary: #636366;
+  --ios-separator: rgba(84, 84, 88, .62);
+  --ios-accent: #e8c268;
+  --ios-blue: #0a84ff;
+  --ios-green: #30d158;
+  --ios-red: #ff453a;
+  --ios-fill: rgba(120, 120, 128, .36);
+  --ios-material: rgba(28, 28, 30, .78);
+  --ios-field: rgba(118, 118, 128, .20);
+  --ios-shadow: 0 2px 10px rgba(0,0,0,.16);
+  --ios-blur: saturate(180%) blur(22px);
+  --ios-card-radius: 13px;
+  --ios-group-radius: 12px;
+  --ios-control-radius: 10px;
+  --ios-tabbar-height: 49px;
+  --ios-content-max: 680px;
+
+  /* توافق مع المتغيرات التي يستخدمها السكربت والـ CSS القديم */
+  --bg: var(--ios-bg);
+  --glow: var(--ios-bg);
+  --card: var(--ios-surface);
+  --border: var(--ios-separator);
+  --gold: var(--ios-accent);
+  --gold-soft: var(--ios-accent);
+  --text: var(--ios-label);
+  --muted: var(--ios-secondary);
+  --ok: var(--ios-green);
+  --nav: var(--ios-material);
+  --surface: var(--ios-surface);
+  --surface-2: var(--ios-surface-2);
+  --surface-3: var(--ios-surface-3);
+  --separator: var(--ios-separator);
+  --accent: var(--ios-accent);
+  --accent-strong: #c99c43;
+  --accent-soft: rgba(232,194,104,.13);
+  --good: var(--ios-green);
+  --danger: var(--ios-red);
+  --nav-bg: var(--ios-material);
+  --header-bg: rgba(28,28,30,.78);
+  --field-bg: var(--ios-field);
+  --shadow: var(--ios-shadow);
+  --blur: var(--ios-blur);
+  --radius-card: var(--ios-card-radius);
+  --radius-group: var(--ios-group-radius);
+  --radius-control: var(--ios-control-radius);
+  --content-width: var(--ios-content-max);
+  --tabbar-height: var(--ios-tabbar-height);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ios-bg: #f2f2f7;
+  --ios-grouped-bg: #f2f2f7;
+  --ios-surface: #ffffff;
+  --ios-surface-2: #f2f2f7;
+  --ios-surface-3: #e5e5ea;
+  --ios-label: #1c1c1e;
+  --ios-secondary: #6c6c70;
+  --ios-tertiary: #8e8e93;
+  --ios-separator: rgba(60,60,67,.20);
+  --ios-accent: #94651b;
+  --ios-fill: rgba(120,120,128,.16);
+  --ios-material: rgba(249,249,251,.82);
+  --ios-field: rgba(120,120,128,.09);
+  --ios-shadow: 0 2px 10px rgba(28,28,32,.055);
+  --header-bg: rgba(242,242,247,.82);
+  --nav-bg: var(--ios-material);
+  --bg: var(--ios-bg);
+  --glow: var(--ios-bg);
+  --card: var(--ios-surface);
+  --border: var(--ios-separator);
+  --text: var(--ios-label);
+  --muted: var(--ios-secondary);
+  --gold: var(--ios-accent);
+  --gold-soft: var(--ios-accent);
+  --nav: var(--ios-material);
+  --surface: var(--ios-surface);
+  --surface-2: var(--ios-surface-2);
+  --surface-3: var(--ios-surface-3);
+  --separator: var(--ios-separator);
+  --accent: var(--ios-accent);
+  --accent-soft: rgba(148,101,27,.10);
+  --good: #248a4b;
+  --ok: #248a4b;
+  --danger: #d92d26;
+  --field-bg: var(--ios-field);
+  --shadow: var(--ios-shadow);
+  --header-bg: var(--ios-material);
+}
+
+:root[data-theme="calm"] {
+  color-scheme: light;
+  --ios-bg: #edf1eb;
+  --ios-grouped-bg: #edf1eb;
+  --ios-surface: #fbfcf9;
+  --ios-surface-2: #e5ebe2;
+  --ios-surface-3: #dce4d9;
+  --ios-label: #25342d;
+  --ios-secondary: #68786e;
+  --ios-tertiary: #829087;
+  --ios-separator: rgba(52,79,61,.17);
+  --ios-accent: #607d58;
+  --ios-material: rgba(245,248,241,.84);
+  --ios-field: rgba(75,100,78,.07);
+  --ios-shadow: 0 2px 10px rgba(41,61,45,.06);
+  --bg: var(--ios-bg);
+  --glow: var(--ios-bg);
+  --card: var(--ios-surface);
+  --border: var(--ios-separator);
+  --text: var(--ios-label);
+  --muted: var(--ios-secondary);
+  --gold: var(--ios-accent);
+  --gold-soft: var(--ios-accent);
+  --nav: var(--ios-material);
+  --surface: var(--ios-surface);
+  --surface-2: var(--ios-surface-2);
+  --surface-3: var(--ios-surface-3);
+  --separator: var(--ios-separator);
+  --accent: var(--ios-accent);
+  --accent-soft: rgba(96,125,88,.12);
+  --good: #438363;
+  --ok: #438363;
+  --danger: #b85b53;
+  --nav-bg: var(--ios-material);
+  --header-bg: var(--ios-material);
+  --field-bg: var(--ios-field);
+  --shadow: var(--ios-shadow);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { min-height: 100%; background: var(--ios-bg); scroll-behavior: smooth; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: var(--ios-label);
+  background: var(--ios-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Sans Arabic", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background-color .2s ease, color .2s ease;
+}
+button, input, select, textarea { font: inherit; }
+button { color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ios-accent) 58%, transparent);
+  outline-offset: 2px;
+}
+svg { flex-shrink: 0; }
+main {
+  width: 100%;
+  max-width: var(--ios-content-max);
+  margin: 0 auto;
+  padding: 0 16px calc(76px + env(safe-area-inset-bottom));
+}
+@media (min-width: 760px) {
+  main { padding-left: 22px; padding-right: 22px; }
+}
+.screen { display: none; }
+.screen.active { display: block; animation: ios-screen-in .18s ease both; }
+@keyframes ios-screen-in {
+  from { opacity: .55; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* الشريط العلوي الحقيقي في التطبيق: sectionTitle() ينشئ .app-bar */
+.app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 -16px 18px;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+  min-height: 54px;
+  background: var(--ios-material);
+  -webkit-backdrop-filter: var(--ios-blur);
+  backdrop-filter: var(--ios-blur);
+  border-bottom: .5px solid var(--ios-separator);
+}
+.app-bar::after { content: none; }
+.screen-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.12;
+  letter-spacing: -.5px;
+  font-weight: 700;
+}
+.screen-title .mark {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--ios-accent);
+  background: var(--ios-field);
+  border: 0;
+}
+.screen-title .mark svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.app-bar > .btn { flex: 0 0 auto; min-height: 36px; padding: 0 11px; font-size: 12px; }
+
+/* الأسطح: كروت هادئة، لا تدرجات ذهبية ولا زجاج داخل المحتوى */
+.card, .more-card {
+  position: relative;
+  color: var(--ios-label);
+  background: var(--ios-surface);
+  border: 0;
+  border-radius: var(--ios-card-radius);
+  box-shadow: var(--ios-shadow);
+}
+.card {
+  padding: 16px;
+  margin: 0 0 12px;
+  overflow: hidden;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.card.hero, .hero {
+  padding: 18px 17px;
+  border-radius: var(--ios-card-radius);
+  background: var(--ios-surface);
+  border: 0;
+  box-shadow: var(--ios-shadow);
+}
+.card .card { background: var(--ios-surface-2); box-shadow: none; }
+.card-title { font-size: 16px; line-height: 1.3; font-weight: 650; }
+.card-subtitle { color: var(--ios-secondary); font-size: 12px; line-height: 1.4; }
+.section-heading { margin: 22px 2px 10px; font-size: 18px; font-weight: 700; }
+.section-caption { color: var(--ios-secondary); font-size: 12px; }
+.row { gap: 10px; }
+.muted, .small, .tiny { color: var(--ios-secondary); }
+.small { font-size: 13px; }
+.tiny { font-size: 11px; line-height: 1.45; }
+.big-number, .value-large {
+  color: var(--ios-accent);
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -.5px;
+  font-variant-numeric: tabular-nums;
+}
+.prayer-name { color: var(--ios-label); font-size: 25px; line-height: 1.2; font-weight: 700; }
+.prayer-time { color: var(--ios-secondary); font-size: 14px; letter-spacing: 0; }
+.countdown { color: var(--ios-accent); font-size: 34px; line-height: 1.1; letter-spacing: 0; }
+.tag, .badge, .badge-chip {
+  border: 0;
+  border-radius: 7px;
+  background: var(--ios-field);
+  color: var(--ios-secondary);
+}
+
+/* قاعدة عامة: أي شاشة فيها محتوى بيتسكرول بتسيب مساحة تحت تساوي
+   الزر العائم (٤٦px) + مسافته من تحت (٩٤px) + هامش — عشان آخر صف يبقى ظاهر وكامل */
+main { padding-bottom: calc(184px + env(safe-area-inset-bottom)); }
+
+/* رأس حسابي: النقاط والمستوى والأوسمة في كارت واحد */
+.acc-head { padding: 16px 16px 12px; }
+.acc-top { display: flex; align-items: center; gap: 12px; }
+.acc-ava {
+  width: 44px; height: 44px; flex: 0 0 44px; border-radius: 22px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--ios-field); color: var(--ios-accent);
+  font-size: 19px; font-weight: 700;
+}
+.acc-who { flex: 1 1 auto; min-width: 0; }
+.acc-name { color: var(--ios-label); font-size: 17px; font-weight: 650; }
+.acc-sub { color: var(--ios-secondary); font-size: 12px; margin-top: 2px; }
+.acc-pts { display: flex; flex-direction: column; align-items: flex-end; max-width: 150px; }
+.acc-pts b { color: var(--ios-accent); font-size: 26px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.acc-pts span { color: var(--ios-secondary); font-size: 11px; margin-top: 2px; }
+.acc-bar { height: 6px; border-radius: 999px; background: var(--ios-surface-3); overflow: hidden; margin: 12px 0 10px; }
+.acc-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--ios-accent); }
+.acc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.acc-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 9px; border-radius: 9px;
+  background: var(--ios-field); color: var(--ios-secondary);
+  font-size: 12px; line-height: 1.2;
+}
+.acc-chip b { color: var(--ios-label); font-weight: 650; font-variant-numeric: tabular-nums; }
+.acc-badges-title { color: var(--ios-secondary); font-size: 12px; margin: 14px 0 8px; }
+.acc-head .badges-scroll { flex-wrap: wrap; overflow: visible; }
+.acc-head .badges-fade { display: none; }
+.acc-head .badges-scroll .badge { min-width: 0; flex: 1 1 calc(33.333% - 6px); }
+.acc-link {
+  width: 100%; margin-top: 12px; padding: 11px 0;
+  border: 0; border-radius: 10px; background: var(--ios-field);
+  color: var(--ios-accent); font-size: 14px; font-weight: 600;
+}
+
+/* القوائم المجمّعة الموجودة فعلًا في شاشة الحساب */
+.ios-group { margin: 0 0 22px; }
+.ios-group-title {
+  margin: 0 8px 8px;
+  color: var(--ios-secondary);
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.ios-list {
+  overflow: hidden;
+  background: var(--ios-surface);
+  border: 0;
+  border-radius: var(--ios-group-radius);
+}
+.ios-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 7px 16px;
+  color: var(--ios-label);
+  background: transparent;
+  border: 0;
+  border-bottom: .5px solid var(--ios-separator);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: right;
+}
+.ios-list > *:last-child { border-bottom: 0; }
+.ios-row-label { flex: 1; min-width: 0; }
+.ios-row-action { cursor: pointer; }
+.ios-row-action:active { background: var(--ios-field); }
+.ios-row-action.danger .ios-row-label { color: var(--ios-red); }
+.ios-chev {
+  width: 14px; height: 14px; flex: 0 0 14px;
+  fill: none; stroke: var(--ios-tertiary); stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.ios-select {
+  max-width: 58%;
+  padding: 8px 0;
+  color: var(--ios-secondary);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  direction: rtl;
+  appearance: none;
+}
+.ios-group-note {
+  margin: 7px 8px 0;
+  color: var(--ios-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* مفتاح التبديل: 51 × 31 CSS px، مع الحفاظ على .on وaria-checked */
+.ios-switch {
+  position: relative;
+  width: 51px;
+  height: 31px;
+  flex: 0 0 51px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(120,120,128,.36);
+  transition: background-color .2s ease;
+}
+.ios-switch i, .ios-switch::after {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.22);
+  transition: transform .2s ease;
+}
+.ios-switch i { display: block; }
+.ios-switch::after { content: none; }
+.ios-switch.on, .ios-switch[aria-checked="true"] { background: #D6B568; }
+.ios-switch.on i, .ios-switch[aria-checked="true"] i { transform: translateX(-20px); }
+
+/* أزرار التحكم والحقول */
+.btn, .button {
+  min-height: 44px;
+  padding: 0 15px;
+  border: 1px solid var(--ios-separator);
+  border-radius: var(--ios-control-radius);
+  background: var(--ios-surface-2);
+  color: var(--ios-label);
+  font-size: 15px;
+  font-weight: 600;
+  font-family: inherit;
+  box-shadow: none;
+}
+.btn:active, .button:active { transform: scale(.98); }
+.btn.gold, .button.primary {
+  background: var(--ios-accent);
+  border-color: var(--ios-accent);
+  color: #211908;
+  box-shadow: none;
+}
+:root[data-theme="light"] .btn.gold,
+:root[data-theme="light"] .button.primary { color: #fff; }
+.btn.ghost, .button.ghost { background: transparent; }
+.pill {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--ios-separator);
+  border-radius: 999px;
+  background: var(--ios-surface-2);
+  color: var(--ios-label);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+}
+.pill.compact { min-height: 30px; padding: 4px 9px; font-size: 11px; }
+.pill.done, .pill.active, .pill.gold {
+  color: var(--ios-accent);
+  background: var(--ios-field);
+  border-color: transparent;
+}
+.field, input.field, select.field, textarea.field {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: var(--ios-label);
+  background: var(--ios-field);
+  border: 1px solid var(--ios-separator);
+  border-radius: var(--ios-control-radius);
+  font: inherit;
+  font-size: 15px;
+}
+.field:focus { outline: none; border-color: var(--ios-accent); box-shadow: 0 0 0 2px color-mix(in srgb,var(--ios-accent) 22%,transparent); }
+.field::placeholder { color: var(--ios-tertiary); }
+.chips { gap: 8px; }
+
+/* segmented control الفعلي .tabs/.tab */
+.tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 2px;
+  margin: 0 0 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: 12px;
+  padding-inline: 10px;
+  background: var(--ios-fill);
+  border: 0;
+  border-radius: 9px;
+}
+.tabs::-webkit-scrollbar { display: none; }
+/* حواف الشريط بتتلاشى بدل ما تتقطع في نص الكلمة لما تتزحلق */
+.tabs {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 26px, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 26px, #000 calc(100% - 26px), transparent 100%);
+}
+.tab {
+  flex: 1 0 auto;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ios-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tab.active {
+  color: var(--ios-label);
+  background: var(--ios-surface);
+  box-shadow: 0 1px 4px rgba(0,0,0,.13);
+  font-weight: 650;
+}
+
+/* شريط التابات الفعلي #nav و.nav-btn — 49px للمحتوى + safe area */
+nav#nav, #nav {
+  position: fixed;
+  z-index: 50;
+  right: 0; bottom: 0; left: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  min-height: calc(var(--ios-tabbar-height) + env(safe-area-inset-bottom));
+  padding: 3px 6px calc(3px + env(safe-area-inset-bottom));
+  background: var(--ios-material);
+  -webkit-backdrop-filter: var(--ios-blur);
+  backdrop-filter: var(--ios-blur);
+  border-top: .5px solid var(--ios-separator);
+  box-shadow: none;
+}
+#nav .nav-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 43px;
+  padding: 2px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ios-secondary);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1.15;
+  font-weight: 500;
+}
+#nav .nav-btn svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+#nav .nav-btn.active { color: var(--ios-accent); font-weight: 650; }
+#nav .nav-btn.active::before { display: none; content: none; }
+
+/* المكونات الأخرى ذات الأسماء الفعلية */
+.more-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  margin: 0 0 1px;
+  text-align: right;
+  font-family: inherit;
+}
+.more-icon {
+  width: 36px; height: 36px; flex: 0 0 36px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 10px;
+  background: var(--ios-field); color: var(--ios-accent);
+}
+.more-icon .ico { width: 21px; height: 21px; }
+.more-title { font-size: 15px; font-weight: 600; }
+.more-sub { color: var(--ios-secondary); font-size: 12px; line-height: 1.45; }
+.more-arrow { color: var(--ios-tertiary); }
+.progress { height: 6px; border-radius: 999px; background: var(--ios-surface-3); overflow: hidden; }
+.progress > i { display: block; height: 100%; border-radius: inherit; background: var(--ios-accent); }
+.deed { border-bottom-color: var(--ios-separator); }
+.deed-text { font-size: 14px; line-height: 1.5; }
+.check { width: 24px; height: 24px; flex-basis: 24px; border-radius: 7px; }
+.badges { gap: 8px; }
+.badge { border-radius: 10px; background: var(--ios-surface-2); border: 0; }
+.badge.on { color: var(--ios-accent); background: var(--ios-field); }
+.ar-date-part { border-radius: 9px; background: var(--ios-field); border-color: var(--ios-separator); }
+#toast {
+  bottom: calc(62px + env(safe-area-inset-bottom));
+  color: var(--ios-label);
+  background: var(--ios-surface-2);
+  border: 1px solid var(--ios-separator);
+  border-radius: 12px;
+  box-shadow: var(--ios-shadow);
+}
+#install-bar {
+  bottom: calc(58px + env(safe-area-inset-bottom));
+  color: var(--ios-label);
+  background: var(--ios-material);
+  border: 1px solid var(--ios-separator);
+  border-radius: 14px;
+  box-shadow: var(--ios-shadow);
+  -webkit-backdrop-filter: var(--ios-blur);
+  backdrop-filter: var(--ios-blur);
+}
+.audio-card audio { width: 100%; }
+
+/*
+ * لا نضع قواعد عامة على هذه المكونات:
+ * .mushaf, .mushaf-text, .ayah, .ayah-run, .ayah-mark,
+ * .surah-row, .city-wrap, .city-map, .city-node, .node-*,
+ * .city-area, .city-flash, .player, .player-*, .audio-card,
+ * .splash-*, @keyframes الخاصة بها.
+ * هذه المكونات لها مقاسات/ألوان/حالات وظيفية خاصة، ويجب اختبارها منفصلة.
+ */
+@media (max-width: 360px) {
+  main { padding-left: 12px; padding-right: 12px; }
+  .screen-title { font-size: 30px; }
+  .ios-row { padding-left: 13px; padding-right: 13px; }
+  #nav .nav-btn { font-size: 9px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-bar, #nav, #install-bar {
+    background: var(--ios-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ==========================================================================
+   v1.1 — تصحيحات بعد الفحص بالرسم على الموقع الحي
+   (أُضيفت بعد تطبيق الورقة الأصلية؛ لا تحذف شيئًا فوقها)
+   ========================================================================== */
+
+/* 1) الأشرطة صلبة: الشريط الشفاف بدون دعم blur يُظهر نص المحتوى خلف
+      عناوين التابات (ظهر فعليًا في شاشة العبادات وفي المصحف). */
+.app-bar,
+nav#nav,
+#nav {
+  background: var(--ios-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+#toast,
+#install-bar {
+  background: var(--ios-surface-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 2) علامة العنوان رمز لا زر: كانت تبدو كزر بسبب خلفية الحقل */
+.screen-title .mark {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 0;
+  background: transparent;
+}
+.screen-title .mark svg { width: 20px; height: 20px; }
+
+/* 3) الشريط المقسّم: مساحة أقل لكل تاب حتى تدخل خمسة تابات في 390px */
+.tabs { gap: 2px; padding: 2px; }
+.tab { padding: 5px 9px; font-size: 12.5px; }
+@media (max-width: 380px) { .tab { padding: 5px 7px; font-size: 12px; } }
+
+/* 4) بطاقة الصلاة: تقليل التباعد بين السطور */
+.hero .mt { margin-top: 10px; }
+.hero .prayer-name { margin: 2px 0 0; }
+.hero .countdown { margin-top: 2px; }
+
+/* 5) حركة الشاشة بالعتامة فقط: transform على .screen.active يخلق containing
+      block فيخرج المشغل الثابت (.player) من مكانه فوق شريط التابات. */
+@keyframes ios-screen-in { from { opacity: .6; } to { opacity: 1; } }
+.screen.active { animation: ios-screen-in .18s ease both; }
+
+/* 6) شاشة المساعد: شريط الكتابة يلزق في شريط التابات بالظبط */
+main:has(#screen-assistant.active) {
+  padding-bottom: calc(var(--ios-tabbar-height) + env(safe-area-inset-bottom) + 1px);
+}
+
+/* 7) صفوف «المزيد» داخل .ios-list: قائمة واحدة متصلة زي إعدادات iOS،
+      مش كروت منفصلة بفواصل ظاهرة (كانت بتظهر كخطوط فاصلة في الثيم الفاتح). */
+.ios-list .more-card {
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: .5px solid var(--ios-separator);
+}
+.ios-list .more-card:last-child { border-bottom: 0; }
+.ios-list .more-card:active { background: var(--ios-field); }
+
+/* ============================================================
+   الرئيسية v2 — ارتفاعات ثابتة وترتيب معتمد
+   ============================================================ */
+#screen-home { padding-bottom: 84px; }
+.h2-prayer,
+.h2-fajr { margin: 12px 18px; }
+.h2-prayer { height: 490px; border-radius: 22px; padding: 14px 16px; display: flex; flex-direction: column; box-sizing: border-box; }
+.h2-head { height: 38px; display: flex; align-items: center; justify-content: space-between; flex: none; }
+.h2-title { font-size: 17px; font-weight: 700; }
+.h2-hijri { font-size: 13px; color: var(--muted, #9aa0a6); }
+.h2-count { height: 110px; display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: none; }
+.h2-label { font-size: 14px; color: var(--muted, #9aa0a6); }
+.h2-digits { font-size: 42px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
+.h2-when { font-size: 14px; color: var(--muted, #9aa0a6); }
+.h2-city { height: 32px; display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex: none; }
+.h2-place { font-size: 13px; }
+.h2-badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(214, 158, 46, 0.18); color: #d69e2e; border: 1px solid rgba(214, 158, 46, 0.35); white-space: nowrap; }
+.h2-table { flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; justify-content: space-between; padding-bottom: 4px; }
+.h2-row { height: 35px; display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 0 2px; border-radius: 10px; }
+.h2-row.on { background: rgba(214, 158, 46, 0.10); }
+.h2-name { flex: 1; display: flex; align-items: center; gap: 6px; }
+.h2-word { font-style: normal; font-size: 11px; color: #d69e2e; }
+.h2-time { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--muted, #cfd2d6); min-width: 52px; text-align: left; }
+.h2-rec { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.18); background: transparent; color: var(--muted, #9aa0a6); display: flex; align-items: center; justify-content: center; padding: 0; flex: none; }
+.h2-rec.done { background: #d69e2e; border-color: #d69e2e; color: #1b1408; }
+.h2-rec-space { width: 28px; height: 28px; flex: none; }
+.h2-fajr { min-height: 54px; border-radius: 16px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; box-sizing: border-box; flex-wrap: wrap; cursor: pointer; }
+.h2-fajr-hint { flex: 1 0 100%; font-size: 12px; line-height: 1.4; color: #8f8f95; }
+.h2-fajr-chev { width: 16px; height: 16px; fill: none; stroke: #6f6f76; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+.h2-fajr-ico { color: #d69e2e; display: flex; }
+.h2-fajr-title { font-size: 14px; flex: 1; }
+.h2-fajr-days { font-size: 17px; font-weight: 700; color: #d69e2e; }
+.h2-fajr-done { font-size: 12px; color: #d69e2e; }
+.h2-wird { min-height: 112px; margin: 12px 18px; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; }
+.h2-wird-top { display: flex; align-items: baseline; justify-content: space-between; }
+.h2-wird-title { font-size: 16px; }
+.h2-wird-count { font-size: 14px; color: var(--muted, #9aa0a6); }
+.h2-wird-bar { margin: 6px 0; }
+.h2-wird-actions { display: flex; gap: 8px; align-items: center; }
+.h2-wird-actions .btn { height: 36px; font-size: 13px; padding: 0 14px; }
+.h2-shortcut { height: 64px; margin: 12px 18px; border-radius: 18px; padding: 0 14px; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: calc(100% - 36px); text-align: right; }
+.h2-sc-title { font-size: 15px; font-weight: 600; }
+.h2-sc-sub { font-size: 12px; color: var(--muted, #9aa0a6); flex: 1; }
+.h2-shortcut .ios-chev { width: 16px; height: 16px; color: var(--muted, #9aa0a6); flex: none; }
+
+/* صف إشعار للقراءة بس (إذن النظام) */
+.ios-row-static { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ios-row-value { font-size: 13px; color: var(--muted, #9aa0a6); }
+/* آخر صف في حسابي لازم يبان كامل فوق شريط التبويبات والزرار العايم */
+#screen-account { padding-bottom: calc(var(--tabbar-real, 74px) + 148px); }
+
+/* ============================================================
+   طبقة الحركة — CSS بس، وبتتقفل بالكامل مع prefers-reduced-motion
+   مفيش transform على .screen.active (بيخرج المشغل الثابت من مكانه)
+   ============================================================ */
+@keyframes rp-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes rp-sheet-up { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes rp-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* دخول الكروت بتتابع خفيف — القياس ٤× CPU: p95 نفسه بالـstagger (16.8) ومن غيره (16.7)،
+   والـmax كان أقل معاه (49.9 مقابل 66.7)، فسايبينه */
+.screen.active .card { animation: rp-card-in .28s cubic-bezier(.22,.61,.36,1) both; }
+.screen.active .card:nth-of-type(2) { animation-delay: .035s; }
+.screen.active .card:nth-of-type(3) { animation-delay: .07s; }
+.screen.active .card:nth-of-type(4) { animation-delay: .1s; }
+.screen.active .card:nth-of-type(5) { animation-delay: .13s; }
+.screen.active .card:nth-of-type(n+6) { animation-delay: .16s; }
+
+/* رد فعل اللمس */
+.card button:active, .ios-row:active, .pill:active, .btn:active,
+.tab:active, .nav-btn:active, .assist-fab:active, .choice-main:active {
+  transform: scale(.97);
+  transition: transform .12s ease;
+}
+.ios-row, .pill, .btn, .tab, .nav-btn, .choice-main { transition: transform .12s ease, background-color .16s ease; }
+
+/* الشيت والـscrim */
+.choice-sheet { animation: rp-sheet-up .24s cubic-bezier(.22,.61,.36,1) both; }
+.notif-scrim { animation: rp-scrim-in .2s ease both; }
+
+/* لو المستخدم طالب حركة أقل، كل حاجة تتقفل */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ============================================================
+   انتقال الشاشات + مؤشر التاب + الزرار العايم (تكملة الحركة)
+   ============================================================ */
+@keyframes rp-screen-in {
+  from { opacity: 0; transform: translateX(calc(var(--rp-dir, 1) * 10px)); }
+  to { opacity: 1; transform: none; }
+}
+/* الانتقال على أبناء الشاشة (طبقة جوّه) — مش على .screen.active نفسه */
+.screen.rp-enter > * { animation: rp-screen-in .24s cubic-bezier(.22,.61,.36,1) both; }
+.screen.rp-enter .card { animation: rp-card-in .28s cubic-bezier(.22,.61,.36,1) both; }
+
+/* مؤشر التاب */
+.tabs { position: relative; }
+.tabs-ink {
+  position: absolute; bottom: 2px; left: 0; height: 2px; border-radius: 2px;
+  background: var(--ios-accent, #d4af37); pointer-events: none;
+  transition: transform .24s cubic-bezier(.22,.61,.36,1), width .24s cubic-bezier(.22,.61,.36,1);
+}
+
+/* الزرار العايم وقت السكرول */
+.assist-fab { transition: transform .22s ease, opacity .22s ease; }
+.assist-fab.fab-tucked { transform: scale(.9); opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen.rp-enter > *, .screen.rp-enter .card, .tabs-ink, .assist-fab { animation: none !important; transition: none !important; }
+}
+
+/* ============================================================
+   المنظم — صفوف الخطة وأهداف الأرقام
+   ============================================================ */
+#screen-planner .ios-row { gap: 10px; padding: 10px 12px; }
+#screen-planner .plan-row { align-items: center; }
+#screen-planner .plan-what { flex: 1 1 auto; min-width: 0; text-align: start; }
+#screen-planner .plan-when { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: var(--muted, #9aa3af); font-size: 12.5px; }
+#screen-planner .plan-check {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid var(--border, rgba(255,255,255,.14)); background: transparent;
+  color: var(--muted, #9aa3af); font-size: 14px; line-height: 1; display: inline-flex;
+  align-items: center; justify-content: center;
+}
+#screen-planner .plan-check.on { background: var(--ios-accent, #d4af37); border-color: transparent; color: #14181f; }
+#screen-planner .ios-row-input { flex: 0 0 auto; width: 68px; text-align: center; padding: 6px 8px; }
+#screen-planner .ios-row-stack { display: block; padding: 12px; }
+
+/* قيمة الوقت معزولة اتجاهيًا: في RTL الأرقام والشرطة بتتقلب، فالوقت بيتقرا بالعكس */
+#screen-planner .plan-when { direction: ltr; unicode-bidi: isolate; }
+
+/* صف «مهمة من عندك»: الاسم واخد العرض، والمدة في خانة صغيرة بلها ليبل */
+#screen-planner .plan-add-row { display: flex; align-items: center; gap: 8px; padding: 12px; }
+#screen-planner .plan-add-name { flex: 1 1 auto; min-width: 0; }
+#screen-planner .plan-add-min { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+#screen-planner .plan-add-num { width: 58px; text-align: center; padding: 6px 4px; }
+
+/* قاعدة: أزرار الأرصفة (ios-row) مالهاش تتضغط — النص يفضل جوه الحواف */
+.ios-row .pill, .ios-row .tag { flex: 0 0 auto; white-space: nowrap; }
+
+/* قاعدة واحدة: مسافة سفلية تكفي الزر العايم (ارتفاعه + ١٦px) في كل الشاشات */
+:root{--fab-h:46px}
+.screen{padding-bottom:max(160px, calc(var(--fab-h) + 16px + env(safe-area-inset-bottom)))}
+
+/* عمود عدّاد الذكر: مايتكسرش على سطرين، وعرضه يكفي أطول صيغة («١٠٠ مرة») */
+.adhkar-count{ white-space:nowrap; min-width:64px; flex:0 0 auto; text-align:left; }
+
+/* الاختيار المفعّل في أي شيت اختيارات: ذهبي واضح مش كلمة بس */
+.choice-main.current{ background:rgba(214,181,104,.30) !important; border:1px solid rgba(214,181,104,.75) !important; color:#F1D69A !important; }
+.choice-main.current span{ color:#F1D69A !important; font-weight:800; }
+.choice-main.current small{ color:#F1D69A !important; font-weight:700; }
+/* علامة ✓ على الاختيار المفعّل بدل الاعتماد على اللون لوحده —
+   بس للشيتات اللي مش بترسم علامة بنفسها (no-mark) */
+.choice-main.current.no-mark span::after{ content:" ✓"; color:#F1D69A; }
