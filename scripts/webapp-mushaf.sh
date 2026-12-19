@@ -110,6 +110,8 @@ sleep 18
 adb exec-out screencap -p > screenshot-mushaf-1-offline-home.png 2>/dev/null || true
 landed=$(adb logcat -d 2>/dev/null | grep -F 'page-finished url=' | tail -1)
 say "  the offline launch landed on: ${landed:-nothing reported}"
+say "  what the app said about the failed load:"
+adb logcat -d 2>/dev/null | grep -E "page error|offline page|page-finished url=" | tail -6 | sed 's/^/    /' >> "$OUT" || true
 settle
 if grep -qF "Webpage not available" "$UI" 2>/dev/null || grep -qF "net::ERR_" "$UI" 2>/dev/null; then
   say "  the screen is the browser's own error page, not the app: $(grep -oE 'net::ERR_[A-Z_]+' "$UI" | head -1)"

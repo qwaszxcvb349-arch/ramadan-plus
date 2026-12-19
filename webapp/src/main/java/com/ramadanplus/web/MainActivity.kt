@@ -649,6 +649,23 @@ class MainActivity : Activity() {
                 request: WebResourceRequest,
             ): Boolean {
                 val url = request.url
+                // The app's own offline page talks back through this scheme: «جرّب تاني» asks for the
+                // site again, and «افتح الإعدادات» opens the phone's network settings. Both are the
+                // person's own two ways out of "no network", and neither leaves the app by accident.
+                if (url.scheme == "ramadanplus") {
+                    when (url.host) {
+                        "retry" -> view.loadUrl(START_URL)
+                        "settings" -> {
+                            val opened = runCatching {
+                                startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))
+                            }.isSuccess || runCatching {
+                                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                            }.isSuccess
+                            Log.i("RamadanPlusApp", "offline page: network settings opened=" + opened)
+                        }
+                    }
+                    return true
+                }
                 // The site's own pages stay inside the app. Anything else belongs to the app that
                 // owns it: a WhatsApp link, a mail address, a recitation host.
                 if (url.host == Uri.parse(START_URL).host) return false
@@ -663,11 +680,21 @@ class MainActivity : Activity() {
                 // Only the page itself. A failed image is not a failed page, and replacing the
                 // screen because one ayah audio file did not load would be worse than the silence.
                 if (!request.isForMainFrame) return
+                // The code and the description are logged because "the app showed Chrome's error page
+                // instead of its own" is a claim about a path, and the path has to be visible: the
+                // device run of 19 Dec showed the browser's page and the log said nothing at all.
+                Log.w(
+                    "RamadanPlusApp",
+                    "page error: " + error.errorCode + " " + error.description +
+                        " for " + request.url + " (main frame)",
+                )
                 if (!retriedFirstLoad) {
                     retriedFirstLoad = true
+                    Log.i("RamadanPlusApp", "page error: trying the address once more")
                     view.postDelayed({ view.loadUrl(START_URL) }, 1500)
                     return
                 }
+                Log.i("RamadanPlusApp", "page error: showing the app's own offline page")
                 view.loadUrl(OFFLINE_PAGE)
             }
 
