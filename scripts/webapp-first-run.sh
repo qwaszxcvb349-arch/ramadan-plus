@@ -92,7 +92,18 @@ PROBE_JS=$(cat <<'JS'
   o.push("origin=" + location.origin);
   o.push("href=" + String(location.href).slice(0, 70));
   o.push("online=" + navigator.onLine);
-  o.push("build=" + ((window.CONFIG && (window.CONFIG.build || window.CONFIG.BUILD)) || "none"));
+  // The page's build, from wherever it can honestly be read: a meta tag if the site puts one there,
+  // then the page's own CONFIG, then the digits in the worker's file name - which the worker already
+  // carries and which is the same number the page prints next to «بناء».
+  var build = "none";
+  var meta = document.querySelector('meta[name="build"],meta[name="rp-build"]');
+  if (meta && meta.content) { build = "meta:" + meta.content; }
+  else if (window.CONFIG && (window.CONFIG.build || window.CONFIG.BUILD)) { build = "config:" + (window.CONFIG.build || window.CONFIG.BUILD); }
+  else if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+    var m = String(navigator.serviceWorker.controller.scriptURL).match(/sw-(\d+)\.js/);
+    if (m) { build = "worker:" + m[1]; }
+  }
+  o.push("build=" + build);
   var sw = navigator.serviceWorker;
   o.push("sw=" + (sw && sw.controller ? sw.controller.scriptURL : "no controller"));
   if (!window.caches) { o.push("no-caches-api"); return o.join(" | "); }

@@ -67,6 +67,11 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  restore)
+    echo "device: the times after a restart, and the phone's own record of a ring"
+    bash scripts/webapp-restore.sh || true
+    exit 0
+    ;;
   firstrun)
     echo "device: the first launch online, and what it leaves behind"
     bash scripts/webapp-first-run.sh || true
