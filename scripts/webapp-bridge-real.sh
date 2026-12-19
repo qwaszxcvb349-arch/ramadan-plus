@@ -27,6 +27,12 @@ adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 
 adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 
+# A real phone has a position. The emulator does not unless it is told, and a page with no fix has no
+# city to compute for - which would look like a dead bridge while the bridge is fine. This sets the
+# emulator's own GPS, not the app's place: nothing is planted inside the app.
+adb emu geo fix 31.2357 30.0444 >/dev/null 2>&1 || true
+sleep 2
+
 say "--- a plain launch: no extras, no planted place, no test hook ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
