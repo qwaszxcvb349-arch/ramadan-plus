@@ -12,3 +12,7 @@ captures/
 *.keystore
 *.jks
 screenshot*.png
+
+# The copy of the site is fetched at build time by scripts/bundle-site.sh, not committed: a stale
+# copy in the repository is a page nobody is running.
+webapp/src/main/assets/site/
