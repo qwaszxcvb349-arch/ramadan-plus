@@ -34,10 +34,37 @@ tap_words() {
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 
+# A dialog in front of the app is not part of any of these questions, and the emulator is slow enough
+# under three checks in one session that the launcher's own "isn't responding" box shows up too. The
+# system's error boxes are turned off, and anything else that covers the screen is answered here
+# rather than mistaken for the app's own screen.
+settle() {
+  local i
+  adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+  for i in 1 2 3; do
+    dump_ui || return 0
+    if grep -qF "مش دلوقتي" "$UI" 2>/dev/null; then
+      tap_words "مش دلوقتي" || true
+    elif grep -qF "أثناء استخدام التطبيق" "$UI" 2>/dev/null; then
+      tap_words "أثناء استخدام التطبيق" || true
+    elif grep -qF "Wait" "$UI" 2>/dev/null; then
+      tap_words "Wait" || true
+    elif grep -qF "Close app" "$UI" 2>/dev/null; then
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    else
+      return 0
+    fi
+    sleep 2
+  done
+}
+
 say "=== the network cut while the app is open ==="
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
@@ -54,6 +81,7 @@ say "  the app is open and on: $(adb logcat -d 2>/dev/null | grep -F 'page state
 
 # Somewhere else in the app, then the network goes: the cut has to land while the person is moving,
 # not while a page is loading.
+settle
 if dump_ui; then
   tap_words "أذكار" || tap_words "عبادات" || true
 fi
@@ -72,7 +100,8 @@ say "  the phone is offline: $(adb shell settings get global airplane_mode_on)"
 step=0
 for tab in "قرآن" "عبادات" "الرئيسية"; do
   step=$((step + 1))
-  if dump_ui && tap_words "$tab"; then
+  settle
+if dump_ui && tap_words "$tab"; then
     say "  tapped «$tab» with no network"
   else
     say "  «$tab» was not in the view tree"

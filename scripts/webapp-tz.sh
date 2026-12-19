@@ -28,9 +28,34 @@ dump_ui() {
 
 # The five times as the card draws them, whatever order they are in.
 times_on_screen() {
+  # The page may draw the digits in Arabic-Indic form, so both are read and both come back as digits.
   tr '<' '\n' < "$UI" 2>/dev/null \
-    | grep -oE 'text="[0-9]{1,2}:[0-9]{2}"' \
-    | sed 's/text="//; s/"$//' | tr '\n' ' ' || true
+    | grep -oE 'text="[0-9٠-٩]{1,2}[:.][0-9٠-٩]{2}"' \
+    | sed 's/text="//; s/"$//' | tr '٠١٢٣٤٥٦٧٨٩' '0123456789' | tr '\n' ' ' || true
+}
+
+# A dialog in front of the app is not part of any of these questions, and the emulator is slow enough
+# under three checks in one session that the launcher's own "isn't responding" box shows up too. The
+# system's error boxes are turned off, and anything else that covers the screen is answered here
+# rather than mistaken for the app's own screen.
+settle() {
+  local i
+  adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+  for i in 1 2 3; do
+    dump_ui || return 0
+    if grep -qF "مش دلوقتي" "$UI" 2>/dev/null; then
+      tap_words "مش دلوقتي" || true
+    elif grep -qF "أثناء استخدام التطبيق" "$UI" 2>/dev/null; then
+      tap_words "أثناء استخدام التطبيق" || true
+    elif grep -qF "Wait" "$UI" 2>/dev/null; then
+      tap_words "Wait" || true
+    elif grep -qF "Close app" "$UI" 2>/dev/null; then
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    else
+      return 0
+    fi
+    sleep 2
+  done
 }
 
 say "=== the phone on UTC, the city on Cairo ==="
@@ -42,6 +67,9 @@ say "  the phone's clock: $(adb shell date 2>/dev/null) (zone $(adb shell getpro
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
 adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true

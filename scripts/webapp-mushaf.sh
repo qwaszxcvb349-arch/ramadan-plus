@@ -34,10 +34,37 @@ tap_words() {
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 
+# A dialog in front of the app is not part of any of these questions, and the emulator is slow enough
+# under three checks in one session that the launcher's own "isn't responding" box shows up too. The
+# system's error boxes are turned off, and anything else that covers the screen is answered here
+# rather than mistaken for the app's own screen.
+settle() {
+  local i
+  adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+  for i in 1 2 3; do
+    dump_ui || return 0
+    if grep -qF "مش دلوقتي" "$UI" 2>/dev/null; then
+      tap_words "مش دلوقتي" || true
+    elif grep -qF "أثناء استخدام التطبيق" "$UI" 2>/dev/null; then
+      tap_words "أثناء استخدام التطبيق" || true
+    elif grep -qF "Wait" "$UI" 2>/dev/null; then
+      tap_words "Wait" || true
+    elif grep -qF "Close app" "$UI" 2>/dev/null; then
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    else
+      return 0
+    fi
+    sleep 2
+  done
+}
+
 say "=== the mushaf with the phone offline ==="
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
@@ -88,6 +115,7 @@ if dump_ui && grep -qF "مش دلوقتي" "$UI"; then
   dump_ui || true
 fi
 
+settle
 if dump_ui && tap_words "قرآن"; then
   say "  the Quran tab was tapped"
 else
@@ -99,6 +127,7 @@ say "  what the Quran screen shows offline:"
 grep -oE 'text="[^"]{1,40}"' "$UI" 2>/dev/null | head -14 | sed 's/^/    /' >> "$OUT" || true
 
 opened=""
+settle
 if dump_ui; then
   for name in "الفاتحة" "البقرة" "يس"; do
     if tap_words "$name"; then opened="$name"; break; fi
