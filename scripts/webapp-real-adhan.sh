@@ -15,6 +15,7 @@ OUT="evidence-real-adhan.txt"
 : > "$OUT"
 say() { echo "$1" | tee -a "$OUT"; }
 
+probe_answer=""
 PROBE_JS=$(cat <<'JS'
 (function () {
   var o = [];
@@ -26,8 +27,9 @@ PROBE_JS=$(cat <<'JS'
     if (at) {
       for (var k in at) { if (Object.prototype.hasOwnProperty.call(at, k)) { o.push(k + "=" + at[k]); } }
     }
-    var cd = document.getElementById("countdown");
-    o.push("countdown=" + (cd ? String(cd.textContent).trim() : "none"));
+    var cd = document.getElementById("countdown") || document.querySelector(".countdown");
+    o.push("countdown=" + (cd ? String(cd.textContent).trim() : "no countdown element"));
+    o.push("cards=" + document.querySelectorAll(".pc").length);
     var next = document.querySelector(".pc-next");
     o.push("next=" + (next ? String(next.textContent).trim() : "none"));
     var when = document.querySelector(".pc-when");
@@ -51,6 +53,7 @@ run_probe() {
     answer=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*hook: runJs result=//')
     [ -n "$answer" ] && break
   done
+  probe_answer="$answer"
   say "  $label: ${answer:-NO ANSWER}"
 }
 
@@ -117,10 +120,21 @@ say ""
 say "=== the real one: the clock three minutes before a prayer the app computed ==="
 # The next prayer's time, taken from the page itself, then the clock set three minutes before it. The
 # prayer that is due is the one the app armed an alarm for, and the title it posts carries its name.
-next_epoch=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 \
-  | grep -oE '(Fajr|Dhuhr|Asr|Maghrib|Isha)=[0-9]{12,}' | head -1 | cut -d= -f2)
-next_name=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 \
-  | grep -oE '(Fajr|Dhuhr|Asr|Maghrib|Isha)=[0-9]{12,}' | head -1 | cut -d= -f1)
+# From the answer that is already in hand: the logcat buffer is cleared between the probe and this
+# line, so re-reading it found nothing and the run said "not measured" about a time it had printed.
+now_ms=$(adb shell date +%s 2>/dev/null | tr -d '\r')
+now_ms=$(( ${now_ms:-0} * 1000 ))
+next_epoch=""
+next_name=""
+for pair in $(printf '%s' "$probe_answer" | grep -oE '(Fajr|Dhuhr|Asr|Maghrib|Isha)=[0-9]{12,}'); do
+  name="${pair%%=*}"
+  epoch="${pair##*=}"
+  if [ "$epoch" -gt "$now_ms" ]; then
+    next_name="$name"
+    next_epoch="$epoch"
+    break
+  fi
+done
 say "  the next prayer the page holds: ${next_name:-none} at ${next_epoch:-none} (epoch ms)"
 if [ -n "$next_epoch" ]; then
   target=$(( next_epoch / 1000 - 180 ))
