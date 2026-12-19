@@ -228,6 +228,8 @@ jobs:
             screenshot-mushaf-*.png
             evidence-netcut*.txt
             screenshot-netcut-*.png
+            evidence-tz*.txt
+            screenshot-tz-*.png
             screenshot-notify-*.png
             screenshot-adhan-real.png
             screenshot-adhan-3-*.png

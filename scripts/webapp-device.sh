@@ -51,6 +51,11 @@ case "$ONLY" in
     bash scripts/webapp-netcut.sh || true
     exit 0
     ;;
+  tz)
+    echo "device: the phone on a different clock from the city"
+    bash scripts/webapp-tz.sh || true
+    exit 0
+    ;;
 esac
 
 # The release build is what gets published, so it is the one that has to be seen running: it installs
