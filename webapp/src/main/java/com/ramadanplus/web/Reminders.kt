@@ -100,7 +100,7 @@ object Reminders {
      * settings screen can never leave a prayer with no gap or a warning an hour and a half out.
      */
     fun set(context: Context, payload: String): Boolean {
-        val parsed = runCatching { JSONObject(payload) }.getOrNull()
+        val parsed = JsonPayload.objectOf(payload)
         if (parsed == null) {
             Log.w(TAG, "the page sent reminders that are not JSON")
             return false

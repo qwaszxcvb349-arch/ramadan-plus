@@ -98,6 +98,14 @@ class MainActivity : Activity() {
         /** The widget's tap: open the app and bring the prayer times into view. */
         const val EXTRA_OPEN_TIMES = "openTimes"
 
+        /** The page's own convention table, asked for its two angles. */
+        private const val ANGLES_SCRIPT =
+            "(function(){try{" +
+                "var m = (typeof methodParams === 'function') ? methodParams(window.state && window.state.method) : null;" +
+                "if (!m) return 'null';" +
+                "return JSON.stringify({fajr: m.fajr, isha: m.isha, id: m.id});" +
+                "}catch(e){return 'null'}})()"
+
         private fun bridgeShim(): String = VERSION_SCRIPT +
         // The shape matters: the object is closed before anything that runs, because a statement in the
         // middle of an object literal is a syntax error, and a syntax error here fails silently - the
@@ -977,9 +985,13 @@ class MainActivity : Activity() {
     }
 
     fun onSchedulePayload(json: String?): String {
-        val parsed = runCatching { org.json.JSONObject(json ?: "null") }.getOrNull()
+        // The page may hand over the object or a JSON string holding it; both are the same schedule.
+        val parsed = JsonPayload.objectOf(json)
         if (parsed == null) {
-            Log.w("RamadanPlusApp", "adhan: the page sent a schedule that is not JSON")
+            Log.w(
+                "RamadanPlusApp",
+                "adhan: the page sent a schedule that is not JSON: " + (json ?: "").take(160),
+            )
             return "false"
         }
         val place = parsed.optJSONObject("place")
@@ -997,55 +1009,91 @@ class MainActivity : Activity() {
         val prayers = AdhanScheduler.PRAYERS
             .filter { perPrayer == null || perPrayer.optBoolean(it, true) }
             .toSet()
+        val cityName = place.optString("name", null)?.takeIf { it.isNotBlank() }
+        Log.i(
+            "RamadanPlusApp",
+            "adhan: the schedule has a place lat=" + latitude + " lng=" + longitude +
+                " tz=" + timeZoneId + " hanafi=" + hanafi + " adhan=" + adhanOn +
+                " prayers=" + prayers.joinToString(",") + " city=" + cityName,
+        )
         // The angles are the page's, read from the page's own table for the convention it picked.
-        webView.evaluateJavascript(
-            "(function(){try{" +
-                "var m = (typeof methodParams === 'function') ? methodParams(window.state && window.state.method) : null;" +
-                "if (!m) return 'null';" +
-                "return JSON.stringify({fajr: m.fajr, isha: m.isha, id: m.id});" +
-                "}catch(e){return 'null'}})()",
-        ) { anglesJson ->
-            val angles = runCatching {
-                val raw = org.json.JSONTokener(anglesJson ?: "null").nextValue() as? String
-                org.json.JSONObject(raw ?: "null")
-            }.getOrNull()
-            val fajrAngle = angles?.optDouble("fajr", 19.5) ?: 19.5
-            val ishaAngle = angles?.optDouble("isha", 17.5) ?: 17.5
-            if (angles == null) {
-                adhanLastWarning = "مش قادر أقرا طريقة الحساب من الصفحة — استخدمت المصرية"
+        // This runs on the UI thread because a WebView may only be driven from the thread that built
+        // it, and this method arrives on the JavaScript bridge's thread. The device run of 19 Dec is
+        // why it is spelled out: the schedule parsed and then nothing else was ever logged.
+        runOnUiThread {
+            val asked = runCatching {
+                webView.evaluateJavascript(ANGLES_SCRIPT) { anglesJson ->
+                    val angles = runCatching {
+                        val raw = org.json.JSONTokener(anglesJson ?: "null").nextValue() as? String
+                        org.json.JSONObject(raw ?: "null")
+                    }.getOrNull()
+                    if (angles == null) {
+                        adhanLastWarning = "مش قادر أقرا طريقة الحساب من الصفحة — استخدمت المصرية"
+                    }
+                    armAdhan(latitude, longitude, angles, hanafi, adhanOn, prayers, cityName, timeZoneId)
+                }
             }
-            AdhanEngine.savePlace(
-                this,
-                AdhanEngine.Place(
-                    latitude = latitude,
-                    longitude = longitude,
-                    fajrAngle = fajrAngle,
-                    ishaAngle = ishaAngle,
-                    hanafi = hanafi,
-                    adhanOn = adhanOn,
-                    prayers = prayers,
-                    cityName = place.optString("name", null)?.takeIf { it.isNotBlank() },
-                    timeZoneId = timeZoneId,
-                ),
-            )
-            val scheduled = AdhanEngine.rearm(this)
-            Log.i(
-                "RamadanPlusApp",
-                "adhan: angles fajr=" + fajrAngle + " isha=" + ishaAngle + " hanafi=" + hanafi +
-                    " scheduled=" + scheduled + " today=" + AdhanEngine.todayAsJson(this),
-            )
-            if (scheduled > 0) {
-                // The page goes quiet here, on purpose: two adhans, one of them late, is worse than
-                // one. Until this line runs, the page keeps its own adhan.
-                webView.evaluateJavascript(
-                    "if (window.RamadanApp) window.RamadanApp.handlesAdhan = true;",
-                    null,
+            if (asked.isFailure) {
+                Log.w(
+                    "RamadanPlusApp",
+                    "adhan: could not ask the page for its angles, using the Egyptian ones: " +
+                        asked.exceptionOrNull()?.message,
                 )
-            } else {
-                adhanLastWarning = "مفيش وقت جاي في الأسبوع الجاي يتسجل"
+                armAdhan(latitude, longitude, null, hanafi, adhanOn, prayers, cityName, timeZoneId)
             }
         }
         return "true"
+    }
+
+    /**
+     * Saves the page's place, arms the week, and tells the page to go quiet once the phone is armed.
+     *
+     * `angles` is what the page's own table said; null means the table could not be read and the
+     * Egyptian convention's numbers are used, which is a worse answer than the page's and still
+     * better than an adhan that never rings.
+     */
+    private fun armAdhan(
+        latitude: Double,
+        longitude: Double,
+        angles: org.json.JSONObject?,
+        hanafi: Boolean,
+        adhanOn: Boolean,
+        prayers: Set<String>,
+        cityName: String?,
+        timeZoneId: String?,
+    ) {
+        val fajrAngle = angles?.optDouble("fajr", 19.5) ?: 19.5
+        val ishaAngle = angles?.optDouble("isha", 17.5) ?: 17.5
+        AdhanEngine.savePlace(
+            this,
+            AdhanEngine.Place(
+                latitude = latitude,
+                longitude = longitude,
+                fajrAngle = fajrAngle,
+                ishaAngle = ishaAngle,
+                hanafi = hanafi,
+                adhanOn = adhanOn,
+                prayers = prayers,
+                cityName = cityName,
+                timeZoneId = timeZoneId,
+            ),
+        )
+        val scheduled = AdhanEngine.rearm(this)
+        Log.i(
+            "RamadanPlusApp",
+            "adhan: angles fajr=" + fajrAngle + " isha=" + ishaAngle + " hanafi=" + hanafi +
+                " scheduled=" + scheduled + " today=" + AdhanEngine.todayAsJson(this),
+        )
+        if (scheduled > 0) {
+            // The page goes quiet here, on purpose: two adhans, one of them late, is worse than
+            // one. Until this line runs, the page keeps its own adhan.
+            webView.evaluateJavascript(
+                "if (window.RamadanApp) window.RamadanApp.handlesAdhan = true;",
+                null,
+            )
+        } else {
+            adhanLastWarning = "مفيش وقت جاي في الأسبوع الجاي يتسجل"
+        }
     }
 
     /** The state the page's own permissions card and diagnostics line are built from. */

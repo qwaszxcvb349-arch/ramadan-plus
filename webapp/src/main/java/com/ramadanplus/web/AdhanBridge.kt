@@ -176,7 +176,7 @@ class AdhanBridge(private val activity: MainActivity) {
     /** `{hhmm, pages}` - the page's clock time and its page count, kept and rung by the app. */
     @JavascriptInterface
     fun setWirdReminder(payload: String?): String = try {
-        val json = JSONObject(payload ?: "")
+        val json = JsonPayload.objectOf(payload) ?: JSONObject("")
         val placed = WirdReminder.set(activity, json.optString("hhmm"), json.optInt("pages", 0))
         if (placed) "true" else "false"
     } catch (failure: Exception) {
@@ -227,7 +227,7 @@ class AdhanBridge(private val activity: MainActivity) {
     /** `{id, text}` - speaks the reply and answers "true"; the shim resolves its promise by id. */
     @JavascriptInterface
     fun speak(payload: String?): String = try {
-        val json = JSONObject(payload ?: "")
+        val json = JsonPayload.objectOf(payload) ?: JSONObject("")
         val started = Speech.speak(activity, json.optString("text")) { id -> activity.speechFinished(id) }
         if (started > 0) "true" else "false"
     } catch (failure: Exception) {

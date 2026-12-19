@@ -94,6 +94,8 @@ run_case() {
   adb logcat -d 2>/dev/null | grep -F "bridge: setSchedule called" | tail -3 | sed 's/^/    /' >> "$OUT" || true
   say "  the page talking to the app:"
   adb logcat -d 2>/dev/null | grep -E "adhan: the page sent|adhan: angles|adhan: the schedule has no place" | tail -3 | sed 's/^/    /' >> "$OUT" || true
+  say "  the app's own lines:"
+  adb logcat -d 2>/dev/null | grep -E "RamadanPlusApp|RamadanPlusAdhan" | tail -40 | sed 's/^/    /' >> "$OUT" || true
   say "  the times the app computed:"
   adb logcat -d 2>/dev/null | grep -F "times: " | tail -1 | sed 's/^/    /' >> "$OUT" || true
 

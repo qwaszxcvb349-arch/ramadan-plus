@@ -44,7 +44,7 @@ object DhikrVoice {
      * with the switch off clears the alarm, so turning the voice off really turns it off.
      */
     fun set(context: Context, raw: String): Boolean {
-        val parsed = runCatching { JSONObject(raw) }.getOrNull() ?: return false
+        val parsed = JsonPayload.objectOf(raw) ?: return false
         val enabled = parsed.optBoolean("enabled", false)
         val slots = runCatching {
             val array = parsed.optJSONArray("slots") ?: return@runCatching ""
@@ -109,7 +109,7 @@ object DhikrVoice {
      * alarm without waking the phone continuously.
      */
     fun setRepeating(context: Context, raw: String): Boolean {
-        val parsed = runCatching { JSONObject(raw) }.getOrNull() ?: return false
+        val parsed = JsonPayload.objectOf(raw) ?: return false
         val enabled = parsed.optBoolean("enabled", false)
         val text = parsed.optString("text", "")
         val minutes = parsed.optInt("everyMinutes", 0).coerceAtLeast(5)
