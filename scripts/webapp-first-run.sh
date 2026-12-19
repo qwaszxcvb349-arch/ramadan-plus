@@ -173,7 +173,55 @@ verses=""
 for fragment in "بِسْمِ اللَّهِ" "بسم الله الرحمن" "الْحَمْدُ لِلَّهِ" "الحمد لله رب" "ٱلْحَمْدُ"; do
   if grep -qF "$fragment" "$UI" 2>/dev/null; then verses="$fragment"; break; fi
 done
+# The reading screen can say «دى مش نسخة المصحف» while the pack reports 604/604, and the two answers
+# come from different places: the count is the cache's keys, the box is the page deciding its own
+# fetch or parse failed. This asks the page, with no network, which of the two is true.
+PROBE_JS=$(cat <<'JS'
+(function () {
+  var U = "https://api.quran.com/api/v4/verses/by_page/1?mushaf=5&words=true&word_fields=text_qpc_hafs,line_number";
+  var out = ["online=" + navigator.onLine];
+  if (!window.caches) { return "no caches api"; }
+  return caches.keys().then(function (ks) {
+    out.push("caches=" + ks.join(","));
+    return caches.open("rp-mushaf-pages-v1");
+  }).then(function (c) {
+    return c.keys().then(function (k) {
+      out.push("pages=" + k.filter(function (r) { return /by_page\//.test(r.url); }).length);
+      out.push("first=" + (k[0] ? k[0].url : "none"));
+      return c.match(U);
+    });
+  }).then(function (hit) {
+    if (!hit) { out.push("match=MISS"); return out.join(" | "); }
+    out.push("match=hit status=" + hit.status + " type=" + (hit.headers.get("content-type") || "none"));
+    return hit.clone().text().then(function (t) {
+      out.push("len=" + t.length);
+      try {
+        var j = JSON.parse(t);
+        var v = j.verses && j.verses[0];
+        var w = v && v.words && v.words[0];
+        out.push("verses=" + (j.verses ? j.verses.length : 0));
+        out.push("w0=" + (w ? ((w.text_qpc_hafs ? "hafs" : "no-hafs") + ",line=" + w.line_number) : "no words"));
+      } catch (e) { out.push("json=" + e); }
+      return out.join(" | ");
+    });
+  }).catch(function (e) { return "failed:" + e; });
+})()
+JS
+)
+probe_b64=$(printf '%s' "$PROBE_JS" | base64 -w0)
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$probe_b64" >/dev/null 2>&1 || true
+waited=0
+probe=""
+while [ "$waited" -lt 60 ]; do
+  sleep 10
+  waited=$((waited + 10))
+  probe=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*hook: runJs result=//')
+  [ -n "$probe" ] && break
+done
+say "  the page's own answer about page 1, with no network: ${probe:-NO ANSWER}"
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+
 
 say ""
 say "=== the verdict ==="
@@ -191,3 +239,4 @@ if [ -n "$verses" ]; then
 else
   say "  a surah was not readable with no network"
 fi
+say "  the page 1 probe: ${probe:-NO ANSWER}"
