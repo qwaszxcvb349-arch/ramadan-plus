@@ -266,6 +266,8 @@ jobs:
             screenshot-use-*.png
             evidence-radio*.txt
             screenshot-radio-*.png
+            evidence-offlinebuild*.txt
+            screenshot-offlinebuild-*.png
             screenshot-restore-*.png
             evidence-onboard*.txt
             screenshot-onboard-*.png

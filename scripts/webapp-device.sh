@@ -67,6 +67,13 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  offlinebuild)
+    echo "device: the copy inside the APK, online and with the network cut"
+    adb install -r "$REL" > /tmp/ob-install.txt 2>&1 || adb install "$REL" > /tmp/ob-install.txt 2>&1 || true
+    cat /tmp/ob-install.txt
+    bash scripts/webapp-offline-build.sh || true
+    exit 0
+    ;;
   radio)
     echo "device: the Cairo station inside the app's own WebView, currentTime and all"
     adb install -r "$REL" > /tmp/radio-install.txt 2>&1 || adb install "$REL" > /tmp/radio-install.txt 2>&1 || true
