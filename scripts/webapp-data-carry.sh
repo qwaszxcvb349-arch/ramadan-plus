@@ -133,8 +133,13 @@ say "=== a marker, written by the app's own storage, across an update in place =
 MARK_JS='(function(){try{localStorage.setItem("rp-carry-marker","carry-1799-ok");return "written:"+localStorage.getItem("rp-carry-marker");}catch(e){return "failed:"+e;}})()'
 READ_JS='(function(){var o=[];try{o.push("marker="+(localStorage.getItem("rp-carry-marker")||"none"));var raw=localStorage.getItem("ramadan_plus_v1");var st=raw?JSON.parse(raw):null;o.push("points="+(st&&st.points!==undefined?st.points:"none"));o.push("day="+(st&&st.day?st.day:"none"));o.push("stored="+(raw?raw.length:0)+"bytes");}catch(e){o.push("failed:"+e);}return o.join(" | ");})()'
 run_js() {
-  local label="$1" script="$2" b64 waited answer
+  local label="$1" script="$2" b64 waited answer attempt
   b64=$(printf '%s' "$script" | base64 -w0)
+  # The app has to be up before a hook can run: the hook is read on the activity's own paths, and a
+  # first `am start` straight after an install lands before the WebView exists. The first version sent
+  # the hook into that gap and reported "NO ANSWER" for a marker that was never written.
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+  sleep 8
   adb logcat -c >/dev/null 2>&1 || true
   adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$b64" >/dev/null 2>&1 || true
   waited=0
