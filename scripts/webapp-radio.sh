@@ -165,5 +165,27 @@ say "  أسطر الحجب: $(adb logcat -d 2>/dev/null | grep -i 'insecure audi
 say "  سطور الوسائط: $(adb logcat -d 2>/dev/null | grep -iE 'MediaPlayer|AudioTrack|chromium.*(media|audio)' | tail -4 | tr '\n' ' ' | cut -c1-400)"
 
 say ""
+say "--- ٧) الصف غير المسجّل: بيسجّل بدُسّة واحدة؟ ---"
+counter() { grep -oE 'text="[٠-٩]+ من [٠-٩]+"' "$UI" 2>/dev/null | head -1 | sed 's/text="//; s/"$//'; }
+if tap_any "التحديات"; then
+  sleep 4
+  answer_sheets
+  dump_ui || true
+  say "  العداد قبل: $(counter)"
+  say "  على الشاشة: $(words)"
+  shot "deeds-before"
+  if tap_word "مش من أعمال النهاردة" || tap_word "مش مسند النهاردة"; then
+    say "  › دُس على صف عمل غير مسجّل"
+    sleep 3
+    dump_ui || true
+    say "  العداد بعد دُسّة واحدة: $(counter)"
+    say "  على الشاشة: $(words)"
+    shot "deeds-after-one-tap"
+  else
+    say "  › مفيش صف غير مسجّل على الشاشة"
+  fi
+fi
+
+say ""
 say "=== خلاص ==="
 say "  الصور: $N"
