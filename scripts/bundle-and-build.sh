@@ -30,8 +30,16 @@ while [ "$n" -le "$attempts" ]; do
     exit 1
   fi
   if [ -z "$live" ] || [ "$live" = "$inside" ]; then
-    echo "bundle-and-build: the copy inside the APK is build $inside, which is what the site publishes"
-    exit 0
+    # The number matching is not enough: a single stale file inside a copy that otherwise looks right
+    # is the person getting last hour's app with no network and never knowing. So every file is
+    # compared against the live site, and a difference sends the loop round again.
+    if bash scripts/check-site-copy.sh "$APK"; then
+      echo "bundle-and-build: the copy inside the APK is build $inside, byte for byte what the site publishes"
+      exit 0
+    fi
+    echo "bundle-and-build: the copy inside the APK does not match the site file for file; bundling again"
+    n=$((n + 1))
+    continue
   fi
   echo "bundle-and-build: the site moved to $live while this build ran (the APK has $inside); bundling again"
   n=$((n + 1))
