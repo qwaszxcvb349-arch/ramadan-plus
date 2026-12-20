@@ -36,10 +36,31 @@ tap_word() {
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 
+# Any Android sheet that is not the subject of the run is answered before the screen is read.
+answer_sheets() {
+  local i
+  for i in 1 2 3 4; do
+    dump_ui || return 0
+    if grep -qF "While using the app" "$UI" 2>/dev/null; then tap_word "While using the app" || true
+    elif grep -qF "أثناء استخدام التطبيق" "$UI" 2>/dev/null; then tap_word "أثناء استخدام التطبيق" || true
+    elif grep -qF "Don’t allow" "$UI" 2>/dev/null; then tap_word "Don’t allow" || true
+    elif grep -qF "مش دلوقتي" "$UI" 2>/dev/null && ! grep -qF "الأذان محتاج إذن المنبهات الدقيقة" "$UI" 2>/dev/null; then tap_word "مش دلوقتي" || true
+    else return 0
+    fi
+    sleep 2
+  done
+}
+
 say "=== a phone that has never opened the app ==="
-adb shell settings put global hide_error_dialogs 0 >/dev/null 2>&1 || true
+# The location sheet is not what this run is about, and leaving it up hid the first screen entirely on
+# the first try: the dump read «Precise / Approximate / While using the app» and every check below it
+# measured the permission sheet. Location is granted up front, and any sheet that still appears is
+# answered before the screen is read.
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
 adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM deny >/dev/null 2>&1 || true
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
@@ -52,6 +73,7 @@ say "--- 1) the first screen, before anything is touched ---"
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 30
+answer_sheets
 adb exec-out screencap -p > screenshot-onboard-1-first-open.png 2>/dev/null || true
 dump_ui || true
 say "  the alarm dialog on screen: $(grep -cF 'الأذان محتاج إذن المنبهات الدقيقة' "$UI" 2>/dev/null) node(s)  (the fix says: 0)"
