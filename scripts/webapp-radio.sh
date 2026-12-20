@@ -31,6 +31,8 @@ dump_ui() {
   return 1
 }
 
+longwords() { grep -oE 'text="[^"]{25,400}"' "$UI" 2>/dev/null | sed 's/^text="//; s/"$//' | head -6 | tr '\n' '|'; }
+
 words() { grep -oE 'text="[^"]{1,40}"' "$UI" 2>/dev/null | sed 's/^text="//; s/"$//' | head -24 | tr '\n' '·'; }
 
 shot() { N=$((N + 1)); local f="screenshot-radio-$(printf %02d "$N")-$1.png"; adb exec-out screencap -p > "$f" 2>/dev/null || true; say "  frame: $f"; }
@@ -206,6 +208,31 @@ if tap_any "التحديات"; then
   else
     say "  › مفيش صف غير مسجّل على الشاشة"
   fi
+fi
+
+say ""
+say "--- ٨) بحث الحديث من المساعد: «حديث عن النية» ---"
+if tap_any "المزيد"; then sleep 4; fi
+answer_sheets
+if ! tap_any "المساعد الذكي" "المساعد"; then
+  say "  › المساعد مش في القائمة — بدُس الزر العايم"
+  adb shell input tap 660 1290 >/dev/null 2>&1 || true
+  sleep 3
+fi
+answer_sheets
+dump_ui || true
+say "  على الشاشة: $(words)"
+shot "assistant-open"
+bridge '(function(){var a=[].slice.call(document.querySelectorAll("textarea,input[type=text],input:not([type])")).filter(function(e){return e.offsetParent});if(!a.length)return "no-input";var e=a[a.length-1];e.focus();e.value="حديث عن النية";e.dispatchEvent(new Event("input",{bubbles:true}));return "set:"+e.value;})()'
+dump_ui || true
+say "  الخانة: $(longwords)"
+shot "hadith-typed"
+if tap_any "إرسال"; then
+  sleep 10
+  dump_ui || true
+  say "  الرد: $(longwords)"
+  say "  كل الكلمات: $(words)"
+  shot "hadith-answer"
 fi
 
 say ""
