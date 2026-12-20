@@ -481,6 +481,7 @@ class MainActivity : Activity() {
             return
         }
         runTheShellJs(intent)
+        if (intent.getBooleanExtra("askExactAlarm", false)) maybeAskForExactAlarms(force = true)
         intent.getStringExtra("seedPlaceAt")?.takeIf { it.isNotBlank() }?.let { placeAt ->
             val parts = placeAt.split(",")
             val latitude = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
@@ -556,6 +557,7 @@ class MainActivity : Activity() {
             Log.i("RamadanPlusReminders", "hook: test warning in " + soonIn + "s for " + hookPrayer + " placed=" + placed)
         }
         runTheShellJs(intent)
+        if (intent.getBooleanExtra("askExactAlarm", false)) maybeAskForExactAlarms(force = true)
         if (intent.getBooleanExtra("clearPlace", false)) AdhanEngine.forgetPlace(this)
         if (intent.getBooleanExtra("seedPlace", false)) seedCairo()
         intent.getStringExtra("adhanVoice")?.takeIf { it.isNotBlank() }?.let { name ->
@@ -764,6 +766,9 @@ class MainActivity : Activity() {
                 // المصحف" while the text on the screen was perfectly readable. One round per open,
                 // and it does nothing when nothing is missing.
                 if (url.startsWith("http") && hasNetwork()) scheduleRepair("the app opened with a network")
+                // The alarm question waits for the first-run to be over: it is asked once the page says
+                // `rp-onboarded` is set, never over the name step, and once per install.
+                if (url.startsWith("http")) askForExactAlarmsWhenTheFirstRunIsOver()
                 }
                 // A reload has thrown away the shim with the old document, so it goes back in before
                 // the page can conclude it is running in a browser.
@@ -1791,25 +1796,79 @@ class MainActivity : Activity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val alarms = getSystemService(android.app.AlarmManager::class.java)
-            if (alarms != null && !alarms.canScheduleExactAlarms()) {
-                android.app.AlertDialog.Builder(this)
-                    .setTitle("الأذان محتاج إذن المنبهات الدقيقة")
-                    .setMessage(
-                        "علشان الأذان يجي في وقته بالظبط، لازم تسمح لرمضان بلس بالمنبهات الدقيقة. " +
-                            "من غير الإذن ده، أندرويد ممكن يأخّر الأذان دقايق أو يمنعه.",
-                    )
-                    .setPositiveButton("افتح الإعدادات") { _, _ ->
-                        runCatching {
-                            startActivity(
-                                Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                                    .setData(Uri.parse("package:" + packageName)),
-                            )
-                        }
+        // The exact-alarm dialog is NOT shown here. It used to be, on every launch, and the device run
+        // of 20 Dec photographed it covering the name field of the site's first-run sheet: two dialogs
+        // stacked, the person's first screen showing a permission question instead of their own name.
+        // It now waits for the first-run to finish and is asked once (see maybeAskForExactAlarms).
+    }
+
+    /**
+     * The exact-alarm question, asked once and only after the first-run is over.
+     *
+     * Three rules, from Ahmed on 20 Dec: it never covers the name step; it is asked once per install,
+     * so «مش دلوقتي» is not repeated at every open; and it stays reachable - [force] is what the
+     * settings screen and the page's own «الأذان والصلاحيات» use to bring it back.
+     */
+    fun maybeAskForExactAlarms(force: Boolean = false) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val alarms = getSystemService(android.app.AlarmManager::class.java) ?: return
+        if (alarms.canScheduleExactAlarms()) {
+            Log.i("RamadanPlusApp", "exact alarms: allowed, nothing to ask")
+            return
+        }
+        val asked = getSharedPreferences("ramadan_plus", MODE_PRIVATE)
+            .getBoolean("exact_alarm_asked", false)
+        if (asked && !force) {
+            Log.i("RamadanPlusApp", "exact alarms: not allowed, already asked once - not asking again")
+            return
+        }
+        if (!isFinishing && !isDestroyed) {
+            getSharedPreferences("ramadan_plus", MODE_PRIVATE).edit()
+                .putBoolean("exact_alarm_asked", true).apply()
+            Log.i("RamadanPlusApp", "exact alarms: asking (" + (if (force) "from the settings path" else "the first time") + ")")
+            android.app.AlertDialog.Builder(this)
+                .setTitle("الأذان محتاج إذن المنبهات الدقيقة")
+                .setMessage(
+                    "علشان الأذان يجي في وقته بالظبط، لازم تسمح لرمضان بلس بالمنبهات الدقيقة. " +
+                        "من غير الإذن ده، أندرويد ممكن يأخّر الأذان دقايق أو يمنعه.",
+                )
+                .setPositiveButton("افتح الإعدادات") { _, _ ->
+                    runCatching {
+                        startActivity(
+                            Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                .setData(Uri.parse("package:" + packageName)),
+                        )
                     }
-                    .setNegativeButton("مش دلوقتي", null)
-                    .show()
+                }
+                .setNegativeButton("مش دلوقتي", null)
+                .show()
+        }
+    }
+
+    /**
+     * Whether the page's first-run is over.
+     *
+     * The site keeps `rp-onboarded` in its own storage once the person has finished or skipped the
+     * name/city/notifications steps. The app reads that flag rather than guessing: the alarm question
+     * belongs after it, and before it the screen belongs to the person's name.
+     */
+    private fun askForExactAlarmsWhenTheFirstRunIsOver(attempt: Int = 0) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (!this::webView.isInitialized) return
+        webView.evaluateJavascript(
+            "(function(){try{return String(localStorage.getItem('rp-onboarded')||'');}catch(e){return '';}})()",
+        ) { value ->
+            val onboarded = (value ?: "").removeSurrounding("\"").trim()
+            if (onboarded.isNotEmpty() && onboarded != "null") {
+                Log.i("RamadanPlusApp", "first run: over (rp-onboarded=" + onboarded + "), the alarm question may be asked")
+                maybeAskForExactAlarms()
+            } else if (attempt < 6) {
+                // The first-run can take a while: the sheet asks for a name, a city and notifications.
+                // Six tries at ten seconds is a minute, which is longer than the sheet takes when a
+                // person is actually filling it in.
+                repairHandler.postDelayed({ askForExactAlarmsWhenTheFirstRunIsOver(attempt + 1) }, 10_000L)
+            } else {
+                Log.i("RamadanPlusApp", "first run: still not marked done after a minute, not asking about exact alarms")
             }
         }
     }

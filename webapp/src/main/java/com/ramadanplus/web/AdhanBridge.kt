@@ -69,6 +69,17 @@ class AdhanBridge(private val activity: MainActivity) {
      * arrives before the page has drawn anything is a fact about the product, not an opinion. With
      * this line next to the geolocation one, the order is readable from the log.
      */
+    /**
+     * «الأذان والصلاحيات» in the site's settings: bring the exact-alarm question back.
+     *
+     * The dialog is asked once per install and never over the first-run, so this is the way a person
+     * who said «مش دلوقتي» can find it again. It is the only path that overrides the once-only guard.
+     */
+    @JavascriptInterface
+    fun askExactAlarms() {
+        activity.runOnUiThread { activity.maybeAskForExactAlarms(force = true) }
+    }
+
     @JavascriptInterface
     fun firstPaint(unused: String?) {
         Log.i("RamadanPlusApp", "page first paint")

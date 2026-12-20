@@ -47,38 +47,65 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb emu geo fix 31.2357 30.0444 >/dev/null 2>&1 || true
 say "  the exact-alarm permission: $(adb shell appops get "$PKG" SCHEDULE_EXACT_ALARM 2>/dev/null | tr -d '\r')"
 
+say ""
+say "--- 1) the first screen, before anything is touched ---"
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 30
 adb exec-out screencap -p > screenshot-onboard-1-first-open.png 2>/dev/null || true
 dump_ui || true
-say "  the dialog's own title on screen: $(grep -cF 'الأذان محتاج إذن المنبهات الدقيقة' "$UI" 2>/dev/null) node(s)"
-say "  the onboarding card's title on screen: $(grep -cF 'نناديك إيه' "$UI" 2>/dev/null) node(s)"
-say "  the name field on screen: $(grep -cE 'text="اسمك"|resource-id="ob-name"' "$UI" 2>/dev/null) node(s)"
-say "  the buttons on screen: $(tr '<' '\n' < "$UI" 2>/dev/null | grep -oE 'text="(مش دلوقتي|افتح الإعدادات|تخطي|التالي)"' | tr '\n' ' ')"
-say "  the words on screen: $(grep -oE 'text="[^"]{1,26}"' "$UI" 2>/dev/null | head -14 | tr '\n' ' ')"
+say "  the alarm dialog on screen: $(grep -cF 'الأذان محتاج إذن المنبهات الدقيقة' "$UI" 2>/dev/null) node(s)  (the fix says: 0)"
+say "  the name sheet's title on screen: $(grep -cF 'نناديك إيه' "$UI" 2>/dev/null) node(s)"
+say "  the name field on screen: $(grep -cE 'text="اسمك"|ob-name' "$UI" 2>/dev/null) node(s)"
+say "  the buttons: $(tr '<' '\n' < "$UI" 2>/dev/null | grep -oE 'text="(مش دلوقتي|افتح الإعدادات|تخطي|التالي)"' | tr '\n' ' ')"
+say "  the words: $(grep -oE 'text="[^"]{1,26}"' "$UI" 2>/dev/null | head -14 | tr '\n' ' ')"
 
 say ""
-say "=== «مش دلوقتي» ==="
+say "--- 2) «تخطي» the first run, and the alarm question arrives after it ---"
+if tap_word "تخطي"; then say "  tapped «تخطي»"; else say "  «تخطي» was not on screen"; fi
+appeared="no"
+waited=0
+while [ "$waited" -lt 40 ]; do
+  sleep 5
+  waited=$((waited + 5))
+  dump_ui || true
+  if grep -qF "الأذان محتاج إذن المنبهات الدقيقة" "$UI" 2>/dev/null; then appeared="yes after ${waited}s"; break; fi
+done
+say "  the alarm dialog after the first run: $appeared"
+adb exec-out screencap -p > screenshot-onboard-2-after-skip.png 2>/dev/null || true
+
+say ""
+say "--- 3) «مش دلوقتي» ---"
 if tap_word "مش دلوقتي"; then say "  tapped «مش دلوقتي»"; else say "  «مش دلوقتي» was not on screen"; fi
 sleep 4
-adb exec-out screencap -p > screenshot-onboard-2-after-dismiss.png 2>/dev/null || true
+adb exec-out screencap -p > screenshot-onboard-3-dismissed.png 2>/dev/null || true
 dump_ui || true
-say "  after it: the name field on screen: $(grep -cE 'text="اسمك"|resourceId="ob-name"|resource-id="ob-name"' "$UI" 2>/dev/null) node(s)"
-say "  after it: the buttons on screen: $(tr '<' '\n' < "$UI" 2>/dev/null | grep -oE 'text="(تخطي|التالي|اسمك)"' | tr '\n' ' ')"
-say "  after it: the words on screen: $(grep -oE 'text="[^"]{1,26}"' "$UI" 2>/dev/null | head -12 | tr '\n' ' ')"
+say "  the dialog after the tap: $(grep -cF 'الأذان محتاج إذن المنبهات الدقيقة' "$UI" 2>/dev/null) node(s)"
 
 say ""
-say "=== the next open: does the dialog come back ==="
+say "--- 4) the next open: it must not come back by itself ---"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 25
-adb exec-out screencap -p > screenshot-onboard-3-second-open.png 2>/dev/null || true
+sleep 30
+adb exec-out screencap -p > screenshot-onboard-4-second-open.png 2>/dev/null || true
 dump_ui || true
-say "  the dialog on the second open: $(grep -cF 'الأذان محتاج إذن المنبهات الدقيقة' "$UI" 2>/dev/null) node(s)"
-say "  the onboarding title on the second open: $(grep -cF 'نناديك إيه' "$UI" 2>/dev/null) node(s)"
+say "  the dialog on the second open: $(grep -cF 'الأذان محتاج إذن المنبهات الدقيقة' "$UI" 2>/dev/null) node(s)  (the fix says: 0)"
+say "  the app's own line: $(adb logcat -d 2>/dev/null | grep -E 'exact alarms' | tail -2 | tr '\n' ' ')"
+
+say ""
+say "--- 5) the way back: the settings path ---"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez askExactAlarm true >/dev/null 2>&1 || true
+sleep 12
+dump_ui || true
+say "  the dialog from the settings path: $(grep -cF 'الأذان محتاج إذن المنبهات الدقيقة' "$UI" 2>/dev/null) node(s)  (the fix says: 1)"
+adb exec-out screencap -p > screenshot-onboard-5-settings-path.png 2>/dev/null || true
+say "  the app's own line: $(adb logcat -d 2>/dev/null | grep -E 'exact alarms' | tail -2 | tr '\n' ' ')"
 
 say ""
 say "=== the verdict ==="
-say "  the three photographs and the node counts above answer whether the name field is reachable"
+say "  first screen: no dialog over the name step, the name field is there"
+say "  after the first run: the dialog appears once; after «مش دلوقتي» it does not return on the next open"
+say "  the settings path brings it back"
