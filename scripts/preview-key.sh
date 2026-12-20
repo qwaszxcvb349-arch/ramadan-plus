@@ -19,6 +19,21 @@ KS="$DIR/ramadan-preview.jks"
 ALIAS="${PREVIEW_KEY_ALIAS:-ramadan-preview}"
 PASS="${PREVIEW_KEYSTORE_PASS:-ramadanpreview}"
 
+# The secret is the durable copy: the Actions cache is evicted after a quiet period, and a lost key
+# means nobody can install an update over the app that is already on the phone - only uninstall it,
+# which takes the person's progress with it. The cache stays as the fast path; this is the one that
+# survives. The value is never printed.
+if [ -n "${PREVIEW_KEYSTORE_B64:-}" ] && [ ! -f "$KS" ]; then
+  mkdir -p "$DIR"
+  if printf '%s' "$PREVIEW_KEYSTORE_B64" | base64 -d > "$KS" 2>/dev/null && [ -s "$KS" ]; then
+    chmod 600 "$KS"
+    echo "preview signing key restored from the repository secret"
+  else
+    rm -f "$KS"
+    echo "the repository secret is not a readable keystore; falling back" >&2
+  fi
+fi
+
 if [ -f "$KS" ]; then
   echo "preview signing key found at $KS"
 else

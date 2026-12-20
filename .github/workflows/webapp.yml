@@ -74,9 +74,15 @@ jobs:
         with:
           path: ~/.ramadan-preview
           key: ramadan-preview-keystore-v1
+          # The weekly job keeps dated copies; if the primary entry is evicted, the newest one is used.
+          restore-keys: |
+            ramadan-preview-keystore-backup-
 
       - name: Create the preview signing key if the cache is empty
+        env:
+          PREVIEW_KEYSTORE_B64: ${{ secrets.RAMADAN_PREVIEW_KEYSTORE_B64 }}
         run: bash scripts/preview-key.sh
+
 
       - name: Keep the preview signing key for the next build
         if: steps.preview-key.outputs.cache-hit != 'true'

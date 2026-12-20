@@ -1,0 +1,71 @@
+name: keep the signing key
+
+# The key that signs every APK has to survive everything else. If it is lost, no update can install
+# over the app that is already on the phone: the only way forward is an uninstall, which takes the
+# person's progress with it. The Actions cache that holds it is evicted after a quiet period, so once
+# a week this job reads it back, checks it is still the pinned certificate, and writes a dated copy.
+#
+# It never generates a key. A key that did not exist before must not appear here, because a new key
+# would silently break every future update.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the key back
+        id: key
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ramadan-preview
+          key: ramadan-preview-keystore-v1
+          restore-keys: |
+            ramadan-preview-keystore-backup-
+
+      - name: Bring it back from the secret if both copies are gone
+        env:
+          PREVIEW_KEYSTORE_B64: ${{ secrets.RAMADAN_PREVIEW_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -f "$HOME/.ramadan-preview/ramadan-preview.jks" ]; then
+            echo "the key was in a cache entry"
+          elif [ -n "${PREVIEW_KEYSTORE_B64:-}" ]; then
+            mkdir -p "$HOME/.ramadan-preview"
+            printf '%s' "$PREVIEW_KEYSTORE_B64" | base64 -d > "$HOME/.ramadan-preview/ramadan-preview.jks"
+            chmod 600 "$HOME/.ramadan-preview/ramadan-preview.jks"
+            echo "the key was rebuilt from the repository secret"
+          else
+            echo "::error::no key anywhere: no cache entry and no RAMADAN_PREVIEW_KEYSTORE_B64 secret"
+            exit 1
+          fi
+
+      - name: It has to still be the pinned certificate
+        run: |
+          set -euo pipefail
+          got=$(keytool -list -v -keystore "$HOME/.ramadan-preview/ramadan-preview.jks" \
+                  -alias ramadan-preview -storepass "${PREVIEW_KEYSTORE_PASS:-ramadanpreview}" \
+                | sed -n 's/.*SHA256: *//p' | head -1 | tr -d ' ' | tr 'A-Z' 'a-z')
+          want=$(sed -n 's/.*certificate SHA-256\*\*: *`\{0,1\}\([0-9a-f]\{64\}\)`\{0,1\}.*/\1/p' docs/SIGNING.md | head -1)
+          echo "the key on disk is $got"
+          echo "the pinned one is  $want"
+          if [ -z "$got" ]; then echo "::error::could not read a certificate out of the keystore"; exit 1; fi
+          if [ -n "$want" ] && [ "$got" != "$want" ]; then
+            echo "::error::this is not the pinned signing key - not saving it"
+            exit 1
+          fi
+
+      - name: Write a dated copy
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ramadan-preview
+          key: ramadan-preview-keystore-backup-${{ github.run_number }}-${{ github.run_attempt }}
