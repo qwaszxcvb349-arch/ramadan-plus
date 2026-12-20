@@ -33,6 +33,8 @@ dump_ui() {
 }
 
 # Every word on the screen, so a finding can quote the screen instead of my memory of it.
+grab() { grep -oE "text=\"$1\"" "$UI" 2>/dev/null | head -1 | sed 's/^text="//; s/"$//'; }
+
 allwords() {
   grep -oE 'text="[^"]{1,40}"' "$UI" 2>/dev/null | sed 's/^text="//; s/"$//' | head -40 | tr '\n' '·'
 }
@@ -181,10 +183,17 @@ if tap_any "اقرأ" "المصحف" "ابدأ من صفحة"; then
   say "  وقت الوصول: $(waitfor "البقرة" 25)"
   here
   shot "quran-page"
+  say "  الصفحة قبل السحب: $(grab 'صفحة [^ ]+ من')"
   adb shell input swipe 540 1300 540 600 400 >/dev/null 2>&1 || true
   sleep 2
   here
+  say "  بعد سحب لتحت: $(grab 'صفحة [^ ]+ من')"
   shot "quran-scrolled"
+  adb shell input swipe 650 800 120 800 350 >/dev/null 2>&1 || true
+  sleep 2
+  dump_ui || true
+  say "  بعد سحب بالعرض: $(grab 'صفحة [^ ]+ من')"
+  shot "quran-swiped-side"
 fi
 
 step "تاب العبادات"
@@ -207,11 +216,24 @@ say "  وقت الوصول: $(waitfor "التحديات" 20)"
 here
 shot "challenges"
 
-step "إضافة عمل في يومي"
-if tap_any "أعمال اليوم" "سجّل العمل" "أضف" "عمل صالح" "أعمال"; then
+step "إضافة عمل في يومي: الصف بيتداس ولا لازم ✓"
+dump_ui || true
+say "  العداد قبل: $(grab 'أعمال اليوم')"
+if tap_word "قراءة صفحة من القرآن"; then
+  say "  › دُس على صف العمل نفسه"
   sleep 3
+  dump_ui || true
+  say "  العداد بعد الصف: $(grab 'أعمال اليوم')"
   here
-  shot "deed"
+  shot "deed-row-tapped"
+fi
+if tap_word "✓"; then
+  say "  › دُس على دايرة ✓"
+  sleep 3
+  dump_ui || true
+  say "  العداد بعد ✓: $(grab 'أعمال اليوم')"
+  here
+  shot "deed-ticked"
 fi
 
 step "تاب رحلتي"
