@@ -81,7 +81,13 @@ bridge() {
 reading() {
   adb logcat -c >/dev/null 2>&1 || true
   bridge '(function(){var a=window.__capA;return JSON.stringify({hooked:!!a,paused:a?a.paused:null,t:(a&&typeof a.currentTime==="number")?Math.round(a.currentTime*10)/10:null,ready:a?a.readyState:null,net:a?a.networkState:null,playing:(window.DKRadio&&DKRadio.isPlaying)?DKRadio.isPlaying():null,src:a?String(a.src||"").slice(0,70):""});})()'
-  adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*hook: runJs result=//'
+  sleep 5
+  local line
+  line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*hook: runJs result=//')
+  if [ -z "$line" ]; then
+    line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs answer=" | tail -1 | sed 's/.*hook: runJs answer=//')
+  fi
+  echo "$line"
 }
 
 say "=== الإذاعة: هل محطة القاهرة بتشتغل جوه ويب فيو التطبيق ==="
@@ -102,9 +108,23 @@ say "  البناء اللي جوه الصفحة: $(adb logcat -d 2>/dev/null | 
 
 say ""
 say "--- ١) الشاشة اللي فيها المحطات ---"
-if tap_any "المزيد"; then sleep 3; fi
+if tap_any "المزيد"; then sleep 4; fi
 answer_sheets
-if tap_any "إذاعة القرآن"; then sleep 4; fi
+dump_ui || true
+if ! grep -qF "إذاعة القرآن" "$UI" 2>/dev/null; then
+  say "  › «إذاعة القرآن» مش على الشاشة — بدُس «المزيد» تاني"
+  tap_word "المزيد" || true
+  sleep 4
+  dump_ui || true
+fi
+if grep -qF "إذاعة القرآن" "$UI" 2>/dev/null; then
+  tap_word "إذاعة القرآن" || true
+  sleep 4
+else
+  say "  › «إذاعة القرآن» لسه مش على الشاشة — بفتح شاشة الإذاعة من راوتر الصفحة"
+  bridge "(function(){try{showScreen('radio');return 'ok';}catch(e){return 'err:'+e.message}})()"
+  sleep 3
+fi
 answer_sheets
 dump_ui || true
 say "  على الشاشة: $(words)"
@@ -166,7 +186,7 @@ say "  سطور الوسائط: $(adb logcat -d 2>/dev/null | grep -iE 'MediaPla
 
 say ""
 say "--- ٧) الصف غير المسجّل: بيسجّل بدُسّة واحدة؟ ---"
-counter() { grep -oE 'text="[٠-٩]+ من [٠-٩]+"' "$UI" 2>/dev/null | head -1 | sed 's/text="//; s/"$//'; }
+counter() { grep -oE 'text="[^"]*من [^"]*"' "$UI" 2>/dev/null | head -1 | sed 's/text="//; s/"$//'; }
 if tap_any "التحديات"; then
   sleep 4
   answer_sheets
@@ -179,6 +199,7 @@ if tap_any "التحديات"; then
     sleep 3
     dump_ui || true
     say "  العداد بعد دُسّة واحدة: $(counter)"
+    if grep -qF "علّمه خلص" "$UI" 2>/dev/null; then say "  › فتح شيت «علّمه خلص» — يعني لسه محتاج دُسّة تانية"; else say "  › مفيش شيت — يا سجّل بدُسّة يا مفيش حاجة حصلت"; fi
     say "  على الشاشة: $(words)"
     shot "deeds-after-one-tap"
   else
