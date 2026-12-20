@@ -175,9 +175,17 @@ tap_element() {
 }
 
 say ""
-say "=== the mode: صوت وصورة (adultpage) ==="
-# The mode chip, by its own data attribute, pressed where it is. Everything below stays in this mode:
-# the printed page, its dock, and the dock's own ayah arrows.
+say "=== into the mushaf, then the mode: صوت وصورة (adultpage) ==="
+# The Quran screen opens on its own landing page (`mode=home`: «لسه ما بدأتش»), and the mode chips that
+# include «صوت وصورة» live inside the mushaf view. So: «المصحف» first, then the mode chip. Both are
+# pressed where they are. Everything below stays in adultpage: the printed page, its dock, its arrows.
+tap_element '.qz-chip[data-v="read"]' "المصحف"
+sleep 8
+answer_dialogs
+run_js "the mushaf view" '(function(){try{var q=window.DKQuran;
+  return "mode="+(q&&q.state?q.state.mode:"?")+" modes="+document.querySelectorAll(".qz-mode").length+
+    " dock="+(document.querySelector(".qz-kdock")?"yes":"none");
+}catch(e){return "failed:"+e;}})()'
 tap_element '.qz-mode[data-v="adultpage"]' "صوت وصورة"
 sleep 8
 answer_dialogs
