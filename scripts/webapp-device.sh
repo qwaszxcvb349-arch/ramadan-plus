@@ -67,6 +67,11 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  onboard)
+    echo "device: the first screen, two sheets, and whether the name field is reachable"
+    bash scripts/webapp-onboard.sh || true
+    exit 0
+    ;;
   fajr)
     echo "device: Fajr worth 25 points, with the clock moved after it"
     bash scripts/webapp-fajr.sh || true
