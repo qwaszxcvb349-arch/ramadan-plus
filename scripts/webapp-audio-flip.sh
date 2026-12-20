@@ -34,6 +34,25 @@ dump_ui() {
   return 1
 }
 
+# A sheet over the screen is not a missing button: the first audio run found
+# «الأذان محتاج إذن المنبهات الدقيقة» covering everything, and every reading below it was the sheet
+# instead of the page. Anything the app or Android puts in front is answered before reading.
+answer_dialogs() {
+  local i
+  adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+  for i in 1 2 3 4 5; do
+    dump_ui || return 0
+    if grep -qF "الأذان محتاج إذن المنبهات الدقيقة" "$UI" 2>/dev/null; then tap_word "مش دلوقتي" || true
+    elif grep -qF "أثناء استخدام التطبيق" "$UI" 2>/dev/null; then tap_word "أثناء استخدام التطبيق" || true
+    elif grep -qF "While using the app" "$UI" 2>/dev/null; then tap_word "While using the app" || true
+    elif grep -qF "تخطي" "$UI" 2>/dev/null; then tap_word "تخطي" || true
+    elif grep -qF "Wait" "$UI" 2>/dev/null; then tap_word "Wait" || true
+    else return 0
+    fi
+    sleep 2
+  done
+}
+
 # bounds of the first node whose text or content-desc is exactly this, in the middle of it
 tap_word() {
   local words="$1" bounds
@@ -80,6 +99,7 @@ while [ "$waited" -lt 120 ]; do
 done
 say "  loaded: $(adb logcat -d 2>/dev/null | grep -F 'load: finished' | tail -1)"
 sleep 8
+answer_dialogs
 
 # Al-Baqarah, ayah 255 - the position is set through the page's own writer (`setPos`), because the
 # point of this run is the finger on the player, not a tour through the index screens.
@@ -88,6 +108,7 @@ say "=== to Al-Baqarah 255, in the audio-and-page mode ==="
 run_js "the position" '(function(){try{var q=window.DKQuran;if(!q){return "no DKQuran";}
   if(q.state){q.state.mode="audio";}
   if(q.setPos){q.setPos({surah:2,ayah:255});}
+  if(q.render){q.render();}
   return "surah="+(q.state&&q.state.surah)+" ayah="+(q.state&&q.state.ayah)+" mode="+(q.state&&q.state.mode);
 }catch(e){return "failed:"+e;}})()'
 sleep 6
@@ -97,19 +118,25 @@ say "  the screen's own words: $(grep -oE 'text="[^"]{1,40}"' "$UI" 2>/dev/null 
 say "  the play button on screen: $(tr '<' '\n' < "$UI" 2>/dev/null | grep -oE '(text|content-desc)="[^"]*(تشغيل|إيقاف|وقّف)[^"]*"' | head -3 | tr '\n' ' ')"
 
 say ""
+answer_dialogs
 say "=== a real tap on play ==="
 # The audio element is watched before the tap, so `ended` is a fact this run heard rather than a state
 # it read afterwards.
-run_js "watching the audio" '(function(){try{var a=document.querySelector("audio");if(!a){return "no audio element";}
-  window.__rpEnded=0;window.__rpSrc="";
-  a.addEventListener("ended",function(){window.__rpEnded=1;});
-  return "src="+String(a.currentSrc||a.src).slice(-24)+" paused="+a.paused+" t="+a.currentTime.toFixed(2);
+# The player's audio is `new Audio()` inside the page's module, not an element in the document, so it
+# cannot be found with a selector. It is caught the moment it plays, and `ended` is heard from there.
+run_js "watching the audio" '(function(){try{
+  window.__rpEnded=0;window.__rpAudio=null;
+  var proto=HTMLMediaElement.prototype, orig=proto.play;
+  proto.play=function(){window.__rpAudio=this;
+    if(!this.__rpWatched){this.__rpWatched=1;this.addEventListener("ended",function(){window.__rpEnded=1;});}
+    return orig.apply(this,arguments);};
+  return "watching play()";
 }catch(e){return "failed:"+e;}})()'
 if tap_word "▶ تشغيل"; then say "  tapped «▶ تشغيل»"; else
   if tap_word "شغّل"; then say "  tapped «شغّل»"; else say "  no play button was found to tap"; fi
 fi
 sleep 4
-run_js "after the tap" '(function(){try{var a=document.querySelector("audio");var q=window.DKQuran;
+run_js "after the tap" '(function(){try{var a=window.__rpAudio;var q=window.DKQuran;
   var btn=document.querySelector("[data-qz=\"play\"]");
   return "playing="+(q&&q.H&&q.H.isPlaying?q.H.isPlaying():(a?!a.paused:false))+
     " t="+(a?a.currentTime.toFixed(2):"none")+" dur="+(a&&a.duration?a.duration.toFixed(1):"none")+
@@ -118,17 +145,17 @@ run_js "after the tap" '(function(){try{var a=document.querySelector("audio");va
     " ayah="+(q&&q.state?q.state.ayah:"?");
 }catch(e){return "failed:"+e;}})()'
 sleep 3
-run_js "three seconds later, is it moving" '(function(){try{var a=document.querySelector("audio");
+run_js "three seconds later, is it moving" '(function(){try{var a=window.__rpAudio;
   return "t="+(a?a.currentTime.toFixed(2):"none")+" paused="+(a?a.paused:"none");
 }catch(e){return "failed:"+e;}})()'
 
 say ""
 say "=== the ayah ends ==="
-run_js "pushed to the end" '(function(){try{var a=document.querySelector("audio");if(!a||!a.duration){return "no duration";}
+run_js "pushed to the end" '(function(){try{var a=window.__rpAudio;if(!a||!a.duration){return "no duration";}
   a.currentTime=Math.max(0,a.duration-0.6);return "t="+a.currentTime.toFixed(2)+" dur="+a.duration.toFixed(2);
 }catch(e){return "failed:"+e;}})()'
 sleep 6
-run_js "after it ended" '(function(){try{var a=document.querySelector("audio");var q=window.DKQuran;
+run_js "after it ended" '(function(){try{var a=window.__rpAudio;var q=window.DKQuran;
   return "ended="+window.__rpEnded+" ayah="+(q&&q.state?q.state.ayah:"?")+
     " src="+(a?String(a.currentSrc||a.src).slice(-16):"none")+
     " playing="+(a?!a.paused:false)+
@@ -140,6 +167,7 @@ adb exec-out screencap -p > screenshot-audioflip-2-next-ayah.png 2>/dev/null || 
 
 say ""
 say "=== ten fast taps on «التالي» from ayah 250 ==="
+answer_dialogs
 run_js "to ayah 250" '(function(){try{var q=window.DKQuran;q.setPos({surah:2,ayah:250});return "ayah="+(q.state&&q.state.ayah);}catch(e){return "failed:"+e;}})()'
 sleep 5
 dump_ui || true
