@@ -67,6 +67,13 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  usability)
+    echo "device: a person using the app for the first hour, taps only"
+    adb install -r "$REL" > /tmp/use-install.txt 2>&1 || adb install "$REL" > /tmp/use-install.txt 2>&1 || true
+    cat /tmp/use-install.txt
+    bash scripts/webapp-usability.sh || true
+    exit 0
+    ;;
   onboard)
     echo "device: the first screen, two sheets, and whether the name field is reachable"
     bash scripts/webapp-onboard.sh || true

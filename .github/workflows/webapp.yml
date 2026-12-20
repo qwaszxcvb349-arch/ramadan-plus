@@ -214,7 +214,7 @@ jobs:
           # with no audio device the system never starts a player, so `dumpsys audio` shows everything
           # idle and "did it ring" cannot be answered. The locked run is the one that has to hear it,
           # so it runs with audio on.
-          emulator-options: ${{ (github.event.inputs.only == 'locked' || github.event.inputs.only == 'realadhan' || github.event.inputs.only == 'audioflip') && '-no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none' || '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none' }}
+          emulator-options: ${{ (github.event.inputs.only == 'locked' || github.event.inputs.only == 'realadhan' || github.event.inputs.only == 'audioflip' || github.event.inputs.only == 'usability') && '-no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none' || '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none' }}
           script: bash scripts/webapp-device.sh "${{ github.event.inputs.only }}" "$(ls /tmp/apk/*.apk | head -1)" "$(ls /tmp/relapk/*.apk | head -1)" "$(ls /tmp/twapk/*.apk | head -1)" "$(ls /tmp/oldapk/*.apk 2>/dev/null | head -1)"
 
       - name: Upload the frames and the words
@@ -262,6 +262,8 @@ jobs:
             evidence-repair*.txt
             screenshot-repair-*.png
             evidence-restore*.txt
+            evidence-use*.txt
+            screenshot-use-*.png
             screenshot-restore-*.png
             evidence-onboard*.txt
             screenshot-onboard-*.png
