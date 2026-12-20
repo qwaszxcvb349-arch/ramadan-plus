@@ -51,12 +51,21 @@ say "--- ٣) القنوات من النظام نفسه (dumpsys notification) --
 adb shell dumpsys notification --noredact 2>/dev/null | sed -n '/mNotificationChannels\|NotificationChannel{/,$p' | grep -E "NotificationChannel\{|importance=|sound=" | head -20 | sed 's/^/    /' | tee -a "$OUT" || true
 
 say ""
-say "--- ٤) أذان حقيقي بعد ٦ ثواني، والشاشة مقفولة ---"
-adb shell input keyevent KEYCODE_POWER >/dev/null 2>&1 || true
+say "--- ٤) أذان حقيقي بعد ٨ ثواني، والشاشة مقفولة ---"
+# The adhan hook is read when the activity is created, not when it is already on screen: an `am start`
+# onto a running app delivers onNewIntent and the hook never runs. The first attempt at this measured
+# nothing for exactly that reason, so the app is stopped first and started cold.
+adb shell cmd notification set_dnd off >/dev/null 2>&1 || true
+adb shell settings put global zen_mode 0 >/dev/null 2>&1 || true
+say "  zen بعد الإطفاء: $(adb shell settings get global zen_mode 2>/dev/null | tr -d '\r')"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" --ei adhanInSeconds 6 >/dev/null 2>&1 || true
-sleep 14
+adb shell am start -n "$PKG/.MainActivity" --ei adhanInSeconds 8 >/dev/null 2>&1 || true
+sleep 12
+say "  اللوج بعد الجدولة: $(adb logcat -d 2>/dev/null | grep -iE 'test adhan scheduled|adhan for' | tail -2 | tr '\n' ' ')"
+adb shell input keyevent KEYCODE_POWER >/dev/null 2>&1 || true
+sleep 18
 adb shell dumpsys audio > /tmp/ch-audio.txt 2>/dev/null || true
 adb shell dumpsys notification --noredact > /tmp/ch-notif.txt 2>/dev/null || true
 say "  اللوج: $(adb logcat -d 2>/dev/null | grep -iE 'adhan for|adhan scheduled|RamadanPlusChannels' | tail -4 | tr '\n' ' ')"
