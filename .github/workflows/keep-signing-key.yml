@@ -55,6 +55,7 @@ jobs:
                   -alias ramadan-preview -storepass "${PREVIEW_KEYSTORE_PASS:-ramadanpreview}" \
                 | sed -n 's/.*SHA256: *//p' | head -1 | tr -d ' ' | tr 'A-Z' 'a-z')
           want=$(sed -n 's/.*certificate SHA-256\*\*: *`\{0,1\}\([0-9a-f]\{64\}\)`\{0,1\}.*/\1/p' docs/SIGNING.md | head -1)
+          echo "the keystore file checksum: $(sha256sum "$HOME/.ramadan-preview/ramadan-preview.jks" | cut -d' ' -f1)"
           echo "the key on disk is $got"
           echo "the pinned one is  $want"
           if [ -z "$got" ]; then echo "::error::could not read a certificate out of the keystore"; exit 1; fi
