@@ -1858,20 +1858,26 @@ class MainActivity : Activity() {
     private fun askForExactAlarmsWhenTheFirstRunIsOver(attempt: Int = 0) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         if (!this::webView.isInitialized) return
+        // All three of the page's first-run flags, not one. The device run of 20 Dec showed the sheet
+        // for the name coming back after «تخطي» (a second name prompt, its own key), with the alarm
+        // dialog landing on top of it: `rp-onboarded` alone is not "the first run is over".
         webView.evaluateJavascript(
-            "(function(){try{return String(localStorage.getItem('rp-onboarded')||'');}catch(e){return '';}})()",
+            "(function(){try{var k=['rp-onboarded','rp-name-asked','rp-city-asked'];" +
+                "var done=k.filter(function(x){var v=localStorage.getItem(x);return v&&v!=='null';});" +
+                "return done.length+'/'+k.length+':'+done.join(',');}catch(e){return '0/3:'+e;}})()",
         ) { value ->
-            val onboarded = (value ?: "").removeSurrounding("\"").trim()
-            if (onboarded.isNotEmpty() && onboarded != "null") {
-                Log.i("RamadanPlusApp", "first run: over (rp-onboarded=" + onboarded + "), the alarm question may be asked")
+            val answer = (value ?: "").removeSurrounding("\"").trim()
+            val done = answer.substringBefore('/').toIntOrNull() ?: 0
+            if (done >= 3) {
+                Log.i("RamadanPlusApp", "first run: over (" + answer + "), the alarm question may be asked")
                 maybeAskForExactAlarms()
-            } else if (attempt < 6) {
+            } else if (attempt < 12) {
                 // The first-run can take a while: the sheet asks for a name, a city and notifications.
                 // Six tries at ten seconds is a minute, which is longer than the sheet takes when a
                 // person is actually filling it in.
                 repairHandler.postDelayed({ askForExactAlarmsWhenTheFirstRunIsOver(attempt + 1) }, 10_000L)
             } else {
-                Log.i("RamadanPlusApp", "first run: still not marked done after a minute, not asking about exact alarms")
+                Log.i("RamadanPlusApp", "first run: still not done after two minutes (" + answer + "), not asking about exact alarms")
             }
         }
     }
