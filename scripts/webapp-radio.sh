@@ -131,8 +131,9 @@ say "  على الشاشة: $(words)"
 shot "stations"
 
 say ""
-say "--- ٢) قبل أي تشغيل: عنصر الصوت موجود ولا لسه؟ ---"
-say "  القراءة: $(reading)"
+say "--- ٢) قبل أي تشغيل: نلفّ Audio عشان نقدر نسأل المشغّل عن نفسه ---"
+bridge '(function(){window.__capA=null;var O=window.Audio;window.Audio=function(){var a=new O();window.__capA=a;return a;};return "hooked";})()'
+say "  بعد الهك: $(reading)"
 shot "before"
 
 say ""
@@ -194,7 +195,7 @@ if tap_any "التحديات"; then
   say "  العداد قبل: $(counter)"
   say "  على الشاشة: $(words)"
   shot "deeds-before"
-  if tap_word "مش من أعمال النهاردة" || tap_word "مش مسند النهاردة"; then
+  if tap_word "دوس لتسجيله" || tap_word "مش مسند النهاردة"; then
     say "  › دُس على صف عمل غير مسجّل"
     sleep 3
     dump_ui || true
