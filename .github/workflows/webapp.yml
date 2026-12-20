@@ -263,6 +263,8 @@ jobs:
             screenshot-repair-*.png
             evidence-restore*.txt
             screenshot-restore-*.png
+            evidence-fajr*.txt
+            screenshot-fajr-*.png
             evidence-audio-flip*.txt
             screenshot-audioflip-*.png
             evidence-real-adhan*.txt

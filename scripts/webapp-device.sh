@@ -67,6 +67,11 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  fajr)
+    echo "device: Fajr worth 25 points, with the clock moved after it"
+    bash scripts/webapp-fajr.sh || true
+    exit 0
+    ;;
   audioflip)
     echo "device: the player and the page turn, with a real finger"
     bash scripts/webapp-audio-flip.sh || true
