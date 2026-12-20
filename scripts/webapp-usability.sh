@@ -4,6 +4,12 @@
 # Nothing here asserts a fix. It records, in order, what a user sees: the words on the screen at each
 # step, how long the screen took to arrive, and one frame per step. The point is to find the places
 # where a normal person would get stuck, not to prove that the app works.
+#
+# The first attempt at this measured nothing: the exact-alarm dialog came up over the home page a few
+# seconds after launch and, being modal, it emptied the accessibility tree - every later step read the
+# dialog instead of the app and could not find a single button. So every step now answers whatever
+# Android sheet is up before it reads the screen, and a tab that cannot be found by its label is
+# reached through the page's own router and said so out loud.
 set -uo pipefail
 
 PKG="com.ramadanplus.web"
@@ -26,16 +32,16 @@ dump_ui() {
   return 1
 }
 
-# The words actually on the screen, in reading order, so a finding can quote the screen.
-words() {
-  grep -oE 'text="[^"]{1,28}"' "$UI" 2>/dev/null | sed 's/^text="//; s/"$//' | head -16 | tr '\n' '·'
+# Every word on the screen, so a finding can quote the screen instead of my memory of it.
+allwords() {
+  grep -oE 'text="[^"]{1,40}"' "$UI" 2>/dev/null | sed 's/^text="//; s/"$//' | head -40 | tr '\n' '·'
 }
 
 shot() {
   SHOT=$((SHOT + 1))
   local f="screenshot-use-$(printf %02d "$SHOT")-$1.png"
   adb exec-out screencap -p > "$f" 2>/dev/null || true
-  echo "  frame: $f"
+  say "  frame: $f"
 }
 
 tap_word() {
@@ -51,10 +57,19 @@ tap_word() {
 tap_any() {
   local w
   for w in "$@"; do
-    if tap_word "$w"; then echo "  › دُس «$w»"; return 0; fi
+    if tap_word "$w"; then say "  › دُس «$w»"; return 0; fi
   done
-  echo "  › مش لاقي ولا واحد من: $*"
+  say "  › مش لاقي ولا واحد من: $*"
   return 1
+}
+
+# A tab: by its own label when the page's tree is readable, otherwise through the page's router.
+go() {
+  local label="$1" screen="$2"
+  if tap_word "$label"; then say "  › دُس «$label»"; return 0; fi
+  say "  › «$label» مش في شجرة الشاشة — فتحتها من راوتر الصفحة ($screen)"
+  bridge "(function(){try{showScreen('$screen');return 'ok';}catch(e){return 'err:'+e.message}})()"
+  sleep 2
 }
 
 # Seconds until a word shows up. This is the "is it slow" number, measured the way a person feels it.
@@ -68,14 +83,13 @@ waitfor() {
   return 1
 }
 
-# Any Android sheet that is not the subject of the run is answered before the screen is read.
 answer_sheets() {
   local i
   for i in 1 2 3 4; do
     dump_ui || return 0
     if grep -qF "While using the app" "$UI" 2>/dev/null; then tap_word "While using the app" || true
     elif grep -qF "أثناء استخدام التطبيق" "$UI" 2>/dev/null; then tap_word "أثناء استخدام التطبيق" || true
-    elif grep -qF "الأذان محتاج إذن المنبهات الدقيقة" "$UI" 2>/dev/null; then tap_word "مش دلوقتي" || true
+    elif grep -qF "الأذان محتاج إذن المنبهات الدقيقة" "$UI" 2>/dev/null; then say "  (شيت إذن المنبهات كان مفتوح — دُس «مش دلوقتي»)"; tap_word "مش دلوقتي" || true
     elif grep -qF "مش دلوقتي" "$UI" 2>/dev/null; then tap_word "مش دلوقتي" || true
     elif grep -qF "Don’t allow" "$UI" 2>/dev/null; then tap_word "Don’t allow" || true
     else return 0
@@ -84,33 +98,28 @@ answer_sheets() {
   done
 }
 
-step() {
-  STEP=$((STEP + 1))
-  say ""
-  say "=== [$STEP] $1 ==="
-}
-
-# What is on the screen now, and did the word we expected turn up.
-here() {
-  dump_ui || true
-  say "  على الشاشة: $(words)"
-}
-
-expect() {
-  local label="$1"; shift
-  local w found="لأ"
-  for w in "$@"; do
-    if grep -qF "$w" "$UI" 2>/dev/null; then found="$w"; break; fi
-  done
-  say "  $label: $found"
-}
-
 bridge() {
   adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$(printf '%s' "$1" | base64 -w0)" >/dev/null 2>&1 || true
   sleep 3
 }
 
-say "=== a phone that has never opened the app, and a person who just installed it ==="
+step() {
+  STEP=$((STEP + 1))
+  say ""
+  say "=== [$STEP] $1 ==="
+  answer_sheets
+}
+
+here() { dump_ui || true; say "  على الشاشة: $(allwords)"; }
+
+expect() {
+  local label="$1"; shift
+  local w found="لأ"
+  for w in "$@"; do if grep -qF "$w" "$UI" 2>/dev/null; then found="$w"; break; fi; done
+  say "  $label: $found"
+}
+
+say "=== تليفون عمره ما فتح التطبيق، وشخص لسه مثبّته ==="
 adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
@@ -121,55 +130,51 @@ adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb emu geo fix 31.2357 30.0444 >/dev/null 2>&1 || true
 
-step "أول فتحة: الشاشة اللي بيشوفها الشخص"
+step "أول فتحة: الشاشة اللي بيشوفها الشخص، وإمتى بيطلب الاسم"
 adb logcat -c >/dev/null 2>&1 || true
-T0=$SECONDS
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-say "  استنى: $(waitfor "رمضان" 60) لحد أول كلمة من التطبيق"
+say "  أول كلمة من التطبيق بعد: $(waitfor "رمضان" 60)"
+say "  شيت الاسم ظهر بعد: $(waitfor "نناديك" 40)"
 answer_sheets
-sleep 3
+sleep 2
 here
 shot "first-screen"
 
-step "الأونبوردنج: الاسم"
-if tap_word "اسمك"; then
-  say "  › دُس خانة الاسم"
+step "الأونبوردنج: كتابة الاسم"
+if tap_any "اسمك"; then
   adb shell input text "Ahmed" >/dev/null 2>&1 || true
   sleep 1
   here
   shot "name-typed"
   if tap_any "التالي" "متابعة" "يلا"; then
-    say "  بعد «التالي»: $(waitfor "أهلا" 25) لكلمة ترحيب"
+    sleep 4
     answer_sheets
-    sleep 2
     here
     shot "after-name"
   fi
 else
-  say "  › خانة الاسم مش موجودة (يمكن الشاشة اتغيّرت)"
   here
   shot "no-name-field"
 fi
 
-step "أي شيت تاني قبل ما نبدأ"
+step "شيتات أول تشغيل: المدينة وأي حاجة تانية"
 answer_sheets
-sleep 2
+sleep 3
 here
 shot "after-sheets"
 
-step "الرئيسية"
-if tap_any "الرئيسية" "الرئيسة"; then
-  sleep 3
-  here
-  shot "home"
-fi
+step "الرئيسية: إيه اللي قدامه"
+go "الرئيسية" "home"
+sleep 3
+answer_sheets
+here
+shot "home"
 
 step "تاب القرآن"
-if tap_any "قرآن" "القرآن"; then
-  say "  وقت الوصول: $(waitfor "اقرأ" 20)"
-  here
-  shot "quran-tab"
-fi
+go "قرآن" "quran"
+say "  وقت الوصول: $(waitfor "اقرأ" 20)"
+here
+shot "quran-tab"
 
 step "قراءة صفحة من المصحف"
 if tap_any "اقرأ" "المصحف" "ابدأ من صفحة"; then
@@ -183,13 +188,12 @@ if tap_any "اقرأ" "المصحف" "ابدأ من صفحة"; then
 fi
 
 step "تاب العبادات"
-if tap_any "عبادات" "العبادات"; then
-  say "  وقت الوصول: $(waitfor "الصلاة" 20)"
-  here
-  shot "worship"
-fi
+go "عبادات" "worship"
+say "  وقت الوصول: $(waitfor "الصلاة" 20)"
+here
+shot "worship"
 
-step "تسجيل صلاة من تاب العبادات"
+step "تسجيل صلاة"
 if tap_any "سجّل" "تم" "الفجر" "الظهر"; then
   sleep 3
   answer_sheets
@@ -198,11 +202,10 @@ if tap_any "سجّل" "تم" "الفجر" "الظهر"; then
 fi
 
 step "تاب التحديات / يومي"
-if tap_any "التحديات" "يومي"; then
-  say "  وقت الوصول: $(waitfor "التحديات" 20)"
-  here
-  shot "challenges"
-fi
+go "التحديات" "challenges"
+say "  وقت الوصول: $(waitfor "التحديات" 20)"
+here
+shot "challenges"
 
 step "إضافة عمل في يومي"
 if tap_any "أعمال اليوم" "سجّل العمل" "أضف" "عمل صالح" "أعمال"; then
@@ -212,18 +215,16 @@ if tap_any "أعمال اليوم" "سجّل العمل" "أضف" "عمل صال
 fi
 
 step "تاب رحلتي"
-if tap_any "رحلتي"; then
-  say "  وقت الوصول: $(waitfor "رحلة" 20)"
-  here
-  shot "journey"
-fi
+go "رحلتي" "journey"
+say "  وقت الوصول: $(waitfor "رحلة" 20)"
+here
+shot "journey"
 
-step "المزيد — إيه اللي جواه"
-if tap_any "المزيد"; then
-  sleep 3
-  here
-  shot "more"
-fi
+step "المزيد: إيه اللي جواه"
+go "المزيد" "more"
+sleep 3
+here
+shot "more"
 
 step "السبحة"
 if tap_any "السبحة" "سبحة"; then
@@ -245,13 +246,13 @@ if tap_any "إذاعة القرآن" "الإذاعة" "إذاعة"; then
   sleep 3
   here
   shot "radio"
-  if tap_any "تشغيل" "شغّل" "▶"; then
+  if tap_any "تشغيل" "شغّل"; then
     say "  بعد التشغيل: $(waitfor "إيقاف" 20)"
     sleep 4
     here
     shot "radio-playing"
-    say "  اللوج: $(adb logcat -d 2>/dev/null | grep -iE 'radio|MediaPlayer|AudioTrack' | tail -3 | tr '\n' ' ')"
-    tap_any "إيقاف" "⏸" >/dev/null 2>&1 || true
+    say "  اللوج: $(adb logcat -d 2>/dev/null | grep -iE 'radio|MediaPlayer' | tail -3 | tr '\n' ' ')"
+    tap_any "إيقاف" >/dev/null 2>&1 || true
   fi
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 2
@@ -283,7 +284,7 @@ if tap_any "المدينة" "مدينة"; then
   sleep 2
 fi
 
-step "المساعد — سؤال بالإنجليزي"
+step "المساعد: سؤال مكتوب بالإنجليزي"
 if tap_any "المساعد" "المساعد الذكي"; then
   sleep 3
   here
@@ -293,32 +294,31 @@ if tap_any "المساعد" "المساعد الذكي"; then
     sleep 1
     here
     shot "assistant-typed"
-    tap_any "إرسال" "➤" "ابعث" >/dev/null 2>&1 || adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
+    tap_any "إرسال" "ابعث" >/dev/null 2>&1 || adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
     sleep 8
     here
     shot "assistant-answer-en"
   fi
 fi
 
-step "المساعد — سؤال بالعربي"
+step "المساعد: سؤال بالعربي (عن طريق الجسر، لأن adb مابيكتبش عربي)"
 bridge '(function(){var a=[].slice.call(document.querySelectorAll("textarea,input[type=text],input:not([type])")).filter(function(e){return e.offsetParent});if(!a.length)return "no-input";var e=a[a.length-1];e.focus();e.value="امتى الفجر النهاردة؟";e.dispatchEvent(new Event("input",{bubbles:true}));return "set:"+e.value;})()'
 here
 shot "assistant-arabic-typed"
-tap_any "إرسال" "➤" "ابعث" >/dev/null 2>&1 || adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
+tap_any "إرسال" "ابعث" >/dev/null 2>&1 || adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
 sleep 10
 here
 shot "assistant-answer-ar"
-say "  اللوج: $(adb logcat -d 2>/dev/null | grep -iE 'assistant|assist' | tail -3 | tr '\n' ' ')"
 
 step "حسابي"
-if tap_any "حسابي"; then
+if tap_any "حسابي" "حسابى"; then
   sleep 3
   here
   shot "account"
 fi
 
 step "آخر حاجة: رجوع للرئيسية"
-tap_any "الرئيسية" >/dev/null 2>&1 || true
+go "الرئيسية" "home"
 sleep 3
 here
 shot "home-again"
