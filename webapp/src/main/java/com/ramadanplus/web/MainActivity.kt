@@ -1089,6 +1089,9 @@ class MainActivity : Activity() {
             val opened = openOnePermission(kind)
             Log.i("RamadanPlusApp", "hook: permission " + kind + " opened=" + opened)
         }
+        // The settings path on a cold start: `--ez askExactAlarm true` arrives at onCreate, and the run
+        // of 20 Dec showed no dialog and no log line at all from this side.
+        if (intent?.getBooleanExtra("askExactAlarm", false) == true) maybeAskForExactAlarms(force = true)
         //   --ez rearmNow true    re-arms the whole window now, and says how many alarms it placed
         if (intent?.getBooleanExtra("rearmNow", false) == true) {
             val placed = AdhanEngine.rearm(this)
@@ -1862,13 +1865,14 @@ class MainActivity : Activity() {
         // for the name coming back after «تخطي» (a second name prompt, its own key), with the alarm
         // dialog landing on top of it: `rp-onboarded` alone is not "the first run is over".
         webView.evaluateJavascript(
-            "(function(){try{var k=['rp-onboarded','rp-name-asked','rp-city-asked'];" +
-                "var done=k.filter(function(x){var v=localStorage.getItem(x);return v&&v!=='null';});" +
-                "return done.length+'/'+k.length+':'+done.join(',');}catch(e){return '0/3:'+e;}})()",
+            "(function(){try{var on=localStorage.getItem('rp-onboarded');" +
+                "var sheet=document.querySelector('.city-ask-overlay');" +
+                "return (on&&on!=='null'?'onboarded':'no')+'|'+(sheet?'sheet-open':'sheet-closed');}catch(e){return 'no|error';}})()",
         ) { value ->
             val answer = (value ?: "").removeSurrounding("\"").trim()
-            val done = answer.substringBefore('/').toIntOrNull() ?: 0
-            if (done >= 3) {
+            val onboarded = answer.startsWith("onboarded")
+            val sheetOpen = answer.contains("sheet-open")
+            if (onboarded && !sheetOpen) {
                 Log.i("RamadanPlusApp", "first run: over (" + answer + "), the alarm question may be asked")
                 maybeAskForExactAlarms()
             } else if (attempt < 12) {
