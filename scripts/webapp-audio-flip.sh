@@ -147,38 +147,78 @@ else
 fi
 adb exec-out screencap -p > screenshot-audioflip-0-mushaf.png 2>/dev/null || true
 
+# A control is pressed where it actually is: the page reports the centre of the element, and the tap is
+# a real touch at those coordinates. Matching a label in the accessibility tree was the wrong tool - the
+# button's text is «▶ تشغيل» in one place and «تشغيل» in another, and the dock's arrows are icons.
+tap_element() {
+  local selector="$1" label="$2" b64 waited answer xy
+  b64=$(printf '%s' "(function(){try{var e=document.querySelector('$selector');if(!e){return 'none';}
+    e.scrollIntoView({block:'center'});
+    var r=e.getBoundingClientRect();
+    if(!r||r.width<2||r.height<2){return 'hidden';}
+    return Math.round(r.left+r.width/2)+','+Math.round(r.top+r.height/2);
+  }catch(x){return 'failed:'+x;}})()" | base64 -w0)
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$b64" >/dev/null 2>&1 || true
+  waited=0
+  answer=""
+  while [ "$waited" -lt 30 ]; do
+    sleep 5
+    waited=$((waited + 5))
+    answer=$(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*hook: runJs result=//')
+    [ -n "$answer" ] && break
+  done
+  case "$answer" in
+    [0-9]*,[0-9]*) xy="$answer"; adb shell input tap "${xy%,*}" "${xy#*,}"; echo "tapped $label at $xy";;
+    *) echo "not tapped: $label -> ${answer:-NO ANSWER}";;
+  esac
+}
+
 say ""
-say "=== the mode: صوت وصورة ==="
-# «صوت وصورة» is the printed page with the recitation - the mode the web could not test. It is a mode
-# chip on the Quran screen, and it is tapped for real like any other control.
-mode_tap="no"
-for label in "صوت وصورة"; do
-  if tap_word "$label"; then mode_tap="yes: $label"; break; fi
-done
-say "  the mode tap: $mode_tap"
-sleep 6
+say "=== the mode: صوت وصورة (adultpage) ==="
+# The mode chip, by its own data attribute, pressed where it is. Everything below stays in this mode:
+# the printed page, its dock, and the dock's own ayah arrows.
+tap_element '.qz-mode[data-v="adultpage"]' "صوت وصورة"
+sleep 8
+answer_dialogs
 run_js "the mode the page is in" '(function(){try{var q=window.DKQuran;var dock=document.querySelector(".qz-kdock");
   return "mode="+(q&&q.state?q.state.mode:"?")+" dock="+(dock?"yes":"none")+" page="+(q&&q.state?q.state.page:"?");
 }catch(e){return "failed:"+e;}})()'
 
 say ""
-say "=== to Al-Baqarah 255 ==="
+say "=== to Al-Baqarah 255, in that mode ==="
 run_js "the position" '(function(){try{var q=window.DKQuran;if(!q){return "no DKQuran";}
   if(q.setPos){q.setPos({surah:2,ayah:255});}
   if(q.render){q.render();}
-  return "surah="+(q.state&&q.state.surah)+" ayah="+(q.state&&q.state.ayah)+" page="+(q.state&&q.state.page);
+  return "surah="+(q.state&&q.state.surah)+" ayah="+(q.state&&q.state.ayah)+" page="+(q.state&&q.state.page)+" mode="+(q.state&&q.state.mode);
 }catch(e){return "failed:"+e;}})()'
 sleep 8
 answer_dialogs
 adb exec-out screencap -p > screenshot-audioflip-1-before.png 2>/dev/null || true
 dump_ui || true
 say "  the screen's own words: $(grep -oE 'text="[^"]{1,30}"' "$UI" 2>/dev/null | head -10 | tr '\n' ' ')"
-say "  the play button on screen: $(tr '<' '\n' < "$UI" 2>/dev/null | grep -oE '(text|content-desc)="[^"]*(تشغيل|إيقاف)[^"]*"' | head -3 | tr '\n' ' ')"
 
 say ""
-say "=== a real tap on play ==="
-# The player's audio is `new Audio()` inside the page's module, not an element in the document, so it is
-# caught the moment it plays and `ended` is heard from there.
+say "=== the dock ==="
+run_js "the dock and the screen" '(function(){try{
+  var out=[];
+  var dock=document.querySelector(".qz-kdock");
+  var vv=window.visualViewport;
+  out.push("innerHeight="+window.innerHeight);
+  out.push("visualViewport="+(vv?Math.round(vv.height):"none"));
+  if(dock){var r=dock.getBoundingClientRect();
+    out.push("dock="+Math.round(r.top)+".."+Math.round(r.bottom)+" h="+Math.round(r.height));
+    out.push("dockAboveNavBar="+(Math.round(r.bottom)<=window.innerHeight));
+    var nx=dock.querySelector('[data-qz="next"]'), pv=dock.querySelector('[data-qz="prev"]');
+    out.push("nextArrow="+(nx?"yes":"none")+" prevArrow="+(pv?"yes":"none"));
+  } else { out.push("dock=none"); }
+  var last=document.querySelector(".qz-line:last-child, .qz-ayah:last-child");
+  if(last){var lr=last.getBoundingClientRect();out.push("lastLine="+Math.round(lr.top)+".."+Math.round(lr.bottom));}
+  return out.join(" | ");
+}catch(e){return "failed:"+e;}})()'
+
+say ""
+say "=== a real tap on play, in this mode ==="
 run_js "watching the audio" '(function(){try{
   window.__rpEnded=0;window.__rpAudio=null;
   var proto=HTMLMediaElement.prototype, orig=proto.play;
@@ -187,20 +227,13 @@ run_js "watching the audio" '(function(){try{
     return orig.apply(this,arguments);};
   return "watching play()";
 }catch(e){return "failed:"+e;}})()'
-tapped="no"
-for label in "▶ تشغيل" "تشغيل" "❚❚ إيقاف"; do
-  if tap_word "$label"; then tapped="yes: $label"; break; fi
-done
-say "  the play tap: $tapped"
+tap_element '.qz-kdock [data-qz="play"], [data-qz="play"]' "التشغيل"
 sleep 5
 run_js "after the tap" '(function(){try{var a=window.__rpAudio;var q=window.DKQuran;
-  var btn=document.querySelector("[data-qz=\"play\"]");
   return "captured="+(a?"yes":"no")+
     " t="+(a?a.currentTime.toFixed(2):"none")+" dur="+(a&&a.duration?a.duration.toFixed(1):"none")+
     " src="+(a?String(a.currentSrc||a.src).slice(-18):"none")+
-    " paused="+(a?a.paused:"none")+
-    " button="+(btn?String(btn.textContent).trim():"none")+
-    " ayah="+(q&&q.state?q.state.ayah:"?");
+    " paused="+(a?a.paused:"none")+" ayah="+(q&&q.state?q.state.ayah:"?");
 }catch(e){return "failed:"+e;}})()'
 sleep 3
 run_js "three seconds later" '(function(){try{var a=window.__rpAudio;
@@ -215,58 +248,32 @@ run_js "pushed to the end" '(function(){try{var a=window.__rpAudio;if(!a||!a.dur
 sleep 8
 run_js "after it ended" '(function(){try{var a=window.__rpAudio;var q=window.DKQuran;
   return "ended="+window.__rpEnded+" ayah="+(q&&q.state?q.state.ayah:"?")+
-    " src="+(a?String(a.currentSrc||a.src).slice(-14):"none")+
-    " playing="+(a?!a.paused:false);
+    " page="+(q&&q.state?q.state.page:"?")+
+    " src="+(a?String(a.currentSrc||a.src).slice(-14):"none")+" playing="+(a?!a.paused:false);
 }catch(e){return "failed:"+e;}})()'
 dump_ui || true
-say "  the screen after the end: $(grep -oE 'text="[^"]{1,25}"' "$UI" 2>/dev/null | grep -E "آية|البقرة" | head -4 | tr '\n' ' ')"
+say "  the screen after the end: $(grep -oE 'text="[^"]{1,25}"' "$UI" 2>/dev/null | grep -E "آية|البقرة|صفحة" | head -4 | tr '\n' ' ')"
 adb exec-out screencap -p > screenshot-audioflip-2-next-ayah.png 2>/dev/null || true
 
 say ""
-say "=== the dock at the bottom ==="
-run_js "the dock and the screen" '(function(){try{
-  var out=[];
-  var dock=document.querySelector(".qz-kdock")||document.querySelector("[class*=dock]");
-  var vv=window.visualViewport;
-  out.push("innerHeight="+window.innerHeight);
-  out.push("visualViewport="+(vv?Math.round(vv.height):"none"));
-  if(dock){var r=dock.getBoundingClientRect();
-    out.push("dock="+Math.round(r.top)+".."+Math.round(r.bottom)+" h="+Math.round(r.height));
-    out.push("dockAboveNavBar="+(Math.round(r.bottom)<=window.innerHeight));}
-  else{out.push("dock=none");}
-  var host=document.getElementById("qz-page");
-  if(host){var hr=host.getBoundingClientRect();out.push("page="+Math.round(hr.top)+".."+Math.round(hr.bottom));}
-  var last=document.querySelector(".qz-line:last-child, .qz-ayah:last-child");
-  if(last){var lr=last.getBoundingClientRect();out.push("lastLine="+Math.round(lr.top)+".."+Math.round(lr.bottom));
-    out.push("lastLineCovered="+(dock?Math.round(lr.bottom)>Math.round(dock.getBoundingClientRect().top):"?"));}
-  return out.join(" | ");
-}catch(e){return "failed:"+e;}})()'
-adb exec-out screencap -p > screenshot-audioflip-4-dock.png 2>/dev/null || true
-
-say ""
-say "=== ten fast taps on the next ayah, from 250 ==="
-# The ayah step lives in the audio mode («الآية التالية»), because that is where one tap is one ayah:
-# in the printed-page mode a tap turns a page, and a page is not an ayah.
+say "=== ten fast taps on the dock's own next-ayah arrow, from 250 ==="
 run_js "stop, and to ayah 250" '(function(){try{var q=window.DKQuran;if(q.stop){q.stop();}
   if(q.setPos){q.setPos({surah:2,ayah:250});}if(q.render){q.render();}
-  return "ayah="+(q.state&&q.state.ayah);}catch(e){return "failed:"+e;}})()'
-sleep 4
-tap_word "صوت فقط" >/dev/null 2>&1 || true
-sleep 6
+  return "mode="+(q.state&&q.state.mode)+" ayah="+(q.state&&q.state.ayah);}catch(e){return "failed:"+e;}})()'
+sleep 5
 answer_dialogs
-run_js "the mode before the taps" '(function(){try{var q=window.DKQuran;return "mode="+(q&&q.state?q.state.mode:"?")+" ayah="+(q&&q.state?q.state.ayah:"?");}catch(e){return "failed:"+e;}})()'
 dump_ui || true
-say "  before the taps: $(grep -oE 'text="[^"]*آية [^"]*"' "$UI" 2>/dev/null | head -1)"
+say "  before the taps: $(grep -oE 'text="[^"]*(آية|صفحة)[^"]*"' "$UI" 2>/dev/null | head -2 | tr '\n' ' ')"
 for i in $(seq 1 10); do
-  tap_word "الآية التالية" >/dev/null 2>&1 || tap_word "التالي" >/dev/null 2>&1 || true
+  tap_element '.qz-kdock [data-qz="next"]' "سهم التالي" >/dev/null 2>&1 || true
   sleep 0.3
 done
 sleep 3
-run_js "after ten taps" '(function(){try{var q=window.DKQuran;return "ayah="+(q&&q.state?q.state.ayah:"?");}catch(e){return "failed:"+e;}})()'
+run_js "after ten taps" '(function(){try{var q=window.DKQuran;return "ayah="+(q&&q.state?q.state.ayah:"?")+" page="+(q&&q.state?q.state.page:"?")+" mode="+(q&&q.state?q.state.mode:"?");}catch(e){return "failed:"+e;}})()'
 dump_ui || true
-say "  after the taps: $(grep -oE 'text="[^"]*آية [^"]*"' "$UI" 2>/dev/null | head -1)"
+say "  after the taps: $(grep -oE 'text="[^"]*(آية|صفحة)[^"]*"' "$UI" 2>/dev/null | head -2 | tr '\n' ' ')"
 adb exec-out screencap -p > screenshot-audioflip-3-after-taps.png 2>/dev/null || true
 
 say ""
 say "=== the verdict ==="
-say "  the mode tap, the play tap, the moving sound, the ended ayah, the dock and the ten taps are above"
+say "  the mode, the dock, the play tap, the moving sound, the ended ayah and the ten taps are above"
