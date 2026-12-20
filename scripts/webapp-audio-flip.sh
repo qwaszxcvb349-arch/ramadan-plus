@@ -132,8 +132,19 @@ answer_dialogs
 # Al-Baqarah, ayah 255 - the position is set through the page's own writer (`setPos`), because the
 # point of this run is the finger on the player, not a tour through the index screens.
 say ""
-say "=== onto the mushaf screen, by tapping the tab ==="
-if open_the_mushaf; then say "  the mushaf is on screen: $(grep -oE 'text="صفحة[^"]*"' "$UI" 2>/dev/null | head -1)"; else say "  the mushaf screen was not reached"; fi
+say "=== onto the mushaf screen ==="
+# The tab taps did not land twice in a row, and the screen is not what this run is testing - the finger
+# on the player is. The page's own router is called (`showScreen("quran")`), then the screen is checked:
+# if «صفحة» is not on it, the taps are tried as a fallback before anything is measured.
+run_js "the quran screen" '(function(){try{if(typeof window.showScreen==="function"){window.showScreen("quran");return "showScreen(quran)";}return "no showScreen";}catch(e){return "failed:"+e;}})()'
+sleep 8
+answer_dialogs
+if ! grep -qF "صفحة" "$UI" 2>/dev/null; then open_the_mushaf || true; fi
+if grep -qF "صفحة" "$UI" 2>/dev/null; then
+  say "  the mushaf is on screen: $(grep -oE 'text="صفحة[^"]*"' "$UI" 2>/dev/null | head -1)"
+else
+  say "  the mushaf screen was not reached"
+fi
 adb exec-out screencap -p > screenshot-audioflip-0-mushaf.png 2>/dev/null || true
 
 say ""
