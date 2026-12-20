@@ -481,7 +481,6 @@ class MainActivity : Activity() {
             return
         }
         runTheShellJs(intent)
-        if (intent.getBooleanExtra("askExactAlarm", false)) maybeAskForExactAlarms(force = true)
         intent.getStringExtra("seedPlaceAt")?.takeIf { it.isNotBlank() }?.let { placeAt ->
             val parts = placeAt.split(",")
             val latitude = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
@@ -557,7 +556,6 @@ class MainActivity : Activity() {
             Log.i("RamadanPlusReminders", "hook: test warning in " + soonIn + "s for " + hookPrayer + " placed=" + placed)
         }
         runTheShellJs(intent)
-        if (intent.getBooleanExtra("askExactAlarm", false)) maybeAskForExactAlarms(force = true)
         if (intent.getBooleanExtra("clearPlace", false)) AdhanEngine.forgetPlace(this)
         if (intent.getBooleanExtra("seedPlace", false)) seedCairo()
         intent.getStringExtra("adhanVoice")?.takeIf { it.isNotBlank() }?.let { name ->
@@ -1404,6 +1402,11 @@ class MainActivity : Activity() {
      * activity is singleTask and a second `am start` arrives at onNewIntent.
      */
     private fun runTheShellJs(intent: Intent?) {
+        // `--ez askExactAlarm true` is the settings path, and it is read here because this function is
+        // already called from every entry point that reads hooks. The first version put it in
+        // onNewIntent's block only, and the device run of 20 Dec showed the settings path answering
+        // "already asked once" - the extra was never read on a cold start.
+        if (intent?.getBooleanExtra("askExactAlarm", false) == true) maybeAskForExactAlarms(force = true)
         val script = readTheShellJs(intent) ?: return
         if (!this::webView.isInitialized) return
         // The page's own address and the wrapper's build, because a cache is per-origin and "the page
