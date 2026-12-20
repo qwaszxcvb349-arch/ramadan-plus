@@ -92,6 +92,32 @@ reading() {
   echo "$line"
 }
 
+
+# The accessibility bounds for the station row missed it twice - the tap landed and nothing happened,
+# and the player never even created its Audio element. So the row's own rectangle is read from the
+# page and mapped onto the screen: 720x1600 is what the emulator reports, and the page fills it.
+station_press() {
+  local raw x y iw ih sx sy
+  adb logcat -c >/dev/null 2>&1 || true
+  bridge '(function(){var b=document.querySelector("[data-rd=station][data-id=cairo]");if(!b)return JSON.stringify({found:false});var r=b.getBoundingClientRect();return JSON.stringify({found:true,x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2),iw:Math.round(innerWidth),ih:Math.round(innerHeight)});})()'
+  sleep 5
+  raw=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*hook: runJs result=//' | tr -d '\\"')
+  case "$raw" in
+    *found:true*) : ;;
+    *) say "  › صف المحطة مش موجود في الصفحة (${raw:-no answer})"; return 1 ;;
+  esac
+  x=$(echo "$raw" | sed -n 's/.*x:\([0-9]*\).*/\1/p')
+  y=$(echo "$raw" | sed -n 's/.*y:\([0-9]*\).*/\1/p')
+  iw=$(echo "$raw" | sed -n 's/.*iw:\([0-9]*\).*/\1/p')
+  ih=$(echo "$raw" | sed -n 's/.*ih:\([0-9]*\).*/\1/p')
+  [ -n "$x" ] && [ -n "$iw" ] && [ "$iw" -gt 0 ] || { say "  › مقدرتش أقرأ مكان الصف ($raw)"; return 1; }
+  sx=$(( x * 720 / iw ))
+  sy=$(( y * 1600 / ih ))
+  say "  الصف في الصفحة: x=$x y=$y من ${iw}x${ih} → على الشاشة ($sx,$sy)"
+  adb shell input tap "$sx" "$sy" >/dev/null 2>&1 || true
+  return 0
+}
+
 say "=== الإذاعة: هل محطة القاهرة بتشتغل جوه ويب فيو التطبيق ==="
 adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
@@ -140,11 +166,15 @@ shot "before"
 
 say ""
 say "--- ٣) دُس محطة القاهرة (الصف نفسه، مش الكارت) ---"
-if tap_word "إذاعة القرآن الكريم من القاهرة" last; then
-  say "  › دُس صف «إذاعة القرآن الكريم من القاهرة»"
+if station_press; then
+  say "  › دُس صف محطة القاهرة من مكانه الحقيقي في الصفحة"
 else
-  say "  › الصف مش موجود — دُست الكارت"
-  tap_word "إذاعة القرآن الكريم من القاهرة" || true
+  if tap_word "إذاعة القرآن الكريم من القاهرة" last; then
+    say "  › دُس صف «إذاعة القرآن الكريم من القاهرة» من شجرة الشاشة"
+  else
+    say "  › الصف مش موجود — دُست الكارت"
+    tap_word "إذاعة القرآن الكريم من القاهرة" || true
+  fi
 fi
 sleep 2
 say "  بعد ثانيتين: $(reading)"
@@ -228,8 +258,15 @@ dump_ui || true
 say "  الخانة: $(longwords)"
 shot "hadith-typed"
 if tap_any "إرسال"; then
-  sleep 10
+  sleep 8
   dump_ui || true
+  # If the question is still sitting in the box, the press did not take: press once more and say so.
+  if grep -qF "حديث عن النية" "$UI" 2>/dev/null; then
+    say "  › السؤال لسه في الخانة — دُس «إرسال» تاني"
+    tap_word "إرسال" || true
+    sleep 8
+    dump_ui || true
+  fi
   say "  الرد: $(longwords)"
   say "  كل الكلمات: $(words)"
   shot "hadith-answer"
