@@ -64,6 +64,34 @@ tap_word() {
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 
+# The mushaf screen is not where the app opens: `setPos` moves the page's position, not the screen, so
+# the first two runs set ayah 255 while the home screen was on display and found no player at all. The
+# tab is tapped for real, the way a person reaches it, and the mushaf is confirmed on screen before
+# anything is measured.
+open_the_mushaf() {
+  local attempt
+  for attempt in 1 2 3; do
+    dump_ui || return 1
+    if ! grep -qF "صفحة" "$UI" 2>/dev/null; then
+      case "$attempt" in
+        1) tap_word "قرآن" || true;;
+        2) adb shell input tap $(( 719 * 64 / 100 )) $(( 1598 * 92 / 100 )) >/dev/null 2>&1 || true;;
+        3) adb shell input tap $(( 719 * 64 / 100 )) $(( 1598 * 94 / 100 )) >/dev/null 2>&1 || true;;
+      esac
+      sleep 6
+      dump_ui || true
+    fi
+    if grep -qF "المصحف" "$UI" 2>/dev/null; then
+      if tap_word "اقرأ — ابدأ من صفحة ١" || tap_word "المصحف" || tap_word "فهرس"; then
+        sleep 12
+        dump_ui || true
+      fi
+    fi
+    if grep -qF "صفحة" "$UI" 2>/dev/null; then return 0; fi
+  done
+  return 1
+}
+
 run_js() {
   local label="$1" script="$2" b64 waited answer
   b64=$(printf '%s' "$script" | base64 -w0)
@@ -103,6 +131,11 @@ answer_dialogs
 
 # Al-Baqarah, ayah 255 - the position is set through the page's own writer (`setPos`), because the
 # point of this run is the finger on the player, not a tour through the index screens.
+say ""
+say "=== onto the mushaf screen, by tapping the tab ==="
+if open_the_mushaf; then say "  the mushaf is on screen: $(grep -oE 'text="صفحة[^"]*"' "$UI" 2>/dev/null | head -1)"; else say "  the mushaf screen was not reached"; fi
+adb exec-out screencap -p > screenshot-audioflip-0-mushaf.png 2>/dev/null || true
+
 say ""
 say "=== to Al-Baqarah 255, in the audio-and-page mode ==="
 run_js "the position" '(function(){try{var q=window.DKQuran;if(!q){return "no DKQuran";}
