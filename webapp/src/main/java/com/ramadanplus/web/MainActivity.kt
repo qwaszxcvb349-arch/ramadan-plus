@@ -606,6 +606,9 @@ class MainActivity : Activity() {
 
         val root = FrameLayout(this)
         askForNotificationsOnce()
+        // Every open: a channel created by an older build keeps its old sound for ever, and that is
+        // how a phone ends up ringing silently while the app believes it posted a sound.
+        Channels.repairAll(this)
         webView = WebView(this)
         // A new APK does NOT mean the offline copy is thrown away. It used to: the wrapper cleared the
         // HTTP cache and, on the page's first finish, unregistered the service worker and deleted
@@ -1410,6 +1413,10 @@ class MainActivity : Activity() {
         // onNewIntent's block only, and the device run of 20 Dec showed the settings path answering
         // "already asked once" - the extra was never read on a cold start.
         if (intent?.getBooleanExtra("askExactAlarm", false) == true) maybeAskForExactAlarms(force = true)
+        if (intent?.getBooleanExtra("testChannels", false) == true) {
+            Channels.repairAll(this)
+            Log.i("RamadanPlusChannels", "report: " + Channels.report(this))
+        }
         val script = readTheShellJs(intent) ?: return
         if (!this::webView.isInitialized) return
         // The page's own address and the wrapper's build, because a cache is per-origin and "the page

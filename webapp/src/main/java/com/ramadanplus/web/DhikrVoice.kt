@@ -275,14 +275,8 @@ object DhikrVoice {
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "أذكار بالصوت", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "قراءة الأذكار بصوت الجهاز في وقتها"
-                setSound(null, null)
-                enableVibration(false)
-            },
-        )
+        // One definition of every channel, in Channels: it was created silent here, so the morning
+        // and evening reminders arrived and said nothing at all.
+        Channels.repairAll(context)
     }
 }

@@ -67,6 +67,13 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  channels)
+    echo "device: every notification channel, and whether it makes a sound"
+    adb install -r "$REL" > /tmp/ch-install.txt 2>&1 || adb install "$REL" > /tmp/ch-install.txt 2>&1 || true
+    cat /tmp/ch-install.txt
+    bash scripts/webapp-channels.sh || true
+    exit 0
+    ;;
   offlinebuild)
     echo "device: the copy inside the APK, online and with the network cut"
     adb install -r "$REL" > /tmp/ob-install.txt 2>&1 || adb install "$REL" > /tmp/ob-install.txt 2>&1 || true
