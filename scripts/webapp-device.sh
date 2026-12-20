@@ -67,6 +67,13 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  radio)
+    echo "device: the Cairo station inside the app's own WebView, currentTime and all"
+    adb install -r "$REL" > /tmp/radio-install.txt 2>&1 || adb install "$REL" > /tmp/radio-install.txt 2>&1 || true
+    cat /tmp/radio-install.txt
+    bash scripts/webapp-radio.sh || true
+    exit 0
+    ;;
   usability)
     echo "device: a person using the app for the first hour, taps only"
     adb install -r "$REL" > /tmp/use-install.txt 2>&1 || adb install "$REL" > /tmp/use-install.txt 2>&1 || true
