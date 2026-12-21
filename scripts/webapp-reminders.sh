@@ -27,24 +27,33 @@ ask() {
 }
 
 say "=== اللي التطبيق بيرجّعه للصفحة في nextReminders ==="
+# A city has to exist before there is any timetable to list, and `seedPlace` is read on a cold start,
+# so the app is stopped first rather than brought to the front.
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez seedPlace true >/dev/null 2>&1 || true
 sleep 25
 say "  التطبيق: PID $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 
 say ""
-say "--- ١) الدالة موجودة؟ والرد بيرجع JSON سليم؟ ---"
-say "  نوع الدالة: $(ask 'typeof (window.RamadanApp && RamadanApp.remindersJson)')"
-RAW=$(ask '(function(){try{var r=RamadanApp.remindersJson();JSON.parse(r);return "ok:"+r.slice(0,600);}catch(e){return "bad:"+e;}})()')
+say "--- ١) الشيم جهز الصفحة ولا لسه؟ ---"
+for i in 1 2 3 4; do
+  KIND=$(ask 'typeof (window.RamadanApp && window.RamadanApp.remindersJson)')
+  say "  محاولة $i: $KIND"
+  case "$KIND" in *function*) break ;; esac
+  sleep 5
+done
+
+say ""
+say "--- ٢) الرد بيرجع JSON سليم؟ ---"
+RAW=$(ask '(function(){try{var r=RamadanApp.remindersJson();JSON.parse(r);return "ok:"+r.slice(0,900);}catch(e){return "bad:"+e;}})()')
 say "  الرد: $RAW"
 
 say ""
-say "--- ٢) بعد تسليح تذكيرات معروفة (ورد ٢٠:٣٠ + ذكر متكرر كل ٥ دقايق) ---"
-adb shell am start -n "$PKG/.MainActivity" --es wirdAt "20:30" >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" --ez seedPlace true >/dev/null 2>&1 || true
-sleep 3
-bridge '(function(){try{if(window.RamadanApp&&RamadanApp.setRepeatingDhikr){return RamadanApp.setRepeatingDhikr(JSON.stringify({enabled:true,text:"سبحان الله",everyMinutes:5}));}return "no bridge";}catch(e){return "err:"+e;}})()'
+say "--- ٣) بعد تسليح تذكيرات معروفة (ورد ٢٠:٣٠ + ذكر متكرر كل ٥ دقايق) ---"
+say "  الورد: $(ask 'String(RamadanApp.setWirdReminder("20:30", 4))')"
+say "  الذكر المتكرر: $(ask 'String(RamadanApp.setRepeatingDhikr({enabled:true,text:"سبحان الله",everyMinutes:5}))')"
 sleep 3
 FULL=$(ask '(function(){try{var r=JSON.parse(RamadanApp.remindersJson());var kinds={};r.forEach(function(x){kinds[x.kind]=(kinds[x.kind]||0)+1;});return JSON.stringify({count:r.length,kinds:kinds,first:r.slice(0,4)});}catch(e){return "bad:"+e;}})()')
 say "  الخلاصة: $FULL"
