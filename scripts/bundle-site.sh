@@ -63,6 +63,24 @@ while read -r path; do
   files=$((files + 1))
 done < /tmp/shell-list.txt
 
+# The adhan voices the page offers, which the worker keeps out of its own precache list.
+#
+# `sounds/adhan-voices.json` names four recordings and the worker precaches one of them. The other
+# three are bundled here anyway: the product is offline-first, and a voice that has to be downloaded
+# cannot be chosen with no network. `AdhanVoice.set` copies the chosen one out of `assets` into the
+# app's own folder, which is where the notification channel can read it from.
+for voice in adhan_makkah_maghrib.mp3 adhan_makkah_2013.mp3 adhan_cc0_beautiful.mp3; do
+  if [ ! -s "$OUT/sounds/$voice" ]; then
+    mkdir -p "$OUT/sounds"
+    if ! curl -fsS -H "Cache-Control: no-cache" "$BASE/sounds/$voice" -o "$OUT/sounds/$voice"; then
+      echo "bundle-site: could not fetch the adhan voice $voice" >&2
+      exit 1
+    fi
+    [ -s "$OUT/sounds/$voice" ] || { echo "bundle-site: $voice came back empty" >&2; exit 1; }
+    files=$((files + 1))
+  fi
+done
+
 # The page registers `sw.js` on load. The copy carries it as well, so the registration resolves
 # instead of failing against a file the copy does not have.
 curl -fsS -H "Cache-Control: no-cache" "$BASE/sw.js" -o "$OUT/sw.js" || { echo "bundle-site: could not fetch sw.js" >&2; exit 1; }

@@ -280,6 +280,8 @@ jobs:
             screenshot-geo-*.png
             evidence-geofake*.txt
             screenshot-geofake-*.png
+            evidence-adhanvoices*.txt
+            screenshot-adhanvoices-*.png
             screenshot-restore-*.png
             evidence-onboard*.txt
             screenshot-onboard-*.png

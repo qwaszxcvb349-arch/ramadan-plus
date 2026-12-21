@@ -58,7 +58,9 @@ object AdhanVoice {
         }
         val file = fileFor(context, name)
         if (!file.exists() || file.length() == 0L) {
-            if (!download(name, file)) return false
+            // The APK carries the voices the page offers, so a choice made with no network still
+            // rings. The download stays as the second way, for a name that is not bundled.
+            if (!copyBundled(context, name, file) && !download(name, file)) return false
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("name", name).apply()
         ensureChannel(context)
@@ -67,6 +69,28 @@ object AdhanVoice {
     }
 
     fun fileFor(context: Context, name: String): File = File(File(context.filesDir, "adhan"), name)
+
+    /**
+     * The recording that shipped inside the APK, copied where the notification channel can read it.
+     *
+     * A channel's sound has to be a URI the system can open, and [SoundsProvider] serves the app's own
+     * `adhan/` folder - so a file in `assets` is not usable until it is copied out. Doing it here, on
+     * the pick itself, is what makes "choose a voice with no network" work instead of leaving the
+     * person with a voice that only rings once there is internet.
+     */
+    private fun copyBundled(context: Context, name: String, destination: File): Boolean {
+        return try {
+            val bytes = context.assets.open("site/sounds/" + name).use { it.readBytes() }
+            if (bytes.isEmpty()) return false
+            destination.parentFile?.mkdirs()
+            destination.writeBytes(bytes)
+            Log.i(TAG, "adhan voice " + name + " copied out of the APK (" + bytes.size + " bytes)")
+            true
+        } catch (notBundled: Exception) {
+            Log.i(TAG, "adhan voice " + name + " is not in the APK, trying the network")
+            false
+        }
+    }
 
     private fun download(name: String, destination: File): Boolean {
         return try {

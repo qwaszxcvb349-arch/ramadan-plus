@@ -164,6 +164,9 @@ object DhikrVoice {
     private fun armRepeat(context: Context, delayMs: Long): Boolean {
         val alarm = context.getSystemService(AlarmManager::class.java) ?: return false
         val at = System.currentTimeMillis() + delayMs
+        // Written down because the page's reminders list asks when the next one is, and an alarm in
+        // the system's clock cannot be read back: without this the list could only guess.
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("repeat_next_at", at).apply()
         return try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarm.canScheduleExactAlarms()) {
                 alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, repeatPending(context))
@@ -178,6 +181,7 @@ object DhikrVoice {
     }
 
     private fun cancelRepeat(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("repeat_next_at", 0L).apply()
         context.getSystemService(AlarmManager::class.java)?.cancel(repeatPending(context))
     }
 
@@ -256,7 +260,15 @@ object DhikrVoice {
         return times.minOrNull()
     }
 
-    private fun nextAt(hhmm: String): Long? {
+    /** The times of day the person chose, as stored ("06:00,18:00"). */
+    fun slots(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("slots", "") ?: ""
+
+    /** When the repeating dhikr was last armed for, so the page can list it. 0 when it is off. */
+    fun repeatNextAt(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("repeat_next_at", 0L)
+
+    fun nextAt(hhmm: String): Long? {
         val parts = hhmm.trim().split(":")
         if (parts.size != 2) return null
         val hour = parts[0].toIntOrNull() ?: return null

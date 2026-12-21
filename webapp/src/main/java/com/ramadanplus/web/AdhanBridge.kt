@@ -32,6 +32,16 @@ class AdhanBridge(private val activity: MainActivity) {
     fun status(): String = activity.adhanStatusJson()
 
     /**
+     * What the app has armed, for the page's reminders list (`app.nextReminders`).
+     *
+     * A JSON string, like every other method here - an Android JavaScript interface can return a
+     * string and nothing else structured. The page therefore parses it; returning the array's text
+     * and having the page iterate over it would throw inside its list builder.
+     */
+    @JavascriptInterface
+    fun remindersJson(): String = UpcomingReminders.json(activity)
+
+    /**
      * Today's five times, computed on the phone, for the page to display instead of its own.
      *
      * The second half of "one source of truth": today the page still computes for display, and this

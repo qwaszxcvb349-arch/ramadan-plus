@@ -67,6 +67,13 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  adhanvoices)
+    echo "device: a second adhan voice chosen with no network, and the file it rings from"
+    adb install -r "$REL" > /tmp/voices-install.txt 2>&1 || adb install "$REL" > /tmp/voices-install.txt 2>&1 || true
+    cat /tmp/voices-install.txt
+    bash scripts/webapp-adhanvoices.sh || true
+    exit 0
+    ;;
   geofake)
     echo "device: the page handed Alexandria's coordinate, does it become Alexandria and 05:21/11:58"
     adb install -r "$REL" > /tmp/geofake-install.txt 2>&1 || adb install "$REL" > /tmp/geofake-install.txt 2>&1 || true
