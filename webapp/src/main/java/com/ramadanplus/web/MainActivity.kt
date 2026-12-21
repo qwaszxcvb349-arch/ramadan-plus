@@ -609,6 +609,13 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Read before the page is built, because a cold start never reaches `runTheShellJs`: that one
+        // is called from onNewIntent, so a first `am start --ez ...` was ignored. The device run of
+        // 21 Dec proved it - the flag was in the APK, `am start` carried it, and the page still asked
+        // Android for the position because the wrapper had already decided it had no fake to install.
+        testFakeGeo = intent?.getBooleanExtra("fakeGeo", false) == true
+        if (testFakeGeo) Log.i("RamadanPlusApp", "geolocation: TEST ONLY, a fake position from Alexandria is on")
+
         // A test hook, and only a test hook: the chat screens are not exported, so the emulator
         // reaches them through this one. `am start --es chatWith <user id> --es say <text>` opens
         // that conversation and sends the text the way the «إرسال» button does.
@@ -1445,8 +1452,12 @@ class MainActivity : Activity() {
         // onNewIntent's block only, and the device run of 20 Dec showed the settings path answering
         // "already asked once" - the extra was never read on a cold start.
         if (intent?.getBooleanExtra("askExactAlarm", false) == true) maybeAskForExactAlarms(force = true)
-        testFakeGeo = intent?.getBooleanExtra("fakeGeo", false) == true
-        if (testFakeGeo) Log.i("RamadanPlusApp", "geolocation: TEST ONLY, a fake position from Alexandria is on")
+        // Sticky for the life of the process: the hooks below arrive as extra `am start`s that do
+        // not carry the flag, and a page reload after one of them must still get the fake position.
+        if (intent?.getBooleanExtra("fakeGeo", false) == true) {
+            testFakeGeo = true
+            Log.i("RamadanPlusApp", "geolocation: TEST ONLY, a fake position from Alexandria is on")
+        }
         if (intent?.getBooleanExtra("testChannels", false) == true) {
             Channels.repairAll(this)
             Log.i("RamadanPlusChannels", "report: " + Channels.report(this))

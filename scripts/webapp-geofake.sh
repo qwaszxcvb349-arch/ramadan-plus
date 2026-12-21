@@ -59,9 +59,14 @@ say "=== الصفحة بتستلم إحداثيات الإسكندرية؟ ==="
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb shell pm revoke "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
 adb shell pm revoke "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-# A fresh install, so the page has no city of its own and has to ask for the position.
-adb shell am start -n "$PKG/.MainActivity" --ez fakeGeo true >/dev/null 2>&1 || true
+# A fresh install, so the page has no city of its own and has to ask for the position. `-W` and no
+# `/dev/null`: the run of 21 Dec 06:08 threw the launch's own answer away and then could not tell a
+# missing extra from a hook read too late.
+LAUNCH="$(adb shell am start -W -n "$PKG/.MainActivity" --ez fakeGeo true 2>&1 | tr -d '\r' | tr '\n' ' ')"
+say "  الإطلاق: $LAUNCH"
+say "  نسخة التطبيق المركّبة: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionCode | tr -d '\r')"
 sleep 26
 
 say ""
@@ -69,6 +74,8 @@ say "--- ١) الحقن اشتغل؟ ---"
 say "  سطر الحقن: $(adb logcat -d 2>/dev/null | grep -F '[RPTest]' | tail -2 | sed 's/.*chromium: //' | tr '\n' ' ')"
 say "  إعلان الوضع في التطبيق: $(adb logcat -d 2>/dev/null | grep -F 'TEST ONLY' | tail -1 | sed 's/.*RamadanPlusApp: //')"
 say "  الصفحة طلبت من التليفون نفسه؟ $(adb logcat -d 2>/dev/null | grep -cF 'geolocation: the page asked') مرة (المفروض ٠: الحقن بيجاوب قبل ما أندرويد يتسأل)"
+say "  سطور التطبيق في اللوج: $(adb logcat -d 2>/dev/null | grep -cF 'RamadanPlusApp')"
+say "  PID: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 
 say ""
 say "--- ٢) الصفحة عملت بالإحداثيات إيه؟ ---"
