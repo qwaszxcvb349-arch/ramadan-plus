@@ -282,6 +282,8 @@ jobs:
             screenshot-geofake-*.png
             evidence-adhanvoices*.txt
             screenshot-adhanvoices-*.png
+            evidence-reminders*.txt
+            screenshot-reminders-*.png
             screenshot-restore-*.png
             evidence-onboard*.txt
             screenshot-onboard-*.png
