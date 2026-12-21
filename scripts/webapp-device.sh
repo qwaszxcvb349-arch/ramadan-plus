@@ -67,6 +67,13 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  geofake)
+    echo "device: the page handed Alexandria's coordinate, does it become Alexandria and 05:21/11:58"
+    adb install -r "$REL" > /tmp/geofake-install.txt 2>&1 || adb install "$REL" > /tmp/geofake-install.txt 2>&1 || true
+    cat /tmp/geofake-install.txt
+    bash scripts/webapp-geofake.sh || true
+    exit 0
+    ;;
   geo)
     echo "device: the page asking for the position, granted and refused"
     adb install -r "$REL" > /tmp/geo-install.txt 2>&1 || adb install "$REL" > /tmp/geo-install.txt 2>&1 || true

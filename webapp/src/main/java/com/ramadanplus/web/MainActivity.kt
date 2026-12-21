@@ -327,6 +327,19 @@ class MainActivity : Activity() {
     private var openTimesOnLoad = false
 
     /** The page asked for the position before Android had been asked for the permission. */
+    /**
+     * TEST ONLY, from `--ez fakeGeo true`: hand the page a position from Alexandria.
+     *
+     * The emulator image the device runs use has no fix at all - `dumpsys location` answers
+     * `last location=null` with every provider, and a test provider cannot be added on it - so the
+     * phone under the WebView has nothing to give. This does not stand in for that: it replaces the
+     * page's own geolocation call so the page's half can be checked on its own (does a coordinate
+     * become the right city and the right timetable?). The permission half is read from the log of a
+     * normal open, where the page's request reaches Android and the person's answer travels back.
+     * Never on unless the flag is passed, and it says so in the log every time it installs.
+     */
+    private var testFakeGeo: Boolean = false
+
     private var pendingGeolocation: GeolocationPermissions.Callback? = null
     private var pendingGeolocationOrigin: String? = null
 
@@ -789,6 +802,7 @@ class MainActivity : Activity() {
                 Log.i("RamadanPlusApp", "page started url=" + url)
                 if (url.startsWith("http")) pageStartedSeen = true
                 if (url.startsWith("http")) view.evaluateJavascript(bridgeShim(), null)
+                if (url.startsWith("http") && testFakeGeo) view.evaluateJavascript(fakeGeoShim(), null)
             }
 
             /**
@@ -1431,6 +1445,8 @@ class MainActivity : Activity() {
         // onNewIntent's block only, and the device run of 20 Dec showed the settings path answering
         // "already asked once" - the extra was never read on a cold start.
         if (intent?.getBooleanExtra("askExactAlarm", false) == true) maybeAskForExactAlarms(force = true)
+        testFakeGeo = intent?.getBooleanExtra("fakeGeo", false) == true
+        if (testFakeGeo) Log.i("RamadanPlusApp", "geolocation: TEST ONLY, a fake position from Alexandria is on")
         if (intent?.getBooleanExtra("testChannels", false) == true) {
             Channels.repairAll(this)
             Log.i("RamadanPlusChannels", "report: " + Channels.report(this))
@@ -1918,6 +1934,32 @@ class MainActivity : Activity() {
      * origin covers both. The file:// form is here because a WebView that fell back to the bundled
      * file would otherwise be refused its own position.
      */
+    /**
+     * TEST ONLY: a position from Alexandria for the page's own `navigator.geolocation`.
+     *
+     * Installed at page start, before the site's scripts run, because `app.js` asks for the position
+     * while it builds the timetable on the first open (`getPosition` at app.js:1025). It answers the
+     * same way the platform does - the success callback with `coords.latitude/longitude` - so the
+     * page cannot tell it apart from a real fix, and the only thing left to look at is what the page
+     * does with a coordinate: 31.2001, 29.9187 is Alexandria, and the timetable there is
+     * Fajr 05:21 · Dhuhr 11:58 · Isha 18:26.
+     */
+    private fun fakeGeoShim(): String = """
+        (function(){
+          try{
+            var pos={coords:{latitude:31.2001,longitude:29.9187,accuracy:5,altitude:null,
+              altitudeAccuracy:null,heading:null,speed:null},timestamp:Date.now()};
+            function answer(ok,err,opt){setTimeout(function(){try{ok&&ok(pos);}catch(e){}},250);return 1;}
+            var fake={getCurrentPosition:answer,watchPosition:answer,clearWatch:function(){}};
+            var done=false;
+            try{Object.defineProperty(navigator,'geolocation',{value:fake,configurable:true});done=true;}catch(e){}
+            if(!done){try{Object.defineProperty(Navigator.prototype,'geolocation',
+              {get:function(){return fake;},configurable:true});done=true;}catch(e){}}
+            console.log('[RPTest] fake geolocation installed='+done+' at 31.2001,29.9187');
+          }catch(e){console.log('[RPTest] fake geolocation failed: '+e);}
+        })()
+    """.trimIndent()
+
     private fun isOurOrigin(origin: String): Boolean {
         if (origin.isEmpty()) return false
         val siteHost = Uri.parse(START_URL).host ?: return false

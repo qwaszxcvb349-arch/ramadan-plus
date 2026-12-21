@@ -278,6 +278,8 @@ jobs:
             screenshot-channels-*.png
             evidence-geo*.txt
             screenshot-geo-*.png
+            evidence-geofake*.txt
+            screenshot-geofake-*.png
             screenshot-restore-*.png
             evidence-onboard*.txt
             screenshot-onboard-*.png
