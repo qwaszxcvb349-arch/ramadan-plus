@@ -57,6 +57,20 @@ page_state() {
   echo "$line"
 }
 
+
+# The three values the page itself holds, read from the page's own state: where it thinks it is, what
+# time Fajr came out, and where that city came from. The wrapper publishes window.state for exactly
+# this kind of reading.
+geo_values() {
+  adb logcat -c >/dev/null 2>&1 || true
+  bridge '(function(){var s=window.state||{};var t=(s.times&&s.times.today)||{};return JSON.stringify({city:s.city,citySource:s.citySource,placeName:s.placeName||"",location:s.location||null,fajr:t.Fajr||null,dhuhr:t.Dhuhr||null,isha:t.Isha||null});})()'
+  sleep 5
+  local line
+  line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*hook: runJs result=//')
+  [ -n "$line" ] || line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs answer=" | tail -1 | sed 's/.*hook: runJs answer=//')
+  echo "$line"
+}
+
 say "=== القراءة من الموقع: بتوصل للصفحة، ولو اترفضت التطبيق بيفضل شغال ==="
 adb shell settings put global hide_error_dialogs 0 >/dev/null 2>&1 || true
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
@@ -98,6 +112,10 @@ shot "after-grant"
 say ""
 say "--- ٣) الصفحة عندها إحداثيات فعلًا؟ ==="
 say "  اللي حفظته الصفحة: $(page_state)"
+say "  من حالة الصفحة نفسها: $(geo_values)"
+say "  المتوقع لو الإسكندرية وصلت: fajr ٠٥:٢١ · dhuhr ١١:٥٨ · isha ٦:٢٦ · placeName=الإسكندرية"
+say "  ولو لسه الافتراضي: fajr ٠٥:٠٣ · dhuhr ١١:٤٧"
+say "  القراءة بعد الرفض: $(geo_values)"
 say "  مواقيت الشاشة بعد الإذن: $(grep -oE 'text=\"[^\"]*الظهر[^\"]*\"' "$UI" 2>/dev/null | head -2 | tr '\n' ' ')"
 say "  لو الإسكندرية اشتغلت: الظهر حوالي ١١:٥٦ — ولو فضل على الافتراضي: ١١:٤٧"
 dump_ui || true
