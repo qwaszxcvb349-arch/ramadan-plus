@@ -80,9 +80,17 @@ adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+# The phone's own location switch has to be on, or nothing above the WebView can produce a fix and
+# the page falls back to its default city with every line in the app looking correct.
+adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
+adb shell settings put secure location_providers_allowed +gps,+network >/dev/null 2>&1 || true
 # A position that is nowhere near the app's own default, so "it read the phone" cannot be confused
 # with "it fell back to the city it already had": Alexandria.
 adb emu geo fix 29.9187 31.2001 >/dev/null 2>&1 || true
+sleep 3
+say "  مفتاح الموقع في النظام: $(adb shell settings get secure location_mode 2>/dev/null | tr -d '\r') (٣ = مفعّل)"
+say "  جوجل بلاي سيرفسز: $(adb shell pm list packages 2>/dev/null | grep -c 'com.google.android.gms') حزمة"
+say "  آخر موقع معروف للنظام: $(adb shell dumpsys location 2>/dev/null | grep -m2 -iE 'last location|gps provider' | tr -d '\r' | tr '\n' ' ')"
 say "  الموقع المزروع في المحاكي: الإسكندرية (31.2001, 29.9187)"
 say "  صلاحية الموقع قبل أي حاجة: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -A0 'ACCESS_FINE_LOCATION' | tr -d '\r')"
 
