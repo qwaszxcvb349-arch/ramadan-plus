@@ -67,10 +67,12 @@ geo_values() {
 
 # «تم» closes the morning-dhikr sheet the site opens over the home card. Clicked from the page, not
 # tapped by coordinates.
+# `offsetParent` is null for a fixed-position sheet, which is why the first version of this click
+# answered `closed:0` while the sheet stayed on the screen.
 dismiss_dhikr_sheet() {
   adb logcat -c >/dev/null 2>&1 || true
-  bridge '(function(){try{var els=document.querySelectorAll("button,div,span,a");var n=0;for(var i=0;i<els.length;i++){var t=(els[i].textContent||"").trim();if(t==="تم"&&els[i].offsetParent!==null){els[i].click();n++;}}return "closed:"+n;}catch(e){return "err:"+e;}})()'
-  sleep 3
+  bridge '(function(){try{var els=document.querySelectorAll("button,div,span,a");var n=0;for(var i=0;i<els.length;i++){var e=els[i];var t=(e.textContent||"").trim();if((t==="تم"||t==="تخطي")&&e.children.length<=2){e.click();n++;}}return "clicked:"+n;}catch(e){return "err:"+e;}})()'
+  sleep 4
   hook_line
 }
 
