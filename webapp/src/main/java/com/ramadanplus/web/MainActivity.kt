@@ -228,6 +228,11 @@ class MainActivity : Activity() {
         // rings, and every ring has «إيقاف» on it.
         "setReminders: function(plan){ return call('setReminders', JSON.stringify(plan || {})) === 'true'; }," +
         "getReminders: function(){ try { return JSON.parse(call('getReminders') || 'null'); } catch (e) { return null; } }," +
+        // The page's reminders list asks for the app's own armed items by this name. It already
+        // exists on the native object, but the page talks to this object and not to that one, so a
+        // method missing from this list does not exist as far as the page is concerned - the device
+        // run of 21 Dec found the function undefined on the page for exactly that reason.
+        "remindersJson: function(){ return call('remindersJson') || '[]'; }," +
         "openPermission: function(kind){ return call('openPermission', String(kind || '')) === 'true'; }," +
         "permissionState: function(){ try { return JSON.parse(call('permissionState') || '{}'); } catch (e) { return {}; } }," +
         "appVersion: function(){ try { return JSON.parse(call('appVersion') || 'null'); } catch (e) { return null; } }," +
