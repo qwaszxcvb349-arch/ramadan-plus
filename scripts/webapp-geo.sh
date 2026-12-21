@@ -86,11 +86,18 @@ adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
 adb shell settings put secure location_providers_allowed +gps,+network >/dev/null 2>&1 || true
 # A position that is nowhere near the app's own default, so "it read the phone" cannot be confused
 # with "it fell back to the city it already had": Alexandria.
+# `adb emu geo fix` alone left the phone with no fix at all (`last location=null`), so nothing above
+# the WebView had a position to give. A test provider is the supported way to make the system itself
+# report a place on a modern emulator image.
+adb shell cmd location providers add-test-provider gps >/dev/null 2>&1 || true
+adb shell cmd location providers set-test-provider-enabled gps true >/dev/null 2>&1 || true
+adb shell cmd location providers set-test-provider-location gps --location 31.2001,29.9187 --accuracy 5 >/dev/null 2>&1 || true
 adb emu geo fix 29.9187 31.2001 >/dev/null 2>&1 || true
-sleep 3
+sleep 4
 say "  مفتاح الموقع في النظام: $(adb shell settings get secure location_mode 2>/dev/null | tr -d '\r') (٣ = مفعّل)"
 say "  جوجل بلاي سيرفسز: $(adb shell pm list packages 2>/dev/null | grep -c 'com.google.android.gms') حزمة"
-say "  آخر موقع معروف للنظام: $(adb shell dumpsys location 2>/dev/null | grep -m2 -iE 'last location|gps provider' | tr -d '\r' | tr '\n' ' ')"
+say "  آخر موقع معروف للنظام: $(adb shell dumpsys location 2>/dev/null | grep -m3 -iE 'last location|gps provider|test provider' | tr -d '\r' | tr '\n' ' ')"
+say "  المزوّدون: $(adb shell cmd location providers list 2>/dev/null | tr -d '\r' | head -4 | tr '\n' ' ')"
 say "  الموقع المزروع في المحاكي: الإسكندرية (31.2001, 29.9187)"
 say "  صلاحية الموقع قبل أي حاجة: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -A0 'ACCESS_FINE_LOCATION' | tr -d '\r')"
 
