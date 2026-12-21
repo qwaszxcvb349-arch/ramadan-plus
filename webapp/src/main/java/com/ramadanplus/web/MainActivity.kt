@@ -197,7 +197,13 @@ class MainActivity : Activity() {
         "(function(){" +
         "if (window.RamadanApp && window.RamadanApp.__rpNative) return;" +
         "var n = window.RPNative; if (!n) return;" +
-        "function call(name, arg){ try { return n[name](arg); } catch (e) { return null; } }" +
+        // A method that takes nothing is called with nothing. Passing an extra undefined to a native
+        // method that declares no parameters makes the bridge throw, and the throw was swallowed into
+        // null - which is why status(), permissionState(), getWirdReminder(), getDhikrVoice() and
+        // remindersJson() all answered empty from the page while the same calls worked when made
+        // straight on the native object. The device run of 21 Dec measured exactly that: the page got
+        // [] while the native call returned six real rows.
+        "function call(name, arg){ try { return arguments.length > 1 ? n[name](arg) : n[name](); } catch (e) { return null; } }" +
         "window.RamadanApp = {" +
         "__rpNative: true," +
         "isApp: true," +
