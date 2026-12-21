@@ -65,6 +65,15 @@ geo_values() {
   hook_line
 }
 
+# «تم» closes the morning-dhikr sheet the site opens over the home card. Clicked from the page, not
+# tapped by coordinates.
+dismiss_dhikr_sheet() {
+  adb logcat -c >/dev/null 2>&1 || true
+  bridge '(function(){try{var els=document.querySelectorAll("button,div,span,a");var n=0;for(var i=0;i<els.length;i++){var t=(els[i].textContent||"").trim();if(t==="تم"&&els[i].offsetParent!==null){els[i].click();n++;}}return "closed:"+n;}catch(e){return "err:"+e;}})()'
+  sleep 3
+  hook_line
+}
+
 say "=== الصفحة بتستلم إحداثيات الإسكندرية؟ ==="
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb shell pm revoke "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
@@ -74,6 +83,7 @@ adb logcat -c >/dev/null 2>&1 || true
 # A fresh install, so the page has no city of its own and has to ask for the position. `-W` and no
 # `/dev/null`: the run of 21 Dec 06:08 threw the launch's own answer away and then could not tell a
 # missing extra from a hook read too late.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 LAUNCH="$(adb shell am start -W -n "$PKG/.MainActivity" --ez fakeGeo true 2>&1 | tr -d '\r' | tr '\n' ' ')"
 say "  الإطلاق: $LAUNCH"
 say "  نسخة التطبيق المركّبة: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionCode | tr -d '\r')"
@@ -100,9 +110,10 @@ echo "$VALUES" | grep -qF '11:58' && say "  الحكم: ظهر ١١:٥٨ ✔" ||
 say ""
 say "--- ٣) على الشاشة ---"
 # The morning dhikr sheet opens over the times card, so it is closed before the frame that is meant to
-# show the times: a frame named for a step it does not show is worse than no frame.
-dump_ui || true
-if tap_word "تم"; then say "  › دُس «تم» (قفل شيت أذكار الصباح)"; sleep 3; fi
+# show the times: a frame named for a step it does not show is worse than no frame. The close is a
+# click from inside the page, because uiautomator's bounds for the WebView land somewhere else and
+# the tap of the previous run reported success while the sheet stayed on the screen.
+say "  قفل شيت أذكار الصباح: $(dismiss_dhikr_sheet)"
 dump_ui || true
 say "  الكلمات: $(words)"
 say "  المدينة على الشاشة: $(grep -oE 'text="[^"]*الإسكندرية[^"]*"' "$UI" 2>/dev/null | head -2 | tr '\n' ' ')"
