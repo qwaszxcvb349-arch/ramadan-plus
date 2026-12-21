@@ -65,6 +65,12 @@ FULL=$(ask '(function(){try{var r=JSON.parse(RamadanApp.remindersJson());var kin
 say "  الخلاصة: $FULL"
 
 say ""
+say "--- ٣ب) الكائن الأصلي مباشرة، مش عن طريق الشيم ---"
+say "  typeof RPNative.remindersJson: $(ask 'String(typeof (window.RPNative && window.RPNative.remindersJson))')"
+say "  النداء المباشر: $(ask '(function(){try{return String(window.RPNative.remindersJson()).slice(0,500);}catch(e){return "native threw: "+e;}})()')"
+say "  ملفات الإعدادات على الجهاز: $(adb shell su 0 sh -c "for f in wird_reminder dhikr_voice adhan_settings; do echo -n \$f:; cat /data/data/$PKG/shared_prefs/\$f.xml 2>/dev/null | tr -d \"\n\" | head -c 400; echo; done" 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+
+say ""
 say "--- ٤) لوج التطبيق: هل بناء القايمة اتكسر؟ ---"
 say "  RamadanPlusReminders: $(adb logcat -d 2>/dev/null | grep -F 'RamadanPlusReminders' | tail -3 | sed 's/^/    /' | tr '\n' ' ')"
 say "  استثناءات: $(adb logcat -d 2>/dev/null | grep -cE 'FATAL EXCEPTION|AndroidRuntime.*ramadanplus')"
