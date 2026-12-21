@@ -276,6 +276,8 @@ jobs:
             screenshot-offlinebuild-*.png
             evidence-channels*.txt
             screenshot-channels-*.png
+            evidence-geo*.txt
+            screenshot-geo-*.png
             screenshot-restore-*.png
             evidence-onboard*.txt
             screenshot-onboard-*.png

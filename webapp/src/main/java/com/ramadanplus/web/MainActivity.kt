@@ -676,6 +676,9 @@ class MainActivity : Activity() {
             useWideViewPort = true
             loadWithOverviewMode = true
             cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            // The page asks for the position once, on the first open, to confirm the city. Without
+            // this the request never reaches the chrome client at all.
+            setGeolocationEnabled(true)
             // One marker in the user agent, so the page can tell it is inside the app if it ever
             // needs to. Nothing else about the agent is changed: a site that sniffs for Chrome
             // should still see Chrome.
@@ -963,9 +966,24 @@ class MainActivity : Activity() {
                 // The app never asks for the position by itself: this is the page asking, which means
                 // the page has already run far enough to want it. The line is here so the order
                 // against the page's own drawing can be read from the log instead of guessed.
-                Log.i("RamadanPlusApp", "geolocation: the page asked for the position")
+                Log.i("RamadanPlusApp", "geolocation: the page asked for the position from " + origin)
+                // Only the app's own page gets the position. Any other origin that ends up in this
+                // WebView - a link the page opened, a frame from somewhere else - is refused, and
+                // the refusal is written down rather than left to look like a failure.
+                if (!isOurOrigin(origin)) {
+                    Log.i("RamadanPlusApp", "geolocation: refused, not our origin: " + origin)
+                    callback.invoke(origin, false, false)
+                    return
+                }
                 if (hasLocationPermission()) {
                     callback.invoke(origin, true, false)
+                    return
+                }
+                // A person who said no once is not asked again on every open: the page is told no,
+                // and the app keeps working on the city it already has.
+                if (getSharedPreferences("wrapper", MODE_PRIVATE).getBoolean("locationRefused", false)) {
+                    Log.i("RamadanPlusApp", "geolocation: already refused once, answering no without asking again")
+                    callback.invoke(origin, false, false)
                     return
                 }
                 pendingGeolocation = callback
@@ -1893,6 +1911,20 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * The page's own address, and the copy inside the APK, and nothing else.
+     *
+     * The offline copy answers from the site's own address (shouldInterceptRequest), so the live
+     * origin covers both. The file:// form is here because a WebView that fell back to the bundled
+     * file would otherwise be refused its own position.
+     */
+    private fun isOurOrigin(origin: String): Boolean {
+        if (origin.isEmpty()) return false
+        val siteHost = Uri.parse(START_URL).host ?: return false
+        if (origin.contains(siteHost)) return true
+        return origin.startsWith("file://") || origin.startsWith(LOCAL_SITE_PREFIX)
+    }
+
     private fun hasLocationPermission(): Boolean {
         val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
@@ -1917,6 +1949,10 @@ class MainActivity : Activity() {
         }
         if (requestCode != LOCATION_REQUEST) return
         // Retained either way: a refusal is an answer the page has to hear, or it waits forever.
+        if (!granted) {
+            getSharedPreferences("wrapper", MODE_PRIVATE).edit().putBoolean("locationRefused", true).apply()
+        }
+        Log.i("RamadanPlusApp", "geolocation: the person answered granted=" + granted)
         pendingGeolocation?.invoke(pendingGeolocationOrigin, granted, false)
         pendingGeolocation = null
         pendingGeolocationOrigin = null

@@ -67,6 +67,13 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  geo)
+    echo "device: the page asking for the position, granted and refused"
+    adb install -r "$REL" > /tmp/geo-install.txt 2>&1 || adb install "$REL" > /tmp/geo-install.txt 2>&1 || true
+    cat /tmp/geo-install.txt
+    bash scripts/webapp-geo.sh || true
+    exit 0
+    ;;
   channels)
     echo "device: every notification channel, and whether it makes a sound"
     adb install -r "$REL" > /tmp/ch-install.txt 2>&1 || adb install "$REL" > /tmp/ch-install.txt 2>&1 || true
