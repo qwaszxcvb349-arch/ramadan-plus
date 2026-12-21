@@ -67,6 +67,14 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  gate)
+    echo "device: the full gate - three adhan voices with no network, then the app's own reminders"
+    adb install -r "$REL" > /tmp/gate-install.txt 2>&1 || adb install "$REL" > /tmp/gate-install.txt 2>&1 || true
+    cat /tmp/gate-install.txt
+    bash scripts/webapp-adhanvoices.sh || true
+    bash scripts/webapp-reminders.sh || true
+    exit 0
+    ;;
   reminders)
     echo "device: what the app hands the page as nextReminders"
     adb install -r "$REL" > /tmp/rem-install.txt 2>&1 || adb install "$REL" > /tmp/rem-install.txt 2>&1 || true
