@@ -98,6 +98,8 @@ shot "after-grant"
 say ""
 say "--- ٣) الصفحة عندها إحداثيات فعلًا؟ ==="
 say "  اللي حفظته الصفحة: $(page_state)"
+say "  مواقيت الشاشة بعد الإذن: $(grep -oE 'text=\"[^\"]*الظهر[^\"]*\"' "$UI" 2>/dev/null | head -2 | tr '\n' ' ')"
+say "  لو الإسكندرية اشتغلت: الظهر حوالي ١١:٥٦ — ولو فضل على الافتراضي: ١١:٤٧"
 dump_ui || true
 say "  على الشاشة: $(words)"
 shot "page-state"
@@ -133,7 +135,9 @@ adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 20
 dump_ui || true
-say "  شيت الإذن على الشاشة؟ $(grep -cE 'While using the app|Don’t allow' "$UI" 2>/dev/null) عقدة"
+say "  شيت إذن الموقع على الشاشة؟ $(grep -cF 'While using the app' "$UI" 2>/dev/null) عقدة (ده اللي يهم)"
+say "  شيت الإشعارات (سؤال تاني خالص): $(grep -cF 'to send you notifications' "$UI" 2>/dev/null) عقدة"
+say "  طلب الموقع في اللوج: $(adb logcat -d 2>/dev/null | grep -cF 'geolocation: the page asked') مرة"
 say "  اللوج: $(adb logcat -d 2>/dev/null | grep -F 'geolocation:' | tail -2 | tr '\n' ' ')"
 say "  على الشاشة: $(words)"
 shot "second-open"
