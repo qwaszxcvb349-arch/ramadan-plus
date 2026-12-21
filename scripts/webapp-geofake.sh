@@ -34,6 +34,16 @@ words() { grep -oE 'text="[^"]{1,30}"' "$UI" 2>/dev/null | sed 's/^text="//; s/"
 
 shot() { N=$((N + 1)); local f="screenshot-geofake-$(printf %02d "$N")-$1.png"; adb exec-out screencap -p > "$f" 2>/dev/null || true; say "  frame: $f"; }
 
+tap_word() {
+  local target="$1" bounds
+  dump_ui || return 1
+  bounds=$(tr '<' '\n' < "$UI" | grep -F "$target" \
+    | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
+  [ -n "$bounds" ] || return 1
+  set -- $(echo "$bounds" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) >/dev/null 2>&1
+}
+
 bridge() {
   adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$(printf '%s' "$1" | base64 -w0)" >/dev/null 2>&1 || true
   sleep 3
@@ -81,16 +91,22 @@ say ""
 say "--- ٢) الصفحة عملت بالإحداثيات إيه؟ ---"
 VALUES="$(geo_values)"
 say "  من حالة الصفحة: $VALUES"
-say "  المتوقع للإسكندرية: placeName=الإسكندرية · fajr ٠٥:٢١ · dhuhr ١١:٥٨ · isha ١٨:٢٦"
+say "  المتوقع للإسكندرية: fajr ٠٥:٢١ · dhuhr ١١:٥٨ · isha ١٨:٢٦ · وعلى الشاشة «الظهر ١١:٥٨ ص · الإسكندرية» (الصفحة بتسيب placeName فاضي وبترسم اسم المدينة من مكانها هي)"
 say "  اللي بيفضل لو مالقاش: placeName فاضي · fajr ٠٥:٠٣ · dhuhr ١١:٤٧ · isha ١٨:٢٢"
 echo "$VALUES" | grep -qF '05:21' && say "  الحكم: فجر ٠٥:٢١ ✔" || say "  الحكم: فجر مش ٠٥:٢١ ✘"
 echo "$VALUES" | grep -qF '11:58' && say "  الحكم: ظهر ١١:٥٨ ✔" || say "  الحكم: ظهر مش ١١:٥٨ ✘"
-echo "$VALUES" | grep -qF 'الإسكندرية' && say "  الحكم: المدينة الإسكندرية ✔" || say "  الحكم: المدينة مش الإسكندرية ✘"
+
 
 say ""
 say "--- ٣) على الشاشة ---"
+# The morning dhikr sheet opens over the times card, so it is closed before the frame that is meant to
+# show the times: a frame named for a step it does not show is worse than no frame.
+dump_ui || true
+if tap_word "تم"; then say "  › دُس «تم» (قفل شيت أذكار الصباح)"; sleep 3; fi
 dump_ui || true
 say "  الكلمات: $(words)"
+say "  المدينة على الشاشة: $(grep -oE 'text="[^"]*الإسكندرية[^"]*"' "$UI" 2>/dev/null | head -2 | tr '\n' ' ')"
+grep -qF 'الإسكندرية' "$UI" 2>/dev/null && say "  الحكم: المدينة الإسكندرية ✔ (من الشاشة)" || say "  الحكم: المدينة مش الإسكندرية ✘"
 say "  سطر الظهر: $(grep -oE 'text=\"[^\"]*الظهر[^\"]*\"' "$UI" 2>/dev/null | head -2 | tr '\n' ' ')"
 say "  سطر الفجر: $(grep -oE 'text=\"[^\"]*الفجر[^\"]*\"' "$UI" 2>/dev/null | head -3 | tr '\n' ' ')"
 shot "alexandria"
