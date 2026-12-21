@@ -46,6 +46,21 @@ bridge() {
   sleep 3
 }
 
+# The page's own geolocation answer, written to a global and read a moment later: the hook returns
+# the call's immediate value, and a promise would come back empty.
+geo_probe() {
+  adb logcat -c >/dev/null 2>&1 || true
+  bridge '(function(){window.__geoProbe="waiting";if(!navigator.geolocation){window.__geoProbe=JSON.stringify({err:"no api"});return "no api";}navigator.geolocation.getCurrentPosition(function(p){window.__geoProbe=JSON.stringify({ok:true,lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy});},function(e){window.__geoProbe=JSON.stringify({ok:false,code:e.code,msg:e.message});},{enableHighAccuracy:true,timeout:20000,maximumAge:0});return "asked";})()'
+  sleep 26
+  adb logcat -c >/dev/null 2>&1 || true
+  bridge 'String(window.__geoProbe)'
+  sleep 5
+  local line
+  line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*hook: runJs result=//')
+  [ -n "$line" ] || line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs answer=" | tail -1 | sed 's/.*hook: runJs answer=//')
+  echo "$line"
+}
+
 # What the page kept for itself after the answer: its own keys, and any coordinate-looking number.
 page_state() {
   adb logcat -c >/dev/null 2>&1 || true
@@ -89,15 +104,22 @@ adb shell settings put secure location_providers_allowed +gps,+network >/dev/nul
 # `adb emu geo fix` alone left the phone with no fix at all (`last location=null`), so nothing above
 # the WebView had a position to give. A test provider is the supported way to make the system itself
 # report a place on a modern emulator image.
-adb shell cmd location providers add-test-provider gps >/dev/null 2>&1 || true
-adb shell cmd location providers set-test-provider-enabled gps true >/dev/null 2>&1 || true
-adb shell cmd location providers set-test-provider-location gps --location 31.2001,29.9187 --accuracy 5 >/dev/null 2>&1 || true
+#
+# The run of 21 Dec 05:53 threw these commands' own output away and then printed
+# `المزوّدون: Unknown command: list`, so nobody could tell whether a provider was ever added. Every
+# call below keeps its answer.
+say "  cmd location help:"
+adb shell cmd location help 2>&1 | tr -d '\r' | head -14 | sed 's/^/    /' | tee -a "$OUT"
+say "  add-test-provider: $(adb shell cmd location providers add-test-provider gps 2>&1 | tr -d '\r' | head -3 | tr '\n' ' ')"
+say "  set-test-provider-enabled: $(adb shell cmd location providers set-test-provider-enabled gps true 2>&1 | tr -d '\r' | head -3 | tr '\n' ' ')"
+say "  set-test-provider-location: $(adb shell cmd location providers set-test-provider-location gps --location 31.2001,29.9187 --accuracy 5 2>&1 | tr -d '\r' | head -3 | tr '\n' ' ')"
+say "  providers: $(adb shell cmd location providers 2>&1 | tr -d '\r' | head -6 | tr '\n' ' ')"
 adb emu geo fix 29.9187 31.2001 >/dev/null 2>&1 || true
 sleep 4
 say "  مفتاح الموقع في النظام: $(adb shell settings get secure location_mode 2>/dev/null | tr -d '\r') (٣ = مفعّل)"
 say "  جوجل بلاي سيرفسز: $(adb shell pm list packages 2>/dev/null | grep -c 'com.google.android.gms') حزمة"
 say "  آخر موقع معروف للنظام: $(adb shell dumpsys location 2>/dev/null | grep -m3 -iE 'last location|gps provider|test provider' | tr -d '\r' | tr '\n' ' ')"
-say "  المزوّدون: $(adb shell cmd location providers list 2>/dev/null | tr -d '\r' | head -4 | tr '\n' ' ')"
+say "  مزوّدات النظام: $(adb shell dumpsys location 2>/dev/null | grep -iE '^\s*(gps|network|fused|passive) provider|provider:' | head -8 | tr -d '\r' | tr '\n' ' ')"
 say "  الموقع المزروع في المحاكي: الإسكندرية (31.2001, 29.9187)"
 say "  صلاحية الموقع قبل أي حاجة: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -A0 'ACCESS_FINE_LOCATION' | tr -d '\r')"
 
@@ -105,6 +127,10 @@ say ""
 say "--- ١) أول فتحة: الصفحة بتطلب الموقع، وأندرويد بيسأل ==="
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+# A fix pushed while nothing is listening can be dropped by the emulator's GPS HAL, so the position
+# is pushed again every two seconds for the whole time the page is asking.
+( i=0; while [ $i -lt 40 ]; do adb emu geo fix 29.9187 31.2001 >/dev/null 2>&1 || true; i=$((i+1)); sleep 2; done ) &
+GEOFIX=$!
 sleep 22
 dump_ui || true
 say "  على الشاشة: $(words)"
@@ -126,6 +152,10 @@ shot "after-grant"
 
 say ""
 say "--- ٣) الصفحة عندها إحداثيات فعلًا؟ ==="
+# Asked straight at the page's own geolocation API, so the answer is the WebView's verdict and not a
+# guess made from the times: ok means coordinates reached the page; a code means the platform refused
+# (1), had no provider (2) or never answered (3).
+say "  سؤال الصفحة نفسها عن الموقع: $(geo_probe)"
 say "  اللي حفظته الصفحة: $(page_state)"
 say "  من حالة الصفحة نفسها: $(geo_values)"
 say "  المتوقع لو الإسكندرية وصلت: fajr ٠٥:٢١ · dhuhr ١١:٥٨ · isha ٦:٢٦ · placeName=الإسكندرية"
@@ -136,6 +166,9 @@ say "  لو الإسكندرية اشتغلت: الظهر حوالي ١١:٥٦ �
 dump_ui || true
 say "  على الشاشة: $(words)"
 shot "page-state"
+
+kill "$GEOFIX" 2>/dev/null || true
+wait "$GEOFIX" 2>/dev/null || true
 
 say ""
 say "--- ٤) الرفض: تليفون جديد والصلاحية مرفوضة ==="
@@ -158,7 +191,8 @@ if tap_word "عبادات"; then say "  › دُس «عبادات»"; fi
 sleep 4
 dump_ui || true
 say "  على الشاشة: $(words)"
-say "  التطبيق وقع؟ $(adb logcat -d 2>/dev/null | grep -cE 'FATAL EXCEPTION|AndroidRuntime.*ramadanplus') حادثة"
+say "  التطبيق وقع؟ $(adb logcat -d 2>/dev/null | grep -cF 'FATAL EXCEPTION' ) حادثة"
+say "  عملية التطبيق لسه موجودة؟ $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 shot "after-deny-tab"
 
 say ""
