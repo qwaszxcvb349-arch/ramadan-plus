@@ -41,11 +41,13 @@ say "  شبكة نشطة: $(adb shell dumpsys connectivity 2>/dev/null | grep -m
 shot "airplane-on"
 
 say ""
-say "--- ٢) اختيار «أذان المسجد الحرام ٢٠١٣» والتطبيق من غير نت ---"
-adb logcat -c >/dev/null 2>&1 || true
-pick "adhan_makkah_2013.mp3"
-say "  سطور الصوت:"
-adb logcat -d 2>/dev/null | grep -E "RamadanPlusAdhan" | sed 's/^/    /' | tee -a "$OUT"
+say "--- ٢) اختيار التلاتة واحد ورا التاني، والتطبيق من غير نت ---"
+for voice in adhan_makkah_2013.mp3 adhan_makkah_maghrib.mp3 adhan_cc0_beautiful.mp3; do
+  say "  › $voice"
+  adb logcat -c >/dev/null 2>&1 || true
+  pick "$voice"
+  adb logcat -d 2>/dev/null | grep -E "RamadanPlusAdhan" | sed 's/^/    /' | tee -a "$OUT"
+done
 
 say ""
 say "--- ٣) الملف بقى في مجلد التطبيق؟ ---"
@@ -59,10 +61,8 @@ say "  القنوات: $(adb shell dumpsys notification --noredact 2>/dev/null |
 say "  صوت القناة: $(adb shell dumpsys notification --noredact 2>/dev/null | grep -A3 'adhan_v_' | grep -iE 'sound|content://' | head -3 | tr -d '\r' | tr '\n' ' ')"
 
 say ""
-say "--- ٥) صوت تاني كمان (المغرب) ---"
-adb logcat -c >/dev/null 2>&1 || true
-pick "adhan_makkah_maghrib.mp3"
-adb logcat -d 2>/dev/null | grep -E "RamadanPlusAdhan" | sed 's/^/    /' | tee -a "$OUT"
+say "--- ٥) الملفات في مجلد التطبيق والقنوات اللي اتعملت ---"
+say "  ملفات files/adhan: $(adb shell su 0 ls -l /data/data/$PKG/files/adhan 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
 
 say ""
 say "--- ٦) تحكم: اسم مش موجود — لازم يفشل ومايغيّرش الصوت ---"
