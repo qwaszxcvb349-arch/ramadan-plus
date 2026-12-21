@@ -51,6 +51,12 @@ RAW=$(ask '(function(){try{var r=RamadanApp.remindersJson();JSON.parse(r);return
 say "  الرد: $RAW"
 
 say ""
+say "--- ٢ب) مدينة: `seedPlace` بيتقرأ في onNewIntent، فالفتحة الباردة لوحدها مابتكفيش ---"
+adb shell am start -n "$PKG/.MainActivity" --ez seedPlace true >/dev/null 2>&1 || true
+sleep 4
+say "  مكان التطبيق: $(ask 'JSON.stringify((function(){var s=RamadanApp.status&&RamadanApp.status()||{};return {placeState:s.pageState,city:s.city};})())')"
+
+say ""
 say "--- ٣) بعد تسليح تذكيرات معروفة (ورد ٢٠:٣٠ + ذكر متكرر كل ٥ دقايق) ---"
 say "  الورد: $(ask 'String(RamadanApp.setWirdReminder("20:30", 4))')"
 say "  الذكر المتكرر: $(ask 'String(RamadanApp.setRepeatingDhikr({enabled:true,text:"سبحان الله",everyMinutes:5}))')"
@@ -59,7 +65,12 @@ FULL=$(ask '(function(){try{var r=JSON.parse(RamadanApp.remindersJson());var kin
 say "  الخلاصة: $FULL"
 
 say ""
-say "--- ٣) التطبيق حي؟ ---"
+say "--- ٤) لوج التطبيق: هل بناء القايمة اتكسر؟ ---"
+say "  RamadanPlusReminders: $(adb logcat -d 2>/dev/null | grep -F 'RamadanPlusReminders' | tail -3 | sed 's/^/    /' | tr '\n' ' ')"
+say "  استثناءات: $(adb logcat -d 2>/dev/null | grep -cE 'FATAL EXCEPTION|AndroidRuntime.*ramadanplus')"
+
+say ""
+say "--- ٥) التطبيق حي؟ ---"
 say "  PID: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r') · وقوع: $(adb logcat -d 2>/dev/null | grep -cF 'FATAL EXCEPTION')"
 adb exec-out screencap -p > screenshot-reminders-1.png 2>/dev/null || true
 say "  frame: screenshot-reminders-1.png"
