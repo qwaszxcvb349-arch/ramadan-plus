@@ -42,14 +42,22 @@ bridge() {
   sleep 3
 }
 
+# Every answer carries a nonce that only this call knows. A readback that does not carry it is
+# reported as NO-ANSWER instead of handing back the previous call's line as if it were this one:
+# a stale answer that looks fresh is worse than a missing one, because it gets believed.
 ask() {
+  local nonce js line
+  nonce="N${RANDOM}${RANDOM}"
+  js=$(printf 'var __n="%s";var r;try{r=(%s);}catch(e){r="ERR:"+e;}return __n+":"+String(r);' "$nonce" "$1")
   adb logcat -c >/dev/null 2>&1 || true
-  bridge "$1"
+  bridge "(function(){$js})()"
   sleep 5
-  local line
   line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*hook: runJs result=//')
   [ -n "$line" ] || line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs answer=" | tail -1 | sed 's/.*hook: runJs answer=//')
-  echo "$line"
+  case "$line" in
+    "$nonce":*) echo "${line#"$nonce":}" ;;
+    *) echo "NO-ANSWER($nonce) got:[$line]" ;;
+  esac
 }
 
 say "=== الراديو: أول دُسّة على التشغيل ==="
@@ -103,7 +111,7 @@ fi
 
 say ""
 say "--- ٥) صف محطة تانية (الشريم): بيتغيّر ولا لأ ---"
-ROW=$(ask '(function(){var b=document.querySelector("[data-rd=\\"station\\"][data-id=\\"shuraim\\"]");if(!b)return "none";var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+" "+Math.round(r.top+r.height/2)+" "+(window.devicePixelRatio||1);})()')
+ROW=$(ask '(function(){var b=document.querySelector("[data-rd=\"station\"][data-id=\"shuraim\"]");if(!b)return "none";var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+" "+Math.round(r.top+r.height/2)+" "+(window.devicePixelRatio||1);})()')
 say "  صف الشريم: $ROW"
 set -- $ROW
 if [ "$#" -ge 3 ] && [ "$1" != "none" ]; then
