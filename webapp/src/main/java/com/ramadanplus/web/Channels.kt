@@ -35,6 +35,9 @@ object Channels {
      *  recording itself, so a tone here would ring over it. */
     const val DHIKR_RUNNING = "dhikr_running"
 
+    /** The quiet progress line while the morning and evening recordings download. */
+    const val DHIKR_DOWNLOAD = "dhikr_download"
+
     private fun sonification(): AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)

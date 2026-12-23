@@ -692,6 +692,9 @@ class MainActivity : Activity() {
         // Every open: a channel created by an older build keeps its old sound for ever, and that is
         // how a phone ends up ringing silently while the app believes it posted a sound.
         Channels.repairAll(this)
+        // The morning and evening recordings, fetched once while the phone is online so the session
+        // itself runs with no network. Off the main thread, and a failure only means a later try.
+        DhikrPrefetch.startIfDue(this)
         webView = WebView(this)
         // A new APK does NOT mean the offline copy is thrown away. It used to: the wrapper cleared the
         // HTTP cache and, on the page's first finish, unregistered the service worker and deleted

@@ -105,7 +105,7 @@ class DhikrVoiceService : Service() {
      */
     private fun playRemote(url: String) {
         Thread {
-            val file = cached(url)
+            val file = DhikrClips.fetch(this, url)
             if (file == null) {
                 Log.w(TAG, "the per-dua recording did not download: " + url + "; staying quiet")
                 stopEverything()
@@ -144,41 +144,6 @@ class DhikrVoiceService : Service() {
             Log.w(TAG, "the recording failed (" + what + "/" + extra + "): " + label)
             stopEverything()
             true
-        }
-    }
-
-    /** The recording, downloaded once and kept under the app's own files. Null when it cannot be had. */
-    private fun cached(url: String): java.io.File? {
-        val name = Integer.toHexString(url.hashCode()) + ".mp3"
-        val target = java.io.File(java.io.File(filesDir, "dhikr-audio"), name)
-        if (target.length() > 0L) return target
-        return try {
-            val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
-                connectTimeout = 20_000
-                readTimeout = 60_000
-                instanceFollowRedirects = true
-            }
-            try {
-                if (connection.responseCode !in 200..299) {
-                    Log.w(TAG, "the recording answered " + connection.responseCode + ": " + url)
-                    return null
-                }
-                val bytes = connection.inputStream.use { it.readBytes() }
-                if (bytes.isEmpty()) return null
-                target.parentFile?.mkdirs()
-                val partial = java.io.File(target.parentFile, name + ".part")
-                partial.writeBytes(bytes)
-                if (!partial.renameTo(target)) {
-                    partial.delete()
-                    return null
-                }
-                target
-            } finally {
-                connection.disconnect()
-            }
-        } catch (failure: Exception) {
-            Log.w(TAG, "the recording did not download: " + failure.message)
-            null
         }
     }
 

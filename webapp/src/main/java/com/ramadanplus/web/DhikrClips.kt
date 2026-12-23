@@ -117,7 +117,14 @@ object DhikrClips {
      * cover at least [COVER] of the dhikr, so a short phrase can never stand in for a long one.
      */
     private fun exact(rows: List<Pair<String, String>>, wanted: String): String? {
-        rows.firstOrNull { normalise(it.first) == wanted }?.let { return it.second }
+        val normalised = rows.map { normalise(it.first) to it.second }
+        normalised.firstOrNull { it.first == wanted }?.let { return it.second }
+        // Same opening, long enough to be the same dhikr: the site's long texts differ from the
+        // recording's wording only past the first eighty letters.
+        if (wanted.length >= PREFIX) {
+            normalised.firstOrNull { it.first.length >= PREFIX && it.first.substring(0, PREFIX) == wanted.substring(0, PREFIX) }
+                ?.let { return it.second }
+        }
         return rows
             .filter { it.first.isNotEmpty() }
             .map { normalise(it.first) to it.second }
@@ -127,6 +134,32 @@ object DhikrClips {
     }
 
     private const val COVER = 0.75
+    private const val PREFIX = 80
+
+    /**
+     * The dhikr the morning and evening sessions read, in the site's own words.
+     *
+     * Copied from `DATA.morning` and `DATA.evening` in the site's `app.js` only to decide what to
+     * download ahead of time. A stale entry costs one download later, never a wrong sound: the
+     * lookup at play time still goes through [find] against the site's files.
+     */
+    val SESSION = listOf(
+        "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.",
+        "اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ.",
+        "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي.",
+        "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.",
+        "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.",
+        "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ، عَلَيْهِ تَوَكَّلْتُ، وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.",
+        "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا.",
+        // the evening session
+        "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.",
+        "اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ.",
+        "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي.",
+        "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.",
+        "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.",
+        "اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ.",
+        "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ، وَهُوَ السَّمِيعُ الْعَلِيمُ.",
+    )
 
     /** phrase number in `sounds.json` to its text; the file is `dhikr-v1-NN.mp3`. */
     private val CLIPS = listOf(
@@ -152,6 +185,54 @@ object DhikrClips {
      * Null is not a failure: the caller falls back to the phone's voice and says so in the log, so a
      * person's own dhikr is still read out.
      */
+    /** The recording for this url if it is already on the phone. */
+    fun cachedFile(context: android.content.Context, url: String): java.io.File? {
+        val file = java.io.File(java.io.File(context.filesDir, "dhikr-audio"), Integer.toHexString(url.hashCode()) + ".mp3")
+        return if (file.length() > 0L) file else null
+    }
+
+    /**
+     * The recording, downloaded once and kept under the app's own files. Null when it cannot be had.
+     *
+     * Blocking: callers are the service's download thread and the prefetch thread, never the main one.
+     */
+    fun fetch(context: android.content.Context, url: String): java.io.File? {
+        cachedFile(context, url)?.let { return it }
+        return try {
+            val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 20_000
+                readTimeout = 60_000
+                instanceFollowRedirects = true
+            }
+            try {
+                if (connection.responseCode !in 200..299) {
+                    android.util.Log.w("RamadanPlusDhikr", "the recording answered " + connection.responseCode + ": " + url)
+                    return null
+                }
+                val bytes = connection.inputStream.use { it.readBytes() }
+                if (bytes.isEmpty()) return null
+                val target = java.io.File(java.io.File(context.filesDir, "dhikr-audio"), Integer.toHexString(url.hashCode()) + ".mp3")
+                target.parentFile?.mkdirs()
+                val partial = java.io.File(target.parentFile, target.name + ".part")
+                partial.writeBytes(bytes)
+                if (!partial.renameTo(target)) {
+                    partial.delete()
+                    return null
+                }
+                target
+            } finally {
+                connection.disconnect()
+            }
+        } catch (failure: Exception) {
+            android.util.Log.w("RamadanPlusDhikr", "the recording did not download: " + failure.message)
+            null
+        }
+    }
+
+    /** Every recording the morning and evening sessions need, once each. */
+    fun sessionUrls(context: android.content.Context): List<String> =
+        SESSION.mapNotNull { find(context, it)?.remote }.distinct()
+
     /** Bare letters: no diacritics, no tatweel, and the letter shapes people write interchangeably. */
     fun normalise(text: String): String {
         val stripped = StringBuilder(text.length)
@@ -164,6 +245,11 @@ object DhikrClips {
                 else -> stripped.append(character)
             }
         }
-        return stripped.toString().replace(Regex("\\s+"), " ").trim()
+        // Punctuation too: the site's texts end in a full stop and carry Arabic commas, and an
+        // exact match that fails on a comma is a match that never happens.
+        return stripped.toString()
+            .replace(Regex("[^\\u0621-\\u064A0-9 ]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
     }
 }
