@@ -284,6 +284,8 @@ jobs:
             screenshot-adhanvoices-*.png
             evidence-reminders*.txt
             screenshot-reminders-*.png
+            evidence-prayer*.txt
+            screenshot-prayer-*.png
             screenshot-restore-*.png
             evidence-onboard*.txt
             screenshot-onboard-*.png

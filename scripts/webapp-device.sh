@@ -67,6 +67,13 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  prayer)
+    echo "device: what the prayer record button actually does"
+    adb install -r "$REL" > /tmp/prayer-install.txt 2>&1 || adb install "$REL" > /tmp/prayer-install.txt 2>&1 || true
+    cat /tmp/prayer-install.txt
+    bash scripts/webapp-prayer.sh || true
+    exit 0
+    ;;
   gate)
     echo "device: the full gate - three adhan voices with no network, then the app's own reminders"
     adb install -r "$REL" > /tmp/gate-install.txt 2>&1 || adb install "$REL" > /tmp/gate-install.txt 2>&1 || true
