@@ -208,6 +208,10 @@ object AdhanEngine {
                     "at",
                     org.json.JSONObject().apply {
                         for (name in PRAYER_ORDER) instantOf(schedule, name)?.let { put(name, it) }
+                        // Sunrise is on the timetable the page draws but it is not a prayer, so it
+                        // never gets an alarm - and leaving it out of this object left the home
+                        // screen's الشروق row reading --:-- inside the app while the site showed it.
+                        put("Sunrise", schedule.sunrise)
                     },
                 )
                 put(
@@ -217,6 +221,7 @@ object AdhanEngine {
                             val at = instantOf(schedule, name) ?: continue
                             put(name, clockOf(at, place.timeZoneId))
                         }
+                        put("Sunrise", clockOf(schedule.sunrise, place.timeZoneId))
                     },
                 )
                 tomorrowSchedule?.let { schedule ->
@@ -306,6 +311,7 @@ object AdhanEngine {
 
     private fun instantOf(schedule: PrayerSchedule, name: String): Long? = when (name) {
         "Fajr" -> schedule.fajr
+        "Sunrise" -> schedule.sunrise
         "Dhuhr" -> schedule.dhuhr
         "Asr" -> schedule.asr
         "Maghrib" -> schedule.maghrib
