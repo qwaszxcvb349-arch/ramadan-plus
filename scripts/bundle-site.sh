@@ -20,6 +20,16 @@ OUT="${1:-webapp/src/main/assets/site}"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
+# A pinned snapshot is the whole point of the snapshot: the site is published by another agent every
+# few minutes, and a build that chases it never finishes. When SITE_FROM names a directory that
+# already holds a copy, that copy is what goes in - no network, no second build.
+if [ -n "${SITE_FROM:-}" ] && [ -f "$SITE_FROM/BUILD" ]; then
+  echo "bundle-site: copying the pinned snapshot at $SITE_FROM"
+  cp -a "$SITE_FROM/." "$OUT/"
+  echo "bundle-site: the snapshot is build $(tr -d '[:space:]' < "$OUT/BUILD")"
+  exit 0
+fi
+
 echo "bundle-site: reading the shell list from $BASE/sw.js"
 curl -fsS -H "Cache-Control: no-cache" "$BASE/sw.js" -o /tmp/sw-bundle.js
 BUILD=$(sed -n 's/^const BUILD = "\([0-9]*\)";.*/\1/p' /tmp/sw-bundle.js | head -1)

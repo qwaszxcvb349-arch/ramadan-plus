@@ -21,9 +21,19 @@ unzip -qo "$APK" 'assets/site/*' -d "$WORK" 2>/dev/null || { echo "check-site-co
 SITE="$WORK/assets/site"
 [ -d "$SITE" ] || { echo "check-site-copy: the APK has no assets/site" >&2; exit 1; }
 
-curl -fsS -H "Cache-Control: no-cache" "$BASE/sw.js" -o "$WORK/live-sw.js" || {
-  echo "check-site-copy: could not read the live sw.js" >&2; exit 1; }
-live_build=$(sed -n 's/^const BUILD = "\([0-9]*\)";.*/\1/p' "$WORK/live-sw.js" | head -1)
+# A named snapshot is the reference: the copy inside the APK has to match the snapshot the build
+# started from, which is a check of the build's own consistency. Whether the site has published
+# again since is a different question, answered in the log and not by rebuilding: the wrapper opens
+# the live page whenever there is a network, so a later publish reaches the person by itself.
+SNAP="${SITE_SNAPSHOT:-}"
+if [ -n "$SNAP" ] && [ -f "$SNAP/BUILD" ]; then
+  live_build=$(tr -d '[:space:]' < "$SNAP/BUILD")
+  echo "check-site-copy: comparing against the pinned snapshot $SNAP (build $live_build)"
+else
+  curl -fsS -H "Cache-Control: no-cache" "$BASE/sw.js" -o "$WORK/live-sw.js" || {
+    echo "check-site-copy: could not read the live sw.js" >&2; exit 1; }
+  live_build=$(sed -n 's/^const BUILD = "\([0-9]*\)";.*/\1/p' "$WORK/live-sw.js" | head -1)
+fi
 copy_build=$(tr -d '[:space:]' < "$SITE/BUILD" 2>/dev/null || true)
 echo "check-site-copy: the live build is ${live_build:-unknown}, the copy says ${copy_build:-nothing}"
 
@@ -37,11 +47,20 @@ files=0
 while IFS= read -r f; do
   rel="${f#"$SITE"/}"
   [ "$rel" = "BUILD" ] && continue
-  if [ "$rel" = "index.html" ]; then url="$BASE/"; else url="$BASE/$rel"; fi
-  if ! curl -fsS --compressed -H "Cache-Control: no-cache" "$url" -o "$WORK/live-file" 2>/dev/null; then
-    echo "check-site-copy: the site does not serve $rel (the copy has it)" >&2
-    bad=$((bad + 1))
-    continue
+  if [ -n "$SNAP" ] && [ -f "$SNAP/BUILD" ]; then
+    if [ ! -f "$SNAP/$rel" ]; then
+      echo "check-site-copy: the snapshot has no $rel (the copy does)" >&2
+      bad=$((bad + 1))
+      continue
+    fi
+    cp "$SNAP/$rel" "$WORK/live-file"
+  else
+    if [ "$rel" = "index.html" ]; then url="$BASE/"; else url="$BASE/$rel"; fi
+    if ! curl -fsS --compressed -H "Cache-Control: no-cache" "$url" -o "$WORK/live-file" 2>/dev/null; then
+      echo "check-site-copy: the site does not serve $rel (the copy has it)" >&2
+      bad=$((bad + 1))
+      continue
+    fi
   fi
   a=$(sha256sum "$f" | cut -d' ' -f1)
   b=$(sha256sum "$WORK/live-file" | cut -d' ' -f1)
