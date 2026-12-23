@@ -67,6 +67,13 @@ case "$ONLY" in
     bash scripts/webapp-quran-offline.sh || true
     exit 0
     ;;
+  adhantimes)
+    echo "device: is an adhan armed for every prayer, and does it ring with the screen off"
+    adb install -r "$REL" > /tmp/adhan-install.txt 2>&1 || adb install "$REL" > /tmp/adhan-install.txt 2>&1 || true
+    cat /tmp/adhan-install.txt
+    bash scripts/webapp-adhantimes.sh || true
+    exit 0
+    ;;
   prayer)
     echo "device: what the prayer record button actually does"
     adb install -r "$REL" > /tmp/prayer-install.txt 2>&1 || adb install "$REL" > /tmp/prayer-install.txt 2>&1 || true

@@ -31,6 +31,10 @@ object Channels {
     const val WIRD = WirdReminder.CHANNEL_ID
     const val DHIKR_VOICE = DhikrVoice.CHANNEL_ID
 
+    /** The service's own notification while the dhikr is being read. Silent: the service plays the
+     *  recording itself, so a tone here would ring over it. */
+    const val DHIKR_RUNNING = "dhikr_running"
+
     private fun sonification(): AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -65,6 +69,10 @@ object Channels {
         // Was IMPORTANCE_LOW with no sound: the reminder arrived and said nothing.
         Want(DHIKR_VOICE, "أذكار بالصوت", NotificationManager.IMPORTANCE_DEFAULT, phoneTone(),
             "قراءة الأذكار بصوت الجهاز في وقتها"),
+        // The reading in progress: a quiet, soundless notification, because the sound is the recording
+        // the service is playing. Without it the phone rang a tone over the voice.
+        Want(DHIKR_RUNNING, "جاري قراءة الذكر", NotificationManager.IMPORTANCE_LOW, null,
+            "إشعار وقت قراءة الذكر، وفيه زر الإيقاف", vibrate = false),
     )
 
     /** Called on every open: cheap when everything is already right, and it fixes what is not. */

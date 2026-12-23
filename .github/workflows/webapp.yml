@@ -286,6 +286,8 @@ jobs:
             screenshot-reminders-*.png
             evidence-prayer*.txt
             screenshot-prayer-*.png
+            evidence-adhantimes*.txt
+            screenshot-adhantimes-*.png
             screenshot-restore-*.png
             evidence-onboard*.txt
             screenshot-onboard-*.png

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Does the adhan actually ring for every prayer?
+#
+# Ahmed's report of 24 Dec: the adhan does not come at all the times. Three different things can
+# produce that, and they look identical from the outside: nothing armed (no place, no permission, or
+# a failed rearm), armed but refused by the system (exact alarms denied, so Doze moves it), or armed
+# and fired but silent (channel without sound, notification permission, Do Not Disturb). This run
+# reads all three apart instead of guessing.
+set -uo pipefail
+
+PKG="com.ramadanplus.web"
+OUT="evidence-adhantimes.txt"
+: > "$OUT"
+say() { echo "$1" | tee -a "$OUT"; }
+
+bridge() {
+  adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$(printf '%s' "$1" | base64 -w0)" >/dev/null 2>&1 || true
+  sleep 3
+}
+
+ask() {
+  adb logcat -c >/dev/null 2>&1 || true
+  bridge "$1"
+  sleep 5
+  local line
+  line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*hook: runJs result=//')
+  [ -n "$line" ] || line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs answer=" | tail -1 | sed 's/.*hook: runJs answer=//')
+  echo "$line"
+}
+
+say "=== الأذان: هل بيتسلّح لكل صلاة، وبيرن فعلًا؟ ==="
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez seedPlace true >/dev/null 2>&1 || true
+sleep 25
+say "  التطبيق: PID $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
+
+say ""
+say "--- ١) الصلاحيات والحالة اللي الأذان بيعتمد عليها ---"
+say "  status: $(ask 'JSON.stringify(RamadanApp.status())')"
+
+say ""
+say "--- ٢) كام منبه أذان مسجّل عند النظام فعلًا ---"
+say "  عدد المنبهات: $(adb shell dumpsys alarm 2>/dev/null | grep -c "com.ramadanplus.web" || true)"
+say "  عيّنة: $(adb shell dumpsys alarm 2>/dev/null | grep -A2 "com.ramadanplus.web" | grep -E "RTC|origWhen|when=" | head -6 | tr -d '\r' | tr '\n' ' ')"
+say "  من لوج التطبيق: $(adb logcat -d 2>/dev/null | grep -F 'rearm:' | tail -2 | sed 's/.*RamadanPlusAdhan: //' | tr '\n' ' ')"
+
+say ""
+say "--- ٣) إذن المنبهات الدقيقة ---"
+say "  canScheduleExactAlarms: $(adb shell dumpsys alarm 2>/dev/null | grep -m1 -i "exact.*allowed\|Allow while idle" | tr -d '\r')"
+say "  من التطبيق: $(adb logcat -d 2>/dev/null | grep -iE "no exact-alarm permission" | tail -2 | tr -d '\r' | tr '\n' ' ')"
+
+say ""
+say "--- ٤) أذان حقيقي بعد ٢٠ ثانية والشاشة مقفولة ---"
+adb shell am start -n "$PKG/.MainActivity" --ei adhanInSeconds 20 >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
+sleep 30
+say "  اللوج:"
+adb logcat -d 2>/dev/null | grep -E "RamadanPlusAdhan|adhan: test" | tail -8 | sed 's/^/    /' | tee -a "$OUT"
+say "  الإشعار موجود؟ $(adb shell dumpsys notification --noredact 2>/dev/null | grep -c "adhan" || true) سطر فيه adhan"
+say "  صوت شغال؟ $(adb logcat -d 2>/dev/null | grep -c "MediaPlayer state:started" || true) سطر MediaPlayer started"
+say "  القناة: $(adb shell dumpsys notification --noredact 2>/dev/null | grep -m1 -A3 "mId='adhan'" | tr -d '\r' | tr '\n' ' ')"
+
+say ""
+say "--- ٥) الشاشة صاحية والتطبيق لسه شغال ---"
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+say "  PID: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r') · وقوع: $(adb logcat -d 2>/dev/null | grep -cF 'FATAL EXCEPTION')"
+adb exec-out screencap -p > screenshot-adhantimes-1.png 2>/dev/null || true
+say "  frame: screenshot-adhantimes-1.png"
+
+say ""
+say "=== خلاص ==="

@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.IBinder
 import android.speech.tts.TextToSpeech
@@ -14,13 +16,16 @@ import android.util.Log
 import java.util.Locale
 
 /**
- * The dhikr, read aloud by the phone's own voice, with the app closed.
+ * The dhikr, read aloud with the app closed.
  *
  * A service and not the activity, because the reminder fires when nobody has the app open; a
- * foreground service with a notification that carries «قف», so stopping it never needs the app. The
- * voice is Android's Arabic one, asked for by name: ar-EG, then ar-SA, then Arabic generally. When
- * the phone has no Arabic voice the service says so in the log and closes instead of pretending -
- * a silent service that reports success is worse than no voice at all.
+ * foreground service with a notification that carries «قف», so stopping it never needs the app.
+ *
+ * The voice is a real recording: the app ships fourteen of them (`DhikrClips`), the same reciter the
+ * tasbih screen plays, and this path used to ignore them and use the phone's text-to-speech instead.
+ * Ahmed heard that on 24 Dec and called it a cheap woman's voice he does not want. The phone's voice
+ * now only reads a dhikr the app has no recording of - a person's own words - and the log says which
+ * of the two spoke, so a silent reminder is never a mystery.
  */
 class DhikrVoiceService : Service() {
 
@@ -28,12 +33,13 @@ class DhikrVoiceService : Service() {
         const val ACTION_SPEAK = "com.ramadanplus.web.DHIKR_SPEAK"
         const val ACTION_STOP = "com.ramadanplus.web.DHIKR_STOP"
         private const val TAG = "RamadanPlusDhikr"
-        private const val CHANNEL_ID = DhikrVoice.CHANNEL_ID
+        private const val CHANNEL_ID = Channels.DHIKR_RUNNING
         private const val NOTIFICATION_ID = 4301
         private const val UTTERANCE = "dhikr"
     }
 
     private var engine: TextToSpeech? = null
+    private var player: MediaPlayer? = null
     private var stopped = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -52,8 +58,46 @@ class DhikrVoiceService : Service() {
             stopEverything()
             return START_NOT_STICKY
         }
-        speak(text)
+        play(text)
         return START_NOT_STICKY
+    }
+
+    /** A real recording when there is one, the phone's voice only when there is not. */
+    private fun play(text: String) {
+        val asset = DhikrClips.assetFor(text)
+        if (asset == null) {
+            Log.i(TAG, "no recording for this dhikr; reading it with the phone's voice")
+            speak(text)
+            return
+        }
+        try {
+            val descriptor = assets.openFd(asset)
+            val media = MediaPlayer()
+            media.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            media.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
+            descriptor.close()
+            media.setOnCompletionListener {
+                Log.i(TAG, "the recorded dhikr finished: " + asset)
+                stopEverything()
+            }
+            media.setOnErrorListener { _, what, extra ->
+                Log.w(TAG, "the recording failed (" + what + "/" + extra + "): " + asset)
+                stopEverything()
+                true
+            }
+            media.prepare()
+            media.start()
+            player = media
+            Log.i(TAG, "playing the recorded dhikr " + asset)
+        } catch (failure: Exception) {
+            Log.w(TAG, "could not play " + asset + ": " + failure.message + " - reading it with the phone's voice")
+            speak(text)
+        }
     }
 
     private fun speak(text: String) {
@@ -146,6 +190,9 @@ class DhikrVoiceService : Service() {
     private fun stopEverything() {
         if (stopped) return
         stopped = true
+        runCatching { player?.stop() }
+        runCatching { player?.release() }
+        player = null
         runCatching { engine?.stop() }
         runCatching { engine?.shutdown() }
         engine = null
@@ -155,6 +202,9 @@ class DhikrVoiceService : Service() {
 
     override fun onDestroy() {
         stopped = true
+        runCatching { player?.stop() }
+        runCatching { player?.release() }
+        player = null
         runCatching { engine?.stop() }
         runCatching { engine?.shutdown() }
         engine = null
