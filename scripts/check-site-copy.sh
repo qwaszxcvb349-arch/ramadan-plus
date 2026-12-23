@@ -71,7 +71,11 @@ while IFS= read -r f; do
   fi
 done < <(find "$SITE" -type f | sort)
 
-echo "check-site-copy: compared $files files against $BASE"
+if [ -n "$SNAP" ] && [ -f "$SNAP/BUILD" ]; then
+  echo "check-site-copy: compared $files files against the pinned snapshot $SNAP"
+else
+  echo "check-site-copy: compared $files files against $BASE"
+fi
 if [ "$bad" -gt 0 ]; then
   echo "check-site-copy: $bad difference(s) - this copy must not ship" >&2
   exit 1
