@@ -21,11 +21,11 @@ import java.util.Locale
  * A service and not the activity, because the reminder fires when nobody has the app open; a
  * foreground service with a notification that carries «قف», so stopping it never needs the app.
  *
- * The voice is a real recording: the app ships fourteen of them (`DhikrClips`), the same reciter the
- * tasbih screen plays, and this path used to ignore them and use the phone's text-to-speech instead.
- * Ahmed heard that on 24 Dec and called it a cheap woman's voice he does not want. The phone's voice
- * now only reads a dhikr the app has no recording of - a person's own words - and the log says which
- * of the two spoke, so a silent reminder is never a mystery.
+ * The voice is a real recording: the fourteen the app ships (`DhikrClips`), or the per-dua recording
+ * the site already points at in `data-duas-audio.json`, fetched once and kept. This path used to use
+ * the phone's text-to-speech instead, which Ahmed heard on 24 Dec and called a cheap woman's voice he
+ * does not want - so a dhikr with no recording now stays quiet and says so in the log rather than
+ * being read in a voice the person has already refused.
  */
 class DhikrVoiceService : Service() {
 
@@ -41,6 +41,7 @@ class DhikrVoiceService : Service() {
     private var engine: TextToSpeech? = null
     private var player: MediaPlayer? = null
     private var stopped = false
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -62,41 +63,122 @@ class DhikrVoiceService : Service() {
         return START_NOT_STICKY
     }
 
-    /** A real recording when there is one, the phone's voice only when there is not. */
+    /** A real recording, fetched once if it is one of the site's per-dua files; otherwise silence. */
     private fun play(text: String) {
-        val asset = DhikrClips.assetFor(this, text)
-        if (asset == null) {
-            Log.i(TAG, "no recording for this dhikr; reading it with the phone's voice")
-            speak(text)
+        val clip = DhikrClips.find(this, text)
+        if (clip == null) {
+            Log.i(TAG, "no recording for this dhikr; staying quiet instead of reading it in a voice that is not wanted")
+            stopEverything()
             return
         }
+        val asset = clip.asset
+        if (asset != null) {
+            playAsset(asset)
+            return
+        }
+        playRemote(clip.remote ?: return stopEverything())
+    }
+
+    private fun playAsset(asset: String) {
         try {
             val descriptor = assets.openFd(asset)
             val media = MediaPlayer()
-            media.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build(),
-            )
+            media.setAudioAttributes(attributes())
             media.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
             descriptor.close()
-            media.setOnCompletionListener {
-                Log.i(TAG, "the recorded dhikr finished: " + asset)
-                stopEverything()
-            }
-            media.setOnErrorListener { _, what, extra ->
-                Log.w(TAG, "the recording failed (" + what + "/" + extra + "): " + asset)
-                stopEverything()
-                true
-            }
+            finish(media, asset)
             media.prepare()
             media.start()
             player = media
             Log.i(TAG, "playing the recorded dhikr " + asset)
         } catch (failure: Exception) {
-            Log.w(TAG, "could not play " + asset + ": " + failure.message + " - reading it with the phone's voice")
-            speak(text)
+            Log.w(TAG, "could not play " + asset + ": " + failure.message + "; staying quiet")
+            stopEverything()
+        }
+    }
+
+    /**
+     * The site's per-dua recording: downloaded once, kept in the app's own files, played from there.
+     *
+     * The download runs off the main thread - a service that blocks its own thread while a phone
+     * waits on a network call is an ANR - and the player is started back on the main thread.
+     */
+    private fun playRemote(url: String) {
+        Thread {
+            val file = cached(url)
+            if (file == null) {
+                Log.w(TAG, "the per-dua recording did not download: " + url + "; staying quiet")
+                stopEverything()
+                return@Thread
+            }
+            main.post {
+                if (stopped) return@post
+                try {
+                    val media = MediaPlayer()
+                    media.setAudioAttributes(attributes())
+                    media.setDataSource(file.absolutePath)
+                    finish(media, file.name)
+                    media.prepare()
+                    media.start()
+                    player = media
+                    Log.i(TAG, "playing the downloaded dhikr " + file.name)
+                } catch (failure: Exception) {
+                    Log.w(TAG, "could not play " + file.name + ": " + failure.message + "; staying quiet")
+                    stopEverything()
+                }
+            }
+        }.start()
+    }
+
+    private fun attributes(): AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+
+    private fun finish(media: MediaPlayer, label: String) {
+        media.setOnCompletionListener {
+            Log.i(TAG, "the recorded dhikr finished: " + label)
+            stopEverything()
+        }
+        media.setOnErrorListener { _, what, extra ->
+            Log.w(TAG, "the recording failed (" + what + "/" + extra + "): " + label)
+            stopEverything()
+            true
+        }
+    }
+
+    /** The recording, downloaded once and kept under the app's own files. Null when it cannot be had. */
+    private fun cached(url: String): java.io.File? {
+        val name = Integer.toHexString(url.hashCode()) + ".mp3"
+        val target = java.io.File(java.io.File(filesDir, "dhikr-audio"), name)
+        if (target.length() > 0L) return target
+        return try {
+            val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 20_000
+                readTimeout = 60_000
+                instanceFollowRedirects = true
+            }
+            try {
+                if (connection.responseCode !in 200..299) {
+                    Log.w(TAG, "the recording answered " + connection.responseCode + ": " + url)
+                    return null
+                }
+                val bytes = connection.inputStream.use { it.readBytes() }
+                if (bytes.isEmpty()) return null
+                target.parentFile?.mkdirs()
+                val partial = java.io.File(target.parentFile, name + ".part")
+                partial.writeBytes(bytes)
+                if (!partial.renameTo(target)) {
+                    partial.delete()
+                    return null
+                }
+                target
+            } finally {
+                connection.disconnect()
+            }
+        } catch (failure: Exception) {
+            Log.w(TAG, "the recording did not download: " + failure.message)
+            null
         }
     }
 
@@ -188,6 +270,12 @@ class DhikrVoiceService : Service() {
     }
 
     private fun stopEverything() {
+        // The download path finishes on a background thread; the notification and stopSelf belong to
+        // the main thread, so a stop from anywhere lands there first.
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            main.post { stopEverything() }
+            return
+        }
         if (stopped) return
         stopped = true
         runCatching { player?.stop() }

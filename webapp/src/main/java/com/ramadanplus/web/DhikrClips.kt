@@ -16,6 +16,16 @@ package com.ramadanplus.web
 object DhikrClips {
 
     /**
+     * One dhikr's sound: a file inside the APK, or a recording the app fetches once and keeps.
+     *
+     * `asset` is preferred: it works with no network. `remote` is the fallback the site itself uses
+     * (`data-duas-audio.json`), and it is a real recitation, not the phone's voice.
+     */
+    data class Clip(val asset: String?, val remote: String?) {
+        val label: String get() = asset ?: remote ?: ""
+    }
+
+    /**
      * What the site says it has, read from the copy of `sounds.json` inside the APK.
      *
      * The list below was written by hand from that file, and a hand-written copy of a file the site
@@ -50,6 +60,74 @@ object DhikrClips {
         return parsed
     }
 
+    /** The site's per-dua recordings: text to mp3 url. Read once, from the APK's own copy. */
+    @Volatile
+    private var fromDuas: List<Pair<String, String>>? = null
+
+    private fun duaClips(context: android.content.Context): List<Pair<String, String>> {
+        fromDuas?.let { return it }
+        val parsed = try {
+            val raw = context.assets.open("site/data-duas-audio.json").use { it.readBytes().toString(Charsets.UTF_8) }
+            val rows = org.json.JSONArray(raw)
+            val found = ArrayList<Pair<String, String>>()
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                val text = row.optString("arabic")
+                val url = row.optString("url")
+                if (text.isEmpty() || url.isEmpty()) continue
+                found.add(text to url)
+            }
+            found
+        } catch (missing: Exception) {
+            android.util.Log.i("RamadanPlusDhikr", "data-duas-audio.json is not readable: " + missing.message)
+            emptyList()
+        }
+        fromDuas = parsed
+        return parsed
+    }
+
+    /**
+     * The sound for this dhikr, or null when the app has none.
+     *
+     * Null means stay quiet. It used to mean read it with the phone's voice, and Ahmed asked for
+     * that voice to be gone on 24 Dec - a wrong-sounding dhikr is worse than a silent one when the
+     * person has already said they do not want it.
+     */
+    fun find(context: android.content.Context, text: String): Clip? {
+        val wanted = normalise(text)
+        if (wanted.isEmpty()) return null
+        val site = siteClips(context)
+        if (site.isNotEmpty()) {
+            exact(site, wanted)?.let { return Clip(it, null) }
+        }
+        val fallback = CLIPS.map { ("site/sounds/dhikr/dhikr-v1-" + it.first.toString().padStart(2, '0') + ".mp3") to it.second }
+        exact(fallback, wanted)?.let { return Clip(it, null) }
+        val duas = duaClips(context)
+        if (duas.isNotEmpty()) {
+            exact(duas, wanted)?.let { return Clip(null, it) }
+        }
+        return null
+    }
+
+    /**
+     * The longest recording whose text is either the whole dhikr or most of it.
+     *
+     * Exact first, because the loose match this replaced answered a long morning dhikr with the
+     * one-second "الحمد لله" whenever the long text happened to contain it. A partial match now has to
+     * cover at least [COVER] of the dhikr, so a short phrase can never stand in for a long one.
+     */
+    private fun exact(rows: List<Pair<String, String>>, wanted: String): String? {
+        rows.firstOrNull { normalise(it.first) == wanted }?.let { return it.second }
+        return rows
+            .filter { it.first.isNotEmpty() }
+            .map { normalise(it.first) to it.second }
+            .filter { wanted.contains(it.first) && it.first.length >= (wanted.length * COVER).toInt() }
+            .maxByOrNull { it.first.length }
+            ?.second
+    }
+
+    private const val COVER = 0.75
+
     /** phrase number in `sounds.json` to its text; the file is `dhikr-v1-NN.mp3`. */
     private val CLIPS = listOf(
         5 to "أَسْتَغْفِرُ اللَّهَ",
@@ -74,24 +152,6 @@ object DhikrClips {
      * Null is not a failure: the caller falls back to the phone's voice and says so in the log, so a
      * person's own dhikr is still read out.
      */
-    fun assetFor(context: android.content.Context, text: String): String? {
-        val wanted = normalise(text)
-        if (wanted.isEmpty()) return null
-        val site = siteClips(context)
-        if (site.isNotEmpty()) {
-            val hit = site
-                .sortedByDescending { normalise(it.first).length }
-                .firstOrNull { wanted.contains(normalise(it.first)) }
-            if (hit != null) return hit.second
-        }
-        val match = CLIPS
-            .sortedByDescending { normalise(it.second).length }
-            .firstOrNull { wanted.contains(normalise(it.second)) }
-            ?: return null
-        val number = match.first.toString().padStart(2, '0')
-        return "site/sounds/dhikr/dhikr-v1-$number.mp3"
-    }
-
     /** Bare letters: no diacritics, no tatweel, and the letter shapes people write interchangeably. */
     fun normalise(text: String): String {
         val stripped = StringBuilder(text.length)
