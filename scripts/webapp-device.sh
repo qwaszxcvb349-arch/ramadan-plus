@@ -81,6 +81,13 @@ case "$ONLY" in
     bash scripts/webapp-prayer.sh || true
     exit 0
     ;;
+  radio)
+    echo "device: why the first tap on play does nothing, and whether a station row switches"
+    adb install -r "$REL" > /tmp/radio-install.txt 2>&1 || adb install "$REL" > /tmp/radio-install.txt 2>&1 || true
+    cat /tmp/radio-install.txt
+    bash scripts/webapp-radio.sh || true
+    exit 0
+    ;;
   gate)
     echo "device: the full gate - three adhan voices with no network, then the app's own reminders"
     adb install -r "$REL" > /tmp/gate-install.txt 2>&1 || adb install "$REL" > /tmp/gate-install.txt 2>&1 || true

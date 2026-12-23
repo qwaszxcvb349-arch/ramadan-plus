@@ -258,6 +258,12 @@ jobs:
             evidence-netcut*.txt
             screenshot-netcut-*.png
             evidence-tz*.txt
+            evidence-prayer*.txt
+            screenshot-prayer-*.png
+            evidence-adhantimes*.txt
+            screenshot-adhantimes-*.png
+            evidence-radio*.txt
+            screenshot-radio-*.png
             screenshot-tz-*.png
             evidence-update-offline*.txt
             screenshot-update-*.png

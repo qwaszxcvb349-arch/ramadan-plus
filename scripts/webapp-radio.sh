@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# Does the Cairo station actually play inside the app's own WebView?
+# Why does the first tap on play do nothing, and does a station row really switch the station?
 #
-# The site's radio.js asked radiojar for an https stream, and radiojar answered with a redirect to a
-# plain-http mount, which the WebView blocks as mixed content - so the station never made a sound on
-# the phone even though the file only held https links. The backend now proxies that station over
-# https. A green backend test does not prove the WebView accepts it, so this run presses the station
-# with a real finger and reads the audio element's own currentTime twice, three seconds apart.
-#
-# The player creates its Audio element in a closure, so `new Audio` is wrapped before the first play
-# and the element is kept on window.__capA. That is the only way to ask the app's own player what it
-# is doing; nothing here changes the page's behaviour.
+# The tester pressed play on seven stations and got silence the first time and sound the second,
+# every time. Guesses about autoplay policy are cheap; the events are not. This run wraps the media
+# element's own play() before any tap, so the log says whether play() was refused, whether the
+# promise settled, when the stream reached "playing", and what the element's readyState and error
+# code were at each step. Then it does the same for a station row.
 set -uo pipefail
 
 PKG="com.ramadanplus.web"
@@ -18,10 +14,11 @@ UI=/tmp/ui-radio.xml
 N=0
 : > "$OUT"
 say() { echo "$1" | tee -a "$OUT"; }
+shot() { N=$((N + 1)); local f="screenshot-radio-$(printf %02d "$N")-$1.png"; adb exec-out screencap -p > "$f" 2>/dev/null || true; say "  frame: $f"; }
 
 dump_ui() {
   local i
-  for i in 1 2 3 4 5; do
+  for i in 1 2 3; do
     adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/ui.xml 2>/dev/null > "$UI" || true
@@ -31,47 +28,13 @@ dump_ui() {
   return 1
 }
 
-longwords() { grep -oE 'text="[^"]{25,400}"' "$UI" 2>/dev/null | sed 's/^text="//; s/"$//' | head -6 | tr '\n' '|'; }
-
-words() { grep -oE 'text="[^"]{1,40}"' "$UI" 2>/dev/null | sed 's/^text="//; s/"$//' | head -24 | tr '\n' '·'; }
-
-shot() { N=$((N + 1)); local f="screenshot-radio-$(printf %02d "$N")-$1.png"; adb exec-out screencap -p > "$f" 2>/dev/null || true; say "  frame: $f"; }
-
-# $2 = "last" picks the last matching node, which is how the list row wins over the card with the
-# same name at the top of the screen.
 tap_word() {
-  local target="$1" pick="${2:-first}" bounds
+  local target="$1" bounds
   dump_ui || return 1
-  if [ "$pick" = "last" ]; then
-    bounds=$(tr '<' '\n' < "$UI" | grep -F "$target" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tail -1 || true)
-  else
-    bounds=$(tr '<' '\n' < "$UI" | grep -F "$target" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
-  fi
+  bounds=$(tr '<' '\n' < "$UI" | grep -F "$target" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)
   [ -n "$bounds" ] || return 1
   set -- $(echo "$bounds" | sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) >/dev/null 2>&1
-}
-
-tap_any() {
-  local w
-  for w in "$@"; do if tap_word "$w"; then say "  › دُس «$w»"; return 0; fi; done
-  say "  › مش لاقي ولا واحد من: $*"
-  return 1
-}
-
-answer_sheets() {
-  local i
-  for i in 1 2 3 4; do
-    dump_ui || return 0
-    if grep -qF "While using the app" "$UI" 2>/dev/null; then tap_word "While using the app" || true
-    elif grep -qF "أثناء استخدام التطبيق" "$UI" 2>/dev/null; then tap_word "أثناء استخدام التطبيق" || true
-    elif grep -qF "الأذان محتاج إذن المنبهات الدقيقة" "$UI" 2>/dev/null; then tap_word "مش دلوقتي" || true
-    elif grep -qF "مش دلوقتي" "$UI" 2>/dev/null; then tap_word "مش دلوقتي" || true
-    elif grep -qF "Don’t allow" "$UI" 2>/dev/null; then tap_word "Don’t allow" || true
-    else return 0
-    fi
-    sleep 2
-  done
 }
 
 bridge() {
@@ -79,198 +42,85 @@ bridge() {
   sleep 3
 }
 
-# What the app's own player says about itself, read out of the logcat line the hook writes.
-reading() {
+ask() {
   adb logcat -c >/dev/null 2>&1 || true
-  bridge '(function(){var a=window.__capA;return JSON.stringify({hooked:!!a,paused:a?a.paused:null,t:(a&&typeof a.currentTime==="number")?Math.round(a.currentTime*10)/10:null,ready:a?a.readyState:null,net:a?a.networkState:null,playing:(window.DKRadio&&DKRadio.isPlaying)?DKRadio.isPlaying():null,src:a?String(a.src||"").slice(0,70):""});})()'
+  bridge "$1"
   sleep 5
   local line
   line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*hook: runJs result=//')
-  if [ -z "$line" ]; then
-    line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs answer=" | tail -1 | sed 's/.*hook: runJs answer=//')
-  fi
+  [ -n "$line" ] || line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs answer=" | tail -1 | sed 's/.*hook: runJs answer=//')
   echo "$line"
 }
 
-
-# The accessibility bounds for the station row missed it twice - the tap landed and nothing happened,
-# and the player never even created its Audio element. So the row's own rectangle is read from the
-# page and mapped onto the screen: 720x1600 is what the emulator reports, and the page fills it.
-station_press() {
-  local raw x y iw ih sx sy
-  adb logcat -c >/dev/null 2>&1 || true
-  bridge '(function(){var b=document.querySelector("[data-rd=station][data-id=cairo]");if(!b)return JSON.stringify({found:false});var r=b.getBoundingClientRect();return JSON.stringify({found:true,x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2),iw:Math.round(innerWidth),ih:Math.round(innerHeight)});})()'
-  sleep 5
-  raw=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*hook: runJs result=//' | tr -d '\\"')
-  case "$raw" in
-    *found:true*) : ;;
-    *) say "  › صف المحطة مش موجود في الصفحة (${raw:-no answer})"; return 1 ;;
-  esac
-  x=$(echo "$raw" | sed -n 's/.*x:\([0-9]*\).*/\1/p')
-  y=$(echo "$raw" | sed -n 's/.*y:\([0-9]*\).*/\1/p')
-  iw=$(echo "$raw" | sed -n 's/.*iw:\([0-9]*\).*/\1/p')
-  ih=$(echo "$raw" | sed -n 's/.*ih:\([0-9]*\).*/\1/p')
-  [ -n "$x" ] && [ -n "$iw" ] && [ "$iw" -gt 0 ] || { say "  › مقدرتش أقرأ مكان الصف ($raw)"; return 1; }
-  sx=$(( x * 720 / iw ))
-  sy=$(( y * 1600 / ih ))
-  say "  الصف في الصفحة: x=$x y=$y من ${iw}x${ih} → على الشاشة ($sx,$sy)"
-  adb shell input tap "$sx" "$sy" >/dev/null 2>&1 || true
-  return 0
-}
-
-say "=== الإذاعة: هل محطة القاهرة بتشتغل جوه ويب فيو التطبيق ==="
-adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+say "=== الراديو: أول دُسّة على التشغيل ==="
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
-adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
-adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
-adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1 || true
-adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
-adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-adb emu geo fix 31.2357 30.0444 >/dev/null 2>&1 || true
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 28
-answer_sheets
-say "  النسخة: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | tr -d '\r')"
-say "  البناء اللي جوه الصفحة: $(adb logcat -d 2>/dev/null | grep -F 'page build=' | tail -1 | sed 's/.*page build=//')"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez seedPlace true >/dev/null 2>&1 || true
+sleep 25
+say "  التطبيق: PID $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 
 say ""
-say "--- ١) الشاشة اللي فيها المحطات ---"
-if tap_any "المزيد"; then sleep 4; fi
-answer_sheets
-dump_ui || true
-if ! grep -qF "إذاعة القرآن" "$UI" 2>/dev/null; then
-  say "  › «إذاعة القرآن» مش على الشاشة — بدُس «المزيد» تاني"
-  tap_word "المزيد" || true
-  sleep 4
-  dump_ui || true
-fi
-if grep -qF "إذاعة القرآن" "$UI" 2>/dev/null; then
-  tap_word "إذاعة القرآن" || true
-  sleep 4
-else
-  say "  › «إذاعة القرآن» لسه مش على الشاشة — بفتح شاشة الإذاعة من راوتر الصفحة"
-  bridge "(function(){try{showScreen('radio');return 'ok';}catch(e){return 'err:'+e.message}})()"
-  sleep 3
-fi
-answer_sheets
-dump_ui || true
-say "  على الشاشة: $(words)"
-shot "stations"
-
-say ""
-say "--- ٢) قبل أي تشغيل: نلفّ Audio عشان نقدر نسأل المشغّل عن نفسه ---"
-bridge '(function(){window.__capA=null;var O=window.Audio;window.Audio=function(){var a=new O();window.__capA=a;return a;};return "hooked";})()'
-say "  بعد الهك: $(reading)"
-shot "before"
-
-say ""
-say "--- ٣) دُس محطة القاهرة (الصف نفسه، مش الكارت) ---"
-if station_press; then
-  say "  › دُس صف محطة القاهرة من مكانه الحقيقي في الصفحة"
-else
-  if tap_word "إذاعة القرآن الكريم من القاهرة" last; then
-    say "  › دُس صف «إذاعة القرآن الكريم من القاهرة» من شجرة الشاشة"
-  else
-    say "  › الصف مش موجود — دُست الكارت"
-    tap_word "إذاعة القرآن الكريم من القاهرة" || true
-  fi
-fi
-sleep 2
-say "  بعد ثانيتين: $(reading)"
-dump_ui || true
-say "  على الشاشة: $(words)"
-shot "after-station-tap"
-
-say ""
-say "--- ٤) تلات ثواني كمان: الوقت بيتحرك؟ ---"
+say "--- ٠) اقفل شيتات أول تشغيل وافتح شاشة الراديو ---"
+say "  القفل: $(ask '(function(){try{var n=0;var els=document.querySelectorAll("button,div,span,a");for(var i=0;i<els.length;i++){var e=els[i];var t=(e.textContent||"").trim();if((t==="تخطي"||t==="تم")&&e.children.length<=2){e.click();n++;}}showScreen("radio");return "closed:"+n+" screen:"+(typeof currentScreen!=="undefined"?currentScreen:"?");}catch(e){return "err:"+e;}})()')"
 sleep 3
-say "  بعد ٥ ثواني: $(reading)"
-dump_ui || true
-say "  على الشاشة: $(words)"
-shot "five-seconds"
 
 say ""
-say "--- ٥) لو مابدأش لوحده: دُس «تشغيل» ---"
-dump_ui || true
-if grep -qF "إيقاف" "$UI" 2>/dev/null; then
-  say "  الصفحة بتقول «إيقاف» — يعني شغّال، مش محتاج دُسّة"
-else
-  if tap_word "تشغيل"; then
-    say "  › دُس «تشغيل»"
-    sleep 2
-    say "  بعد ثانيتين من التشغيل: $(reading)"
-    sleep 4
-    say "  بعد ٦ ثواني من التشغيل: $(reading)"
-    shot "after-play-tap"
-  else
-    say "  › «تشغيل» مش على الشاشة"
-  fi
-fi
-dump_ui || true
-say "  على الشاشة: $(words)"
-shot "final"
+say "--- ١) تسليح المراقبة قبل أي دُسّة ---"
+say "  التسليح: $(ask '(function(){try{window.__rd=[];window.__rdT0=Date.now();function mark(ev,x){var o={ms:Date.now()-window.__rdT0,ev:ev};if(x)for(var k in x)o[k]=x[k];window.__rd.push(o);}var proto=window.HTMLMediaElement&&HTMLMediaElement.prototype;if(!proto)return "no media element";if(!proto.__rdHooked){var orig=proto.play;proto.play=function(){var el=this;window.__rdEl=el;mark("play() called",{src:String(el.src||"").slice(0,90)});var p;try{p=orig.apply(this,arguments);}catch(e){mark("play() threw",{name:e.name,msg:String(e.message).slice(0,120)});throw e;}if(p&&p.then){p.then(function(){mark("play() promise resolved");}).catch(function(e){mark("play() promise rejected",{name:e.name,msg:String(e.message).slice(0,120)});});}var evs=["playing","waiting","stalled","error","pause","loadedmetadata","canplay","suspend","abort","emptied"];for(var i=0;i<evs.length;i++){(function(n){el.addEventListener(n,function(){var er=el.error?{code:el.error.code,msg:String(el.error.message||"").slice(0,80)}:null;mark("event "+n,{readyState:el.readyState,networkState:el.networkState,paused:el.paused,error:er});});})(evs[i]);}return p;};proto.__rdHooked=true;}mark("armed");return "armed play hook";}catch(e){return "err:"+e;}})()')"
 
 say ""
-say "--- ٦) اللوج: حجب ولا صوت حقيقي؟ ---"
-say "  Mixed Content: $(adb logcat -d 2>/dev/null | grep -ci 'Mixed Content')"
-say "  أسطر الحجب: $(adb logcat -d 2>/dev/null | grep -i 'insecure audio file' | tail -1 | cut -c1-260)"
-say "  سطور الوسائط: $(adb logcat -d 2>/dev/null | grep -iE 'MediaPlayer|AudioTrack|chromium.*(media|audio)' | tail -4 | tr '\n' ' ' | cut -c1-400)"
+say "--- ٢) زر التشغيل: مكانه على الشاشة ---"
+BTN=$(ask '(function(){var b=document.querySelector(".rd-play");if(!b)return "none";var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+" "+Math.round(r.top+r.height/2)+" "+(window.devicePixelRatio||1)+" "+Math.round(r.width);})()')
+say "  زر التشغيل (css px, dpr, عرض): $BTN"
+say "  المحطة اللي هيبدأ عليها: $(ask '(function(){try{return JSON.stringify({saved:localStorage.getItem("rp-radio-station"),hero:(document.querySelector(".rd-name")||{}).textContent||null,status:document.querySelector(".rd-live")?"playing":(document.querySelector(".rd-err")?"error":"idle")});}catch(e){return "err:"+e;}})()')"
+shot "radio-idle"
 
-say ""
-say "--- ٧) الصف غير المسجّل: بيسجّل بدُسّة واحدة؟ ---"
-counter() { grep -oE 'text="[^"]*من [^"]*"' "$UI" 2>/dev/null | head -1 | sed 's/text="//; s/"$//'; }
-if tap_any "التحديات"; then
+set -- $BTN
+if [ "$#" -ge 3 ] && [ "$1" != "none" ]; then
+  say ""
+  say "--- ٣) الدُسّة الأولى الحقيقية ---"
+  adb shell input tap $(( $1 * ${3%.*} )) $(( $2 * ${3%.*} )) >/dev/null 2>&1 || true
+  say "  دُسّ على $(( $1 * ${3%.*} )),$(( $2 * ${3%.*} ))"
   sleep 4
-  answer_sheets
-  dump_ui || true
-  say "  العداد قبل: $(counter)"
-  say "  على الشاشة: $(words)"
-  shot "deeds-before"
-  if tap_word "دوس لتسجيله" || tap_word "مش مسند النهاردة"; then
-    say "  › دُس على صف عمل غير مسجّل"
-    sleep 3
-    dump_ui || true
-    say "  العداد بعد دُسّة واحدة: $(counter)"
-    if grep -qF "علّمه خلص" "$UI" 2>/dev/null; then say "  › فتح شيت «علّمه خلص» — يعني لسه محتاج دُسّة تانية"; else say "  › مفيش شيت — يا سجّل بدُسّة يا مفيش حاجة حصلت"; fi
-    say "  على الشاشة: $(words)"
-    shot "deeds-after-one-tap"
-  else
-    say "  › مفيش صف غير مسجّل على الشاشة"
-  fi
+  say "  ٤ ثواني بعدها: $(ask '(function(){var el=window.__rdEl;return JSON.stringify({events:window.__rd,el:el?{readyState:el.readyState,networkState:el.networkState,paused:el.paused,currentTime:el.currentTime,src:String(el.src).slice(0,90),err:el.error?el.error.code:null}:null,ui:{live:!!document.querySelector(".rd-live"),err:(document.querySelector(".rd-err")||{}).textContent||null,loading:!!document.querySelector(".muted.small.mt")}});})()')"
+  sleep 8
+  say "  ١٢ ثانية بعدها: $(ask '(function(){var el=window.__rdEl;return JSON.stringify({n:window.__rd.length,tail:window.__rd.slice(-6),el:el?{readyState:el.readyState,networkState:el.networkState,paused:el.paused,currentTime:Math.round(el.currentTime*10)/10,err:el.error?el.error.code:null}:null,live:!!document.querySelector(".rd-live")});})()')"
+  shot "after-first-tap"
+else
+  say "  مش لاقي زر التشغيل — الشاشة مش مفتوحة"
 fi
 
 say ""
-say "--- ٨) بحث الحديث من المساعد: «حديث عن النية» ---"
-if tap_any "المزيد"; then sleep 4; fi
-answer_sheets
-if ! tap_any "المساعد الذكي" "المساعد"; then
-  say "  › المساعد مش في القائمة — بدُس الزر العايم"
-  adb shell input tap 660 1290 >/dev/null 2>&1 || true
-  sleep 3
+say "--- ٤) الدُسّة التانية (نفس الزر) ---"
+set -- $BTN
+if [ "$#" -ge 3 ] && [ "$1" != "none" ]; then
+  adb shell input tap $(( $1 * ${3%.*} )) $(( $2 * ${3%.*} )) >/dev/null 2>&1 || true
+  sleep 10
+  say "  بعد ١٠ ثواني: $(ask '(function(){var el=window.__rdEl;return JSON.stringify({n:window.__rd.length,tail:window.__rd.slice(-8),el:el?{readyState:el.readyState,networkState:el.networkState,paused:el.paused,currentTime:Math.round(el.currentTime*10)/10,src:String(el.src).slice(0,90),err:el.error?el.error.code:null}:null,live:!!document.querySelector(".rd-live"),err:(document.querySelector(".rd-err")||{}).textContent||null});})()')"
+  shot "after-second-tap"
 fi
-answer_sheets
-dump_ui || true
-say "  على الشاشة: $(words)"
-shot "assistant-open"
-bridge '(function(){var a=[].slice.call(document.querySelectorAll("textarea,input[type=text],input:not([type])")).filter(function(e){return e.offsetParent});if(!a.length)return "no-input";var e=a[a.length-1];e.focus();e.value="حديث عن النية";e.dispatchEvent(new Event("input",{bubbles:true}));return "set:"+e.value;})()'
-dump_ui || true
-say "  الخانة: $(longwords)"
-shot "hadith-typed"
-if tap_any "إرسال"; then
-  sleep 8
-  dump_ui || true
-  # If the question is still sitting in the box, the press did not take: press once more and say so.
-  if grep -qF "حديث عن النية" "$UI" 2>/dev/null; then
-    say "  › السؤال لسه في الخانة — دُس «إرسال» تاني"
-    tap_word "إرسال" || true
-    sleep 8
-    dump_ui || true
-  fi
-  say "  الرد: $(longwords)"
-  say "  كل الكلمات: $(words)"
-  shot "hadith-answer"
+
+say ""
+say "--- ٥) صف محطة تانية (الشريم): بيتغيّر ولا لأ ---"
+ROW=$(ask '(function(){var b=document.querySelector("[data-rd=\\"station\\"][data-id=\\"shuraim\\"]");if(!b)return "none";var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+" "+Math.round(r.top+r.height/2)+" "+(window.devicePixelRatio||1);})()')
+say "  صف الشريم: $ROW"
+set -- $ROW
+if [ "$#" -ge 3 ] && [ "$1" != "none" ]; then
+  say "  قبل: $(ask '(function(){var el=window.__rdEl;return JSON.stringify({src:el?String(el.src).slice(0,90):null,name:(document.querySelector(".rd-name")||{}).textContent||null,paused:el?el.paused:null});})()')"
+  adb shell input tap $(( $1 * ${3%.*} )) $(( $2 * ${3%.*} )) >/dev/null 2>&1 || true
+  sleep 12
+  say "  بعد ١٢ ثانية: $(ask '(function(){var el=window.__rdEl;return JSON.stringify({src:el?String(el.src).slice(0,90):null,name:(document.querySelector(".rd-name")||{}).textContent||null,paused:el?el.paused:null,currentTime:el?Math.round(el.currentTime*10)/10:null,tail:window.__rd.slice(-4)});})()')"
+  shot "after-station-row"
 fi
+
+say ""
+say "--- ٦) أخطاء الصفحة ---"
+adb logcat -d 2>/dev/null | grep -E 'Uncaught|\[rp\]' | tail -6 | sed 's/^/    /' | tee -a "$OUT"
+
+say ""
+say "--- ٧) التطبيق حي؟ ---"
+say "  PID: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r') · وقوع: $(adb logcat -d 2>/dev/null | grep -cF 'FATAL EXCEPTION')"
 
 say ""
 say "=== خلاص ==="

@@ -67,6 +67,9 @@ class MainActivity : Activity() {
         /** How often the app puts its own times in front of the page's. */
         private const val TIMES_PATCH_MS = 10_000L
 
+        /** Once the page carries the app's times: often enough for midnight, rare enough to sit still. */
+        private const val TIMES_SETTLED_MS = 60_000L
+
         /**
          * Puts the times the app rings in place of the ones the page worked out.
          *
@@ -80,6 +83,12 @@ class MainActivity : Activity() {
             "var app = JSON.parse(n.getSchedule() || '{}');" +
             "if (!app || !app.at || !app.clocks) return 'no-app-times';" +
             "if (!window.state) return 'no-state';" +
+            // Nothing changed since the last pass: return before touching the page. The patch used to
+            // re-render the whole screen every ten seconds whether or not a number had moved, which is
+            // what Ahmed saw on 24 Dec as a screen that refreshes itself for no reason.
+            "var sig = (app.dayKey || '') + '|' + JSON.stringify(app.clocks);" +
+            "if (window.__rpTimesSig === sig && window.state.times && window.state.times.source === 'app') return 'same';" +
+            "window.__rpTimesSig = sig;" +
             "var t = window.state.times || {};" +
             "t.at = {}; t.today = {};" +
             "Object.keys(app.at).forEach(function(k){" +
@@ -464,7 +473,10 @@ class MainActivity : Activity() {
     private val timesTick = object : Runnable {
         override fun run() {
             applyAppTimesToPage()
-            timesPoll.postDelayed(this, TIMES_PATCH_MS)
+            // Fast until the page is carrying the app's times, then once a minute: the only thing that
+            // changes after that is the day rolling over, and a redraw every ten seconds for that is
+            // the screen refreshing itself for nothing.
+            timesPoll.postDelayed(this, if (timesPatched) TIMES_SETTLED_MS else TIMES_PATCH_MS)
         }
     }
 
@@ -1721,6 +1733,10 @@ class MainActivity : Activity() {
                     timesPatchFailures++
                     adhanLastWarning = "الشاشة مش بتاخد مواقيت التطبيق — بترجع لمواقيتها"
                     Log.w("RamadanPlusApp", "times-patch failed: " + raw)
+                }
+                raw == "same" -> {
+                    // Already in place: nothing to redraw, and no log line every ten seconds.
+                    timesPatched = true
                 }
                 raw == "no-app-times" || raw == "no-state" || raw == "no-bridge" -> Unit
                 !timesPatched -> {
