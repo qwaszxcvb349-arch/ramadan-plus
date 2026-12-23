@@ -18,14 +18,21 @@ bridge() {
   sleep 3
 }
 
+# Every answer carries a nonce that only this call knows, so a readback that did not run is
+# reported as NO-ANSWER instead of handing back the previous call's line as if it were this one.
 ask() {
+  local nonce js line
+  nonce="N${RANDOM}${RANDOM}"
+  js=$(printf 'var __n="%s";var r;try{r=(%s);}catch(e){r="ERR:"+e;}return __n+":"+String(r);' "$nonce" "$1")
   adb logcat -c >/dev/null 2>&1 || true
-  bridge "$1"
+  bridge "(function(){$js})()"
   sleep 5
-  local line
   line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*hook: runJs result=//')
   [ -n "$line" ] || line=$(adb logcat -d 2>/dev/null | grep -F "hook: runJs answer=" | tail -1 | sed 's/.*hook: runJs answer=//')
-  echo "$line"
+  case "$line" in
+    "$nonce":*) echo "${line#"$nonce":}" ;;
+    *) echo "NO-ANSWER($nonce) got:[$line]" ;;
+  esac
 }
 
 say "=== الأذان: هل بيتسلّح لكل صلاة، وبيرن فعلًا؟ ==="
