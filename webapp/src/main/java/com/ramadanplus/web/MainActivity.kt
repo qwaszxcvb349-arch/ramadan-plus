@@ -186,7 +186,7 @@ class MainActivity : Activity() {
          * The page's own table of prayer icons exists (`PC_ICONS`) and it is used for the times list
          * and for the next-prayer card, but the record button beside each row draws a hardcoded empty
          * circle for every prayer - so the home screen shows the same broken shape five times. Ahmed
-         * described exactly that on 24 Dec: "شكل واحد بس، وهو أصلًا بايظ".
+         * described exactly that on 24 Dec: one shape only, and it is broken anyway.
          *
          * The fix belongs in the page (one line: draw `PC_ICONS[key]` instead of the circle), and it
          * has been handed over with the exact diff. Until that ships, the wrapper fills the same icon
