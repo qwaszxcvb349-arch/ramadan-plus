@@ -13,6 +13,16 @@
         android:maxSdkVersion="28" />
     <!-- The adhan is an alarm, and an alarm that Android may move is not an adhan. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- From Android 14 a newly installed app targeting 33+ has SCHEDULE_EXACT_ALARM denied by
+         default, so every adhan would quietly become an inexact alarm that Doze may hold back for
+         minutes - which is the "the adhan does not ring at every time" report. USE_EXACT_ALARM is
+         granted on install and is the one the platform offers for alarm-clock and calendar apps,
+         which a prayer-time app is. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- The app already opens the battery-optimisation screen for this; without the permission
+         Android refuses the request, so on a phone that saves battery aggressively the alarm is
+         the first thing it drops. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
