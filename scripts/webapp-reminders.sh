@@ -73,6 +73,11 @@ say "  permissionState عن طريق الشيم: $(ask '(function(){try{var s=Ra
 say "  ملفات الإعدادات على الجهاز: $(adb shell su 0 sh -c "for f in wird_reminder dhikr_voice adhan_settings; do echo -n \$f:; cat /data/data/$PKG/shared_prefs/\$f.xml 2>/dev/null | tr -d \"\n\" | head -c 400; echo; done" 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
 
 say ""
+say "--- ٣ج) أيقونات صفوف الصلوات ---"
+say "  من الشاشة: $(ask '(function(){try{var bs=document.querySelectorAll(".h2-rec[data-action=\"toggle-prayer\"]");var out=[];for(var i=0;i<bs.length;i++){var b=bs[i];var svg=b.querySelector("svg");out.push(b.getAttribute("data-key")+":"+(svg?(svg.querySelector("path")?"icon":"circle"):"none"));}return out.join(" ");}catch(e){return "err:"+e;}})()')"
+say "  لوج التطبيق: $(adb logcat -d 2>/dev/null | grep -F 'prayer icons=' | tail -1 | sed 's/.*RamadanPlusApp: //')"
+
+say ""
 say "--- ٤) لوج التطبيق: هل بناء القايمة اتكسر؟ ---"
 say "  RamadanPlusReminders: $(adb logcat -d 2>/dev/null | grep -F 'RamadanPlusReminders' | tail -3 | sed 's/^/    /' | tr '\n' ' ')"
 say "  استثناءات: $(adb logcat -d 2>/dev/null | grep -cE 'FATAL EXCEPTION|AndroidRuntime.*ramadanplus')"

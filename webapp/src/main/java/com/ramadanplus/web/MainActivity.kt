@@ -180,6 +180,46 @@ class MainActivity : Activity() {
                 "}).catch(function(){});" +
                 "return 'ok';}catch(e){return 'failed: '+e;}})()"
 
+        /**
+         * The five prayer rows' icons, put right when the page draws them all as one empty circle.
+         *
+         * The page's own table of prayer icons exists (`PC_ICONS`) and it is used for the times list
+         * and for the next-prayer card, but the record button beside each row draws a hardcoded empty
+         * circle for every prayer - so the home screen shows the same broken shape five times. Ahmed
+         * described exactly that on 24 Dec: "شكل واحد بس، وهو أصلًا بايظ".
+         *
+         * The fix belongs in the page (one line: draw `PC_ICONS[key]` instead of the circle), and it
+         * has been handed over with the exact diff. Until that ships, the wrapper fills the same icon
+         * in - and only into the bare circle: a row that already has its own icon, or the check mark
+         * of a prayer already recorded, is left untouched, so this switches itself off the day the
+         * page is fixed.
+         */
+        private const val PRAYER_ICON_SCRIPT =
+            "(function(){try{" +
+                "var P={" +
+                "Fajr:'<path d=\"M4 18h16\"/><path d=\"M12 4v4\"/><path d=\"M6 10l2 2\"/><path d=\"M18 10l-2 2\"/><path d=\"M3 18a9 9 0 0 1 18 0\"/>'," +
+                "Dhuhr:'<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>'," +
+                "Asr:'<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1.5 1.5M16.5 16.5L18 18M18 6l-1.5 1.5M7.5 16.5L6 18\"/>'," +
+                "Maghrib:'<path d=\"M4 18h16\"/><path d=\"M12 14V6\"/><path d=\"M8 10l4 4 4-4\"/><path d=\"M3 18a9 9 0 0 1 18 0\"/>'," +
+                "Isha:'<path d=\"M20 14.5A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10.5z\"/>'" +
+                "};" +
+                "function fix(){var n=0;var bs=document.querySelectorAll('.h2-rec[data-action=\"toggle-prayer\"]');" +
+                "for(var i=0;i<bs.length;i++){var b=bs[i];var key=b.getAttribute('data-key');var path=P[key];" +
+                "if(!path)continue;var svg=b.querySelector('svg');if(!svg)continue;" +
+                // Only the placeholder: a bare circle with no other drawing. The done state's check
+                // mark has no circle, and a real icon has paths, so neither is ever overwritten.
+                "if(!svg.querySelector('circle')||svg.querySelector('path'))continue;" +
+                "svg.innerHTML=path;svg.setAttribute('width','18');svg.setAttribute('height','18');n++;}" +
+                "return n;}" +
+                "window.__rpPrayerIcons=fix;" +
+                "var applied=fix();" +
+                "if(!window.__rpIconWatch&&document.body){var pending=0;" +
+                "window.__rpIconWatch=new MutationObserver(function(){if(pending)return;pending=1;" +
+                "setTimeout(function(){pending=0;fix();},250);});" +
+                "window.__rpIconWatch.observe(document.body,{childList:true,subtree:true});}" +
+                "try{window.RPNative.notePage(JSON.stringify({prayerIcons:applied}));}catch(e){}" +
+                "return 'icons:'+applied;}catch(e){return 'icons failed: '+e;}})()"
+
         /** The page's own convention table, asked for its two angles. */
         private const val ANGLES_SCRIPT =
             "(function(){try{" +
@@ -770,6 +810,11 @@ class MainActivity : Activity() {
                 // Only the site's own origin has the worker's caches; the app's offline page is a
                 // file:// document with its own empty storage, and counting there says nothing.
                 if (url.startsWith("http")) reportOfflineCache(view)
+                if (url.startsWith("http")) {
+                    view.evaluateJavascript(PRAYER_ICON_SCRIPT) { value ->
+                        Log.i("RamadanPlusApp", "prayer icons=" + (value ?: "").replace("\"", ""))
+                    }
+                }
                 view.evaluateJavascript(
                     "(function(){try{var h=document.documentElement.innerHTML;" +
                         "var m=h.match(/بناء[^0-9]{0,60}([0-9]{6,})/);" +
