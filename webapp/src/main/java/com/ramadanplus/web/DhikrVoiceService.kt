@@ -64,7 +64,7 @@ class DhikrVoiceService : Service() {
 
     /** A real recording when there is one, the phone's voice only when there is not. */
     private fun play(text: String) {
-        val asset = DhikrClips.assetFor(text)
+        val asset = DhikrClips.assetFor(this, text)
         if (asset == null) {
             Log.i(TAG, "no recording for this dhikr; reading it with the phone's voice")
             speak(text)
