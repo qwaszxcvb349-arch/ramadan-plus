@@ -175,20 +175,39 @@ for AR in $PRAYERS; do
   INDEX=$((INDEX + 1))
   P=$(en_of "$AR")
   VALUE=$(assign_for "$AR")
-  WANT_CHANNEL=$(expected_channel_for "$P")
-  WANT_CHOICE=$(expected_choice_for "$P")
+  WANT_CHANNEL=$(expected_channel_for "$AR")
+  WANT_CHOICE=$(expected_choice_for "$AR")
   say ""
   say "--- $INDEX) $AR ($P) = $VALUE ---"
 
-  # The choice, made on the page while the app is open: no restart, the next push carries it.
-  b64=$(printf '%s' "(function(){try{state.adhanSoundByPrayer=state.adhanSoundByPrayer||{};
-    state.adhanSoundByPrayer['$P']='$VALUE';saveState();
-    if(window.RPBridge&&RPBridge.pushSchedule){RPBridge.pushSchedule(true);}
-    return 'set $P=$VALUE';}catch(e){return 'err:'+e;}})()" | base64 -w0)
-  adb logcat -c >/dev/null 2>&1 || true
-  adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$b64" >/dev/null 2>&1 || true
-  sleep 12
-  adb logcat -d 2>/dev/null | grep -F "per prayer sounds from the page" | tail -1 | sed 's/^/  /' | tee -a "$OUT"
+  # The choice, made on the page while the app is open: no restart, the next push carries it. The
+  # first run of this script lost four of the five choices because the script was run against an app
+  # that had just been force-stopped, so the page was still loading and `state` did not exist yet.
+  # The page is given time to be there, and the wrapper's own reading is what confirms it landed.
+  LANDED=""
+  for setting in 1 2 3; do
+    adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+    sleep 18
+    b64=$(printf '%s' "(function(){try{if(typeof state!=='object'||!state){return 'no page yet';}
+      state.adhanSoundByPrayer=state.adhanSoundByPrayer||{};
+      state.adhanSoundByPrayer['$P']='$VALUE';saveState();
+      if(window.RPBridge&&RPBridge.pushSchedule){RPBridge.pushSchedule(true);}
+      return 'set $P=$VALUE';}catch(e){return 'err:'+e;}})()" | base64 -w0)
+    adb logcat -c >/dev/null 2>&1 || true
+    adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$b64" >/dev/null 2>&1 || true
+    sleep 12
+    say "  setting attempt $setting: $(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*result=//')"
+    LINE=$(adb logcat -d 2>/dev/null | grep -F "per prayer sounds from the page" | tail -1)
+    say "  $(echo "$LINE" | sed 's/.*RamadanPlusApp: //')"
+    case "$LINE" in
+      *"$P=$WANT_CHOICE"*) LANDED="yes"; break ;;
+    esac
+  done
+  if [ -z "$LANDED" ]; then
+    say "  ✗ the choice for $P never reached the wrapper, so this prayer cannot be judged"
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    continue
+  fi
   adb logcat -d 2>/dev/null | grep -F "own recording for" | tail -2 | sed 's/^/  /' | tee -a "$OUT"
 
   # The prayer, at its own computed time, with the app closed and the screen off.
@@ -216,6 +235,9 @@ for AR in $PRAYERS; do
     continue
   fi
 
+  say "  times the app computed: ${TIMES}"
+  say "  the app's alarm entries naming $P:"
+  adb shell dumpsys alarm 2>/dev/null | grep -iE "ramadanplus" | grep -i "$P" | head -4 | sed 's/^/    /' >> "$OUT"
   adb shell dumpsys audio > "/tmp/per-$P-before.txt" 2>/dev/null || true
   say "  players started before the ring: $(grep -cE "state: ?started" "/tmp/per-$P-before.txt" 2>/dev/null || echo 0)"
   say "  app closed, screen off; waiting for $P"
@@ -302,9 +324,14 @@ done
 say ""
 say "--- ٦) الملف ضايع لصلاة اختارت ملفها: لازم تسكت، مش ترجع للصوت العام ---"
 say "  العشاء مختارة «ملف من جهازك»، والملف اللي التطبيق نسخه بيتشال من الجهاز."
-adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$(printf '%s' "(function(){try{state.adhanSoundByPrayer=state.adhanSoundByPrayer||{};state.adhanSoundByPrayer['Isha']='file';saveState();if(window.RPBridge&&RPBridge.pushSchedule){RPBridge.pushSchedule(true);}return 'isha=file';}catch(e){return 'err:'+e;}})()" | base64 -w0)" >/dev/null 2>&1 || true
-sleep 12
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 18
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$(printf '%s' "(function(){try{if(typeof state!=='object'||!state){return 'no page yet';}state.adhanSoundByPrayer=state.adhanSoundByPrayer||{};state.adhanSoundByPrayer['Isha']='file';saveState();if(window.RPBridge&&RPBridge.pushSchedule){RPBridge.pushSchedule(true);}return 'isha=file';}catch(e){return 'err:'+e;}})()" | base64 -w0)" >/dev/null 2>&1 || true
+sleep 14
+say "  setting: $(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*result=//')"
 adb logcat -d 2>/dev/null | grep -F "own recording for Isha" | tail -2 | sed 's/^/  /' | tee -a "$OUT"
+adb logcat -d 2>/dev/null | grep -F "per prayer sounds from the page" | tail -1 | sed 's/.*RamadanPlusApp: //' | tee -a "$OUT"
 say "  ملفات الأذان على الجهاز: $(adb shell su 0 ls -l "/data/data/$PKG/files/adhan" 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
 adb shell su 0 rm -f "/data/data/$PKG/files/adhan/user_Isha.mp3" >/dev/null 2>&1 || true
 say "  بعد المسح: $(adb shell su 0 ls -l "/data/data/$PKG/files/adhan" 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
