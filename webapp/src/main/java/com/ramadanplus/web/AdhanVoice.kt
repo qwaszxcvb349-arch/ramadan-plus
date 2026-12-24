@@ -38,6 +38,151 @@ object AdhanVoice {
         return JSONObject().put("name", name).toString()
     }
 
+    /* ------------------------------------------------------------------------------------------
+     * The recording each prayer rings with.
+     *
+     * The page keeps one choice per prayer: "" for the voice above, "off" for silent, "file" for a
+     * recording from the person's own phone, or a name from the site's list. Until this existed the
+     * phone rang the one voice above for all five prayers, so "a different adhan for Fajr" was a
+     * setting that changed a screen and nothing else.
+     *
+     * The map is read from the page on every schedule push, so a change arrives without a restart.
+     * ------------------------------------------------------------------------------------------ */
+
+    private const val PER_PRAYER = "adhan_per_prayer"
+    private val SAFE_NAME = Regex("[A-Za-z0-9._-]{1,80}")
+
+    /** What one prayer should do when its time comes. */
+    enum class Choice { GLOBAL, NAMED, OWN, SILENT, MISSING }
+
+    fun perPrayerJson(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PER_PRAYER, "{}") ?: "{}"
+
+    fun perPrayerValue(context: Context, prayer: String): String = try {
+        JSONObject(perPrayerJson(context)).optString(prayer, "")
+    } catch (broken: Exception) {
+        ""
+    }
+
+    /**
+     * Takes the page's map as it is, keeps only values this app can honour, and makes sure a named
+     * recording is on the phone before the prayer comes rather than at the moment it rings.
+     */
+    fun setPerPrayer(context: Context, json: String?) {
+        val incoming = runCatching { JSONObject(json ?: "{}") }.getOrNull() ?: return
+        val kept = JSONObject()
+        for (prayer in AdhanScheduler.PRAYERS) {
+            val value = incoming.optString(prayer, "").trim()
+            val clean = when {
+                value.isEmpty() -> ""
+                value == "off" -> "off"
+                value == "file" -> "file"
+                value.matches(SAFE_NAME) -> value
+                else -> ""
+            }
+            if (clean.isNotEmpty()) kept.put(prayer, clean)
+        }
+        val before = perPrayerJson(context)
+        if (before == kept.toString()) return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(PER_PRAYER, kept.toString()).apply()
+        Log.i(TAG, "per prayer sounds: " + kept)
+        // A named recording has to be a file before its prayer arrives: copy or download it now,
+        // on a thread of its own, and a name that cannot be fetched simply leaves that prayer with
+        // nothing to play, which is the same answer the page gives for a lost file.
+        Thread {
+            for (prayer in AdhanScheduler.PRAYERS) {
+                val value = kept.optString(prayer, "")
+                if (value == "file") continue
+                if (value.isEmpty() || value == "off") {
+                    // Not "file" any more: the copy of the person's own recording is dead weight and,
+                    // worse, would ring if the choice came back to "file" with nothing chosen.
+                    ownFileFor(context, prayer)?.let { stale ->
+                        if (stale.delete()) Log.i(TAG, "own recording for " + prayer + " removed with the choice")
+                    }
+                    continue
+                }
+                val file = fileFor(context, value)
+                if (file.exists() && file.length() > 0L) continue
+                if (!copyBundled(context, value, file) && !download(value, file)) {
+                    Log.w(TAG, "per prayer sound " + value + " for " + prayer + " is not on the phone")
+                }
+            }
+        }.start()
+    }
+
+    /** The file a prayer plays when the choice is a recording from the person's own phone. */
+    fun ownFileFor(context: Context, prayer: String): File? {
+        val folder = File(context.filesDir, "adhan")
+        val files = folder.listFiles() ?: return null
+        return files.firstOrNull { it.isFile && it.name.startsWith("user_" + prayer + ".") && it.length() > 0L }
+    }
+
+    fun choiceFor(context: Context, prayer: String): Choice = when (val value = perPrayerValue(context, prayer)) {
+        "" -> Choice.GLOBAL
+        "off" -> Choice.SILENT
+        "file" -> if (ownFileFor(context, prayer) != null) Choice.OWN else Choice.MISSING
+        else -> if (fileFor(context, value).exists()) Choice.NAMED else Choice.MISSING
+    }
+
+    /** What the prayer plays, or null for a prayer that must stay quiet. */
+    fun soundFor(context: Context, prayer: String): Uri? = when (choiceFor(context, prayer)) {
+        Choice.SILENT, Choice.MISSING -> null
+        Choice.OWN -> ownFileFor(context, prayer)?.let { Uri.parse("content://" + AUTHORITY + "/adhan/" + it.name) }
+        Choice.NAMED -> {
+            val value = perPrayerValue(context, prayer)
+            Uri.parse("content://" + AUTHORITY + "/adhan/" + value)
+        }
+        Choice.GLOBAL -> {
+            val name = name(context)
+            if (name != null && fileFor(context, name).exists()) {
+                Uri.parse("content://" + AUTHORITY + "/adhan/" + name)
+            } else {
+                Uri.parse("android.resource://" + context.packageName + "/" + R.raw.adhan)
+            }
+        }
+    }
+
+    /** Why a prayer is quiet, in the log, so "no sound" is never a mystery. */
+    fun whyQuiet(context: Context, prayer: String): String = when (choiceFor(context, prayer)) {
+        Choice.SILENT -> "the person chose no sound for this prayer"
+        Choice.MISSING -> "the chosen recording is not on the phone, so this prayer stays silent"
+        else -> "nothing to play"
+    }
+
+    /** The channel that prayer rings on: its own recording's, the silent one, or the default. */
+    fun channelFor(context: Context, prayer: String): String = when (choiceFor(context, prayer)) {
+        Choice.SILENT, Choice.MISSING -> Channels.ADHAN_SILENT
+        Choice.OWN -> {
+            val own = ownFileFor(context, prayer)
+            if (own == null) Channels.ADHAN_SILENT else channelForFile(context, own.name, "الأذان — " + prayer)
+        }
+        Choice.NAMED -> channelForFile(context, perPrayerValue(context, prayer), "الأذان — " + perPrayerValue(context, prayer))
+        Choice.GLOBAL -> channelId(context)
+    }
+
+    /** A channel whose sound is one file, created once: a channel's sound cannot be edited later. */
+    fun channelForFile(context: Context, fileName: String, title: String): String {
+        val id = "adhan_v_" + fileName.replace(Regex("[^A-Za-z0-9]"), "_")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return id
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return id
+        if (manager.getNotificationChannel(id) != null) return id
+        val sound = Uri.parse("content://" + AUTHORITY + "/adhan/" + fileName)
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        manager.createNotificationChannel(
+            NotificationChannel(id, title, NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "صوت أذان مختار"
+                setSound(sound, attributes)
+                enableVibration(true)
+            },
+        )
+        Log.i(TAG, "channel " + id + " carries " + sound)
+        return id
+    }
+
     /** The channel the adhan rings on: the default recording's, or the chosen voice's own. */
     fun channelId(context: Context): String {
         val name = name(context) ?: return AdhanScheduler.CHANNEL_ID

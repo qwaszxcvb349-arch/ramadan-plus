@@ -26,6 +26,9 @@ object Channels {
     private const val TAG = "RamadanPlusChannels"
 
     const val ADHAN = AdhanScheduler.CHANNEL_ID
+
+    /** A prayer the person asked to be silent: the notification arrives, the phone says nothing. */
+    const val ADHAN_SILENT = "adhan_silent"
     const val IQAMA = Reminders.IQAMA_CHANNEL
     const val SOON = Reminders.SOON_CHANNEL
     const val WIRD = WirdReminder.CHANNEL_ID
@@ -63,6 +66,11 @@ object Channels {
     private fun wanted(context: Context): List<Want> = listOf(
         Want(ADHAN, "الأذان", NotificationManager.IMPORTANCE_HIGH, raw(context, "adhan"),
             "صوت الأذان عند دخول وقت الصلاة"),
+        // «من غير صوت» for one prayer, or a recording that is no longer on the phone: the prayer
+        // still shows, and the phone stays quiet. Its own channel, because a channel's sound is fixed
+        // when it is created and the default one carries the adhan.
+        Want(ADHAN_SILENT, "الأذان — صامت", NotificationManager.IMPORTANCE_DEFAULT, null,
+            "صلاة اختار لها المستخدم «من غير صوت»", vibrate = false),
         Want(IQAMA, "الإقامة", NotificationManager.IMPORTANCE_HIGH, raw(context, "iqama"),
             "«قد قامت الصلاة» في وقت الإقامة"),
         Want(SOON, "تنبيه قبل الأذان", NotificationManager.IMPORTANCE_DEFAULT, phoneTone(),

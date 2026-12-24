@@ -56,7 +56,18 @@ class AdhanSoundService : Service() {
     }
 
     private fun play(prayer: String) {
-        val uri = sound()
+        // The prayer's own recording, and null for a prayer that must stay quiet - either because the
+        // person chose «من غير صوت» for it, or because the recording they chose is not on the phone.
+        // Silence is the answer in both cases; falling back to another adhan would ring something they
+        // did not choose.
+        val chosen = AdhanVoice.soundFor(this, prayer)
+        if (chosen == null) {
+            Log.i(TAG, "the adhan for " + prayer + " stays quiet: " + AdhanVoice.whyQuiet(this, prayer))
+            stopEverything()
+            return
+        }
+        val uri = chosen
+        Log.i(TAG, "playing the adhan for " + prayer + " from " + uri)
         try {
             val media = MediaPlayer()
             media.setAudioAttributes(
@@ -86,14 +97,6 @@ class AdhanSoundService : Service() {
     }
 
     /** The chosen voice when there is one, the bundled recording otherwise. */
-    private fun sound(): Uri {
-        val name = AdhanVoice.name(this)
-        if (name != null && AdhanVoice.fileFor(this, name).exists()) {
-            return Uri.parse("content://" + AdhanVoice.AUTHORITY + "/adhan/" + name)
-        }
-        return Uri.parse("android.resource://" + packageName + "/" + R.raw.adhan)
-    }
-
     private fun quiet(prayer: String): Notification {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, Channels.ADHAN)

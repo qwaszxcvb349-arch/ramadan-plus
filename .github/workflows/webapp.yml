@@ -26,6 +26,8 @@ on:
       - 'scripts/webapp-walk.sh'
       - 'scripts/webapp-adhan.sh'
       - 'scripts/webapp-adhan-sound.sh'
+      - 'scripts/webapp-adhan-perprayer.sh'
+      - 'scripts/check-adhan-per-prayer.py'
       - 'scripts/webapp-chat.sh'
       - 'scripts/twa-check.sh'
       - '.github/workflows/webapp.yml'
@@ -47,6 +49,12 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+
+      # The adhan rang with one recording for all five prayers for months and no build ever failed
+      # for it: the page offered a choice per prayer, and the wire that carries it did not exist. This
+      # is the cheap guard on that wire; the emulator run is the proof.
+      - name: The adhan's per-prayer wire is still there
+        run: python3 scripts/check-adhan-per-prayer.py
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -221,7 +229,7 @@ jobs:
           # with no audio device the system never starts a player, so `dumpsys audio` shows everything
           # idle and "did it ring" cannot be answered. The locked run is the one that has to hear it,
           # so it runs with audio on.
-          emulator-options: ${{ (github.event.inputs.only == 'locked' || github.event.inputs.only == 'realadhan' || github.event.inputs.only == 'audioflip' || github.event.inputs.only == 'usability' || github.event.inputs.only == 'radio' || github.event.inputs.only == 'channels' || github.event.inputs.only == 'adhanplay') && '-no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none' || '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none' }}
+          emulator-options: ${{ (github.event.inputs.only == 'locked' || github.event.inputs.only == 'realadhan' || github.event.inputs.only == 'audioflip' || github.event.inputs.only == 'usability' || github.event.inputs.only == 'radio' || github.event.inputs.only == 'channels' || github.event.inputs.only == 'adhanplay' || github.event.inputs.only == 'adhanper') && '-no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none' || '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none' }}
           script: bash scripts/webapp-device.sh "${{ github.event.inputs.only }}" "$(ls /tmp/apk/*.apk | head -1)" "$(ls /tmp/relapk/*.apk | head -1)" "$(ls /tmp/twapk/*.apk | head -1)" "$(ls /tmp/oldapk/*.apk 2>/dev/null | head -1)"
 
       - name: Upload the frames and the words

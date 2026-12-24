@@ -1369,6 +1369,38 @@ class MainActivity : Activity() {
         Log.i("RamadanPlusApp", "hook: asked the page's service worker to update")
     }
 
+
+    /**
+     * What each prayer should ring with, asked of the page itself.
+     *
+     * `state.adhanSoundByPrayer` is the page's own map: "" for the one voice, "off" for silent, "file"
+     * for a recording from the person's phone, or a name from the site's list. The bridge sends the
+     * schedule and the on/off set, but not this, so the wrapper asks for it on every push.
+     */
+    private fun pullPerPrayerSounds() {
+        if (!this::webView.isInitialized) return
+        val script = "(function(){try{var m=(window.state&&state.adhanSoundByPrayer)||{};" +
+            "var o={};['Fajr','Dhuhr','Asr','Maghrib','Isha'].forEach(function(k){o[k]=String(m[k]||'');});" +
+            "return JSON.stringify(o);}catch(e){return '{}';}})()"
+        webView.evaluateJavascript(script) { raw ->
+            val text = runCatching { org.json.JSONTokener(raw ?: "null").nextValue() as? String }.getOrNull()
+            if (text.isNullOrBlank()) {
+                Log.i("RamadanPlusApp", "per prayer sounds: the page answered nothing")
+                return@evaluateJavascript
+            }
+            AdhanVoice.setPerPrayer(this, text)
+            val map = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return@evaluateJavascript
+            Log.i(
+                "RamadanPlusApp",
+                "per prayer sounds from the page: " + text +
+                    " -> " + AdhanScheduler.PRAYERS.joinToString(" ") { it + "=" + AdhanVoice.choiceFor(this, it) },
+            )
+            for (prayer in AdhanScheduler.PRAYERS) {
+                if (map.optString(prayer, "") == "file") OwnAdhan.pull(webView, prayer)
+            }
+        }
+    }
+
     fun onSchedulePayload(json: String?): String {
         // The page may hand over the object or a JSON string holding it; both are the same schedule.
         val parsed = JsonPayload.objectOf(json)
@@ -1401,6 +1433,10 @@ class MainActivity : Activity() {
                 " tz=" + timeZoneId + " hanafi=" + hanafi + " adhan=" + adhanOn +
                 " prayers=" + prayers.joinToString(",") + " city=" + cityName,
         )
+        // The per-prayer recordings ride beside this payload rather than inside it: the page's bridge
+        // sends the schedule, and the choices are read from the page directly. Asking on every push is
+        // what makes a change arrive without restarting the app.
+        runOnUiThread { pullPerPrayerSounds() }
         // The angles are the page's, read from the page's own table for the convention it picked.
         // This runs on the UI thread because a WebView may only be driven from the thread that built
         // it, and this method arrives on the JavaScript bridge's thread. The device run of 19 Dec is

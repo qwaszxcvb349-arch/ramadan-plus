@@ -213,6 +213,11 @@ case "$ONLY" in
     bash scripts/webapp-adhan-sound.sh || true
     exit 0
     ;;
+  adhanper)
+    echo "device: a different adhan for each prayer, rung at its own computed time"
+    bash scripts/webapp-adhan-perprayer.sh || true
+    exit 0
+    ;;
   datacarry)
     echo "device: the person's numbers before and after an update, and the card's own text"
     bash scripts/webapp-data-carry.sh "$APK" || true

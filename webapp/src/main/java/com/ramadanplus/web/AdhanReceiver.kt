@@ -64,8 +64,9 @@ class AdhanReceiver : BroadcastReceiver() {
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // The chosen recording has its own channel, because a channel's sound is fixed when it
-            // is created. No choice means the default recording, exactly as before.
-            Notification.Builder(context, AdhanVoice.channelId(context))
+            // is created - and the choice is per prayer, so the channel is asked for by prayer. A
+            // prayer the person made silent lands on the silent channel: it shows, and says nothing.
+            Notification.Builder(context, AdhanVoice.channelFor(context, prayer))
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(context).setPriority(Notification.PRIORITY_HIGH)
@@ -75,6 +76,11 @@ class AdhanReceiver : BroadcastReceiver() {
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             (context.getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() ?: false)
         val body = if (exact) "رمضان بلس — الأذان" else "رمضان بلس — المنبهات الدقيقة مقفولة، الأذان ممكن يتأخر"
+        android.util.Log.i(
+            "RamadanPlusAdhan",
+            "adhan for " + prayer + " rings on " + AdhanVoice.channelFor(context, prayer) +
+                " (choice=" + AdhanVoice.choiceFor(context, prayer) + ")",
+        )
         val id = 3000 + prayer.hashCode()
         val notification = builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
