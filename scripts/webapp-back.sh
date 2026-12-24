@@ -71,6 +71,20 @@ adb logcat -d 2>/dev/null | grep -E "back key|back pressed" | tail -5 | sed 's/^
 say "  الحالة: $(state)"
 say "  PID: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r') · في المقدمة؟ $(adb shell dumpsys activity activities 2>/dev/null | grep -c "topResumedActivity.*$PKG" || true)"
 
+say ""
+say "--- الرجوع من جوه شاشة عميقة: مصحف ← قائمة ---"
+say "  الانتقال: $(ask '(function(){try{if(typeof showScreen==="function")showScreen("quran");var q=document.querySelector("#screen-quran [data-action=\"quran-open\"], #screen-quran .surah-row, #screen-quran [data-surah]");if(q){q.click();return "opened a surah";}return "no surah row";}catch(e){return "err:"+e;}})()')"
+sleep 3
+say "  الحالة: $(state)"
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+say "  لوج الرجوع:"
+adb logcat -d 2>/dev/null | grep -E "back:|back pressed" | tail -4 | sed 's/^/    /' | tee -a "$OUT"
+say "  التطبيق في المقدمة؟ $(adb shell dumpsys activity activities 2>/dev/null | grep -c "topResumedActivity.*$PKG" || true)"
+say "  الحالة: $(state)"
+adb exec-out screencap -p > screenshot-back-deep.png 2>/dev/null || true
+say "  frame: screenshot-back-deep.png"
+
 adb exec-out screencap -p > screenshot-back-1.png 2>/dev/null || true
 say "  frame: screenshot-back-1.png"
 say ""

@@ -229,6 +229,10 @@ class MainActivity : Activity() {
                 "try{window.RPNative.notePage(JSON.stringify({prayerIcons:applied}));}catch(e){}" +
                 "return 'icons:'+applied;}catch(e){return 'icons failed: '+e;}})()"
 
+        /** Asks the page to go back in its own history, and says whether it had anywhere to go. */
+        private const val PAGE_BACK_SCRIPT =
+            "(function(){try{if(history.length>1){history.back();return 'page';}}catch(e){}return 'none';})()"
+
         /** Wraps the page's router so every screen change reaches the wrapper's own stack. */
         private const val SCREEN_HOOK_SCRIPT =
             "(function(){try{" +
@@ -2139,43 +2143,48 @@ class MainActivity : Activity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            // Which branch ran, and why: a back press that leaves the app is either "the WebView had
-            // nowhere to go" or "this was never called", and those two need different fixes. The line
-            // is what tells them apart instead of guessing from a screen that did not change.
-            val back = webView.canGoBack()
-            Log.i("RamadanPlusApp", "back key: canGoBack=" + back)
-            if (back) {
-                webView.goBack()
-                return true
-            }
-        }
+        if (keyCode == KeyEvent.KEYCODE_BACK && handleBack()) return true
         return super.onKeyDown(keyCode, event)
     }
 
-    /**
-     * Back on a phone that uses gesture navigation.
-     *
-     * The page keeps its own history - showScreen pushes a state and popstate redraws - so going back
-     * inside the WebView is the right move and the page follows it. But a plain Activity receives
-     * back through onBackPressed, not onKeyDown, and gesture navigation never sends a key event: on a
-     * phone with the gesture bar, back left the app from any screen instead of going back one.
-     */
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        val back = webView.canGoBack()
-        Log.i("RamadanPlusApp", "back pressed: canGoBack=" + back + " stack=" + screenStack.joinToString(">"))
-        if (back) {
+        if (!handleBack()) super.onBackPressed()
+    }
+
+    /**
+     * Back, in the order that matches what the page can actually do.
+     *
+     * The page keeps its own history - `showScreen` pushes a state and its `popstate` handler restores
+     * both the screen and the Quran view inside it - so the page's own back is the only thing that can
+     * leave a surah and land on the surah list. The WebView's history does not follow that pushState
+     * (the device run measured canGoBack() false while the page sat three entries deep), so the page is
+     * asked first, and the wrapper's own screen stack is the fallback for a page with no history left.
+     */
+    private fun handleBack(): Boolean {
+        val web = webView.canGoBack()
+        Log.i("RamadanPlusApp", "back: canGoBack=" + web + " stack=" + screenStack.joinToString(">"))
+        if (web) {
             webView.goBack()
-            return
+            return true
         }
-        val previous = previousScreen()
-        if (previous != null) {
-            webView.evaluateJavascript("try{showScreen(" + org.json.JSONObject.quote(previous) + ");}catch(e){}", null)
-            Log.i("RamadanPlusApp", "back pressed: asked the page for " + previous)
-            return
+        webView.evaluateJavascript(PAGE_BACK_SCRIPT) { value ->
+            val answer = (value ?: "").replace("\"", "")
+            Log.i("RamadanPlusApp", "back: the page answered " + answer)
+            if (!answer.contains("page")) {
+                val previous = previousScreen()
+                if (previous != null) {
+                    webView.evaluateJavascript(
+                        "try{showScreen(" + org.json.JSONObject.quote(previous) + ");}catch(e){}",
+                        null,
+                    )
+                    Log.i("RamadanPlusApp", "back: asked the page for " + previous)
+                } else {
+                    finish()
+                }
+            }
         }
-        super.onBackPressed()
+        return true
     }
 
     /** The screen the page was on before this one, or null when there is nowhere left to go. */
