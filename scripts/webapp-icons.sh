@@ -45,27 +45,34 @@ sleep 4
 
 say ""
 say "--- خمس أيقونات، ومحتوى كل واحدة ---"
-RESULT=$(ask '(function(){var bs=document.querySelectorAll(".h2-rec[data-action=\"toggle-prayer\"]");var out=[];var seen={};var distinct=0;for(var i=0;i<bs.length;i++){var b=bs[i];var svg=b.querySelector("svg");var inner=svg?svg.innerHTML:"";var key=b.getAttribute("data-key")||"?";var short=inner.replace(/\s+/g," ").slice(0,70);if(!seen[inner]){seen[inner]=1;distinct++;}out.push(key+" :: "+short);}return JSON.stringify({n:bs.length,distinct:distinct,icons:out,scriptPresent:typeof window.__rpPrayerIcons});})()')
+# A plain string, not JSON: this travels through a log line, and a JSON string arrives with its
+# quotes escaped - which is how the first version of this check read "0 of 0" from a page that had
+# five distinct icons and failed a build that was fine.
+RESULT=$(ask '(function(){var bs=document.querySelectorAll(".h2-rec[data-action=\"toggle-prayer\"]");var seen={};var d=0;var names=[];for(var i=0;i<bs.length;i++){var s=bs[i].querySelector("svg");var inner=s?s.innerHTML:"";var key=bs[i].getAttribute("data-key")||"?";names.push(key);if(!seen[inner]){seen[inner]=1;d++;}}return "n="+bs.length+";d="+d+";keys="+names.join(",");})()')
 say "  $RESULT"
-echo "$RESULT" > /tmp/icons-result.json
+N=$(printf '%s' "$RESULT" | sed -n 's/.*n=\([0-9]*\).*/\1/p')
+DISTINCT=$(printf '%s' "$RESULT" | sed -n 's/.*d=\([0-9]*\).*/\1/p')
+N=${N:-0}
+DISTINCT=${DISTINCT:-0}
+
+say ""
+say "--- شكل كل أيقونة على حدة (أول ٦٠ حرف) ---"
+for KEY in Fajr Dhuhr Asr Maghrib Isha; do
+  say "  $KEY: $(ask "(function(){var b=document.querySelector('.h2-rec[data-key=\"$KEY\"] svg');return b?b.innerHTML.replace(/\\s+/g,' ').slice(0,60):'no svg';})()")"
+done
 
 say ""
 say "--- هل السكربت نفسه موجود وقادر يشتغل؟ ---"
 say "  إعادة تطبيق: $(ask '(function(){if(typeof window.__rpPrayerIcons!=="function")return "script missing";return "applied:"+window.__rpPrayerIcons();})()')"
-sleep 2
-AGAIN=$(ask '(function(){var bs=document.querySelectorAll(".h2-rec[data-action=\"toggle-prayer\"]");var seen={};var d=0;for(var i=0;i<bs.length;i++){var s=bs[i].querySelector("svg");var inner=s?s.innerHTML:"";if(!seen[inner]){seen[inner]=1;d++;}}return d+"/"+bs.length;})()')
-say "  بعد إعادة التطبيق: $AGAIN"
 
 adb exec-out screencap -p > screenshot-icons-1.png 2>/dev/null || true
 say "  frame: screenshot-icons-1.png"
 
-DISTINCT=$(python3 -c "import json;print(json.load(open('/tmp/icons-result.json')).get('distinct',0))" 2>/dev/null || echo 0)
-N=$(python3 -c "import json;print(json.load(open('/tmp/icons-result.json')).get('n',0))" 2>/dev/null || echo 0)
 say ""
 say "=== الحكم: $DISTINCT أيقونة مختلفة من $N صف ==="
-if [ "$DISTINCT" -ge 5 ]; then
-  say "  خمس أيقونات مختلفة: سليم"
+if [ "$DISTINCT" -ge 5 ] && [ "$N" -ge 5 ]; then
+  say "  خمس أيقونات مختلفة على الشاشة: سليم"
   exit 0
 fi
-say "  أيقونات متطابقة: العيب موجود في الـwrapper أو الصفحة"
+say "  الأيقونات متطابقة أو الصفوف مش موجودة: العيب موجود"
 exit 1

@@ -66,7 +66,13 @@ sleep 30
 say "  اللوج:"
 adb logcat -d 2>/dev/null | grep -E "RamadanPlusAdhan|adhan: test" | tail -8 | sed 's/^/    /' | tee -a "$OUT"
 say "  الإشعار موجود؟ $(adb shell dumpsys notification --noredact 2>/dev/null | grep -c "adhan" || true) سطر فيه adhan"
-say "  صوت شغال؟ $(adb logcat -d 2>/dev/null | grep -c "MediaPlayer state:started" || true) سطر MediaPlayer started"
+# The adhan makes a sound by one of two routes: the notification channel (permission granted) or the
+# service that plays the recording itself (permission refused). Both leave a line, and the line is the
+# only proof: a channel with a sound on it is not the same as a phone that rang.
+say "  إشعار متبعت؟ $(adb logcat -d 2>/dev/null | grep -c "adhan for .* posted" || true)"
+say "  تشغيل من الخدمة؟ $(adb logcat -d 2>/dev/null | grep -c "without the notification permission" || true)"
+say "  الخدمة اشتغلت؟ $(adb logcat -d 2>/dev/null | grep -c "playing the adhan for" || true)"
+say "  إذن الإشعارات ممنوح؟ $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -c "POST_NOTIFICATIONS: granted=true" || true)"
 say "  القناة: $(adb shell dumpsys notification --noredact 2>/dev/null | grep -m1 -A3 "mId='adhan'" | tr -d '\r' | tr '\n' ' ')"
 
 say ""
