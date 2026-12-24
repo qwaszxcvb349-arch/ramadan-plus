@@ -31,7 +31,10 @@ ask() {
   esac
 }
 
-state() { ask 'return "screen="+(typeof currentScreen!=="undefined"?currentScreen:"?")+" history="+history.length;'; }
+# An expression, not a statement: the harness wraps this in `r=(...)`, so a blob that starts with
+# `return` is a syntax error and every answer comes back NO-ANSWER - which is how the first version of
+# this script produced five empty readings and looked like an app that did nothing.
+state() { ask '(typeof currentScreen!=="undefined"?currentScreen:"?")+" history="+history.length'; }
 
 say "=== الرجوع: بيرجع شاشة ولا مبيعملش حاجة ولا بيقفل التطبيق ==="
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
@@ -42,7 +45,7 @@ say "  PID: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 say ""
 say "--- من الرئيسية إلى القرآن (زي المستخدم) ---"
 say "  قبل: $(state)"
-say "  الانتقال: $(ask 'if(typeof showScreen==="function"){showScreen("quran");return "went to quran";}return "no router";')"
+say "  الانتقال: $(ask '(function(){if(typeof showScreen!=="function")return "no router";showScreen("quran");return "went to quran";})()')"
 sleep 3
 say "  بعد: $(state)"
 
@@ -50,8 +53,10 @@ say ""
 say "--- الدُسّة الأولى على رجوع ---"
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
-say "  الحالة: $(state)"
+# Foreground first: asking the page anything brings the app forward by itself, so a reading taken
+# after a question says nothing about whether back left the app.
 say "  التطبيق في المقدمة؟ $(adb shell dumpsys activity activities 2>/dev/null | grep -c "topResumedActivity.*$PKG" || true)"
+say "  الحالة: $(state)"
 
 say ""
 say "--- الدُسّة التانية ---"
