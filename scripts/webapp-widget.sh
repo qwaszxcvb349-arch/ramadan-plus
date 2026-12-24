@@ -82,7 +82,7 @@ say "  الويب فيو بيقول: $(adb logcat -d 2>/dev/null | grep -F "hook
 # computes them itself, and the only way to know whether the two agree is to print both.
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" --es runJsB64 \
-  "$(printf '%s' "(function(){try{var t=(state.today&&state.today.times)||state.times||null;if(!t)return 'no-times';return JSON.stringify(t);}catch(e){return 'ERR '+e.message;}})()" | base64 -w0)" \
+  "$(printf '%s' "(function(){try{var t=state.times||null;if(!t)return 'no-times';return JSON.stringify({source:t.source||'',today:t.today||null,asr:(t.today&&t.today.Asr)||null});}catch(e){return 'ERR '+e.message;}})()" | base64 -w0)" \
   >/dev/null 2>&1 || true
 sleep 6
 say "  أوقات الصفحة: $(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*result=//' | tr -d '\r')"

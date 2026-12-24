@@ -317,6 +317,17 @@ class MainActivity : Activity() {
         // exists on the native object, but the page talks to this object and not to that one, so a
         // method missing from this list does not exist as far as the page is concerned - the device
         // run of 21 Dec found the function undefined on the page for exactly that reason.
+        // Today's five times as the phone computed them - the numbers the adhan rings on and the
+        // numbers on the widget. The page's own `applyDeviceSchedule()` reads this so the screen
+        // shows the same minute as the widget; without it the page falls back to its own arithmetic
+        // and the two disagree by a minute on Asr (measured 24 Dec: widget 14:45, page 14:44).
+        //
+        // The prayer names are copied to the top level as well as kept under `clocks`, because the
+        // page asks for {Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha} as HH:MM and the rest of the
+        // object - `at`, `dayKey`, `source` - is what the older patch path reads.
+        "getSchedule: function(){ try { var s = JSON.parse(call('getSchedule') || '{}');" +
+        "  if (s && s.clocks) { for (var k in s.clocks) { if (!(k in s)) s[k] = s.clocks[k]; } }" +
+        "  return s || {}; } catch (e) { return {}; } }," +
         "remindersJson: function(){ return call('remindersJson') || '[]'; }," +
         "openPermission: function(kind){ return call('openPermission', String(kind || '')) === 'true'; }," +
         "permissionState: function(){ try { return JSON.parse(call('permissionState') || '{}'); } catch (e) { return {}; } }," +
