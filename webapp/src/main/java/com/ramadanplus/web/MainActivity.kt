@@ -229,6 +229,20 @@ class MainActivity : Activity() {
                 "try{window.RPNative.notePage(JSON.stringify({prayerIcons:applied}));}catch(e){}" +
                 "return 'icons:'+applied;}catch(e){return 'icons failed: '+e;}})()"
 
+        /**
+         * Closes an open surah by pressing the page's own back button.
+         *
+         * The Quran screen holds the mushaf as a view, and the run measured that history.back() left
+         * it open: the mode stayed read. The page's button is the path the page itself takes.
+         */
+        private const val MUSHAF_BACK_SCRIPT =
+            "(function(){try{" +
+                "if(typeof quranView==='object'&&quranView&&quranView.mode==='read'){" +
+                "var b=document.querySelector('#screen-quran [data-action=\"quran-back\"]');" +
+                "if(b){b.click();return 'closed mushaf';}" +
+                "if(typeof quranView==='object'){quranView.mode='list';if(typeof renderQuranScreen==='function')renderQuranScreen();return 'closed mushaf';}" +
+                "}}catch(e){}return 'none';})()"
+
         /** Asks the page to go back in its own history, and says whether it had anywhere to go. */
         private const val PAGE_BACK_SCRIPT =
             "(function(){try{if(history.length>1){history.back();return 'page';}}catch(e){}return 'none';})()"
@@ -2168,19 +2182,28 @@ class MainActivity : Activity() {
             webView.goBack()
             return true
         }
-        webView.evaluateJavascript(PAGE_BACK_SCRIPT) { value ->
-            val answer = (value ?: "").replace("\"", "")
-            Log.i("RamadanPlusApp", "back: the page answered " + answer)
-            if (!answer.contains("page")) {
-                val previous = previousScreen()
-                if (previous != null) {
-                    webView.evaluateJavascript(
-                        "try{showScreen(" + org.json.JSONObject.quote(previous) + ");}catch(e){}",
-                        null,
-                    )
-                    Log.i("RamadanPlusApp", "back: asked the page for " + previous)
-                } else {
-                    finish()
+        // The deepest thing first: a surah open inside the Quran screen is a view, not a screen, and
+        // the device run showed the page's own history.back() leaving it open. The page has its own
+        // back button for exactly this, so it is clicked rather than the state being rewritten from
+        // outside - the page then closes whatever else it keeps open with the mushaf.
+        webView.evaluateJavascript(MUSHAF_BACK_SCRIPT) { value ->
+            val closed = (value ?: "").replace("\"", "")
+            Log.i("RamadanPlusApp", "back: mushaf answered " + closed)
+            if (closed.contains("closed")) return@evaluateJavascript
+            webView.evaluateJavascript(PAGE_BACK_SCRIPT) { answer ->
+                val page = (answer ?: "").replace("\"", "")
+                Log.i("RamadanPlusApp", "back: the page answered " + page)
+                if (!page.contains("page")) {
+                    val previous = previousScreen()
+                    if (previous != null) {
+                        webView.evaluateJavascript(
+                            "try{showScreen(" + org.json.JSONObject.quote(previous) + ");}catch(e){}",
+                            null,
+                        )
+                        Log.i("RamadanPlusApp", "back: asked the page for " + previous)
+                    } else {
+                        finish()
+                    }
                 }
             }
         }
