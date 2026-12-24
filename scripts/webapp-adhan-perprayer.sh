@@ -79,6 +79,10 @@ ring_players() {
 ring() {
   local prayer="$1" waited=0 line=""
   adb logcat -c >/dev/null 2>&1 || true
+  # Closed first, on purpose: the hook is read when the app is created, and an `am start` into a
+  # running app arrives as a new intent instead. The run of 22:08 rang nothing at all because of this.
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  sleep 2
   adb shell am start -n "$PKG/.MainActivity" --ei adhanInSeconds 45 --es prayer "$prayer" >/dev/null 2>&1 || true
   sleep 8
   adb logcat -d 2>/dev/null | grep -F "adhan: test alarm scheduled" | tail -1 | sed 's/^/  /' | tee -a "$OUT"
@@ -234,18 +238,29 @@ say ""
 say "--- ٧) «من غير صوت» للتطبيق كله: مفيش منبه أذان يتسلّح ---"
 ADHAN_BEFORE=$(adb shell dumpsys alarm 2>/dev/null | grep -ci "ramadanplus.*adhan" || true)
 say "  منبهات أذان قبل: ${ADHAN_BEFORE:-0}"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 16
+sleep 20
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$(printf '%s' "(function(){try{if(typeof state!=='object'||!state){return 'no page yet';}state.adhanSound=false;saveState();if(window.RPBridge&&RPBridge.pushSchedule){RPBridge.pushSchedule(true);}return 'adhan off';}catch(e){return 'err:'+e;}})()" | base64 -w0)" >/dev/null 2>&1 || true
 sleep 14
 say "  setting: $(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*result=//')"
+adb logcat -d 2>/dev/null | grep -F "adhan: the schedule has a place" | tail -1 | sed 's/.*RamadanPlusApp: //' | tee -a "$OUT"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 22
 adb logcat -d 2>/dev/null | grep -F "adhan: the schedule has a place" | tail -1 | sed 's/.*RamadanPlusApp: //' | tee -a "$OUT"
 ADHAN_OFF=$(adb shell dumpsys alarm 2>/dev/null | grep -ci "ramadanplus.*adhan" || true)
 say "  منبهات أذان بعد: ${ADHAN_OFF:-0}"
 
 say ""
 say "--- ٨) وبعد ما نرجّع الصوت: المنبهات ترجع ---"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 20
 adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$(printf '%s' "(function(){try{if(typeof state!=='object'||!state){return 'no page yet';}state.adhanSound=true;saveState();if(window.RPBridge&&RPBridge.pushSchedule){RPBridge.pushSchedule(true);}return 'adhan on';}catch(e){return 'err:'+e;}})()" | base64 -w0)" >/dev/null 2>&1 || true
 sleep 14
 adb logcat -d 2>/dev/null | grep -F "adhan: the schedule has a place" | tail -1 | sed 's/.*RamadanPlusApp: //' | tee -a "$OUT"
