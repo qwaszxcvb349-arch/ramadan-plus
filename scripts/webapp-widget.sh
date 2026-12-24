@@ -68,6 +68,7 @@ shot "night"
 say ""
 say "=== [1ب] التقويم اللي التطبيق بيقرا منه، واللي الويب فيو بيقرا منه ==="
 say "  لوج الودجت (التاريخ): $(adb logcat -d 2>/dev/null | grep -F "RamadanPlusWidget: date" | tail -1 | sed 's/.*RamadanPlusWidget: //' | tr -d '\r')"
+say "  سطر التطبيق (times-page): $(adb logcat -d 2>/dev/null | grep -F "times-page:" | tail -1 | sed 's/.*times-page: //' | tr -d '\r')"
 say "  لوج الودجت (الأوقات الخمسة): $(adb logcat -d 2>/dev/null | grep -F "RamadanPlusWidget: times" | tail -1 | sed 's/.*RamadanPlusWidget: //' | tr -d '\r')"
 
 # The same question to the WebView's own ICU, so a wrong day can be blamed on the right side.
