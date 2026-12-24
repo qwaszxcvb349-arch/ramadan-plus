@@ -88,6 +88,13 @@ case "$ONLY" in
     bash scripts/webapp-radio.sh || true
     exit 0
     ;;
+  back)
+    echo "device: what back actually does inside the app"
+    adb install -r "$REL" > /tmp/back-install.txt 2>&1 || adb install "$REL" > /tmp/back-install.txt 2>&1 || true
+    cat /tmp/back-install.txt
+    bash scripts/webapp-back.sh || true
+    exit 0
+    ;;
   icons)
     echo "device: are the five prayer rows really drawing five different icons"
     adb install -r "$REL" > /tmp/icons-install.txt 2>&1 || adb install "$REL" > /tmp/icons-install.txt 2>&1 || true
