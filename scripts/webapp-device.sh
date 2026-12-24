@@ -208,6 +208,11 @@ case "$ONLY" in
     bash scripts/webapp-real-adhan.sh || true
     exit 0
     ;;
+  adhanplay)
+    echo "device: the adhan makes a sound for each prayer, and stays quiet when there is nothing to play"
+    bash scripts/webapp-adhan-sound.sh || true
+    exit 0
+    ;;
   datacarry)
     echo "device: the person's numbers before and after an update, and the card's own text"
     bash scripts/webapp-data-carry.sh "$APK" || true
