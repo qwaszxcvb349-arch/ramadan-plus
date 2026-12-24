@@ -160,6 +160,13 @@ case "$ONLY" in
     bash scripts/webapp-radio.sh || true
     exit 0
     ;;
+  coldstart)
+    echo "device: how long to the first word, online and with the copy in the APK"
+    adb install -r "$REL" > /tmp/cold-install.txt 2>&1 || adb install "$REL" > /tmp/cold-install.txt 2>&1 || true
+    cat /tmp/cold-install.txt
+    bash scripts/webapp-coldstart.sh || true
+    exit 0
+    ;;
   taps)
     echo "device: the four daily presses, read back from the page itself"
     adb install -r "$REL" > /tmp/taps-install.txt 2>&1 || adb install "$REL" > /tmp/taps-install.txt 2>&1 || true
