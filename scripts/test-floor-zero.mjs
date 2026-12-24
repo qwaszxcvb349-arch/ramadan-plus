@@ -13,11 +13,13 @@
  * against a rewritten copy of addPoints would prove the copy works, which is not the question.
  *
  * Run: node scripts/test-floor-zero.mjs
+ * Or against the copy inside a built APK:
+ *   SITE=/tmp/apk/assets/site/app.js node scripts/test-floor-zero.mjs
  */
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const SITE = "webapp/src/main/assets/site/app.js";
+const SITE = process.env.SITE || "webapp/src/main/assets/site/app.js";
 const source = readFileSync(SITE, "utf8");
 
 /** The source of one top-level function, matched to its closing brace. */
