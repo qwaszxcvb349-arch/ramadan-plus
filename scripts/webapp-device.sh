@@ -213,6 +213,11 @@ case "$ONLY" in
     bash scripts/webapp-adhan-sound.sh || true
     exit 0
     ;;
+  adhanoff)
+    echo "device: the whole-app adhan switch, and a real recording from the person's own phone"
+    bash scripts/webapp-adhan-off-own.sh || true
+    exit 0
+    ;;
   adhanper)
     echo "device: a different adhan for each prayer, rung at its own computed time"
     bash scripts/webapp-adhan-perprayer.sh || true
