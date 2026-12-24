@@ -88,10 +88,18 @@ case "$ONLY" in
     bash scripts/webapp-radio.sh || true
     exit 0
     ;;
+  icons)
+    echo "device: are the five prayer rows really drawing five different icons"
+    adb install -r "$REL" > /tmp/icons-install.txt 2>&1 || adb install "$REL" > /tmp/icons-install.txt 2>&1 || true
+    cat /tmp/icons-install.txt
+    bash scripts/webapp-icons.sh || exit 1
+    exit 0
+    ;;
   gate)
-    echo "device: the full gate - three adhan voices with no network, then the app's own reminders"
+    echo "device: the full gate - five different prayer icons, three adhan voices with no network, then the app's own reminders"
     adb install -r "$REL" > /tmp/gate-install.txt 2>&1 || adb install "$REL" > /tmp/gate-install.txt 2>&1 || true
     cat /tmp/gate-install.txt
+    bash scripts/webapp-icons.sh || exit 1
     bash scripts/webapp-adhanvoices.sh || true
     bash scripts/webapp-reminders.sh || true
     exit 0
