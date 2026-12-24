@@ -1132,8 +1132,12 @@ class MainActivity : Activity() {
                 Log.i("RamadanPlusApp", "adhan: test seeded a Cairo place, nothing had been chosen yet")
                 AdhanEngine.rearm(this)
             }
-            AdhanScheduler.scheduleIn(this, inSeconds, "Test")
-            Log.i("RamadanPlusApp", "adhan: test alarm scheduled in " + inSeconds + "s")
+            // The prayer's name is part of the test because the ring is per prayer now: a channel,
+            // a recording and a silent case that all depend on which prayer it is. A name that is
+            // not one of the five keeps the old "Test", so nothing that used this hook changes.
+            val named = intent?.getStringExtra("prayer")?.takeIf { it in AdhanScheduler.PRAYERS } ?: "Test"
+            AdhanScheduler.scheduleIn(this, inSeconds, named)
+            Log.i("RamadanPlusApp", "adhan: test alarm scheduled in " + inSeconds + "s for " + named)
         }
 
         // Shell-only hooks, the same kind as the adhan one above: the emulator proves the three
