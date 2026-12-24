@@ -116,14 +116,16 @@ class PrayerWidgetProvider : AppWidgetProvider() {
 
         /** `٧ رجب ١٤٤٨` — the phone's own hijri calendar, the one the rest of the app counts in. */
         fun hijriToday(): String = runCatching {
-            // The umalqura calendar by its ICU name, which is the one the rest of the app counts in.
-            // ICU's own formatter, because java.text's takes a java.util.Calendar and ICU's is a
-            // different type.
-            val format = android.icu.text.SimpleDateFormat("d MMMM y", android.icu.util.ULocale("ar"))
-            format.calendar = android.icu.util.Calendar.getInstance(
-                android.icu.util.TimeZone.getDefault(),
-                android.icu.util.ULocale.forLanguageTag("ar-SA-u-ca-islamic-umalqura"),
-            )
+            // The calendar goes in the locale, not only in the formatter's calendar field.
+            //
+            // The first version set the calendar to umalqura and the locale to plain `ar`, and the
+            // month name came from the Gregorian list while the month number came from the Islamic
+            // calendar: on 24 Dec 2026 the widget read "١٠ يوليو ١٤٤٨" - month seven of the Islamic
+            // year printed with July's name. The `-u-ca-` keyword on the locale is what makes the
+            // month names Islamic too, and the run of the widget preview is what showed it.
+            val locale = android.icu.util.ULocale.forLanguageTag("ar-SA-u-ca-islamic-umalqura")
+            val format = android.icu.text.SimpleDateFormat("d MMMM y", locale)
+            format.timeZone = android.icu.util.TimeZone.getDefault()
             format.format(java.util.Date())
         }.getOrDefault("")
 

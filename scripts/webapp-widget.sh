@@ -47,6 +47,9 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 # this person's prayer times. The app forwards the extra from its own activity instead, which is how
 # the first attempt at this run photographed a permission dialog over the home screen.
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+# The launcher itself threw an ANR dialog over the first two runs and its grey scrim dimmed the whole
+# frame, which is a picture of a dialog rather than a picture of the widget.
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 
 say ""
 say "  مواقيت التطبيق نفسه: $(app_times)"
@@ -55,6 +58,10 @@ say ""
 say "=== [1] نايت ==="
 adb shell am start -n "$PKG/.MainActivity" --ez widgetPreview true --es widgetTheme night >/dev/null 2>&1 || true
 sleep 4
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 1
+adb shell am start -n "$PKG/.MainActivity" --ez widgetPreview true --es widgetTheme night >/dev/null 2>&1 || true
+sleep 3
 say "  على الشاشة: $(words)"
 shot "night"
 
