@@ -33,9 +33,19 @@ class AdhanReceiver : BroadcastReceiver() {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            // Nothing to show and nothing to hear. The app asks for the permission on open, so this
-            // should not happen; the log is here so a silent adhan is never a mystery.
-            android.util.Log.w("RamadanPlusAdhan", "adhan for " + prayer + " had no notification permission")
+            // The channel cannot ring without the permission, and this used to be the end of it: the
+            // adhan became a log line. It plays from the app itself instead, so a refused
+            // notification switch costs the notification and not the prayer.
+            android.util.Log.w("RamadanPlusAdhan", "adhan for " + prayer + " has no notification permission; playing it from the app")
+            val play = Intent(context, AdhanSoundService::class.java).apply {
+                action = AdhanSoundService.ACTION_PLAY
+                putExtra(AdhanSoundService.EXTRA_PRAYER, prayer)
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(play) else context.startService(play)
+            } catch (refused: Exception) {
+                android.util.Log.w("RamadanPlusAdhan", "the adhan service could not start: " + refused.message)
+            }
             return
         }
         val open = Intent(context, MainActivity::class.java).apply {

@@ -70,6 +70,13 @@
             android:name=".AdhanReceiver"
             android:exported="false" />
 
+        <!-- The adhan for a phone that has not allowed notifications: the channel cannot ring, so
+             the app plays the recording itself. -->
+        <service
+            android:name=".AdhanSoundService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <!-- The iqama and the warning before the adhan: the same clock as the adhan, two more rings
              around it, and «إيقاف» on both notifications. -->
         <receiver
