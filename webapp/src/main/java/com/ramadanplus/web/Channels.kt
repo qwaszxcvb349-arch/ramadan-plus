@@ -86,6 +86,22 @@ object Channels {
             "إشعار وقت قراءة الذكر، وفيه زر الإيقاف", vibrate = false),
     )
 
+    /** The silent channel, made if this build has not made it yet: a notification posted on a
+     *  channel that does not exist is dropped, which would lose the prayer as well as the sound. */
+    fun ensureSilent(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (manager.getNotificationChannel(ADHAN_SILENT) != null) return
+        manager.createNotificationChannel(
+            NotificationChannel(ADHAN_SILENT, "الأذان — صامت", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "صلاة اختار لها المستخدم «من غير صوت»"
+                setSound(null, null)
+                enableVibration(false)
+            },
+        )
+        Log.i(TAG, "channel " + ADHAN_SILENT + " ready: no sound")
+    }
+
     /** Called on every open: cheap when everything is already right, and it fixes what is not. */
     fun repairAll(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

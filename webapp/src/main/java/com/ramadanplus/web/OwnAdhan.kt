@@ -21,6 +21,7 @@ import java.io.File
 object OwnAdhan {
 
     private const val TAG = "RamadanPlusAdhan"
+    private const val PREFS = "adhan_voice"
     private const val CHUNK = 262144          // a multiple of four, so each piece decodes on its own
     private const val POLL_MS = 700L
     private const val GIVE_UP_POLLS = 60      // forty-two seconds for a twelve-megabyte file
@@ -37,8 +38,79 @@ object OwnAdhan {
         else -> "bin"
     }
 
+    /**
+     * Keeps the app's copy in step with the page's, and does nothing when they already agree.
+     *
+     * This runs on every schedule push, which is every few seconds while the page is open, so the
+     * cheap question is asked first: what is the page holding, and is it already here? Copying a
+     * five-megabyte recording out of the page every five seconds would be a battery bug wearing a
+     * feature's clothes.
+     */
+    fun sync(webView: WebView, prayer: String) {
+        val look = "(function(){try{" +
+            "window.__rpOwnSize=-1;window.__rpOwnName='';" +
+            "var u=(window.RPAdhanFile&&RPAdhanFile.url)?RPAdhanFile.url('" + prayer + "'):'';" +
+            "var n=(window.RPAdhanFile&&RPAdhanFile.name)?String(RPAdhanFile.name('" + prayer + "')||''):'';" +
+            "if(!u){return 'none';}" +
+            "fetch(u).then(function(r){return r.blob();})" +
+            ".then(function(b){window.__rpOwnSize=b.size;window.__rpOwnName=n;})" +
+            ".catch(function(e){window.__rpOwnSize=-2;});" +
+            "return 'asked';}catch(e){return 'err:'+e;}})()"
+        webView.evaluateJavascript(look) { raw ->
+            val how = unquote(raw)
+            if (how == "none") {
+                Log.i(TAG, "own recording for " + prayer + ": the page has none, so this prayer stays silent")
+                removeOwn(webView.context, prayer)
+                return@evaluateJavascript
+            }
+            if (how.startsWith("err")) {
+                Log.w(TAG, "own recording for " + prayer + " was not asked for: " + how)
+                return@evaluateJavascript
+            }
+            size(webView, prayer, 0)
+        }
+    }
+
+    private fun size(webView: WebView, prayer: String, tries: Int) {
+        if (tries > 12) {
+            Log.w(TAG, "own recording for " + prayer + ": the page did not say what it holds")
+            return
+        }
+        webView.postDelayed({
+            webView.evaluateJavascript("(function(){try{return String(window.__rpOwnSize)+'|'+String(window.__rpOwnName||'');}catch(e){return '-2|';}})()") { raw ->
+                val answer = unquote(raw)
+                val bytes = answer.substringBefore('|').toLongOrNull() ?: -2L
+                val name = answer.substringAfter('|', "")
+                if (bytes == -1L) {
+                    size(webView, prayer, tries + 1)
+                    return@evaluateJavascript
+                }
+                if (bytes < 0L) {
+                    Log.w(TAG, "own recording for " + prayer + ": the page could not read its own file")
+                    return@evaluateJavascript
+                }
+                val here = AdhanVoice.ownFileFor(webView.context, prayer)
+                val knownName = knownName(webView.context, prayer)
+                if (here != null && here.length() == bytes && knownName == name) {
+                    Log.i(TAG, "own recording for " + prayer + " is already on the phone (" + bytes + " bytes)")
+                    return@evaluateJavascript
+                }
+                Log.i(TAG, "own recording for " + prayer + ": copying " + bytes + " bytes out of the page")
+                transfer(webView, prayer)
+            }
+        }, POLL_MS)
+    }
+
+    private fun knownName(context: Context, prayer: String): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("own_name_" + prayer, "") ?: ""
+
+    private fun rememberName(context: Context, prayer: String, name: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("own_name_" + prayer, name).apply()
+    }
+
     /** Asks the page for one prayer's recording and copies it into the app's folder. */
-    fun pull(webView: WebView, prayer: String) {
+    private fun transfer(webView: WebView, prayer: String) {
         val start = "(function(){try{" +
             "window.__rpOwnB64=null;window.__rpOwnMime='';window.__rpOwnState='start';" +
             "var u=(window.RPAdhanFile&&RPAdhanFile.url)?RPAdhanFile.url('" + prayer + "'):'';" +
@@ -122,6 +194,9 @@ object OwnAdhan {
                     " bytes saved as " + (if (ok) name else part.name) + " (page said " + length + " characters of base64)",
             )
             if (!ok) Log.w(TAG, "own recording for " + prayer + ": could not be put in place")
+            webView.evaluateJavascript("(function(){try{return String(window.__rpOwnName||'');}catch(e){return '';}})()") { nameRaw ->
+                rememberName(context, prayer, unquote(nameRaw))
+            }
             return
         }
         val end = minOf(offset + CHUNK, length)

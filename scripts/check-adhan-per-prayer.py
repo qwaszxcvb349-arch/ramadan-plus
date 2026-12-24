@@ -46,10 +46,12 @@ REQUIRED = [
      "the page's choices would be read and dropped"),
     ("MainActivity.kt", "adhanSoundByPrayer",
      "the map read from the page would not be the one the page keeps"),
-    ("OwnAdhan.kt", "fun pull(",
+    ("OwnAdhan.kt", "fun sync(",
      "a recording from the person's own phone would never be copied out"),
     ("Channels.kt", "ADHAN_SILENT",
      "a silent prayer would have to ring on a channel that carries the adhan"),
+    ("Channels.kt", "fun ensureSilent(",
+     "a silent prayer's notification would be posted on a channel that does not exist yet"),
 ]
 
 # The old shape, which must not come back: one channel and one file for every prayer.

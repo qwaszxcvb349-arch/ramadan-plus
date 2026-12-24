@@ -94,14 +94,12 @@ object AdhanVoice {
             for (prayer in AdhanScheduler.PRAYERS) {
                 val value = kept.optString(prayer, "")
                 if (value == "file") continue
-                if (value.isEmpty() || value == "off") {
-                    // Not "file" any more: the copy of the person's own recording is dead weight and,
-                    // worse, would ring if the choice came back to "file" with nothing chosen.
-                    ownFileFor(context, prayer)?.let { stale ->
-                        if (stale.delete()) Log.i(TAG, "own recording for " + prayer + " removed with the choice")
-                    }
-                    continue
+                // Not "file" any more: the copy of the person's own recording is dead weight and,
+                // worse, would ring if the choice came back to "file" with nothing chosen.
+                ownFileFor(context, prayer)?.let { stale ->
+                    if (stale.delete()) Log.i(TAG, "own recording for " + prayer + " removed with the choice")
                 }
+                if (value.isEmpty() || value == "off") continue
                 val file = fileFor(context, value)
                 if (file.exists() && file.length() > 0L) continue
                 if (!copyBundled(context, value, file) && !download(value, file)) {
@@ -152,7 +150,10 @@ object AdhanVoice {
 
     /** The channel that prayer rings on: its own recording's, the silent one, or the default. */
     fun channelFor(context: Context, prayer: String): String = when (choiceFor(context, prayer)) {
-        Choice.SILENT, Choice.MISSING -> Channels.ADHAN_SILENT
+        Choice.SILENT, Choice.MISSING -> {
+            Channels.ensureSilent(context)
+            Channels.ADHAN_SILENT
+        }
         Choice.OWN -> {
             val own = ownFileFor(context, prayer)
             if (own == null) Channels.ADHAN_SILENT else channelForFile(context, own.name, "الأذان — " + prayer)

@@ -1396,7 +1396,7 @@ class MainActivity : Activity() {
                     " -> " + AdhanScheduler.PRAYERS.joinToString(" ") { it + "=" + AdhanVoice.choiceFor(this, it) },
             )
             for (prayer in AdhanScheduler.PRAYERS) {
-                if (map.optString(prayer, "") == "file") OwnAdhan.pull(webView, prayer)
+                if (map.optString(prayer, "") == "file") OwnAdhan.sync(webView, prayer)
             }
         }
     }
