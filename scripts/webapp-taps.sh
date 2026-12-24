@@ -29,6 +29,25 @@ shot() {
   say "  frame: $f"
 }
 
+# Wait for the page to have drawn something. The first run's first ask fired into a blank screen and
+# came back "no answer", which reads like a dead bridge: the app takes about thirteen seconds to its
+# first word on a cold start, and the tap group was asking at twelve.
+wait_ready() {
+  local i
+  for i in $(seq 1 30); do
+    adb shell rm -f /sdcard/ui-taps.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui-taps.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui-taps.xml 2>/dev/null > "$UI" || true
+    if grep -qE 'text="[^"]*(الرئيسية|مواقيت|الفجر)' "$UI" 2>/dev/null; then
+      say "  الصفحة جاهزة بعد $((i * 3)) ثانية"
+      return 0
+    fi
+    sleep 3
+  done
+  say "  الصفحة ماجاتش جاهزة في ٩٠ ثانية"
+  return 1
+}
+
 # ask <inner-js>: run it in the page, and leave its answer on the screen so the frame shows it too.
 ask() {
   local inner="$1" script
@@ -43,6 +62,18 @@ d.textContent='HN '+out;return out;})()"
   adb shell cat /sdcard/ui-taps.xml 2>/dev/null > "$UI" || true
   local answer
   answer=$(grep -oE 'text="HN [^"]*"' "$UI" | head -1 | sed 's/^text="HN //; s/"$//')
+  if [ -z "$answer" ]; then
+    # One retry, because a single lost answer is not evidence of anything - the app may have been
+    # mid-redraw when the script landed. Said out loud when the retry is what answered.
+    sleep 3
+    adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$(printf '%s' "$script" | base64 -w0)" >/dev/null 2>&1 || true
+    sleep 3
+    adb shell rm -f /sdcard/ui-taps.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui-taps.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui-taps.xml 2>/dev/null > "$UI" || true
+    answer=$(grep -oE 'text="HN [^"]*"' "$UI" | head -1 | sed 's/^text="HN //; s/"$//')
+    [ -n "$answer" ] && answer="(من المحاولة التانية) $answer"
+  fi
   if [ -n "$answer" ]; then say "  الصفحة: $answer"; else say "  الصفحة: (مفيش جواب — الجسر مارجعش)"; fi
 }
 
@@ -54,7 +85,8 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 1
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 12
+sleep 6
+wait_ready || true
 
 say ""
 say "=== [1] تسجيل الصلاة: الزر بيسجل ولا لأ ==="
@@ -79,7 +111,7 @@ say ""
 say "=== [4] المساعد: سؤال حقيقي ورد حقيقي ==="
 # The keyboard covers the send button, so this presses the page's own button. The reply is the
 # page's own words, cut to the last line so the evidence file stays readable.
-ask "(function(){var n=document.querySelector('.nav-btn[data-screen=journey]');if(n)n.click();var c=[].slice.call(document.querySelectorAll('[data-action=assist-open],#journey-assistant'));var e=document.getElementById('assist-input');if(!e){var o=document.querySelector('[data-action=assistant],#open-assistant');if(o)o.click();}return 'opened '+(document.getElementById('assist-input')?'yes':'no');})()"
+ask "(function(){var n=document.querySelector('.nav-btn[data-screen=journey]');if(n)n.click();var hit=null;[].slice.call(document.querySelectorAll('button,div[data-action],span[data-action]')).forEach(function(b){var t=(b.textContent||'').trim();if(!hit&&t.indexOf('اسأل المساعد')>=0)hit=b;});if(hit)hit.click();return 'opened '+(document.getElementById('assist-input')?'yes':'no');})()"
 sleep 2
 ask "(function(){var e=document.getElementById('assist-input');if(!e)return 'no-assist-input';e.value='امتى الفجر النهاردة؟';e.dispatchEvent(new Event('input',{bubbles:true}));var b=document.querySelector('[data-action=assist-send]');if(!b)return 'no-send-button';b.click();var c=document.getElementById('assist-chat');return 'sent · '+(c?c.innerText.replace(/\n+/g,' | ').slice(-180):'no-chat');})()"
 shot "assistant-answer"
