@@ -65,7 +65,9 @@ say "--- ٣ب) استثناء البطارية: بنمنحه وبنقيس الأ
 # same and then proves the alarm still rings with the screen off.
 adb shell dumpsys deviceidle whitelist +"$PKG" >/dev/null 2>&1 || true
 say "  في قائمة الاستثناء؟ $(adb shell dumpsys deviceidle whitelist 2>/dev/null | grep -c "$PKG" || true)"
-say "  من التطبيق: $(ask 'try{return String(RPNative.permissionState());}catch(e){return "err:"+e;}')"
+# An expression, not a statement: the harness wraps this in r=(...), so a blob starting
+# with return is a syntax error and the answer comes back empty.
+say "  من التطبيق: $(ask '(function(){try{return JSON.stringify(RPNative.permissionState());}catch(e){return "err:"+e;}})()')"
 
 say "--- ٤) أذان حقيقي بعد ٢٠ ثانية والشاشة مقفولة ---"
 # The hook is read in onCreate, and am start on a running singleTask activity only delivers
