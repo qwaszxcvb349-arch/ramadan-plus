@@ -51,10 +51,15 @@ wait_ready() {
 # ask <inner-js>: run it in the page, and leave its answer on the screen so the frame shows it too.
 ask() {
   local inner="$1" script
+  # The note is painted three more times after the script returns, because a press that records
+  # something makes the page redraw itself and a redraw takes the note with it. A lost note read as a
+  # dead bridge for two runs: prayer and the name field answered nothing while the deed and the
+  # assistant answered fine, and the difference was only which presses redraw.
   script="(function(){var out;try{out=String(($inner));}catch(e){out='ERR '+e.message;}
-var d=document.getElementById('harness-note');
+function paint(){var d=document.getElementById('harness-note');
 if(!d){d=document.createElement('div');d.id='harness-note';d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483647;pointer-events:none;background:#000;color:#0f0;font:13px monospace;padding:6px;direction:ltr';document.body.appendChild(d);}
-d.textContent='HN '+out;return out;})()"
+d.textContent='HN '+out;}
+paint();setTimeout(paint,700);setTimeout(paint,1600);setTimeout(paint,2800);return out;})()"
   adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$(printf '%s' "$script" | base64 -w0)" >/dev/null 2>&1 || true
   sleep 3
   adb shell rm -f /sdcard/ui-taps.xml >/dev/null 2>&1 || true
