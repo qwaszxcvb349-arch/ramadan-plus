@@ -2119,9 +2119,16 @@ class MainActivity : Activity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK && webView.canGoBack()) {
-            webView.goBack()
-            return true
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            // Which branch ran, and why: a back press that leaves the app is either "the WebView had
+            // nowhere to go" or "this was never called", and those two need different fixes. The line
+            // is what tells them apart instead of guessing from a screen that did not change.
+            val back = webView.canGoBack()
+            Log.i("RamadanPlusApp", "back key: canGoBack=" + back)
+            if (back) {
+                webView.goBack()
+                return true
+            }
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -2136,7 +2143,9 @@ class MainActivity : Activity() {
      */
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (webView.canGoBack()) {
+        val back = webView.canGoBack()
+        Log.i("RamadanPlusApp", "back pressed: canGoBack=" + back)
+        if (back) {
             webView.goBack()
             return
         }
