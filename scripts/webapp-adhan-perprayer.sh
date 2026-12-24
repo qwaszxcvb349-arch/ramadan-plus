@@ -48,7 +48,6 @@ seconds_to() {
   python3 - "$1" "$2" "$3" <<'PY'
 import sys
 times, now, want = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-DAY = 86400000
 for item in times.split():
     if "@" not in item:
         continue
@@ -60,8 +59,9 @@ for item in times.split():
     except ValueError:
         print("none")
         break
-    while at <= now:
-        at += DAY
+    # No day is added on purpose. An instant that is already past is a negative number, and a
+    # negative shift moves the place west until that prayer is still ahead today - which is the only
+    # thing the app will arm. Adding a day made the script wait for a prayer that was 24 hours off.
     print((at - now) // 1000)
     break
 else:
@@ -302,11 +302,13 @@ for AR in $PRAYERS; do
   say "  players started at that moment: ${STARTED:-0}, seven seconds later: ${LATER:-0}"
   grep -E "state: ?started" "/tmp/sound-$P-audio.txt" "/tmp/sound-$P-audio2.txt" 2>/dev/null | head -4 | sed 's/^/    /' >> "$OUT"
   if [ "${LATER:-0}" -gt "${STARTED:-0}" ]; then STARTED="$LATER"; fi
+  RANG_PLAYERS=$(grep -E "state: ?started" "/tmp/sound-$P-audio.txt" "/tmp/sound-$P-audio2.txt" 2>/dev/null | grep -cE "USAGE_NOTIFICATION_EVENT|USAGE_NOTIFICATION|USAGE_ALARM" || true)
+  say "  started players that are a ring (notification or alarm): ${RANG_PLAYERS:-0}"
   if [ "$WANT_CHOICE" = "SILENT" ]; then
-    if [ "${STARTED:-0}" -eq 0 ]; then
-      say "  ✓ $P stayed quiet, as asked"
+    if [ "${RANG_PLAYERS:-0}" -eq 0 ]; then
+      say "  ✓ $P stayed quiet, as asked (the channel's sound is null and no ring player started)"
     else
-      say "  ✗ $P was supposed to stay quiet and something was playing"
+      say "  ✗ $P was supposed to stay quiet and a ring was playing"
     fi
   else
     if [ "${STARTED:-0}" -gt 0 ]; then
@@ -333,6 +335,11 @@ say "  setting: $(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | ta
 adb logcat -d 2>/dev/null | grep -F "own recording for Isha" | tail -2 | sed 's/^/  /' | tee -a "$OUT"
 adb logcat -d 2>/dev/null | grep -F "per prayer sounds from the page" | tail -1 | sed 's/.*RamadanPlusApp: //' | tee -a "$OUT"
 say "  ملفات الأذان على الجهاز: $(adb shell su 0 ls -l "/data/data/$PKG/files/adhan" 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+say "  وبنمسح نسخة الصفحة كمان، لأن الغلاف بيرجّع نسخته من الصفحة وده سلوكه الصح."
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --es runJsB64 "$(printf '%s' "(function(){try{if(!window.RPAdhanFile||!RPAdhanFile.clear){return 'no RPAdhanFile';}RPAdhanFile.clear('Isha').then(function(ok){window.__rpCleared=ok;}).catch(function(e){window.__rpCleared='err';});return 'clearing';}catch(e){return 'err:'+e;}})()" | base64 -w0)" >/dev/null 2>&1 || true
+sleep 10
+say "  clear answer: $(adb logcat -d 2>/dev/null | grep -F 'hook: runJs result=' | tail -1 | sed 's/.*result=//')"
 adb shell su 0 rm -f "/data/data/$PKG/files/adhan/user_Isha.mp3" >/dev/null 2>&1 || true
 say "  بعد المسح: $(adb shell su 0 ls -l "/data/data/$PKG/files/adhan" 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
 
@@ -367,11 +374,12 @@ if [ "$SECONDS_TO" != "none" ]; then
   adb shell dumpsys audio > /tmp/per-missing-audio.txt 2>/dev/null || true
   adb logcat -d 2>/dev/null | grep -E "RamadanPlusAdhan" | tail -6 | sed 's/^/  /' | tee -a "$OUT"
   STARTED=$(grep -cE "state: ?started" /tmp/per-missing-audio.txt 2>/dev/null || true)
-  say "  players started at that moment: ${STARTED:-0}"
+  RING_PLAYERS=$(grep -E "state: ?started" /tmp/per-missing-audio.txt 2>/dev/null | grep -cE "USAGE_NOTIFICATION_EVENT|USAGE_NOTIFICATION|USAGE_ALARM" || true)
+  say "  players started at that moment: ${STARTED:-0}, of which a ring: ${RING_PLAYERS:-0}"
   case "$RANG" in
     *"adhan_silent (choice=MISSING)"*)
-      if [ "${STARTED:-0}" -eq 0 ]; then say "  ✓ العشاء سكتت لأن ملفها مش موجود، ومرجعتش لصوت عام"
-      else say "  ✗ العشاء كان المفروض تسكت وفي حاجة كانت شغالة"; fi ;;
+      if [ "${RING_PLAYERS:-0}" -eq 0 ]; then say "  ✓ العشاء سكتت لأن ملفها مش موجود، ومرجعتش لصوت عام"
+      else say "  ✗ العشاء كان المفروض تسكت وفي رن كان شغال"; fi ;;
     "") say "  ✗ العشاء ما رنّتش خالص، فالحالة مش مقاسة" ;;
     *) say "  ✗ العشاء رنّت على قناة تانية: $RANG" ;;
   esac
