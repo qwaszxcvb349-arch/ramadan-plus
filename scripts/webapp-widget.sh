@@ -67,7 +67,8 @@ shot "night"
 
 say ""
 say "=== [1ب] التقويم اللي التطبيق بيقرا منه، واللي الويب فيو بيقرا منه ==="
-say "  لوج الودجت: $(adb logcat -d 2>/dev/null | grep -F "RamadanPlusWidget: date" | tail -2 | sed 's/.*RamadanPlusWidget: //' | tr -d '\r' | tr '\n' ' ')"
+say "  لوج الودجت (التاريخ): $(adb logcat -d 2>/dev/null | grep -F "RamadanPlusWidget: date" | tail -1 | sed 's/.*RamadanPlusWidget: //' | tr -d '\r')"
+say "  لوج الودجت (الأوقات الخمسة): $(adb logcat -d 2>/dev/null | grep -F "RamadanPlusWidget: times" | tail -1 | sed 's/.*RamadanPlusWidget: //' | tr -d '\r')"
 
 # The same question to the WebView's own ICU, so a wrong day can be blamed on the right side.
 adb logcat -c >/dev/null 2>&1 || true
@@ -76,6 +77,15 @@ adb shell am start -n "$PKG/.MainActivity" --es runJsB64 \
   >/dev/null 2>&1 || true
 sleep 6
 say "  الويب فيو بيقول: $(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*result=//' | tr -d '\r')"
+
+# The page's own five times, asked in the same run: the widget computes them natively, the page
+# computes them itself, and the only way to know whether the two agree is to print both.
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --es runJsB64 \
+  "$(printf '%s' "(function(){try{var t=(state.today&&state.today.times)||state.times||null;if(!t)return 'no-times';return JSON.stringify(t);}catch(e){return 'ERR '+e.message;}})()" | base64 -w0)" \
+  >/dev/null 2>&1 || true
+sleep 6
+say "  أوقات الصفحة: $(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*result=//' | tr -d '\r')"
 
 say ""
 say "=== [2] نهار ==="

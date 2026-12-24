@@ -149,6 +149,13 @@ class PrayerWidgetProvider : AppWidgetProvider() {
          */
         fun views(context: Context, shape: Shape, night: Boolean): RemoteViews {
             val day = runCatching { AdhanEngine.widgetToday(context) }.getOrNull()
+            // The five numbers, in one line, so "the widget matches the app" can be a comparison
+            // between two logs from the same run instead of two glances at two screens.
+            android.util.Log.i(
+                "RamadanPlusWidget",
+                "times " + (day?.prayers?.joinToString(" ") { it.name + "=" + it.clock } ?: "no-day") +
+                    " city=" + (day?.city ?: "-"),
+            )
             val layout = when (shape) {
                 Shape.HERO -> R.layout.widget_prayer_hero
                 Shape.STRIP -> R.layout.widget_prayer_strip
