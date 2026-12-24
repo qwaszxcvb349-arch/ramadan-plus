@@ -38,28 +38,39 @@ adb exec-out screencap -p > screenshot-home-icons-01-home.png
 say "  frame: screenshot-home-icons-01-home.png"
 
 say ""
-say "--- كل الأيقونات على الشاشة اللي مفتوحة ---"
+say "--- على الرئيسية أولًا ---"
 ANSWER=$(run_js "(function(){try{
-  var svgs=[].slice.call(document.querySelectorAll('svg'));
+  var nav=document.querySelector('[data-nav=\"home\"]')||document.querySelector('[data-screen=\"home\"]')||document.querySelector('[data-action=\"go-home\"]');
+  if(nav){nav.click();return 'clicked home';}
+  return 'no home button: '+(typeof currentScreen!=='undefined'?currentScreen:'?');
+}catch(e){return 'err:'+e;}})()")
+say "  ${ANSWER:-NO ANSWER}"
+sleep 4
+
+say ""
+say "--- كل الأيقونات الظاهرة على الشاشة اللي مفتوحة ---"
+ANSWER=$(run_js "(function(){try{
+  var all=[].slice.call(document.querySelectorAll('svg'));
+  var svgs=all.filter(function(s){return s.getClientRects().length>0;});
   var sig={};
   svgs.forEach(function(s){var h=(s.innerHTML||'').replace(/\\s+/g,'');sig[h]=(sig[h]||0)+1;});
   var keys=Object.keys(sig);
   var counts=keys.map(function(k){return sig[k];}).sort(function(a,b){return b-a;});
-  var where=[].slice.call(document.querySelectorAll('svg')).map(function(s){
+  var where=svgs.map(function(s){
     var p=s.closest('[data-action]');
     return p?(p.getAttribute('data-action')||''):'';
   });
   var byAction={};
   where.forEach(function(a){byAction[a]=(byAction[a]||0)+1;});
   return JSON.stringify({screen:(typeof currentScreen!=='undefined'?currentScreen:'?'),
-    svgs:svgs.length, distinct:keys.length, counts:counts, byAction:byAction});
+    allSvgs:all.length, onScreen:svgs.length, distinct:keys.length, counts:counts, byAction:byAction});
 }catch(e){return 'err:'+e;}})()")
 say "  ${ANSWER:-NO ANSWER}"
 
 say ""
 say "--- أيقونات صفوف الصلوات الخمس (اللي كانت كلها دايرة فاضية قبل 2.1.53) ---"
 ANSWER=$(run_js "(function(){try{
-  var rows=[].slice.call(document.querySelectorAll('[data-action=\"toggle-prayer\"]'));
+  var rows=[].slice.call(document.querySelectorAll('[data-action=\"toggle-prayer\"]')).filter(function(r){return r.getClientRects().length>0;});
   var out=rows.map(function(r){
     var s=r.querySelector('svg');
     return {key:r.getAttribute('data-key')||'?', icon:(s?(s.innerHTML||'').replace(/\\s+/g,'').length:0),
