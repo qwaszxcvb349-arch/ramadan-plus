@@ -114,6 +114,13 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             else -> Shape.HERO
         }
 
+        /** Which Islamic calendar the formatter actually got, for the log line above. */
+        fun hijriCalendarName(): String = runCatching {
+            val locale = android.icu.util.ULocale.forLanguageTag("ar-SA-u-ca-islamic-umalqura")
+            val calendar = android.icu.util.Calendar.getInstance(android.icu.util.TimeZone.getDefault(), locale)
+            calendar.type
+        }.getOrDefault("?")
+
         /** `٧ رجب ١٤٤٨` — the phone's own hijri calendar, the one the rest of the app counts in. */
         fun hijriToday(): String = runCatching {
             // The calendar goes in the locale, not only in the formatter's calendar field.
@@ -184,7 +191,15 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             val dateId = context.resources.getIdentifier("widget_date", "id", context.packageName)
             if (dateId != 0) {
                 views.setTextColor(dateId, Color.parseColor(muted))
-                views.setTextViewText(dateId, arabicDigits(hijriToday()))
+                val hijri = hijriToday()
+                views.setTextViewText(dateId, arabicDigits(hijri))
+                // Said out loud because a date is a claim and this one has been wrong twice: the
+                // month was Gregorian, and the day is five behind the calendar the rest of the app
+                // counts in. The line names the calendar it came from so the next fix is aimed.
+                android.util.Log.i(
+                    "RamadanPlusWidget",
+                    "date " + hijri + " calc=" + hijriCalendarName() + " now=" + java.util.Date(),
+                )
             }
 
             if (day == null) {

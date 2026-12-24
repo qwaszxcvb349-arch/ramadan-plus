@@ -66,6 +66,18 @@ say "  على الشاشة: $(words)"
 shot "night"
 
 say ""
+say "=== [1ب] التقويم اللي التطبيق بيقرا منه، واللي الويب فيو بيقرا منه ==="
+say "  لوج الودجت: $(adb logcat -d 2>/dev/null | grep -F "RamadanPlusWidget: date" | tail -2 | sed 's/.*RamadanPlusWidget: //' | tr -d '\r' | tr '\n' ' ')"
+
+# The same question to the WebView's own ICU, so a wrong day can be blamed on the right side.
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --es runJsB64 \
+  "$(printf '%s' "(function(){try{return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(new Date());}catch(e){return 'ERR '+e.message;}})()" | base64 -w0)" \
+  >/dev/null 2>&1 || true
+sleep 6
+say "  الويب فيو بيقول: $(adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*result=//' | tr -d '\r')"
+
+say ""
 say "=== [2] نهار ==="
 adb shell am start -n "$PKG/.MainActivity" --ez widgetPreview true --es widgetTheme day >/dev/null 2>&1 || true
 sleep 4
