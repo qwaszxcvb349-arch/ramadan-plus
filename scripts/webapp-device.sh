@@ -160,6 +160,13 @@ case "$ONLY" in
     bash scripts/webapp-radio.sh || true
     exit 0
     ;;
+  widget)
+    echo "device: the prayer widget's four shapes, both themes, and the times on them"
+    adb install -r "$REL" > /tmp/widget-install.txt 2>&1 || adb install "$REL" > /tmp/widget-install.txt 2>&1 || true
+    cat /tmp/widget-install.txt
+    bash scripts/webapp-widget.sh || true
+    exit 0
+    ;;
   coldstart)
     echo "device: how long to the first word, online and with the copy in the APK"
     adb install -r "$REL" > /tmp/cold-install.txt 2>&1 || adb install "$REL" > /tmp/cold-install.txt 2>&1 || true

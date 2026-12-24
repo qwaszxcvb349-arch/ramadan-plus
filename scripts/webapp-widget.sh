@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# The prayer widget: the four shapes a launcher can ask for, in both themes.
+#
+# The widget is one of the pieces Ahmed asked for by name, and until now nothing had ever looked at
+# it. The launcher cannot be driven from a shell, so the app carries a shell-only screen that renders
+# the exact RemoteViews the widget host receives - same builder, same times - at the sizes Android
+# hands a 2x2, a 4x1, a 4x2 and a 4x4. This photographs both themes and reads the text back, so the
+# claim is "these are the words on it" and not "the code builds views".
+set -uo pipefail
+
+PKG="com.ramadanplus.web"
+OUT="evidence-widget.txt"
+UI=/tmp/ui-widget.xml
+SHOT=0
+: > "$OUT"
+say() { echo "$1" | tee -a "$OUT"; }
+
+shot() {
+  SHOT=$((SHOT + 1))
+  local f="screenshot-widget-$(printf %02d "$SHOT")-$1.png"
+  adb exec-out screencap -p > "$f" 2>/dev/null || true
+  say "  frame: $f"
+}
+
+# Every word the widget put on screen, in order.
+words() {
+  adb shell rm -f /sdcard/ui-widget.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui-widget.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui-widget.xml 2>/dev/null > "$UI" || true
+  grep -oE 'text="[^"]{1,40}"' "$UI" 2>/dev/null | sed 's/^text="//; s/"$//' | tr '\n' '·'
+}
+
+# The app's own times, so the widget's numbers can be compared with the screen the person reads.
+app_times() {
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n "$PKG/.MainActivity" --es runJsB64 \
+    "$(printf '%s' "(function(){try{var t=(state.times||state.prayerTimes||null);return t?JSON.stringify(t):'no-times-in-state';}catch(e){return 'ERR '+e.message;}})()" | base64 -w0)" \
+    >/dev/null 2>&1 || true
+  sleep 6
+  adb logcat -d 2>/dev/null | grep -F "hook: runJs result=" | tail -1 | sed 's/.*result=//' | tr -d '\r'
+}
+
+say "=== ودجت الصلاة: أربع أشكال × نايت ونهار ==="
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+
+say ""
+say "  مواقيت التطبيق نفسه: $(app_times)"
+
+say ""
+say "=== [1] نايت ==="
+adb shell am start -n "$PKG/.WidgetPreviewActivity" --es widgetPreview 1 --es widgetTheme night >/dev/null 2>&1 || true
+sleep 4
+say "  على الشاشة: $(words)"
+shot "night"
+
+say ""
+say "=== [2] نهار ==="
+adb shell am start -n "$PKG/.WidgetPreviewActivity" --es widgetPreview 1 --es widgetTheme day >/dev/null 2>&1 || true
+sleep 4
+say "  على الشاشة: $(words)"
+shot "day"
+
+say ""
+say "=== خلاص ==="
+say "  عدد الصور: $SHOT"
