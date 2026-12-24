@@ -229,6 +229,18 @@ class MainActivity : Activity() {
                 "try{window.RPNative.notePage(JSON.stringify({prayerIcons:applied}));}catch(e){}" +
                 "return 'icons:'+applied;}catch(e){return 'icons failed: '+e;}})()"
 
+        /** Wraps the page's router so every screen change reaches the wrapper's own stack. */
+        private const val SCREEN_HOOK_SCRIPT =
+            "(function(){try{" +
+                "if(window.__rpScreenHook)return 'already';" +
+                "if(typeof showScreen!=='function')return 'no router';" +
+                "var orig=showScreen;" +
+                "window.showScreen=function(n){var r=orig.apply(this,arguments);" +
+                "try{window.RPNative.notePage(JSON.stringify({screen:String(n)}));}catch(e){}return r;};" +
+                "window.__rpScreenHook=1;" +
+                "try{window.RPNative.notePage(JSON.stringify({screen:String(currentScreen)}));}catch(e){}" +
+                "return 'hooked';}catch(e){return 'hook failed: '+e;}})()"
+
         /** The page's own convention table, asked for its two angles. */
         private const val ANGLES_SCRIPT =
             "(function(){try{" +
@@ -401,6 +413,9 @@ class MainActivity : Activity() {
     private var testFakeGeo: Boolean = false
 
     private var pendingGeolocation: GeolocationPermissions.Callback? = null
+
+    /** Every screen the page has shown, newest last: back walks this, because the WebView cannot. */
+    private val screenStack = java.util.ArrayDeque<String>()
     private var pendingGeolocationOrigin: String? = null
 
     /**
@@ -828,6 +843,11 @@ class MainActivity : Activity() {
                 if (url.startsWith("http")) {
                     view.evaluateJavascript(PRAYER_ICON_SCRIPT) { value ->
                         Log.i("RamadanPlusApp", "prayer icons=" + (value ?: "").replace("\"", ""))
+                    }
+                    // The router hook goes in after the page's own scripts have defined showScreen, and
+                    // it reports the screen the app opens on as well as every change after it.
+                    view.evaluateJavascript(SCREEN_HOOK_SCRIPT) { value ->
+                        Log.i("RamadanPlusApp", "screen hook=" + (value ?: "").replace("\"", ""))
                     }
                 }
                 view.evaluateJavascript(
@@ -2144,12 +2164,36 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         val back = webView.canGoBack()
-        Log.i("RamadanPlusApp", "back pressed: canGoBack=" + back)
+        Log.i("RamadanPlusApp", "back pressed: canGoBack=" + back + " stack=" + screenStack.joinToString(">"))
         if (back) {
             webView.goBack()
             return
         }
+        val previous = previousScreen()
+        if (previous != null) {
+            webView.evaluateJavascript("try{showScreen(" + org.json.JSONObject.quote(previous) + ");}catch(e){}", null)
+            Log.i("RamadanPlusApp", "back pressed: asked the page for " + previous)
+            return
+        }
         super.onBackPressed()
+    }
+
+    /** The screen the page was on before this one, or null when there is nowhere left to go. */
+    private fun previousScreen(): String? {
+        synchronized(screenStack) {
+            if (screenStack.size < 2) return null
+            screenStack.removeLast()
+            return screenStack.lastOrNull()
+        }
+    }
+
+    /** Called from the page on every screen change: the wrapper keeps the stack the WebView does not. */
+    fun noteScreen(name: String) {
+        synchronized(screenStack) {
+            if (screenStack.lastOrNull() == name) return
+            screenStack.addLast(name)
+            while (screenStack.size > 20) screenStack.removeFirst()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -164,6 +164,11 @@ class AdhanBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun notePage(payload: String?) {
         Log.i("RamadanPlusApp", "page state=" + (payload ?: ""))
+        // The page reports every screen change here. The wrapper needs that list because the WebView's
+        // own history does not follow the page's pushState - canGoBack() answers false while the page
+        // sits three entries deep - so back had nothing to go back to and left the app.
+        val screen = runCatching { org.json.JSONObject(payload ?: "").optString("screen") }.getOrNull()
+        if (!screen.isNullOrBlank()) activity.noteScreen(screen)
     }
 
     // ------------------------------------------------------------ permissions, one at a time
