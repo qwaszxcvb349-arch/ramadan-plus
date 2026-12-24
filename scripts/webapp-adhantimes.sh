@@ -60,9 +60,14 @@ say "  من التطبيق: $(adb logcat -d 2>/dev/null | grep -iE "no exact-ala
 
 say ""
 say "--- ٤) أذان حقيقي بعد ٢٠ ثانية والشاشة مقفولة ---"
-adb shell am start -n "$PKG/.MainActivity" --ei adhanInSeconds 20 >/dev/null 2>&1 || true
+# The hook is read in onCreate, and am start on a running singleTask activity only delivers
+# onNewIntent - so a warm app ignores the extra, schedules nothing, and the run then reports zeros
+# that look like a silent adhan. Cold start first, then the extra is the one onCreate reads.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ei adhanInSeconds 20 --ez seedPlace true >/dev/null 2>&1 || true
+sleep 8
 adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
-sleep 30
+sleep 32
 say "  اللوج:"
 adb logcat -d 2>/dev/null | grep -E "RamadanPlusAdhan|adhan: test" | tail -8 | sed 's/^/    /' | tee -a "$OUT"
 say "  الإشعار موجود؟ $(adb shell dumpsys notification --noredact 2>/dev/null | grep -c "adhan" || true) سطر فيه adhan"
@@ -72,7 +77,9 @@ say "  الإشعار موجود؟ $(adb shell dumpsys notification --noredact 2
 say "  إشعار متبعت؟ $(adb logcat -d 2>/dev/null | grep -c "adhan for .* posted" || true)"
 say "  تشغيل من الخدمة؟ $(adb logcat -d 2>/dev/null | grep -c "without the notification permission" || true)"
 say "  الخدمة اشتغلت؟ $(adb logcat -d 2>/dev/null | grep -c "playing the adhan for" || true)"
-say "  إذن الإشعارات ممنوح؟ $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -c "POST_NOTIFICATIONS: granted=true" || true)"
+say "  إذن الإشعارات ممنوح؟ $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -A1 "android.permission.POST_NOTIFICATIONS" | grep -c "granted=true" || true)"
+say "  لوج الأذان كامل:"
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusAdhan" | tail -10 | sed 's/^/    /' | tee -a "$OUT"
 say "  القناة: $(adb shell dumpsys notification --noredact 2>/dev/null | grep -m1 -A3 "mId='adhan'" | tr -d '\r' | tr '\n' ' ')"
 
 say ""
