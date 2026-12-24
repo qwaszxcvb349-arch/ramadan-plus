@@ -233,6 +233,17 @@ object DhikrClips {
     fun sessionUrls(context: android.content.Context): List<String> =
         SESSION.mapNotNull { find(context, it)?.remote }.distinct()
 
+    /**
+     * The session dhikr the app has no sound for at all.
+     *
+     * These are not a download that failed: the site has no recording of them, so the session is
+     * silent on them and the person sees the site's own note. Counted out loud because a download
+     * log that divides by the number of recordings it found can never say one is missing - it reads
+     * complete no matter how many were never there.
+     */
+    fun sessionWithoutSound(context: android.content.Context): List<String> =
+        SESSION.filter { find(context, it) == null }
+
     /** Bare letters: no diacritics, no tatweel, and the letter shapes people write interchangeably. */
     fun normalise(text: String): String {
         val stripped = StringBuilder(text.length)

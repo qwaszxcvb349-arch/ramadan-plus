@@ -47,19 +47,24 @@ object DhikrPrefetch {
     private fun run(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val urls = DhikrClips.sessionUrls(context)
+        // Said out loud on every pass: the sessions read fourteen dhikr, and the site has no
+        // recording of some of them. A line that divides by the number of recordings it found
+        // reads complete even when a third of the session was never there.
+        val silent = DhikrClips.sessionWithoutSound(context).size
+        val coverage = " (" + silent + " of " + DhikrClips.SESSION.size + " session dhikr have no recording on the site)"
         if (urls.isEmpty()) {
-            Log.i(TAG, "no session recordings to fetch")
+            Log.i(TAG, "no session recordings to fetch" + coverage)
             return
         }
         val missing = urls.filter { DhikrClips.cachedFile(context, it) == null }
         val last = prefs.getLong("lastTry", 0L)
         if (missing.isEmpty()) {
             prefs.edit().putInt("done", urls.size).putInt("total", urls.size).apply()
-            Log.i(TAG, "all " + urls.size + " session recordings are already on the phone")
+            Log.i(TAG, "all " + urls.size + " session recordings are already on the phone" + coverage)
             return
         }
         if (System.currentTimeMillis() - last < RETRY_MS && prefs.getInt("done", 0) > 0) {
-            Log.i(TAG, "the session recordings wait for a later try (" + missing.size + " missing)")
+            Log.i(TAG, "the session recordings wait for a later try (" + missing.size + " missing)" + coverage)
             return
         }
         prefs.edit().putLong("lastTry", System.currentTimeMillis()).apply()
@@ -79,7 +84,7 @@ object DhikrPrefetch {
         }
         prefs.edit().putInt("done", done).putInt("total", urls.size).putInt("failed", failed).apply()
         manager?.cancel(NOTIFICATION_ID)
-        Log.i(TAG, "session recordings: " + done + " of " + urls.size + " on the phone, " + failed + " did not download")
+        Log.i(TAG, "session recordings: " + done + " of " + urls.size + " on the phone, " + failed + " did not download" + coverage)
     }
 
     private fun progress(context: Context, done: Int, total: Int): Notification {

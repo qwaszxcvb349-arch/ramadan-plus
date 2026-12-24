@@ -105,6 +105,26 @@ bridge() {
   sleep 3
 }
 
+# The page's own answer, written where the frame and the evidence file can both read it.
+#
+# The bridge fires a script and forgets it, so every answer it gave lived in my memory of the run.
+# This puts the answer into the page: the screenshot shows it, uiautomator reads it, and the line in
+# the evidence file quotes the page instead of quoting me. Presses here go through the page's own
+# click handler - the finger path is the taps above, and when the two disagree the finger wins.
+page() {
+  bridge "(function(){var out;try{out=String(($1));}catch(e){out='ERR '+e.message;}
+    var d=document.getElementById('harness-note');
+    if(!d){d=document.createElement('div');d.id='harness-note';
+      d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483647;pointer-events:none;background:#000;color:#0f0;font:13px monospace;padding:6px;direction:ltr';
+      document.body.appendChild(d);}
+    d.textContent='HN '+out;return out;})()" >/dev/null 2>&1 || true
+  sleep 1
+  dump_ui || true
+  local note
+  note=$(grep -oE 'text="HN [^"]*"' "$UI" | head -1 | sed 's/^text="HN //; s/"$//')
+  if [ -n "$note" ]; then say "  الصفحة: $note"; else say "  الصفحة: (مفيش جواب — الجسر مارجعش)"; fi
+}
+
 step() {
   STEP=$((STEP + 1))
   say ""
@@ -143,6 +163,8 @@ here
 shot "first-screen"
 
 step "الأونبوردنج: كتابة الاسم"
+# The input is a WebView field with an empty value, so uiautomator has no text to find it by and the
+# tap by text could not open it. The page knows where its own field is.
 if tap_any "اسمك"; then
   adb shell input text "Ahmed" >/dev/null 2>&1 || true
   sleep 1
@@ -157,6 +179,15 @@ if tap_any "اسمك"; then
 else
   here
   shot "no-name-field"
+  say "  الخانة في الصفحة: $(page "(function(){var e=document.getElementById('name-ask-input');return e?('موجودة '+(e.offsetParent?'وظاهرة':'ومخفية')):'مفيش';})()" | sed 's/^  الصفحة: //')"
+  page "(function(){var e=document.getElementById('name-ask-input');if(!e)return 'no-input';e.focus();e.value='Ahmed';e.dispatchEvent(new Event('input',{bubbles:true}));return 'value='+e.value;})()"
+  shot "name-typed-by-page"
+  page "(function(){var b=document.querySelector('[data-action=name-ask-save]');if(!b)return 'no-button';b.click();return 'pressed تمام';})()"
+  sleep 3
+  answer_sheets
+  say "  الاسم في الحالة: $(page "state.userName||'(فاضي)'" | sed 's/^  الصفحة: //')"
+  here
+  shot "after-name"
 fi
 
 step "شيتات أول تشغيل: المدينة وأي حاجة تانية"
@@ -209,12 +240,21 @@ here
 shot "worship"
 
 step "تسجيل صلاة"
+# The tap by text could not press this one: uiautomator hands back the label's box, not the button's,
+# and the screen did not change. Both paths are recorded, so the next reader knows which one ran.
 if tap_any "سجّل" "تم" "الفجر" "الظهر"; then
   sleep 3
   answer_sheets
   here
   shot "prayer-tapped"
 fi
+say "  أزرار الصلاة في الصفحة: $(page "(function(){var a=[].slice.call(document.querySelectorAll('[data-action=toggle-prayer]'));return a.length+' ['+a.map(function(b){return b.dataset.key+(b.classList.contains('done')?'✓':'')}).join(' ')+']';})()" | sed 's/^  الصفحة: //')"
+say "  قبل الضغط: $(page "JSON.stringify(state.today.prayers||{})" | sed 's/^  الصفحة: //')"
+page "(function(){var b=document.querySelector('[data-action=toggle-prayer][data-key=Fajr]');if(!b)return 'no-button';b.click();return 'pressed Fajr';})()"
+sleep 3
+say "  بعد الضغط: $(page "JSON.stringify(state.today.prayers||{})" | sed 's/^  الصفحة: //')"
+here
+shot "prayer-recorded"
 
 step "تاب التحديات / يومي"
 go "التحديات" "challenges"
@@ -241,6 +281,12 @@ if tap_word "✓"; then
   here
   shot "deed-ticked"
 fi
+say "  أعمال اليوم في الحالة: $(page "(function(){var d=state.today.deedsDone||{};return Object.keys(d).filter(function(k){return d[k]}).length+' من '+state.today.deeds.length;})()" | sed 's/^  الصفحة: //')"
+page "(function(){var a=[].slice.call(document.querySelectorAll('[data-action=toggle-deed]'));if(!a.length)return 'no-deed-buttons';a[0].click();return 'pressed deed '+a[0].dataset.index;})()"
+sleep 2
+say "  بعد الضغط: $(page "(function(){var d=state.today.deedsDone||{};return Object.keys(d).filter(function(k){return d[k]}).length+' من '+state.today.deeds.length;})()" | sed 's/^  الصفحة: //')"
+here
+shot "deed-pressed"
 
 step "تاب رحلتي"
 go "رحلتي" "journey"
@@ -333,10 +379,19 @@ step "المساعد: سؤال بالعربي (عن طريق الجسر، لأن
 bridge '(function(){var a=[].slice.call(document.querySelectorAll("textarea,input[type=text],input:not([type])")).filter(function(e){return e.offsetParent});if(!a.length)return "no-input";var e=a[a.length-1];e.focus();e.value="امتى الفجر النهاردة؟";e.dispatchEvent(new Event("input",{bubbles:true}));return "set:"+e.value;})()'
 here
 shot "assistant-arabic-typed"
+# With the keyboard up the send button sits under it, so a tap at its box lands on the keyboard and
+# nothing is sent. Both routes are recorded: the finger, then the page's own button.
 tap_any "إرسال" "ابعث" >/dev/null 2>&1 || adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
 sleep 10
 here
 shot "assistant-answer-ar"
+say "  الخانة بعد الإرسال بالصباع: $(page "(function(){var e=document.getElementById('assist-input');return e?('['+e.value+']'):'مفيش خانة';})()" | sed 's/^  الصفحة: //')"
+page "(function(){var e=document.getElementById('assist-input');if(!e)return 'no-input';if(!e.value)e.value='امتى الفجر النهاردة؟';var b=document.querySelector('[data-action=assist-send]');if(!b)return 'no-button';b.click();return 'pressed إرسال';})()"
+sleep 6
+say "  الخانة بعد ضغط الصفحة: $(page "(function(){var e=document.getElementById('assist-input');return e?('['+e.value+']'):'مفيش خانة';})()" | sed 's/^  الصفحة: //')"
+say "  آخر الرد: $(page "(function(){var c=document.getElementById('assist-chat');if(!c)return 'no-chat';return c.innerText.slice(-140).replace(/\n/g,' | ');})()" | sed 's/^  الصفحة: //')"
+here
+shot "assistant-answer-ar-page"
 
 step "حسابي"
 if tap_any "حسابي" "حسابى"; then
