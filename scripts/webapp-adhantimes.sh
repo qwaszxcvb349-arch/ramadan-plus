@@ -59,6 +59,14 @@ say "  canScheduleExactAlarms: $(adb shell dumpsys alarm 2>/dev/null | grep -m1 
 say "  من التطبيق: $(adb logcat -d 2>/dev/null | grep -iE "no exact-alarm permission" | tail -2 | tr -d '\r' | tr '\n' ' ')"
 
 say ""
+say "--- ٣ب) استثناء البطارية: بنمنحه وبنقيس الأذان تاني ---"
+# A phone that saves battery is the one that drops a background alarm, and the app's own screen can
+# only open the settings page for it. Granting it here is what a person does once, so the run does the
+# same and then proves the alarm still rings with the screen off.
+adb shell dumpsys deviceidle whitelist +"$PKG" >/dev/null 2>&1 || true
+say "  في قائمة الاستثناء؟ $(adb shell dumpsys deviceidle whitelist 2>/dev/null | grep -c "$PKG" || true)"
+say "  من التطبيق: $(ask 'try{return String(RPNative.permissionState());}catch(e){return "err:"+e;}')"
+
 say "--- ٤) أذان حقيقي بعد ٢٠ ثانية والشاشة مقفولة ---"
 # The hook is read in onCreate, and am start on a running singleTask activity only delivers
 # onNewIntent - so a warm app ignores the extra, schedules nothing, and the run then reports zeros
