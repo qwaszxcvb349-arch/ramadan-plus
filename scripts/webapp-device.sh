@@ -160,6 +160,13 @@ case "$ONLY" in
     bash scripts/webapp-radio.sh || true
     exit 0
     ;;
+  taps)
+    echo "device: the four daily presses, read back from the page itself"
+    adb install -r "$REL" > /tmp/taps-install.txt 2>&1 || adb install "$REL" > /tmp/taps-install.txt 2>&1 || true
+    cat /tmp/taps-install.txt
+    bash scripts/webapp-taps.sh || true
+    exit 0
+    ;;
   usability)
     echo "device: a person using the app for the first hour, taps only"
     adb install -r "$REL" > /tmp/use-install.txt 2>&1 || adb install "$REL" > /tmp/use-install.txt 2>&1 || true
