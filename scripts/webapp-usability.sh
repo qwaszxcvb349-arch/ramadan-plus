@@ -339,6 +339,23 @@ if tap_any "حسابي" "حسابى"; then
   shot "account"
 fi
 
+step "الرجوع: بيقفل التطبيق ولا بيرجع شاشة"
+# Back is the one gesture every person uses and no run had ever pressed. On a gesture-navigation
+# phone a plain Activity only receives it through onBackPressed, so an app that handles onKeyDown
+# alone leaves the app from any screen - and it looks like nothing happened until it closes.
+say "  الشاشة قبل الرجوع: $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 "$PKG/.MainActivity" | tr -d '\r' | sed 's/^ *//' | cut -c1-80)"
+go "قرآن" "quran"
+sleep 3
+here
+shot "back-before"
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+answer_sheets
+say "  بعد الرجوع، التطبيق حي؟ PID $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
+say "  في المقدمة؟ $(adb shell dumpsys activity activities 2>/dev/null | grep -c "topResumedActivity.*$PKG" || true)"
+here
+shot "back-after"
+
 step "آخر حاجة: رجوع للرئيسية"
 go "الرئيسية" "home"
 sleep 3

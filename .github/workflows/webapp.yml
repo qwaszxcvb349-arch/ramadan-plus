@@ -276,6 +276,7 @@ jobs:
             evidence-restore*.txt
             evidence-use*.txt
             screenshot-use-*.png
+            screenshot-back-*.png
             evidence-icons*.txt
             screenshot-icons-*.png
             evidence-radio*.txt
