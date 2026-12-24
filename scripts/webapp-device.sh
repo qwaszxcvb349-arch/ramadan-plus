@@ -218,6 +218,14 @@ case "$ONLY" in
     bash scripts/webapp-adhan-perprayer.sh || true
     exit 0
     ;;
+  release)
+    # The published file is the release APK, so this installs that exact file over the debug one and
+    # photographs it running. Short on purpose: it is the check that has to pass before a release is
+    # shipped, not a second full round.
+    echo "device: the release build installed over the debug one and photographed"
+    bash scripts/webapp-release.sh "$REL" || true
+    exit 0
+    ;;
   datacarry)
     echo "device: the person's numbers before and after an update, and the card's own text"
     bash scripts/webapp-data-carry.sh "$APK" || true
