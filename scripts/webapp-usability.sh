@@ -172,6 +172,12 @@ answer_sheets
 here
 shot "home"
 
+step "تنزيل تسجيلات الأذكار: بيحصل لوحده؟"
+# The wrapper fetches the morning and evening recordings on open, and until now nothing measured it.
+say "  من اللوج: $(adb logcat -d 2>/dev/null | grep -F "session recordings" | tail -2 | tr -d '\r' | tr '\n' ' ')"
+say "  ذِكر التنزيل في اللوج: $(adb logcat -d 2>/dev/null | grep -c "RamadanPlusDhikr" || true) سطر"
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusDhikr" | tail -6 | sed 's/^/    /' | tee -a "$OUT"
+
 step "تاب القرآن"
 go "قرآن" "quran"
 say "  وقت الوصول: $(waitfor "اقرأ" 20)"
