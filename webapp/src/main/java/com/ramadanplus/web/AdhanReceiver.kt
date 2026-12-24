@@ -23,12 +23,17 @@ class AdhanReceiver : BroadcastReceiver() {
         val prayer = intent.getStringExtra(AdhanScheduler.EXTRA_PRAYER) ?: return
         AdhanScheduler.ensureChannel(context)
         AdhanVoice.ensureChannel(context)
-        post(context, prayer)
+        val posted = post(context, prayer)
         val rearmed = AdhanEngine.rearm(context)
-        android.util.Log.i("RamadanPlusAdhan", "adhan for " + prayer + " posted; rearmed=" + rearmed)
+        // What actually happened, not what was attempted: when the notification permission is missing
+        // the sound comes from the service instead, and a line that says "posted" either way is the
+        // line that makes the next measurement believe a notification exists.
+        val how = if (posted) "posted" else "played from the app, no notification"
+        android.util.Log.i("RamadanPlusAdhan", "adhan for " + prayer + " " + how + "; rearmed=" + rearmed)
     }
 
-    private fun post(context: Context, prayer: String) {
+    /** True when a notification was posted, false when the app played it itself. */
+    private fun post(context: Context, prayer: String): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -46,7 +51,7 @@ class AdhanReceiver : BroadcastReceiver() {
             } catch (refused: Exception) {
                 android.util.Log.w("RamadanPlusAdhan", "the adhan service could not start: " + refused.message)
             }
-            return
+            return false
         }
         val open = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -83,6 +88,7 @@ class AdhanReceiver : BroadcastReceiver() {
             .build()
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
             .notify(id, notification)
+        return true
     }
 
     private fun arabicPrayer(prayer: String): String = when (prayer) {

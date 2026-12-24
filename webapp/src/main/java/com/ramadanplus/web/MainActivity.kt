@@ -2126,6 +2126,23 @@ class MainActivity : Activity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    /**
+     * Back on a phone that uses gesture navigation.
+     *
+     * The page keeps its own history - showScreen pushes a state and popstate redraws - so going back
+     * inside the WebView is the right move and the page follows it. But a plain Activity receives
+     * back through onBackPressed, not onKeyDown, and gesture navigation never sends a key event: on a
+     * phone with the gesture bar, back left the app from any screen instead of going back one.
+     */
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (webView.canGoBack()) {
+            webView.goBack()
+            return
+        }
+        super.onBackPressed()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
