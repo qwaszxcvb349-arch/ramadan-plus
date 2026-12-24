@@ -252,6 +252,8 @@ jobs:
             screenshot-dhikr-*.png
             screenshot-release-*.png
             evidence-release*.txt
+            evidence-home-icons*.txt
+            screenshot-home-icons-*.png
             evidence-adhan-real*.txt
             evidence-repeat-reboot*.txt
             evidence-doze-perms*.txt
