@@ -69,6 +69,9 @@ adb shell am start -n "$PKG/.MainActivity" --ez rearmNow true >/dev/null 2>&1 ||
 sleep 12
 AFTER=$(adb shell dumpsys alarm 2>/dev/null | grep -ci "ramadanplus.*adhan" || true)
 say "  منبهات أذان مسلّحة بعد: ${AFTER:-0}"
+if [ "${AFTER:-0}" -gt 0 ]; then
+  adb shell dumpsys alarm 2>/dev/null | grep -i "ramadanplus" | grep -i "adhan" | head -8 | sed 's/^/    /' >> "$OUT"
+fi
 adb logcat -d 2>/dev/null | grep -E "rearm: the adhan is off|rearm: [0-9]+ adhan alarms" | tail -2 | sed 's/^/    /' | tee -a "$OUT"
 
 say "  التطبيق مقفول والشاشة مقفولة ٣ دقايق: مفيش رن"
@@ -80,6 +83,10 @@ RANGED=$(adb logcat -d 2>/dev/null | grep -cE "adhan for [A-Za-z]+ posted|rings 
 say "  أسطر رن في الـ٣ دقايق: ${RANGED:-0}"
 STILL=$(adb shell dumpsys alarm 2>/dev/null | grep -ci "ramadanplus.*adhan" || true)
 say "  منبهات أذان مسلّحة بعد الـ٣ دقايق: ${STILL:-0}"
+if [ "${STILL:-0}" -gt 0 ]; then
+  say "  السطور اللي فضلت (عشان نعرف هي أذان ولا تنبيه قبل الأذان ولا إقامة):"
+  adb shell dumpsys alarm 2>/dev/null | grep -i "ramadanplus" | grep -i "adhan" | head -8 | sed 's/^/    /' >> "$OUT"
+fi
 if [ "${AFTER:-0}" -eq 0 ] && [ "${STILL:-0}" -eq 0 ] && [ "${RANGED:-0}" -eq 0 ]; then
   say "  ✓ صفر منبهات وصفر رن"
 else

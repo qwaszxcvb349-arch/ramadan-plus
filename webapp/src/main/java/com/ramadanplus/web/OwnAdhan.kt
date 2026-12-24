@@ -22,6 +22,20 @@ object OwnAdhan {
 
     private const val TAG = "RamadanPlusAdhan"
     private const val PREFS = "adhan_voice"
+
+    /**
+     * One copy at a time, per prayer.
+     *
+     * The page pushes its schedule every few seconds, so two copies of the same recording can be
+     * asked for before the first has finished. They both append to the same file, and the run of
+     * 23:27 wrote 4,387,111 bytes for a 2,224,423-byte recording and then put a 61,735-byte piece of
+     * it in place. The flag is what makes the second ask a no-op instead.
+     */
+    private val inFlight = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    private fun done(prayer: String) {
+        inFlight.remove(prayer)
+    }
     private const val CHUNK = 262144          // a multiple of four, so each piece decodes on its own
     private const val POLL_MS = 700L
     private const val GIVE_UP_POLLS = 60      // forty-two seconds for a twelve-megabyte file
@@ -47,6 +61,10 @@ object OwnAdhan {
      * feature's clothes.
      */
     fun sync(webView: WebView, prayer: String) {
+        if (!inFlight.add(prayer)) {
+            Log.i(TAG, "own recording for " + prayer + ": a copy is already running, this ask is skipped")
+            return
+        }
         val look = "(function(){try{" +
             "window.__rpOwnSize=-1;window.__rpOwnName='';" +
             "var u=(window.RPAdhanFile&&RPAdhanFile.url)?RPAdhanFile.url('" + prayer + "'):'';" +
@@ -61,10 +79,12 @@ object OwnAdhan {
             if (how == "none") {
                 Log.i(TAG, "own recording for " + prayer + ": the page has none, so this prayer stays silent")
                 removeOwn(webView.context, prayer)
+                done(prayer)
                 return@evaluateJavascript
             }
             if (how.startsWith("err")) {
                 Log.w(TAG, "own recording for " + prayer + " was not asked for: " + how)
+                done(prayer)
                 return@evaluateJavascript
             }
             size(webView, prayer, 0)
@@ -74,6 +94,7 @@ object OwnAdhan {
     private fun size(webView: WebView, prayer: String, tries: Int) {
         if (tries > 12) {
             Log.w(TAG, "own recording for " + prayer + ": the page did not say what it holds")
+            done(prayer)
             return
         }
         webView.postDelayed({
@@ -87,12 +108,14 @@ object OwnAdhan {
                 }
                 if (bytes < 0L) {
                     Log.w(TAG, "own recording for " + prayer + ": the page could not read its own file")
+                    done(prayer)
                     return@evaluateJavascript
                 }
                 val here = AdhanVoice.ownFileFor(webView.context, prayer)
                 val knownName = knownName(webView.context, prayer)
                 if (here != null && here.length() == bytes && knownName == name) {
                     Log.i(TAG, "own recording for " + prayer + " is already on the phone (" + bytes + " bytes)")
+                    done(prayer)
                     return@evaluateJavascript
                 }
                 Log.i(TAG, "own recording for " + prayer + ": copying " + bytes + " bytes out of the page")
@@ -130,8 +153,12 @@ object OwnAdhan {
                 how == "none" -> {
                     Log.i(TAG, "own recording for " + prayer + ": the page has none, so this prayer stays silent")
                     removeOwn(webView.context, prayer)
+                    done(prayer)
                 }
-                how.startsWith("err") -> Log.w(TAG, "own recording for " + prayer + " was not asked for: " + how)
+                how.startsWith("err") -> {
+                    Log.w(TAG, "own recording for " + prayer + " was not asked for: " + how)
+                    done(prayer)
+                }
                 else -> poll(webView, prayer, 0)
             }
         }
@@ -140,6 +167,7 @@ object OwnAdhan {
     private fun poll(webView: WebView, prayer: String, tries: Int) {
         if (tries > GIVE_UP_POLLS) {
             Log.w(TAG, "own recording for " + prayer + ": the page did not hand it over in time")
+            done(prayer)
             return
         }
         webView.postDelayed({
@@ -150,6 +178,7 @@ object OwnAdhan {
                         val length = state.removePrefix("done:").toIntOrNull() ?: 0
                         if (length <= 0) {
                             Log.w(TAG, "own recording for " + prayer + ": the page handed over nothing")
+                            done(prayer)
                             return@evaluateJavascript
                         }
                         webView.evaluateJavascript("(function(){try{return String(window.__rpOwnMime||'');}catch(e){return '';}})()") { mimeRaw ->
@@ -159,8 +188,12 @@ object OwnAdhan {
                     state == "none" -> {
                         Log.i(TAG, "own recording for " + prayer + ": the page has none, so this prayer stays silent")
                         removeOwn(webView.context, prayer)
+                        done(prayer)
                     }
-                    state.startsWith("error") -> Log.w(TAG, "own recording for " + prayer + " failed in the page: " + state)
+                    state.startsWith("error") -> {
+                        Log.w(TAG, "own recording for " + prayer + " failed in the page: " + state)
+                        done(prayer)
+                    }
                     else -> poll(webView, prayer, tries + 1)
                 }
             }
@@ -171,13 +204,30 @@ object OwnAdhan {
         val context = webView.context
         val folder = File(context.filesDir, "adhan").apply { mkdirs() }
         val name = "user_" + prayer + "." + extensionFor(mime)
-        val part = File(folder, name + ".part")
-        runCatching { if (part.exists()) part.delete() }
+        // A part file of its own, so an earlier one that was interrupted can never be mistaken for
+        // this copy, and the pieces of two copies can never land in the same file.
+        val part = File(folder, name + ".part-" + System.nanoTime())
+        folder.listFiles()?.forEach { other ->
+            if (other.name.startsWith(name + ".part-")) runCatching { other.delete() }
+        }
         chunk(webView, prayer, 0, length, part, name)
     }
 
     private fun chunk(webView: WebView, prayer: String, offset: Int, length: Int, part: File, name: String) {
         if (offset >= length) {
+            // What the base64 should decode to, so a short copy is caught here rather than ringing as
+            // a recording that stops in the middle.
+            val expected = (length / 4) * 3
+            if (part.length() < expected - 2) {
+                Log.w(
+                    TAG,
+                    "own recording for " + prayer + ": " + part.length() + " bytes where " + expected +
+                        " were expected, so it is thrown away and this prayer stays silent",
+                )
+                runCatching { part.delete() }
+                done(prayer)
+                return
+            }
             val context = webView.context
             val folder = part.parentFile ?: return
             val final = File(folder, name)
@@ -194,6 +244,7 @@ object OwnAdhan {
                     " bytes saved as " + (if (ok) name else part.name) + " (page said " + length + " characters of base64)",
             )
             if (!ok) Log.w(TAG, "own recording for " + prayer + ": could not be put in place")
+            done(prayer)
             webView.evaluateJavascript("(function(){try{return String(window.__rpOwnName||'');}catch(e){return '';}})()") { nameRaw ->
                 rememberName(context, prayer, unquote(nameRaw))
             }
@@ -205,16 +256,19 @@ object OwnAdhan {
             if (piece.isEmpty()) {
                 Log.w(TAG, "own recording for " + prayer + ": the page returned no bytes at " + offset)
                 runCatching { part.delete() }
+                done(prayer)
                 return@evaluateJavascript
             }
             val bytes = runCatching { Base64.decode(piece, Base64.NO_WRAP) }.getOrNull()
             if (bytes == null || bytes.isEmpty()) {
                 Log.w(TAG, "own recording for " + prayer + ": a piece would not decode at " + offset)
                 runCatching { part.delete() }
+                done(prayer)
                 return@evaluateJavascript
             }
             runCatching { part.appendBytes(bytes) }.onFailure {
                 Log.w(TAG, "own recording for " + prayer + ": could not be written: " + it.message)
+                done(prayer)
                 return@evaluateJavascript
             }
             chunk(webView, prayer, end, length, part, name)

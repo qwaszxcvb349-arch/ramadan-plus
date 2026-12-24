@@ -52,6 +52,10 @@ REQUIRED = [
      "a silent prayer would have to ring on a channel that carries the adhan"),
     ("Channels.kt", "fun ensureSilent(",
      "a silent prayer's notification would be posted on a channel that does not exist yet"),
+    ("OwnAdhan.kt", "inFlight.add(",
+     "two copies of one recording could be written into the same file again"),
+    ("OwnAdhan.kt", "were expected",
+     "a copy that stops halfway would be kept and would ring as if it were whole"),
 ]
 
 # The old shape, which must not come back: one channel and one file for every prayer.
