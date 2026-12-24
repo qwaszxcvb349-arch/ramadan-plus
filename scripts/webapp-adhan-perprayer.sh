@@ -90,6 +90,10 @@ capture() {
   adb shell dumpsys audio > "/tmp/sound-$tag-audio.txt" 2>/dev/null || true
   adb shell dumpsys notification --noredact > "/tmp/sound-$tag-notif.txt" 2>/dev/null || true
   adb logcat -d 2>/dev/null | grep -E "RamadanPlusAdhan" | tail -16 > "/tmp/sound-$tag-log.txt" || true
+  # A second look a few seconds later: the first run caught one prayer's player still idle at the
+  # instant its notification appeared, which says nothing about whether it then played.
+  sleep 7
+  adb shell dumpsys audio > "/tmp/sound-$tag-audio2.txt" 2>/dev/null || true
 }
 
 # Read the three files back and say, in one line each, what they prove.
@@ -219,15 +223,41 @@ for AR in $PRAYERS; do
   sleep 2
   adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
 
-  WAITED=0
   RANG=""
-  while [ "$WAITED" -lt 240 ]; do
-    sleep 5
-    WAITED=$((WAITED + 5))
-    RANG=$(adb logcat -d 2>/dev/null | grep -F "adhan for $P rings on" | tail -1)
-    if [ -n "$RANG" ]; then
+  for chance in 1 2; do
+    WAITED=0
+    while [ "$WAITED" -lt 200 ]; do
+      sleep 5
+      WAITED=$((WAITED + 5))
+      RANG=$(adb logcat -d 2>/dev/null | grep -F "adhan for $P rings on" | tail -1)
+      if [ -n "$RANG" ]; then
+        break
+      fi
+    done
+    if [ -n "$RANG" ] || [ "$chance" -eq 2 ]; then
       break
     fi
+    # One planting can land with the prayer's instant already behind the arming, and then nothing is
+    # set for it at all. A second planting, with the app open again, gives it a fresh chance.
+    say "  $P did not ring on the first planting; planting again"
+    adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    LON="34.3708"
+    SECONDS_TO="none"
+    for attempt in 1 2 3; do
+      TIMES=$(plant "$LON")
+      if [ -z "$TIMES" ]; then break; fi
+      NOW=$(device_now_ms)
+      SECONDS_TO=$(seconds_to "$TIMES" "$NOW" "$AR")
+      say "  attempt $attempt: longitude $LON -> $AR in ${SECONDS_TO}s"
+      if [ "$SECONDS_TO" = "none" ]; then break; fi
+      if [ "$SECONDS_TO" -ge 40 ] && [ "$SECONDS_TO" -le 150 ]; then break; fi
+      LON=$(shift_lon "$LON" "$SECONDS_TO" 75)
+    done
+    if [ "$SECONDS_TO" = "none" ]; then break; fi
+    adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+    sleep 2
+    adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
   done
 
   capture "$P"
@@ -246,8 +276,10 @@ for AR in $PRAYERS; do
   say "  channel as the notification service has it:"
   grep -oE "$WANT_CHANNEL[^]]*sound=[^ ]*" "/tmp/sound-$P-notif.txt" 2>/dev/null | head -1 | sed 's/^/    /' >> "$OUT"
   STARTED=$(grep -cE "state: ?started" "/tmp/sound-$P-audio.txt" 2>/dev/null || true)
-  say "  players started at that moment: ${STARTED:-0}"
-  grep -E "state: ?started" "/tmp/sound-$P-audio.txt" 2>/dev/null | head -4 | sed 's/^/    /' >> "$OUT"
+  LATER=$(grep -cE "state: ?started" "/tmp/sound-$P-audio2.txt" 2>/dev/null || true)
+  say "  players started at that moment: ${STARTED:-0}, seven seconds later: ${LATER:-0}"
+  grep -E "state: ?started" "/tmp/sound-$P-audio.txt" "/tmp/sound-$P-audio2.txt" 2>/dev/null | head -4 | sed 's/^/    /' >> "$OUT"
+  if [ "${LATER:-0}" -gt "${STARTED:-0}" ]; then STARTED="$LATER"; fi
   if [ "$WANT_CHOICE" = "SILENT" ]; then
     if [ "${STARTED:-0}" -eq 0 ]; then
       say "  ✓ $P stayed quiet, as asked"
