@@ -43,20 +43,24 @@ app_times() {
 say "=== ودجت الصلاة: أربع أشكال × نايت ونهار ==="
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+# The preview screen is not exported, and should not be: another app has no business photographing
+# this person's prayer times. The app forwards the extra from its own activity instead, which is how
+# the first attempt at this run photographed a permission dialog over the home screen.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 
 say ""
 say "  مواقيت التطبيق نفسه: $(app_times)"
 
 say ""
 say "=== [1] نايت ==="
-adb shell am start -n "$PKG/.WidgetPreviewActivity" --es widgetPreview 1 --es widgetTheme night >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --es widgetPreview 1 --es widgetTheme night >/dev/null 2>&1 || true
 sleep 4
 say "  على الشاشة: $(words)"
 shot "night"
 
 say ""
 say "=== [2] نهار ==="
-adb shell am start -n "$PKG/.WidgetPreviewActivity" --es widgetPreview 1 --es widgetTheme day >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --es widgetPreview 1 --es widgetTheme day >/dev/null 2>&1 || true
 sleep 4
 say "  على الشاشة: $(words)"
 shot "day"
