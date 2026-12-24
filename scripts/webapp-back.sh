@@ -53,6 +53,10 @@ say ""
 say "--- الدُسّة الأولى على رجوع ---"
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
+# Read the log before asking the page anything: ask() clears logcat, so the branch that ran would be
+# wiped by the first question and the answer would look like "back was never called".
+say "  لوج الرجوع:"
+adb logcat -d 2>/dev/null | grep -E "back key|back pressed" | tail -5 | sed 's/^/    /' | tee -a "$OUT"
 # Foreground first: asking the page anything brings the app forward by itself, so a reading taken
 # after a question says nothing about whether back left the app.
 say "  التطبيق في المقدمة؟ $(adb shell dumpsys activity activities 2>/dev/null | grep -c "topResumedActivity.*$PKG" || true)"
@@ -62,6 +66,8 @@ say ""
 say "--- الدُسّة التانية ---"
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
+say "  لوج الرجوع:"
+adb logcat -d 2>/dev/null | grep -E "back key|back pressed" | tail -5 | sed 's/^/    /' | tee -a "$OUT"
 say "  الحالة: $(state)"
 say "  PID: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r') · في المقدمة؟ $(adb shell dumpsys activity activities 2>/dev/null | grep -c "topResumedActivity.*$PKG" || true)"
 
