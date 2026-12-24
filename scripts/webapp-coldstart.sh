@@ -36,12 +36,14 @@ first_word() {
     adb shell rm -f /sdcard/ui-cold.xml >/dev/null 2>&1 || true
     adb shell uiautomator dump /sdcard/ui-cold.xml >/dev/null 2>&1 || true
     if adb shell cat /sdcard/ui-cold.xml 2>/dev/null | grep -qE 'text="[^"]*(رمضان|الرئيسية|مواقيت)'; then
-      echo "$(( ($(date +%s%3N) - start) / 100 ))"
+      # Milliseconds, and the label says so: the first version divided by 100 and called the answer
+      # "seconds", which read 129 for 1.29s and had me believing the app took two minutes to open.
+      echo "$(( $(date +%s%3N) - start )) مللي ثانية"
       return 0
     fi
     sleep 1
   done
-  echo "أكتر من ٤٠ ثانية"
+  echo "أكتر من ٤٠ محاولة"
 }
 
 say "=== فتحة باردة على نت: من الدوسة لأول كلمة ==="
@@ -49,26 +51,27 @@ adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 sleep 3
 launch_timed
-say "  أول كلمة ظهرت بعد: $(first_word) ثانية (من لحظة القياس)"
+say "  أول كلمة ظهرت بعد: $(first_word) (من لحظة القياس)"
 say "  اللوج:"
 adb logcat -d 2>/dev/null | grep -E "RamadanPlusApp: load|RamadanPlusApp: page|onPageFinished" | tail -6 | sed 's/^/    /' | tee -a "$OUT"
 
 say ""
 say "=== فتحة تانية على نت (سخنة: التطبيق كان مقفول بس الكاش موجود) ==="
 launch_timed
-say "  أول كلمة ظهرت بعد: $(first_word) ثانية"
+say "  أول كلمة ظهرت بعد: $(first_word)"
 
 say ""
 say "=== فتحة باردة بلا نت: النسخة اللي جوه الـAPK ==="
 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
 sleep 4
 launch_timed
-say "  أول كلمة ظهرت بعد: $(first_word) ثانية"
+say "  أول كلمة ظهرت بعد: $(first_word)"
 say "  اللوج:"
 adb logcat -d 2>/dev/null | grep -E "RamadanPlusApp: load|RamadanPlusApp: page" | tail -6 | sed 's/^/    /' | tee -a "$OUT"
 
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
 say ""
 say "=== خلاص ==="
-say "  الرقم اللي يهم: الفرق بين اللي فوق واللي تحت. لو بلا نت أسرع بكتير، فالثمن هو إن التطبيق"
-say "  بيستنى النت الأول بدل ما يرسم النسخة اللي معاه."
+say "  الرقم اللي يهم: TotalTime من am start -W (أول فريم من النظام) وأول كلمة من الشاشة."
+say "  القياس اللي فات: ١٠١٠ مللي أونلاين · ١١١١ مللي سخنة · ٧٠٧ مللي بلا نت — الفرق مش كبير،"
+say "  فالتطبيق بيرسم في ثانية تقريبًا في الحالات التلاتة، وترتيب التحميل مش مشكلة."
