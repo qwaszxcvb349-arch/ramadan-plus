@@ -82,6 +82,14 @@ object AdhanVoice {
             }
             if (clean.isNotEmpty()) kept.put(prayer, clean)
         }
+        // A push can arrive before the page has loaded its own state, and then the map is empty
+        // because the page has nothing to say yet - not because the person cleared every choice. The
+        // run of 00:16 showed what treating it as a real answer costs: the recording the person picked
+        // was deleted at the next cold start and its prayer rang silent.
+        if (kept.length() == 0) {
+            Log.i(TAG, "per prayer sounds: the page sent an empty map, so nothing is changed")
+            return
+        }
         val before = perPrayerJson(context)
         if (before == kept.toString()) return
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

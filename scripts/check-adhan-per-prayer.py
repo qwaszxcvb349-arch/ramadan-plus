@@ -54,6 +54,8 @@ REQUIRED = [
      "a silent prayer's notification would be posted on a channel that does not exist yet"),
     ("OwnAdhan.kt", "inFlight.add(",
      "two copies of one recording could be written into the same file again"),
+    ("AdhanVoice.kt", "the page sent an empty map",
+     "a push that arrives before the page has loaded would wipe the person's own recordings"),
     ("OwnAdhan.kt", "were expected",
      "a copy that stops halfway would be kept and would ring as if it were whole"),
 ]

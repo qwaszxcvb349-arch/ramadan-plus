@@ -46,10 +46,14 @@ say ""
 say "--- ١) «من غير صوت» للتطبيق كله ---"
 open_and_settle
 armed_adhan() {
-  # The armed alarms live in "Pending alarm batches"; the same tag also appears in the stats section,
-  # where it says nothing about what is set. Counting both was why 5 lines looked like 5 alarms.
-  adb shell dumpsys alarm 2>/dev/null | sed -n '/Pending alarm batches/,/Pending user blocked/p' \
-    | grep -c "com.ramadanplus.web/.AdhanReceiver" || true
+  # Only real alarm entries: an `Alarm{` line for this package, whose own tag lines name the adhan
+  # receiver. The same tag also appears in dumpsys alarm's statistics section, where it says nothing
+  # about what is set - counting those lines was why five stats lines read as five armed alarms.
+  adb shell dumpsys alarm 2>/dev/null | tr -d '\r' | awk '
+    /Alarm\{/ { win = 4; pkg = ($0 ~ /com\.ramadanplus\.web/); next }
+    win > 0 && pkg && /AdhanReceiver/ { count++; win = 0; next }
+    win > 0 { win-- }
+    END { print count + 0 }'
 }
 BEFORE=$(armed_adhan)
 say "  منبهات أذان مسلّحة قبل: ${BEFORE:-0}"
@@ -76,7 +80,7 @@ sleep 12
 AFTER=$(armed_adhan)
 say "  منبهات أذان مسلّحة بعد: ${AFTER:-0}"
 if [ "${AFTER:-0}" -gt 0 ]; then
-  adb shell dumpsys alarm 2>/dev/null | sed -n '/Pending alarm batches/,/Pending user blocked/p' | grep -A 2 "AdhanReceiver" | head -12 | sed 's/^/    /' >> "$OUT"
+  adb shell dumpsys alarm 2>/dev/null | tr -d '\r' | grep -A 2 "Alarm{.*com.ramadanplus.web" | head -12 | sed 's/^/    /' >> "$OUT"
 fi
 adb logcat -d 2>/dev/null | grep -E "rearm: the adhan is off|rearm: [0-9]+ adhan alarms" | tail -2 | sed 's/^/    /' | tee -a "$OUT"
 
@@ -91,7 +95,7 @@ STILL=$(armed_adhan)
 say "  منبهات أذان مسلّحة بعد الـ٣ دقايق: ${STILL:-0}"
 if [ "${STILL:-0}" -gt 0 ]; then
   say "  السطور اللي فضلت (عشان نعرف هي أذان ولا تنبيه قبل الأذان ولا إقامة):"
-  adb shell dumpsys alarm 2>/dev/null | sed -n '/Pending alarm batches/,/Pending user blocked/p' | grep -A 2 "AdhanReceiver" | head -12 | sed 's/^/    /' >> "$OUT"
+  adb shell dumpsys alarm 2>/dev/null | tr -d '\r' | grep -A 2 "Alarm{.*com.ramadanplus.web" | head -12 | sed 's/^/    /' >> "$OUT"
 fi
 if [ "${AFTER:-0}" -eq 0 ] && [ "${STILL:-0}" -eq 0 ] && [ "${RANGED:-0}" -eq 0 ]; then
   say "  ✓ صفر منبهات وصفر رن"
@@ -110,6 +114,9 @@ ANSWER=$(set_js "(function(){try{if(typeof state!=='object'||!state){return 'no 
 say "  الرد: ${ANSWER:-NO ANSWER}"
 sleep 8
 say "  سطر الجدول: $(adb logcat -d 2>/dev/null | grep -F 'adhan: the schedule has a place' | tail -1 | sed 's/.*RamadanPlusApp: //')"
+adb shell am start -n "$PKG/.MainActivity" --ez rearmNow true >/dev/null 2>&1 || true
+sleep 12
+BACK=$(armed_adhan)
 adb shell am start -n "$PKG/.MainActivity" --ez rearmNow true >/dev/null 2>&1 || true
 sleep 12
 BACK=$(armed_adhan)
