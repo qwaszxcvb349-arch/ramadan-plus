@@ -73,7 +73,12 @@ say "  PID: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r') · في المق�
 
 say ""
 say "--- الرجوع من جوه شاشة عميقة: مصحف ← قائمة ---"
-say "  الانتقال: $(ask '(function(){try{if(typeof showScreen==="function")showScreen("quran");var q=document.querySelector("#screen-quran [data-action=\"quran-open\"], #screen-quran .surah-row, #screen-quran [data-surah]");if(q){q.click();return "opened a surah";}return "no surah row";}catch(e){return "err:"+e;}})()')"
+# The mushaf is a view inside the Quran screen, not a screen of its own: it is opened by setting the
+# page's own quranView and redrawing. Clicking a row from outside the page is what failed last time -
+# there is no surah row element with a stable selector to click.
+say "  الانتقال: $(ask '(function(){try{if(typeof showScreen==="function")showScreen("quran");if(typeof quranView==="object"&&typeof renderQuranScreen==="function"){quranView={mode:"read",number:1};renderQuranScreen();return "opened surah 1";}return "no quran view";}catch(e){return "err:"+e;}})()')"
+sleep 2
+say "  في المصحف؟ $(ask '(document.querySelector("#screen-quran .mushaf-text")?"yes":"no"')"
 sleep 3
 say "  الحالة: $(state)"
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
