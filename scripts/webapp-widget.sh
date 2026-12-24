@@ -53,14 +53,14 @@ say "  مواقيت التطبيق نفسه: $(app_times)"
 
 say ""
 say "=== [1] نايت ==="
-adb shell am start -n "$PKG/.MainActivity" --es widgetPreview 1 --es widgetTheme night >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez widgetPreview true --es widgetTheme night >/dev/null 2>&1 || true
 sleep 4
 say "  على الشاشة: $(words)"
 shot "night"
 
 say ""
 say "=== [2] نهار ==="
-adb shell am start -n "$PKG/.MainActivity" --es widgetPreview 1 --es widgetTheme day >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez widgetPreview true --es widgetTheme day >/dev/null 2>&1 || true
 sleep 4
 say "  على الشاشة: $(words)"
 shot "day"

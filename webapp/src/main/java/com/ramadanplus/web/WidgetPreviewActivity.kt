@@ -15,7 +15,10 @@ import android.widget.TextView
  * 4x1, a 4x2 and a 4x4. The theme is passed in, so both the night and the day shapes can be seen
  * without changing the phone's settings.
  *
- * A shell-only screen (`am start --es widgetPreview 1 --es widgetTheme night`), not part of the app.
+ * A shell-only screen, not part of the app: `am start -n com.ramadanplus.web/.MainActivity
+ * --ez widgetPreview true --es widgetTheme night`. The flag is `--ez`, a boolean: the activity reads
+ * it with getBooleanExtra, and the first version of this comment said `--es`, which sends a string
+ * and is silently false - two runs photographed a permission dialog instead of a widget.
  */
 class WidgetPreviewActivity : Activity() {
 
