@@ -64,43 +64,23 @@ class MainActivity : Activity() {
         private const val LOCAL_SITE_PREFIX = "https://" + LOCAL_SITE_HOST + "/site/"
         private const val LOCAL_SITE_URL = LOCAL_SITE_PREFIX + "index.html"
 
-        /** How often the app puts its own times in front of the page's. */
-        private const val TIMES_PATCH_MS = 10_000L
-
-        /** Once the page carries the app's times: often enough for midnight, rare enough to sit still. */
-        private const val TIMES_SETTLED_MS = 60_000L
-
         /**
-         * Puts the times the app rings in place of the ones the page worked out.
+         * The page's own times, read once, for the log.
          *
-         * The page keeps its own copy in `state.times` and re-renders from it, so the swap is a
-         * replacement of that object's fields followed by the page's own render function. It is
-         * wrapped whole: a page that fails to render is worse than a page showing its own numbers,
-         * so a failure here is counted and the patching stops.
+         * This used to be a patch: the wrapper wrote the app's numbers into `state.times` every ten
+         * seconds because the page only ever computed its own. The page does that itself now
+         * (`applyDeviceSchedule` reads `RamadanApp.getSchedule()`), and the two writers fought: the
+         * patch looked for `source === 'app'`, the page wrote `'device'`, so the patch never saw its
+         * own work and re-rendered the screen every ten seconds for ever. Ahmed's "the screen
+         * refreshes itself" was that loop. So the wrapper stopped writing and only reads.
          */
-        private const val TIMES_PATCH = "(function(){try{" +
-            "var n = window.RPNative; if (!n) return 'no-bridge';" +
-            "var app = JSON.parse(n.getSchedule() || '{}');" +
-            "if (!app || !app.at || !app.clocks) return 'no-app-times';" +
-            "if (!window.state) return 'no-state';" +
-            // Nothing changed since the last pass: return before touching the page. The patch used to
-            // re-render the whole screen every ten seconds whether or not a number had moved, which is
-            // what Ahmed saw on 24 Dec as a screen that refreshes itself for no reason.
-            "var sig = (app.dayKey || '') + '|' + JSON.stringify(app.clocks);" +
-            "if (window.__rpTimesSig === sig && window.state.times && window.state.times.source === 'app') return 'same';" +
-            "window.__rpTimesSig = sig;" +
-            "var t = window.state.times || {};" +
-            "t.at = {}; t.today = {};" +
-            "Object.keys(app.at).forEach(function(k){" +
-            "  t.at[k] = app.at[k]; t.today[k] = app.clocks[k];" +
-            "});" +
-            "t.dayKey = app.dayKey; t.source = 'app'; t.method = app.method; t.school = app.school;" +
-            "if (app.city) t.city = app.city;" +
-            "if (app.tomorrowFajrAt) { t.tomorrowFajrAt = app.tomorrowFajrAt; t.tomorrowFajr = app.tomorrowFajr; }" +
-            "window.state.times = t;" +
-            "if (typeof renderCurrentScreen === 'function') renderCurrentScreen();" +
-            "return JSON.stringify(app.clocks);" +
-            "}catch(e){return 'patch-failed:' + (e && e.message)}})()"
+        private const val PAGE_TIMES_READ = "(function(){try{" +
+            "var t = window.state && window.state.times; if (!t) return 'no-times';" +
+            "var at = t.at || {}; var bad = 0; var n = 0;" +
+            "Object.keys(at).forEach(function(k){ n += 1; if (typeof at[k] !== 'number' || !isFinite(at[k])) bad += 1; });" +
+            "return JSON.stringify({source: t.source || '', asr: (t.today && t.today.Asr) || ''," +
+            " atAsr: at.Asr || null, atCount: n, atBad: bad});" +
+            "}catch(e){return 'read-failed:' + (e && e.message)}})()"
 
         /**
          * The object the page expects, built on top of the string-only JavaScript interface.
@@ -509,20 +489,7 @@ class MainActivity : Activity() {
     /** The last thing that went wrong with the adhan, for the page's diagnostics line. */
     private var adhanLastWarning: String? = null
 
-    /** Whether the page is showing the app's times, and how many times the swap has failed. */
-    private var timesPatched = false
-    private var timesPatchFailures = 0
-
     private val timesPoll = android.os.Handler(android.os.Looper.getMainLooper())
-    private val timesTick = object : Runnable {
-        override fun run() {
-            applyAppTimesToPage()
-            // Fast until the page is carrying the app's times, then once a minute: the only thing that
-            // changes after that is the day rolling over, and a redraw every ten seconds for that is
-            // the screen refreshing itself for nothing.
-            timesPoll.postDelayed(this, if (timesPatched) TIMES_SETTLED_MS else TIMES_PATCH_MS)
-        }
-    }
 
     /**
      * A test hook, and only a test hook: the chat screens are not exported, so the emulator reaches
@@ -1358,7 +1325,7 @@ class MainActivity : Activity() {
         askForThePermissionsTheAdhanNeeds()
         watchTheNetwork()
         scheduleRepair("the app opened")
-        timesPoll.postDelayed(timesTick, 4_000L)
+        timesPoll.postDelayed({ checkThePageTimesOnce() }, 8_000L)
     }
 
 
@@ -1766,41 +1733,22 @@ class MainActivity : Activity() {
     fun adhanTodayJson(): String = AdhanEngine.todayAsJson(this)
 
     /**
-     * Shows the times the app rings on the screen.
+     * The page's times, once per launch, said out loud.
      *
-     * The page computes its own for display and the app computes the ones it schedules, so the two
-     * could disagree - and a screen that says 09:45 while the alarm rings at 12:41 is worse than no
-     * screen at all. This puts the app's numbers in the page's own object and re-renders through the
-     * page's own function. It stops after two failures and leaves the page alone.
+     * Not a patch and not a loop: the page puts the device's times in place itself, and this only
+     * records what it ended up carrying - the source, the Asr clock, the Asr instant, and whether
+     * every instant is a real number. The instants matter as much as the clock: a screen that reads
+     * 14:45 while `at` is NaN shows the right minute and arms nothing.
      */
-    private fun applyAppTimesToPage() {
-        if (timesPatchFailures >= 2 || !this::webView.isInitialized) return
+    private fun checkThePageTimesOnce() {
+        if (!this::webView.isInitialized) return
         if (AdhanEngine.place(this) == null) return
-        webView.evaluateJavascript(TIMES_PATCH) { result ->
+        webView.evaluateJavascript(PAGE_TIMES_READ) { result ->
             val raw = runCatching {
                 org.json.JSONTokener(result ?: "null").nextValue() as? String
             }.getOrNull() ?: return@evaluateJavascript
-            when {
-                raw.startsWith("patch-failed") -> {
-                    timesPatchFailures++
-                    adhanLastWarning = "الشاشة مش بتاخد مواقيت التطبيق — بترجع لمواقيتها"
-                    Log.w("RamadanPlusApp", "times-patch failed: " + raw)
-                }
-                raw == "same" -> {
-                    // Already in place: nothing to redraw, and no log line every ten seconds.
-                    timesPatched = true
-                }
-                raw == "no-app-times" || raw == "no-state" || raw == "no-bridge" -> Unit
-                !timesPatched -> {
-                    timesPatched = true
-                    Log.i("RamadanPlusApp", "times-patched clocks=" + raw)
-                    // What the card actually says after the patch, read back from the page. A patch
-                    // that logs its own success while the screen keeps the old numbers is the exact
-                    // failure the emulator run of 19 Dec showed, and the screen has to be quoted,
-                    // not assumed.
-                    readBackTheTimesCard()
-                }
-            }
+            Log.i("RamadanPlusApp", "times-page: " + raw)
+            readBackTheTimesCard()
         }
     }
 
@@ -2245,7 +2193,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        timesPoll.removeCallbacks(timesTick)
+        timesPoll.removeCallbacksAndMessages(null)
         webView.destroy()
         super.onDestroy()
     }
