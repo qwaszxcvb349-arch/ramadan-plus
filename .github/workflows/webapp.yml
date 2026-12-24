@@ -28,6 +28,7 @@ on:
       - 'scripts/webapp-adhan-sound.sh'
       - 'scripts/webapp-adhan-perprayer.sh'
       - 'scripts/webapp-adhan-off-own.sh'
+      - 'scripts/webapp-home-icons.sh'
       - 'scripts/check-adhan-per-prayer.py'
       - 'scripts/webapp-chat.sh'
       - 'scripts/twa-check.sh'

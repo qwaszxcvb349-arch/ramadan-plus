@@ -213,6 +213,11 @@ case "$ONLY" in
     bash scripts/webapp-adhan-sound.sh || true
     exit 0
     ;;
+  homeicons)
+    echo "device: how many icons the home screen draws, counted inside the app"
+    bash scripts/webapp-home-icons.sh || true
+    exit 0
+    ;;
   adhanoff)
     echo "device: the whole-app adhan switch, and a real recording from the person's own phone"
     bash scripts/webapp-adhan-off-own.sh || true
