@@ -78,7 +78,10 @@ say "--- الرجوع من جوه شاشة عميقة: مصحف ← قائمة -
 # there is no surah row element with a stable selector to click.
 say "  الانتقال: $(ask '(function(){try{if(typeof showScreen==="function")showScreen("quran");if(typeof quranView==="object"&&typeof renderQuranScreen==="function"){quranView={mode:"read",number:1};renderQuranScreen();return "opened surah 1";}return "no quran view";}catch(e){return "err:"+e;}})()')"
 sleep 2
-say "  في المصحف؟ $(ask '(document.querySelector("#screen-quran .mushaf-text")?"yes":"no"')"
+# The mode is the thing that changes: the Quran screen stays the same screen while the view inside it
+# goes from list to read and back, so currentScreen alone cannot say whether back worked.
+say "  وضع القرآن: $(ask '(typeof quranView==="object"&&quranView?String(quranView.mode):"none")')"
+say "  في المصحف؟ $(ask '(document.querySelector("#screen-quran .mushaf-text")?"yes":"no")')"
 sleep 3
 say "  الحالة: $(state)"
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
@@ -86,6 +89,7 @@ sleep 3
 say "  لوج الرجوع:"
 adb logcat -d 2>/dev/null | grep -E "back:|back pressed" | tail -4 | sed 's/^/    /' | tee -a "$OUT"
 say "  التطبيق في المقدمة؟ $(adb shell dumpsys activity activities 2>/dev/null | grep -c "topResumedActivity.*$PKG" || true)"
+say "  وضع القرآن بعد الرجوع: $(ask '(typeof quranView==="object"&&quranView?String(quranView.mode):"none")')"
 say "  الحالة: $(state)"
 adb exec-out screencap -p > screenshot-back-deep.png 2>/dev/null || true
 say "  frame: screenshot-back-deep.png"
