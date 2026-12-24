@@ -83,6 +83,24 @@ adb logcat -d 2>/dev/null | grep -F "RamadanPlusAdhan" | tail -10 | sed 's/^/   
 say "  القناة: $(adb shell dumpsys notification --noredact 2>/dev/null | grep -m1 -A3 "mId='adhan'" | tr -d '\r' | tr '\n' ' ')"
 
 say ""
+say "--- ٤ب) نفس الأذان لكن الإشعارات ممنوحة: الإشعار هو اللي بيرن ---"
+# The other half of the same question. With the permission granted the adhan rings from the
+# notification channel, which is the path a person who taps Allow gets - and the one that had never
+# been measured on a device.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+say "  الإذن بعد المنح: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -A1 "android.permission.POST_NOTIFICATIONS" | grep -c "granted=true" || true)"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ei adhanInSeconds 20 --ez seedPlace true >/dev/null 2>&1 || true
+sleep 8
+adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
+sleep 32
+say "  إشعار متبعت؟ $(adb logcat -d 2>/dev/null | grep -c "adhan for .* posted" || true)"
+say "  الإشعار موجود في النظام؟ $(adb shell dumpsys notification --noredact 2>/dev/null | grep -c "com.ramadanplus.web" || true)"
+say "  صوت من الخدمة؟ $(adb logcat -d 2>/dev/null | grep -c "playing the adhan for" || true)"
+adb logcat -d 2>/dev/null | grep -F "RamadanPlusAdhan" | tail -6 | sed 's/^/    /' | tee -a "$OUT"
+
+say ""
 say "--- ٥) الشاشة صاحية والتطبيق لسه شغال ---"
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 say "  PID: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r') · وقوع: $(adb logcat -d 2>/dev/null | grep -cF 'FATAL EXCEPTION')"
