@@ -233,7 +233,11 @@ object OwnAdhan {
             val final = File(folder, name)
             // Only one recording per prayer: the older extension would otherwise be picked first.
             folder.listFiles()?.forEach { other ->
-                if (other.name.startsWith("user_" + prayer + ".") && other.name != name && !other.name.endsWith(".part")) {
+                // Not this copy's own part file, and not any other part: the run of 00:02 deleted the
+                // file it had just written and then failed to rename it, because a part file of its own
+                // matched the pattern it was sweeping.
+                val mine = other.name == part.name || other.name.startsWith(name + ".part")
+                if (other.name.startsWith("user_" + prayer + ".") && other.name != name && !mine) {
                     runCatching { other.delete() }
                 }
             }

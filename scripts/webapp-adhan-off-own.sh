@@ -45,7 +45,13 @@ adb shell cmd media_session volume --stream 5 --set 15 >/dev/null 2>&1 || true
 say ""
 say "--- ١) «من غير صوت» للتطبيق كله ---"
 open_and_settle
-BEFORE=$(adb shell dumpsys alarm 2>/dev/null | grep -ci "ramadanplus.*adhan" || true)
+armed_adhan() {
+  # The armed alarms live in "Pending alarm batches"; the same tag also appears in the stats section,
+  # where it says nothing about what is set. Counting both was why 5 lines looked like 5 alarms.
+  adb shell dumpsys alarm 2>/dev/null | sed -n '/Pending alarm batches/,/Pending user blocked/p' \
+    | grep -c "com.ramadanplus.web/.AdhanReceiver" || true
+}
+BEFORE=$(armed_adhan)
 say "  منبهات أذان مسلّحة قبل: ${BEFORE:-0}"
 say "  سطر الجدول قبل: $(adb logcat -d 2>/dev/null | grep -F 'adhan: the schedule has a place' | tail -1 | sed 's/.*RamadanPlusApp: //')"
 
@@ -67,10 +73,10 @@ esac
 # A forced re-arm is what turns the switch into alarms or into none.
 adb shell am start -n "$PKG/.MainActivity" --ez rearmNow true >/dev/null 2>&1 || true
 sleep 12
-AFTER=$(adb shell dumpsys alarm 2>/dev/null | grep -ci "ramadanplus.*adhan" || true)
+AFTER=$(armed_adhan)
 say "  منبهات أذان مسلّحة بعد: ${AFTER:-0}"
 if [ "${AFTER:-0}" -gt 0 ]; then
-  adb shell dumpsys alarm 2>/dev/null | grep -i "ramadanplus" | grep -i "adhan" | head -8 | sed 's/^/    /' >> "$OUT"
+  adb shell dumpsys alarm 2>/dev/null | sed -n '/Pending alarm batches/,/Pending user blocked/p' | grep -A 2 "AdhanReceiver" | head -12 | sed 's/^/    /' >> "$OUT"
 fi
 adb logcat -d 2>/dev/null | grep -E "rearm: the adhan is off|rearm: [0-9]+ adhan alarms" | tail -2 | sed 's/^/    /' | tee -a "$OUT"
 
@@ -81,11 +87,11 @@ adb shell input keyevent KEYCODE_SLEEP >/dev/null 2>&1 || true
 sleep 180
 RANGED=$(adb logcat -d 2>/dev/null | grep -cE "adhan for [A-Za-z]+ posted|rings on" || true)
 say "  أسطر رن في الـ٣ دقايق: ${RANGED:-0}"
-STILL=$(adb shell dumpsys alarm 2>/dev/null | grep -ci "ramadanplus.*adhan" || true)
+STILL=$(armed_adhan)
 say "  منبهات أذان مسلّحة بعد الـ٣ دقايق: ${STILL:-0}"
 if [ "${STILL:-0}" -gt 0 ]; then
   say "  السطور اللي فضلت (عشان نعرف هي أذان ولا تنبيه قبل الأذان ولا إقامة):"
-  adb shell dumpsys alarm 2>/dev/null | grep -i "ramadanplus" | grep -i "adhan" | head -8 | sed 's/^/    /' >> "$OUT"
+  adb shell dumpsys alarm 2>/dev/null | sed -n '/Pending alarm batches/,/Pending user blocked/p' | grep -A 2 "AdhanReceiver" | head -12 | sed 's/^/    /' >> "$OUT"
 fi
 if [ "${AFTER:-0}" -eq 0 ] && [ "${STILL:-0}" -eq 0 ] && [ "${RANGED:-0}" -eq 0 ]; then
   say "  ✓ صفر منبهات وصفر رن"
@@ -106,7 +112,7 @@ sleep 8
 say "  سطر الجدول: $(adb logcat -d 2>/dev/null | grep -F 'adhan: the schedule has a place' | tail -1 | sed 's/.*RamadanPlusApp: //')"
 adb shell am start -n "$PKG/.MainActivity" --ez rearmNow true >/dev/null 2>&1 || true
 sleep 12
-BACK=$(adb shell dumpsys alarm 2>/dev/null | grep -ci "ramadanplus.*adhan" || true)
+BACK=$(armed_adhan)
 say "  منبهات أذان بعد الرجوع: ${BACK:-0}"
 
 say ""
