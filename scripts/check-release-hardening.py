@@ -55,19 +55,29 @@ def main() -> int:
     # element by a string it must contain, so an attribute from a neighbouring node cannot be
     # read as this node's.
     def element_block(needle: str, element: str = "") -> str:
-        block: list[str] = []
-        collecting = False
+        """The whole "E: <element>" block that contains the needle.
+
+        The needle is often an attribute in the middle of the block (authorities come before
+        grantUriPermissions), so the block is finished first and matched after - returning as soon
+        as the needle line appears truncates every attribute that follows it.
+        """
+        blocks: list[list[str]] = []
+        current: list[str] = []
         for line in tree.splitlines():
             if line.strip().startswith("E: "):
-                # A new element starts: the previous one did not hold the needle, so move on
-                # instead of giving up - the first provider is not necessarily ours.
-                collecting = element == "" or element in line
-                block = [line] if collecting else []
+                if current:
+                    blocks.append(current)
+                current = [line]
+            else:
+                current.append(line)
+        if current:
+            blocks.append(current)
+        for block in blocks:
+            head = block[0]
+            if element and element not in head:
                 continue
-            if collecting:
-                block.append(line)
-                if needle in line:
-                    return "\n".join(block)
+            if any(needle in line for line in block):
+                return "\n".join(block)
         return ""
 
     sounds_block = element_block("com.ramadanplus.web.sounds", "provider")
