@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# شاشة الأطفال: هل اللي الطفل شايفه هو اللي بيتسمع؟
+# شاشة الأطفال: النص، الصوت، وأطول آية.
 #
-# البلوكر اللي اتلقى على 1798168891: زر «الآية التالية» بيقدّم الحالة المحفوظة
-# وبيشغّل ملف الصوت الصح، بس العنوان والنص واقفين على الآية الأولى. السكربت ده
-# بيدوس الزر ويقارن تلاتة مع بعض: الآية المحفوظة، ملف الصوت اللي بيتشغّل،
-# والنص/العنوان اللي على الشاشة. لو اتنين منهم بس اتفقوا، الحالة اتسجلت كعيب.
+# الأسئلة التلاتة: (١) لما الطفل يدوس «اسمع الآية»، الملف اللي بيتشغّل هو نفس
+# الآية اللي على الشاشة؟ (٢) أطول آية في المصحف (البقرة ٢٨٢) بتدخل الكارت من
+# غير قص؟ (٣) لما ندوّر للي بعدها، النص والخط بيتغيّروا؟
+# كل رقم هنا مقروء من الصفحة نفسها، مش من صورة ولا من تخمين.
 set -uo pipefail
 
 PKG="com.ramadanplus.web"
@@ -32,69 +32,81 @@ sleep 2
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 25
 
-say "=== شاشة الأطفال: النص والصوت والحالة ==="
+say "=== شاشة الأطفال: الصوت، أطول آية، والتنقّل ==="
 say ""
-say "--- نفتح شاشة القرآن الأول (الفحص كان بيدوّر على الأطفال وهو على الأذكار) ---"
+say "--- نفتح شاشة القرآن ثم وضع الأطفال ---"
 ANSWER=$(run_js "(function(){try{
-  var nav=document.querySelector('[data-nav=\"quran\"]')||document.querySelector('[data-screen=\"quran\"]');
-  if(nav){nav.click();return 'clicked quran';}
-  return 'no quran nav: screen='+(typeof currentScreen!=='undefined'?currentScreen:'?');
-}catch(e){return 'err:'+e;}})()")
-say "  ${ANSWER:-NO ANSWER}"
-sleep 6
-say ""
-say "--- نفتح وضع الأطفال ---"
-ANSWER=$(run_js "(function(){try{
+  var nav=document.querySelector('[data-nav=\"quran\"]'); if(nav) nav.click();
   var b=document.querySelector('[data-qz=\"mode\"][data-v=\"kids\"]');
-  if(!b){var all=[].slice.call(document.querySelectorAll('button,[data-qz]'));b=all.filter(function(x){return /الأطفال/.test(x.textContent||'');})[0]||null;}
-  if(!b) return 'no kids entry';
-  b.click(); return 'clicked: '+(b.getAttribute('data-v')||b.textContent||'').trim().slice(0,20);
+  if(!b){var all=[].slice.call(document.querySelectorAll('[data-qz]'));b=all.filter(function(x){return x.getAttribute('data-v')==='kids';})[0]||null;}
+  if(b) b.click();
+  return 'nav='+(nav?'clicked':'none')+' kids='+(b?'clicked':'already/none')+' mode='+(window.DKQuran?DKQuran.state.mode:'?');
 }catch(e){return 'err:'+e;}})()")
 say "  ${ANSWER:-NO ANSWER}"
 sleep 6
 
 say ""
-say "--- الحالة قبل أي دوس ---"
+say "--- (١) «اسمع الآية»: الملف اللي اتشغّل مقابل الآية اللي على الشاشة ---"
+ANSWER=$(run_js "(function(){try{
+  var head=document.querySelector('.qz-kids-head');
+  var btn=document.querySelector('[data-qz=\"play\"]')||[].slice.call(document.querySelectorAll('.qz-kids-btns button'))[0];
+  var before=head?head.textContent.trim():'none';
+  if(btn) btn.click();
+  return JSON.stringify({headBefore:before, clicked:btn?(btn.textContent||'').trim().slice(0,20):'none'});
+}catch(e){return 'err:'+e;}})()")
+say "  ${ANSWER:-NO ANSWER}"
+sleep 8
+ANSWER=$(run_js "(function(){try{
+  var a=document.querySelector('audio');
+  var head=document.querySelector('.qz-kids-head');
+  var playing=false; try{playing=DKQuran.H.isPlaying();}catch(e){}
+  return JSON.stringify({head:head?head.textContent.trim():'none',
+    audio:(a?(a.currentSrc||a.src||''):'').split('/').pop(),
+    playing:playing, at:a?Math.round(a.currentTime*10)/10:null});
+}catch(e){return 'err:'+e;}})()")
+say "  بعد التشغيل: ${ANSWER:-NO ANSWER}"
+adb exec-out screencap -p > screenshot-kids-ayah-1-play.png 2>/dev/null || true
+
+say ""
+say "--- (٢) البقرة ٢٨٢: أطول آية ---"
+ANSWER=$(run_js "(function(){try{
+  DKQuran.setPos({surah:2, ayah:282}); DKQuran.render();
+  return 'jumped';
+}catch(e){return 'err:'+e;}})()")
+say "  ${ANSWER:-NO ANSWER}"
+sleep 6
 ANSWER=$(run_js "(function(){try{
   var head=document.querySelector('.qz-kids-head'), box=document.querySelector('.qz-kids-ayah');
-  var a=document.querySelector('audio');
   return JSON.stringify({head:head?head.textContent.trim():'none',
-    boxChars:box?(box.textContent||'').length:0,
-    clipped:box?Math.max(0,(box.scrollHeight-box.clientHeight)):null,
+    chars:box?(box.textContent||'').length:0,
+    clipped:box?Math.max(0,box.scrollHeight-box.clientHeight):null,
     fontSize:box?getComputedStyle(box).fontSize:'',
-    audio:a?(a.currentSrc||a.src||'').split('/').pop():'none'});
+    overflow:box?getComputedStyle(box).overflow:''});
 }catch(e){return 'err:'+e;}})()")
 say "  ${ANSWER:-NO ANSWER}"
-adb exec-out screencap -p > screenshot-kids-ayah-0.png 2>/dev/null || true
-
-for i in 1 2 3; do
-  say ""
-  say "--- دوسة «الآية التالية» رقم $i ---"
-  ANSWER=$(run_js "(function(){try{
-    var wrap=document.querySelector('.qz-kids-btns');
-    var btns=wrap?[].slice.call(wrap.querySelectorAll('button')):[].slice.call(document.querySelectorAll('button'));
-    var next=btns.filter(function(b){return /التالية|التالي|‹|＞|>/.test(b.textContent||'');})[0]||null;
-    if(!next) return JSON.stringify({step:$i,next:'not found',labels:btns.map(function(b){return (b.textContent||'').trim().slice(0,14);}).slice(0,6)});
-    var before=(document.querySelector('.qz-kids-head')||{}).textContent||'';
-    next.click();
-    return JSON.stringify({step:$i,clicked:(next.textContent||'').trim().slice(0,14),before:before.trim()});
-  }catch(e){return 'err:'+e;}})()")
-  say "  ${ANSWER:-NO ANSWER}"
-  sleep 4
-  ANSWER=$(run_js "(function(){try{
-    var head=document.querySelector('.qz-kids-head'), box=document.querySelector('.qz-kids-ayah');
-    var a=document.querySelector('audio');
-    return JSON.stringify({step:$i,head:head?head.textContent.trim():'none',
-      textStart:box?(box.textContent||'').trim().slice(0,40):'',
-      clipped:box?Math.max(0,(box.scrollHeight-box.clientHeight)):null,
-      fontSize:box?getComputedStyle(box).fontSize:'',
-      audio:a?(a.currentSrc||a.src||'').split('/').pop():'none'});
-  }catch(e){return 'err:'+e;}})()")
-  say "  بعد:  ${ANSWER:-NO ANSWER}"
-  adb exec-out screencap -p > "screenshot-kids-ayah-$i.png" 2>/dev/null || true
-done
+adb exec-out screencap -p > screenshot-kids-ayah-2-baqarah.png 2>/dev/null || true
 
 say ""
-say "الحكم: لازم surah/ayah المحفوظة == ملف الصوت == العنوان والنص على الشاشة."
-say "لو الصوت اتغيّر والنص فضل زي ما هو، ده بلوكر النشر."
+say "--- (٣) «الآية التالية» من ٢٨٢ ---"
+ANSWER=$(run_js "(function(){try{
+  var wrap=document.querySelector('.qz-kids-btns');
+  var btns=wrap?[].slice.call(wrap.querySelectorAll('button')):[].slice.call(document.querySelectorAll('button'));
+  var next=btns.filter(function(b){return /التالية|التالي/.test(b.textContent||'');})[0]||null;
+  if(!next) return 'no next button';
+  next.click(); return 'clicked';
+}catch(e){return 'err:'+e;}})()")
+say "  ${ANSWER:-NO ANSWER}"
+sleep 5
+ANSWER=$(run_js "(function(){try{
+  var head=document.querySelector('.qz-kids-head'), box=document.querySelector('.qz-kids-ayah');
+  return JSON.stringify({head:head?head.textContent.trim():'none',
+    chars:box?(box.textContent||'').length:0,
+    clipped:box?Math.max(0,box.scrollHeight-box.clientHeight):null,
+    fontSize:box?getComputedStyle(box).fontSize:''});
+}catch(e){return 'err:'+e;}})()")
+say "  بعد التالية: ${ANSWER:-NO ANSWER}"
+adb exec-out screencap -p > screenshot-kids-ayah-3-next.png 2>/dev/null || true
+
+say ""
+say "الحكم: (١) رقم الآية في العنوان لازم يطابق رقم ملف الصوت. (٢) clipped لازم يكون ٠ في ٢٨٢. (٣) العنوان والنص والخط لازم يتغيّروا."
 say "=== خلاص ==="
