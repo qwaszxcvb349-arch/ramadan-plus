@@ -147,6 +147,7 @@ object Reminders {
                 enableVibration(true)
             }
             if (recording != null) {
+                AdhanVoice.grantSoundToSystem(context, recording)
                 channel.setSound(recording, attributes)
             } else {
                 // Nothing to play yet: a channel with no sound is silent rather than wrong.

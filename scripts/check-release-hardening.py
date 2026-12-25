@@ -69,6 +69,17 @@ def main() -> int:
     if boot and not re.search(r'exported\(0x[0-9a-f]+\)=\(type 0x12\)0x0', boot.group(0)):
         problems.append("BootReceiver is exported")
 
+    # The adhan provider: closed to other apps, and only the one file the channel needs is handed out.
+    sounds = re.search(r'Provider\{[^}]*com\.ramadanplus\.web\.sounds[^}]*\}', dump)
+    if not sounds:
+        problems.append("SoundsProvider is missing from the merged manifest")
+    else:
+        block = sounds.group(0)
+        if not re.search(r'exported\(0x[0-9a-f]+\)=\(type 0x12\)0x0', block):
+            problems.append("SoundsProvider is still exported")
+        if not re.search(r'grantUriPermissions\(0x[0-9a-f]+\)=\(type 0x12\)0x1', block):
+            problems.append("SoundsProvider cannot hand its sound to the system")
+
     # 4) The shell hooks are debug-only: their names must not be readable off the intent path
     #    in a release build, which is what the guard logs when it strips one.
     if b"release build: ignored " not in raw:

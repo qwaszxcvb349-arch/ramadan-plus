@@ -3,6 +3,7 @@ package com.ramadanplus.web
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
@@ -170,6 +171,24 @@ object AdhanVoice {
         Choice.GLOBAL -> channelId(context)
     }
 
+
+    /**
+     * The provider is not exported any more, so the process that plays a channel's sound has to be
+     * handed the URI explicitly. SystemUI is the one that plays notification and channel sounds on
+     * Android 8+; the grant is read-only and covers that one file. A failure here is logged, not
+     * swallowed: a silently revoked grant is exactly how an adhan stops ringing.
+     */
+    fun grantSoundToSystem(context: Context, sound: Uri) {
+        if (!"content".equals(sound.scheme, ignoreCase = true)) return
+        for (target in arrayOf("com.android.systemui", "com.android.settings")) {
+            try {
+                context.grantUriPermission(target, sound, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: Exception) {
+                Log.w(TAG, "could not hand " + sound + " to " + target + ": " + e.message)
+            }
+        }
+    }
+
     /** A channel whose sound is one file, created once: a channel's sound cannot be edited later. */
     fun channelForFile(context: Context, fileName: String, title: String): String {
         val id = "adhan_v_" + fileName.replace(Regex("[^A-Za-z0-9]"), "_")
@@ -177,6 +196,7 @@ object AdhanVoice {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return id
         if (manager.getNotificationChannel(id) != null) return id
         val sound = Uri.parse("content://" + AUTHORITY + "/adhan/" + fileName)
+        grantSoundToSystem(context, sound)
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
