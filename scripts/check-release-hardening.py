@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 
@@ -43,7 +44,13 @@ def main() -> int:
 
     problems = []
     tree = manifest(apk)
-    raw = Path(apk).read_bytes()
+    # The dex files are compressed inside the APK: searching the archive's own bytes finds the
+    # manifest (read by aapt, which unpacks it) and nothing else.
+    raw = b""
+    with zipfile.ZipFile(apk) as archive:
+        for name in archive.namelist():
+            if name.endswith(".dex"):
+                raw += archive.read(name)
 
     # 1) The chat is not in the published app.
     if "social" in tree:
