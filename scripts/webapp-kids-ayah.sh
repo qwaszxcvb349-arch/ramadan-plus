@@ -34,18 +34,33 @@ sleep 25
 
 say "=== شاشة الأطفال: الصوت، أطول آية، والتنقّل ==="
 say ""
-say "--- نفتح شاشة القرآن ثم وضع الأطفال (بالـAPI مش بالدوس) ---"
+say "--- نفتح شاشة القرآن (showScreen) ثم وضع الأطفال من زر الموقع نفسه ---"
 ANSWER=$(run_js "(function(){try{
-  try{ if(typeof showScreen==='function') showScreen('quran'); }catch(e){}
-  if(!window.DKQuran) return 'no DKQuran';
-  DKQuran.state.mode='kids';
-  if(!DKQuran.state.surah) DKQuran.state.surah=1;
-  if(!DKQuran.state.ayah) DKQuran.state.ayah=1;
-  DKQuran.render();
-  return 'mode='+DKQuran.state.mode+' surah='+DKQuran.state.surah+' ayah='+DKQuran.state.ayah;
+  if(typeof showScreen!=='function') return 'no showScreen';
+  showScreen('quran');
+  return 'screen='+(typeof currentScreen!=='undefined'?currentScreen:'?');
 }catch(e){return 'err:'+e;}})()")
 say "  ${ANSWER:-NO ANSWER}"
 sleep 5
+
+ANSWER=$(run_js "(function(){try{
+  var modes=[].slice.call(document.querySelectorAll('[data-qz=\"mode\"]')).map(function(b){return b.getAttribute('data-v');});
+  var kids=document.querySelector('[data-qz=\"mode\"][data-v=\"kids\"]');
+  if(!kids) return JSON.stringify({clicked:false, modeButtons:modes.slice(0,12), screen:(typeof currentScreen!=='undefined'?currentScreen:'?')});
+  kids.click();
+  return JSON.stringify({clicked:true, modeButtons:modes.slice(0,12)});
+}catch(e){return 'err:'+e;}})()")
+say "  ${ANSWER:-NO ANSWER}"
+sleep 5
+
+ANSWER=$(run_js "(function(){try{
+  var st=window.DKQuran?DKQuran.state:null;
+  var head=document.querySelector('.qz-kids-head');
+  return JSON.stringify({mode:st?st.mode:'?', surah:st?st.surah:null, ayah:st?st.ayah:null,
+    head:head?head.textContent.trim():'none'});
+}catch(e){return 'err:'+e;}})()")
+say "  الحالة بعد الدوس: ${ANSWER:-NO ANSWER}"
+sleep 2
 
 say ""
 say "--- (١) «اسمع الآية»: الملف اللي اتشغّل مقابل الآية اللي على الشاشة ---"
