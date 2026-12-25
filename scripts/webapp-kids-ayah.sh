@@ -34,6 +34,15 @@ sleep 25
 
 say "=== شاشة الأطفال: النص والصوت والحالة ==="
 say ""
+say "--- نفتح شاشة القرآن الأول (الفحص كان بيدوّر على الأطفال وهو على الأذكار) ---"
+ANSWER=$(run_js "(function(){try{
+  var nav=document.querySelector('[data-nav=\"quran\"]')||document.querySelector('[data-screen=\"quran\"]');
+  if(nav){nav.click();return 'clicked quran';}
+  return 'no quran nav: screen='+(typeof currentScreen!=='undefined'?currentScreen:'?');
+}catch(e){return 'err:'+e;}})()")
+say "  ${ANSWER:-NO ANSWER}"
+sleep 6
+say ""
 say "--- نفتح وضع الأطفال ---"
 ANSWER=$(run_js "(function(){try{
   var b=document.querySelector('[data-qz=\"mode\"][data-v=\"kids\"]');
