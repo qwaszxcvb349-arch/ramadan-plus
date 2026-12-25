@@ -45,7 +45,9 @@ sleep 5
 
 ANSWER=$(run_js "(function(){try{
   var modes=[].slice.call(document.querySelectorAll('[data-qz=\"mode\"]')).map(function(b){return b.getAttribute('data-v');});
-  var kids=document.querySelector('[data-qz=\"mode\"][data-v=\"kids\"]');
+  /* الموقع ماعندهوش وضع اسمه «kids» — الوضع اللي بيرسم شاشة الأطفال اسمه
+     «kidsmap» في شريط الأوضاع. ده اللي الفحص كان بيدوّر عليه غلط. */
+  var kids=document.querySelector('[data-qz=\"mode\"][data-v=\"kidsmap\"]')||document.querySelector('[data-qz=\"mode\"][data-v=\"kids\"]');
   if(!kids) return JSON.stringify({clicked:false, modeButtons:modes.slice(0,12), screen:(typeof currentScreen!=='undefined'?currentScreen:'?')});
   kids.click();
   return JSON.stringify({clicked:true, modeButtons:modes.slice(0,12)});
