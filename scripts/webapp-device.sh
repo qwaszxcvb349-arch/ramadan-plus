@@ -213,6 +213,11 @@ case "$ONLY" in
     bash scripts/webapp-adhan-sound.sh || true
     exit 0
     ;;
+  flicker)
+    echo "device: what moves on the page when nobody is touching it, and the Quran mode chips"
+    bash scripts/webapp-flicker.sh || true
+    exit 0
+    ;;
   homeicons)
     echo "device: how many icons the home screen draws, counted inside the app"
     bash scripts/webapp-home-icons.sh || true

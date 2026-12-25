@@ -29,6 +29,7 @@ on:
       - 'scripts/webapp-adhan-perprayer.sh'
       - 'scripts/webapp-adhan-off-own.sh'
       - 'scripts/webapp-home-icons.sh'
+      - 'scripts/webapp-flicker.sh'
       - 'scripts/check-adhan-per-prayer.py'
       - 'scripts/check-release-hardening.py'
       - 'scripts/webapp-chat.sh'
@@ -258,6 +259,8 @@ jobs:
             screenshot-release-*.png
             evidence-release*.txt
             evidence-home-icons*.txt
+            evidence-flicker*.txt
+            screenshot-flicker-*.png
             screenshot-home-icons-*.png
             evidence-adhan-real*.txt
             evidence-repeat-reboot*.txt
