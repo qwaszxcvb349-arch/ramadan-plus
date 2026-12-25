@@ -34,16 +34,18 @@ sleep 25
 
 say "=== شاشة الأطفال: الصوت، أطول آية، والتنقّل ==="
 say ""
-say "--- نفتح شاشة القرآن ثم وضع الأطفال ---"
+say "--- نفتح شاشة القرآن ثم وضع الأطفال (بالـAPI مش بالدوس) ---"
 ANSWER=$(run_js "(function(){try{
-  var nav=document.querySelector('[data-nav=\"quran\"]'); if(nav) nav.click();
-  var b=document.querySelector('[data-qz=\"mode\"][data-v=\"kids\"]');
-  if(!b){var all=[].slice.call(document.querySelectorAll('[data-qz]'));b=all.filter(function(x){return x.getAttribute('data-v')==='kids';})[0]||null;}
-  if(b) b.click();
-  return 'nav='+(nav?'clicked':'none')+' kids='+(b?'clicked':'already/none')+' mode='+(window.DKQuran?DKQuran.state.mode:'?');
+  try{ if(typeof showScreen==='function') showScreen('quran'); }catch(e){}
+  if(!window.DKQuran) return 'no DKQuran';
+  DKQuran.state.mode='kids';
+  if(!DKQuran.state.surah) DKQuran.state.surah=1;
+  if(!DKQuran.state.ayah) DKQuran.state.ayah=1;
+  DKQuran.render();
+  return 'mode='+DKQuran.state.mode+' surah='+DKQuran.state.surah+' ayah='+DKQuran.state.ayah;
 }catch(e){return 'err:'+e;}})()")
 say "  ${ANSWER:-NO ANSWER}"
-sleep 6
+sleep 5
 
 say ""
 say "--- (١) «اسمع الآية»: الملف اللي اتشغّل مقابل الآية اللي على الشاشة ---"
