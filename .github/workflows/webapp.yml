@@ -30,6 +30,8 @@ on:
       - 'scripts/webapp-adhan-off-own.sh'
       - 'scripts/webapp-home-icons.sh'
       - 'scripts/webapp-flicker.sh'
+      - 'scripts/webapp-player.sh'
+      - 'webapp/src/main/assets/player-skin.js'
       - 'scripts/check-adhan-per-prayer.py'
       - 'scripts/check-release-hardening.py'
       - 'scripts/webapp-chat.sh'
@@ -261,6 +263,8 @@ jobs:
             evidence-home-icons*.txt
             evidence-flicker*.txt
             screenshot-flicker-*.png
+            screenshot-player-*.png
+            evidence-player*.txt
             screenshot-home-icons-*.png
             evidence-adhan-real*.txt
             evidence-repeat-reboot*.txt

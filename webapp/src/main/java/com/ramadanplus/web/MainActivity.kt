@@ -866,6 +866,7 @@ class MainActivity : Activity() {
                 // Only the site's own origin has the worker's caches; the app's offline page is a
                 // file:// document with its own empty storage, and counting there says nothing.
                 if (url.startsWith("http")) reportOfflineCache(view)
+                if (url.startsWith("http")) injectPlayerSkin(view)
                 if (url.startsWith("http")) {
                     view.evaluateJavascript(PRAYER_ICON_SCRIPT) { value ->
                         Log.i("RamadanPlusApp", "prayer icons=" + (value ?: "").replace("\"", ""))
@@ -921,6 +922,25 @@ class MainActivity : Activity() {
              * boots the moment it sees `window.RamadanApp` and asks it for the schedule. Injecting
              * on load-finished would be a page that has already decided it is in a browser.
              */
+            /**
+             * شاشة «صوت فقط»: ملف واحد في assets، بيتحقن بعد ما الصفحة تخلص.
+             *
+             * الشكل نفسه بيلبس <audio id="surah-audio"> بتاع الموقع ويقوده — مفيش صوت تاني
+             * ومفيش نسخة موازية من قائمة السور. لو الملف مش موجود أو وقع، الصفحة تكمل عادي
+             * وبنكتب السطر ده في اللوج، عشان «الشكل مش ظاهر» يبان في اللوج مش يتخمّن.
+             */
+            private fun injectPlayerSkin(view: WebView) {
+                val js = try {
+                    assets.open("player-skin.js").bufferedReader().use { it.readText() }
+                } catch (e: Exception) {
+                    Log.w("RamadanPlusApp", "player skin missing: " + e.message)
+                    return
+                }
+                view.evaluateJavascript(js) { value ->
+                    Log.i("RamadanPlusApp", "player skin=" + (value ?: "").replace("\"", ""))
+                }
+            }
+
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 Log.i("RamadanPlusApp", "page started url=" + url)
