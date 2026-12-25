@@ -29,6 +29,30 @@ import android.widget.RemoteViews
  */
 class PrayerWidgetProvider : AppWidgetProvider() {
 
+    /**
+     * Only the launcher's own actions.
+     *
+     * The widget receiver is exported because the home screen has to reach it, and an exported
+     * receiver answers anything sent to it by name. Every action this widget needs comes from
+     * AppWidgetManager; anything else is logged and dropped instead of redrawing and re-arming the
+     * minute hand on a stranger's say-so.
+     */
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        val fromLauncher = action == AppWidgetManager.ACTION_APPWIDGET_UPDATE ||
+            action == AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED ||
+            action == AppWidgetManager.ACTION_APPWIDGET_ENABLED ||
+            action == AppWidgetManager.ACTION_APPWIDGET_DISABLED ||
+            action == AppWidgetManager.ACTION_APPWIDGET_DELETED ||
+            action == AppWidgetManager.ACTION_APPWIDGET_RESTORED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (!fromLauncher) {
+            Log.w(TAG, "widget: ignored " + action)
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         for (id in ids) draw(context, manager, id)
         PrayerWidgetTicker.arm(context)

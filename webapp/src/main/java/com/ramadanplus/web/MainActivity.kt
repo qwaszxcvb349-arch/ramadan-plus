@@ -491,28 +491,7 @@ class MainActivity : Activity() {
 
     private val timesPoll = android.os.Handler(android.os.Looper.getMainLooper())
 
-    /**
-     * A test hook, and only a test hook: the chat screens are not exported, so the emulator reaches
-     * them through this one. `am start --es chatWith <user id> --es sayB64 <base64>` opens that
-     * conversation with the text already in the composer, and «إرسال» is what sends it.
-     *
-     * This activity is `singleTask`, so a second `am start` never reaches onCreate - the intent
-     * arrives at onNewIntent, which is why two runs showed the site instead of the chat.
-     */
-    private fun openChatFromShell(intent: Intent?): Boolean {
-        val chatWith = intent?.getStringExtra("chatWith") ?: return false
-        // Base64, because an Arabic sentence on the shell's command line is mangled before it
-        // reaches the app.
-        val say = intent.getStringExtra("sayB64")
-            ?.let { String(android.util.Base64.decode(it, android.util.Base64.NO_WRAP), Charsets.UTF_8) }
-        Log.i("RamadanPlusChat", "hook: chatWith=" + chatWith + " sayLength=" + (say?.length ?: -1))
-        startActivity(
-            Intent(this, com.ramadanplus.web.social.SocialActivity::class.java)
-                .putExtra("chatWith", chatWith)
-                .putExtra("say", say),
-        )
-        return true
-    }
+
 
     /**
      * The one permission the app can ask for without a screen of its own: notifications, on the first
@@ -562,7 +541,7 @@ class MainActivity : Activity() {
         setIntent(intent)
         // This activity is singleTask, so every later `am start` arrives here rather than at
         // onCreate - the shell hooks have to be read on both paths or they silently do nothing.
-        if (openChatFromShell(intent)) return
+        withoutShellHooks(intent)
         if (intent.getBooleanExtra("widgetPreview", false)) {
             startActivity(Intent(this, WidgetPreviewActivity::class.java).putExtra("widgetTheme", intent.getStringExtra("widgetTheme")))
             return
@@ -680,8 +659,82 @@ class MainActivity : Activity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    /**
+     * The shell hooks, and only in a debug build.
+     *
+     * This activity is exported because it is the app's launcher, and it read extras that exist for
+     * the emulator: run JavaScript in the page, plant a place, fire an adhan in N seconds, open the
+     * chat. Any app on the phone could send those to a launcher activity, and `runJs` in the page is
+     * the whole app. A release build now drops them before anything reads the intent; a debug build
+     * keeps them, which is the build every device run installs.
+     */
+    private val shellHooks = BuildConfig.DEBUG
+
+    private val shellOnlyExtras = arrayOf(
+        "runJs", "runJsB64", "fakeGeo", "testChannels", "seedPlaceAt", "seedPlace", "clearPlace",
+        "widgetPreview", "chatWith", "sayB64", "adhanInSeconds", "dumpTimes", "rearmNow",
+        "adhanVoice", "speakText", "dhikrInSeconds", "repeatInSeconds", "wirdInSeconds",
+        "iqamaInSeconds", "soonInSeconds", "remindersJson", "openPermission", "askExactAlarm",
+        "updateNow", "reloadPage",
+    )
+
+    /** Removes the emulator's extras from a release build's intent, and says so once. */
+    private fun withoutShellHooks(intent: Intent?): Intent? {
+        if (shellHooks || intent == null) return intent
+        var stripped = 0
+        for (key in shellOnlyExtras) {
+            if (intent.hasExtra(key)) {
+                intent.removeExtra(key)
+                stripped++
+            }
+        }
+        if (stripped > 0) {
+            Log.i("RamadanPlusApp", "release build: ignored " + stripped + " shell-only extras")
+        }
+        return intent
+    }
+
+    /**
+     * The published app carries one signing certificate, and this is its SHA-256.
+     *
+     * The APK is the whole app: the page, the adhan and the person's choices live inside it. A build
+     * signed with another key is not this app wearing a different hat, it is a different app with the
+     * same name - and it can be installed over this one only after this one is removed. So the check
+     * at startup is cheap and it refuses to run the page rather than trusting the package name.
+     */
+    private val releaseCertificate = "677c9814b990cb51641c3bb28c6bb5ee2a6dbddbbd566a6e2d0600943b518dfd"
+
+    private fun signedByTheReleaseKey(): Boolean {
+        // The emulator installs a debug build on purpose, and it is signed with the debug key.
+        if (BuildConfig.DEBUG) return true
+        return try {
+            val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            val signer = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return false
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(signer.toByteArray())
+            digest.joinToString("") { "%02x".format(it) } == releaseCertificate
+        } catch (failure: Exception) {
+            Log.w("RamadanPlusApp", "the signing certificate could not be read: " + failure.message)
+            false
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        withoutShellHooks(intent)
+        if (!signedByTheReleaseKey()) {
+            // Not this app. Say so on a plain screen and load nothing: no page, no page storage, no
+            // bridge, and no alarm can be set by whatever this build is.
+            Log.w("RamadanPlusApp", "refusing to run: the signing certificate is not the published one")
+            setContentView(
+                android.widget.TextView(this).apply {
+                    text = "النسخة دي مش موقعة بالمفتاح الرسمي لرمضان بلس، فمش هتشتغل."
+                    textSize = 18f
+                    gravity = Gravity.CENTER
+                    setPadding(48, 96, 48, 48)
+                },
+            )
+            return
+        }
 
         // Read before the page is built, because a cold start never reaches `runTheShellJs`: that one
         // is called from onNewIntent, so a first `am start --ez ...` was ignored. The device run of
@@ -689,14 +742,6 @@ class MainActivity : Activity() {
         // Android for the position because the wrapper had already decided it had no fake to install.
         testFakeGeo = intent?.getBooleanExtra("fakeGeo", false) == true
         if (testFakeGeo) Log.i("RamadanPlusApp", "geolocation: TEST ONLY, a fake position from Alexandria is on")
-
-        // A test hook, and only a test hook: the chat screens are not exported, so the emulator
-        // reaches them through this one. `am start --es chatWith <user id> --es say <text>` opens
-        // that conversation and sends the text the way the «إرسال» button does.
-        if (openChatFromShell(intent)) {
-            finish()
-            return
-        }
 
         val root = FrameLayout(this)
         askForNotificationsOnce()
@@ -738,28 +783,6 @@ class MainActivity : Activity() {
                 Gravity.TOP,
             ),
         )
-        // RAMADAN CHAT is native screens beside the page, so it needs a door of its own: the site has
-        // no chat screen to link from. One small button, above the page, bottom-left.
-        val chatButton = android.widget.TextView(this).apply {
-            text = "شات"
-            setTextColor(android.graphics.Color.parseColor("#0B1220"))
-            setBackgroundColor(android.graphics.Color.parseColor("#E8C268"))
-            gravity = Gravity.CENTER
-            setPadding(34, 22, 34, 22)
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, com.ramadanplus.web.social.SocialActivity::class.java))
-            }
-        }
-        if (BuildConfig.CHAT_ENABLED) {
-            root.addView(
-                chatButton,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM or Gravity.START,
-                ).apply { setMargins(28, 28, 28, 96) },
-            )
-        }
         setContentView(root)
 
         webView.settings.apply {
@@ -787,6 +810,13 @@ class MainActivity : Activity() {
         // A backup download is a real file the person keeps. Handing it to Android's download
         // manager is what makes «نزّل نسخة احتياطية» mean something inside the app.
         webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            // Only https, and only from the app's own site: the page can be talked into asking for a
+            // download by anything it renders, and a download manager takes a URL and a file name
+            // from whoever asked. A link to anywhere else is refused and logged.
+            if (!allowedDownload(url)) {
+                Log.w("RamadanPlusApp", "download refused: " + url)
+                return@setDownloadListener
+            }
             val name = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
                 checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
@@ -1596,7 +1626,7 @@ class MainActivity : Activity() {
         // screen.
         Log.i(
             "RamadanPlusApp",
-            "hook: runJs at " + (webView.url ?: "none") + " versionCode=" + BuildConfig.VERSION_CODE,
+            "hook: runJs at " + (webView.url ?: "none"),
         )
         // The page's script may answer with a promise, which evaluateJavascript reports as "{}" and
         // nothing else - and a script that never arrived reports nothing at all. So: wrap it, keep
@@ -2121,6 +2151,20 @@ class MainActivity : Activity() {
         pendingGeolocation?.invoke(pendingGeolocationOrigin, granted, false)
         pendingGeolocation = null
         pendingGeolocationOrigin = null
+    }
+
+    /**
+     * The downloads the app will start: https, and the site the app is a wrapper for.
+     *
+     * The Quran pages and the recitations live on that host, and nowhere else is asked for by the
+     * page. A link the page renders that points elsewhere is a link, not a download.
+     */
+    private fun allowedDownload(url: String?): Boolean {
+        val parsed = runCatching { java.net.URI(url ?: "") }.getOrNull() ?: return false
+        if (!"https".equals(parsed.scheme, ignoreCase = true)) return false
+        val host = parsed.host?.lowercase() ?: return false
+        return host == "ramadan-plus.hmoo-al-king.workers.dev" ||
+            host.endsWith(".hmoo-al-king.workers.dev")
     }
 
     private fun enqueueDownload(url: String, userAgent: String?, name: String) {

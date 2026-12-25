@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat screens exist in a debug build only.
+
+     Ahmed asked for the chat to go («شيل حوار الشات دا مش عايزو»), the door is off, and the screens
+     were still compiled into the published APK with their network client. A debug build keeps them
+     for the day they are asked for again; a release build does not contain them at all.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".social.SocialActivity"
+            android:exported="false"
+            android:label="رمضان شات"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+    </application>
+</manifest>

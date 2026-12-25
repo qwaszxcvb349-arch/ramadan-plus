@@ -35,7 +35,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
 <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -58,12 +60,6 @@
         <activity
             android:name=".WidgetPreviewActivity"
             android:exported="false"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
-
-        <activity
-            android:name=".social.SocialActivity"
-            android:exported="false"
-            android:label="رمضان شات"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <receiver
@@ -123,18 +119,28 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Not exported: the system delivers BOOT_COMPLETED to it without that, and an exported
+             receiver on this name is one more door that only ever needed to be a window. -->
         <receiver
             android:name=".BootReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
-        <!-- The chosen adhan recording, for the notification service: one folder, plain names only. -->
+        <!-- The chosen adhan recording, for the notification service: one folder, plain names only.
+
+             This one stays exported on purpose. A notification channel's sound is a URI the system
+             notification service opens by itself, in its own process, when the prayer arrives - so a
+             provider that only this app can read is a channel that rings silently. What it can serve
+             is narrowed to the app's own `adhan/` folder, read-only, with a plain file name and no
+             path that leaves the folder (see SoundsProvider), and what is in there is a public
+             recording rather than anything of the person's. -->
         <provider
             android:name=".SoundsProvider"
             android:authorities="com.ramadanplus.web.sounds"
-            android:exported="true" />
+            android:exported="true"
+            android:grantUriPermissions="false" />
 
     </application>
 </manifest>

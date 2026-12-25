@@ -169,7 +169,9 @@ object AdhanEngine {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt("scheduled", scheduled)
             .apply()
-        Log.i(TAG, "rearm: " + scheduled + " adhan alarms over " + DAYS_AHEAD + " days for " + place.latitude + "," + place.longitude)
+        // The city, not the coordinates: a log line is readable by anything the phone shares logs
+        // with, and the person's exact position is not something the adhan needs to say.
+        Log.i(TAG, "rearm: " + scheduled + " adhan alarms over " + DAYS_AHEAD + " days for " + (place.cityName ?: "the chosen place"))
         return scheduled
     }
 

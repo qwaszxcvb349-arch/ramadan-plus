@@ -30,6 +30,7 @@ on:
       - 'scripts/webapp-adhan-off-own.sh'
       - 'scripts/webapp-home-icons.sh'
       - 'scripts/check-adhan-per-prayer.py'
+      - 'scripts/check-release-hardening.py'
       - 'scripts/webapp-chat.sh'
       - 'scripts/twa-check.sh'
       - '.github/workflows/webapp.yml'
@@ -141,6 +142,10 @@ jobs:
 
       - name: Check the release certificate is the same key
         run: python3 scripts/check-signing.py webapp/build/outputs/apk/release/webapp-release.apk
+
+      # Everything the static pass over 2.1.70 found, checked against the file that ships.
+      - name: The release carries no chat, no shell hooks and no backup
+        run: python3 scripts/check-release-hardening.py webapp/build/outputs/apk/release/webapp-release.apk
 
       - name: Upload the release wrapper APK
         uses: actions/upload-artifact@v4
