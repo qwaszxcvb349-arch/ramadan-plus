@@ -218,6 +218,11 @@ case "$ONLY" in
     bash scripts/webapp-player.sh || true
     exit 0
     ;;
+  kids)
+    echo "device: the kids screen - does the text follow the ayah the sound plays"
+    bash scripts/webapp-kids-ayah.sh || true
+    exit 0
+    ;;
   flicker)
     echo "device: what moves on the page when nobody is touching it, and the Quran mode chips"
     bash scripts/webapp-flicker.sh || true
