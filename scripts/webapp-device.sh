@@ -218,6 +218,11 @@ case "$ONLY" in
     bash scripts/webapp-player.sh || true
     exit 0
     ;;
+  kidsmap-live)
+    echo "device: is the page still alive after opening kidsmap"
+    bash scripts/webapp-kidsmap-live.sh || true
+    exit 0
+    ;;
   kids)
     echo "device: the kids screen - does the text follow the ayah the sound plays"
     bash scripts/webapp-kids-ayah.sh || true

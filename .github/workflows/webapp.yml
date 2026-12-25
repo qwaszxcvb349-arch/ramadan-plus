@@ -32,6 +32,7 @@ on:
       - 'scripts/webapp-flicker.sh'
       - 'scripts/webapp-player.sh'
       - 'scripts/webapp-kids-ayah.sh'
+      - 'scripts/webapp-kidsmap-live.sh'
       - 'webapp/src/main/assets/player-skin.js'
       - 'scripts/check-adhan-per-prayer.py'
       - 'scripts/check-release-hardening.py'
@@ -266,6 +267,8 @@ jobs:
             screenshot-flicker-*.png
             screenshot-player-*.png
             screenshot-kids-ayah-*.png
+            screenshot-kidsmap-live-*.png
+            evidence-kidsmap-live*.txt
             evidence-kids-ayah*.txt
             evidence-player*.txt
             screenshot-home-icons-*.png
