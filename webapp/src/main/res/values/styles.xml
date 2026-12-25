@@ -2,7 +2,17 @@
 <resources>
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/brand</item>
+        <!-- No activity enter/exit animation: the page draws its own content and a slide over it
+             reads as a flash. A named empty style keeps the platform from using its default. -->
+        <item name="android:windowAnimationStyle">@style/NoWindowAnimation</item>
         <item name="android:statusBarColor">@color/brand</item>
         <item name="android:navigationBarColor">@color/brand</item>
+    </style>
+
+    <style name="NoWindowAnimation" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@null</item>
+        <item name="android:activityOpenExitAnimation">@null</item>
+        <item name="android:activityCloseEnterAnimation">@null</item>
+        <item name="android:activityCloseExitAnimation">@null</item>
     </style>
 </resources>
