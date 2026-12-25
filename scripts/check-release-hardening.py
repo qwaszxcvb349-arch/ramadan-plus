@@ -42,7 +42,6 @@ def main() -> int:
     if not Path(apk).is_file():
         raise SystemExit(f"no such file: {apk}")
 
-    problems = []
     tree = manifest(apk)
     # The dex files are compressed inside the APK: searching the archive's own bytes finds the
     # manifest (read by aapt, which unpacks it) and nothing else.
@@ -52,53 +51,75 @@ def main() -> int:
             if name.endswith(".dex"):
                 raw += archive.read(name)
 
-    # 1) The chat is not in the published app.
-    if "social" in tree:
-        problems.append("the manifest still declares a chat component")
-    if b"Lcom/ramadanplus/web/social/" in raw:
-        problems.append("the chat classes are still in the dex")
+    # aapt prints the manifest as one "E: <element>" block per node. Take the block for one
+    # element by a string it must contain, so an attribute from a neighbouring node cannot be
+    # read as this node's.
+    def element_block(needle: str, element: str = "") -> str:
+        block: list[str] = []
+        collecting = False
+        for line in tree.splitlines():
+            if line.strip().startswith("E: "):
+                # A new element starts: the previous one did not hold the needle, so move on
+                # instead of giving up - the first provider is not necessarily ours.
+                collecting = element == "" or element in line
+                block = [line] if collecting else []
+                continue
+            if collecting:
+                block.append(line)
+                if needle in line:
+                    return "\n".join(block)
+        return ""
 
-    # 2) Nothing is backed up.
-    if not re.search(r'allowBackup\(0x[0-9a-f]+\)=\(type 0x12\)0x0', tree):
-        problems.append("allowBackup is not false")
-    if "dataExtractionRules" not in tree:
-        problems.append("no dataExtractionRules")
-
-    # 3) The boot receiver is not a door.
+    sounds_block = element_block("com.ramadanplus.web.sounds", "provider")
+    if sounds_block and "com.ramadanplus.web.sounds" not in sounds_block:
+        sounds_block = ""
     boot = re.search(r"BootReceiver[\s\S]{0,600}", tree)
-    if boot and not re.search(r'exported\(0x[0-9a-f]+\)=\(type 0x12\)0x0', boot.group(0)):
-        problems.append("BootReceiver is exported")
+    boot_block = boot.group(0) if boot else ""
 
-    # The adhan provider: closed to other apps, and only the one file the channel needs is handed out.
-    sounds = re.search(r'Provider\{[^}]*com\.ramadanplus\.web\.sounds[^}]*\}', dump)
-    if not sounds:
-        problems.append("SoundsProvider is missing from the merged manifest")
-    else:
-        block = sounds.group(0)
-        if not re.search(r'exported\(0x[0-9a-f]+\)=\(type 0x12\)0x0', block):
-            problems.append("SoundsProvider is still exported")
-        if not re.search(r'grantUriPermissions\(0x[0-9a-f]+\)=\(type 0x12\)0x1', block):
-            problems.append("SoundsProvider cannot hand its sound to the system")
+    # Each entry is (the audit item it covers, what was looked for, did it hold, what was found).
+    # Every line prints either way: "found" with what was found, or "not found" with what is missing.
+    # A pass that prints nothing is how a broken check looks like a clean file.
+    checks = [
+        ("1 shell hooks", "release build: ignored  (the guard that strips runJs/runJsB64 in release)",
+         b"release build: ignored " in raw,
+         "guard string in the dex" if b"release build: ignored " in raw else "the guard is absent"),
+        ("4 pinned cert", "the release certificate SHA-256 in the dex",
+         b"677c9814b990cb51641c3bb28c6bb5ee2a6dbddbbd566a6e2d0600943b518dfd" in raw,
+         "677c9814...18dfd" if b"677c9814b990cb51641c3bb28c6bb5ee2a6dbddbbd566a6e2d0600943b518dfd" in raw else "no pinned certificate"),
+        ("4 backup", "allowBackup=false", bool(re.search(r'allowBackup\(0x[0-9a-f]+\)=\(type 0x12\)0x0', tree)),
+         "allowBackup=false" if re.search(r'allowBackup\(0x[0-9a-f]+\)=\(type 0x12\)0x0', tree) else "allowBackup is not false"),
+        ("4 backup", "dataExtractionRules", "dataExtractionRules" in tree,
+         "dataExtractionRules present" if "dataExtractionRules" in tree else "no dataExtractionRules"),
+        ("7 BootReceiver", "exported=false", bool(boot_block) and bool(re.search(r'exported\(0x[0-9a-f]+\)=\(type 0x12\)0x0', boot_block)),
+         "BootReceiver exported=false" if boot_block and re.search(r'exported\(0x[0-9a-f]+\)=\(type 0x12\)0x0', boot_block) else "BootReceiver exported or missing"),
+        ("3 SoundsProvider", "the provider is in the merged manifest", bool(sounds_block),
+         "provider present" if sounds_block else "provider missing"),
+        ("3 SoundsProvider", "exported=false", bool(sounds_block) and bool(re.search(r'exported\(0x[0-9a-f]+\)=\(type 0x12\)0x0', sounds_block)),
+         "exported=false" if sounds_block and re.search(r'exported\(0x[0-9a-f]+\)=\(type 0x12\)0x0', sounds_block) else "still exported"),
+        ("3 SoundsProvider", "grantUriPermissions=true", bool(sounds_block) and bool(re.search(r'grantUriPermissions\(0x[0-9a-f]+\)=\(type 0x12\)0x1', sounds_block)),
+         "grantUriPermissions=true" if sounds_block and re.search(r'grantUriPermissions\(0x[0-9a-f]+\)=\(type 0x12\)0x1', sounds_block) else "cannot hand its sound out"),
+        ("8 chat", "no chat component in the manifest", "social" not in tree,
+         "no social in the manifest" if "social" not in tree else "a chat component is declared"),
+        ("8 chat / 5 tokens", "no chat classes in the dex", b"Lcom/ramadanplus/web/social/" not in raw,
+         "no social classes in the dex" if b"Lcom/ramadanplus/web/social/" not in raw else "chat classes are in the dex"),
+        ("6 location log", "the city-name rearm log instead of coordinates",
+         "the chosen place".encode() in raw,
+         "city-name log present" if "the chosen place".encode() in raw else "the coordinate log is still there"),
+        ("8 downloads", "the download allow-list", b"download refused: " in raw,
+         "allow-list present" if b"download refused: " in raw else "no download rule"),
+    ]
 
-    # 4) The shell hooks are debug-only: their names must not be readable off the intent path
-    #    in a release build, which is what the guard logs when it strips one.
-    if b"release build: ignored " not in raw:
-        problems.append("the shell-hook guard is not in the release dex")
+    missing = 0
+    for item, what, ok, found in checks:
+        mark = "found    " if ok else "NOT FOUND"
+        print(f"  [{mark}] {item:16s} {what} -> {found}")
+        if not ok:
+            missing += 1
 
-    # 5) The startup signature check is present.
-    if b"677c9814b990cb51641c3bb28c6bb5ee2a6dbddbbd566a6e2d0600943b518dfd" not in raw:
-        problems.append("no pinned release certificate in the dex")
-
-    # 6) The download listener has a rule, not just a URL.
-    if b"download refused: " not in raw:
-        problems.append("the download allow-list is not in the release dex")
-
-    if problems:
-        print("release hardening: the shipped file is not clean")
-        for line in problems:
-            print("  - " + line)
+    if missing:
+        print(f"release hardening: {missing} of {len(checks)} checks did not hold")
         return 1
-    print("release hardening: no chat, no shell hooks, no backup, a pinned certificate and a download rule")
+    print(f"release hardening: all {len(checks)} checks hold on this APK")
     return 0
 
 
