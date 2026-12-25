@@ -29,6 +29,13 @@ run_js() {
   echo "$answer"
 }
 
+
+# لازم التطبيق يبقى على الرئيسية فعلًا قبل أي قياس: أول تشغيل بيفتح شاشة الصلاحيات
+# وحوار إذن الإشعارات، والقياس عليها بيرجّع صفر تغييرات ويبقى رقم كداب.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
+adb shell input keyevent 4 >/dev/null 2>&1 || true   # اقفل حوار النظام لو ظاهر
+sleep 1
 say "=== إيه اللي بيتحرك في الرئيسية والتليفون سايب ==="
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
@@ -36,6 +43,21 @@ adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 25
 adb exec-out screencap -p > screenshot-flicker-01-home.png
 say "  frame: screenshot-flicker-01-home.png"
+
+say ""
+say "--- فين التطبيق دلوقتي؟ (مش بنقيس غير على الرئيسية) ---"
+WHERE=$(run_js "(function(){try{return (typeof currentScreen!=='undefined')?currentScreen:'?';}catch(e){return 'err';}})()")
+say "  currentScreen=${WHERE:-NO ANSWER}"
+if [ "${WHERE:-}" != "home" ]; then
+  run_js "(function(){try{var b=document.querySelector('[data-nav=\"home\"]');if(b){b.click();return 'clicked home';}return 'no home button';}catch(e){return 'err';}})()" >/dev/null
+  sleep 3
+  WHERE=$(run_js "(function(){try{return (typeof currentScreen!=='undefined')?currentScreen:'?';}catch(e){return 'err';}})()")
+  say "  بعد الدوس على الرئيسية: ${WHERE:-NO ANSWER}"
+fi
+if [ "${WHERE:-}" != "home" ]; then
+  say "  !! القياس اتلغى: التطبيق مش على الرئيسية، فالرقم مش رقم الرئيسية"
+fi
+adb exec-out screencap -p > screenshot-flicker-00-before.png
 
 say ""
 say "--- ٢٠ ثانية مراقبة، الشاشة ساكنة ---"
