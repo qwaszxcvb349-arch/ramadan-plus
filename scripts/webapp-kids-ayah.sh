@@ -36,36 +36,50 @@ say "=== شاشة الأطفال: النص والصوت والحالة ==="
 say ""
 say "--- نفتح وضع الأطفال ---"
 ANSWER=$(run_js "(function(){try{
-  var b=document.querySelector('[data-qz=\"mode\"][data-v=\"kidsmap\"]')||document.querySelector('[data-qz=\"mode\"][data-v=\"kids\"]');
-  if(!b) return 'no kids button';
-  b.click(); return 'clicked kids';
+  var b=document.querySelector('[data-qz=\"mode\"][data-v=\"kids\"]');
+  if(!b){var all=[].slice.call(document.querySelectorAll('button,[data-qz]'));b=all.filter(function(x){return /الأطفال/.test(x.textContent||'');})[0]||null;}
+  if(!b) return 'no kids entry';
+  b.click(); return 'clicked: '+(b.getAttribute('data-v')||b.textContent||'').trim().slice(0,20);
 }catch(e){return 'err:'+e;}})()")
 say "  ${ANSWER:-NO ANSWER}"
 sleep 6
 
 say ""
-say "--- ندوس «الآية التالية» ونسجّل التلاتة مع بعض ---"
-for i in 1 2; do
+say "--- الحالة قبل أي دوس ---"
+ANSWER=$(run_js "(function(){try{
+  var head=document.querySelector('.qz-kids-head'), box=document.querySelector('.qz-kids-ayah');
+  var a=document.querySelector('audio');
+  return JSON.stringify({head:head?head.textContent.trim():'none',
+    boxChars:box?(box.textContent||'').length:0,
+    clipped:box?Math.max(0,(box.scrollHeight-box.clientHeight)):null,
+    fontSize:box?getComputedStyle(box).fontSize:'',
+    audio:a?(a.currentSrc||a.src||'').split('/').pop():'none'});
+}catch(e){return 'err:'+e;}})()")
+say "  ${ANSWER:-NO ANSWER}"
+adb exec-out screencap -p > screenshot-kids-ayah-0.png 2>/dev/null || true
+
+for i in 1 2 3; do
+  say ""
+  say "--- دوسة «الآية التالية» رقم $i ---"
   ANSWER=$(run_js "(function(){try{
-    var next=document.querySelector('[data-qz=\"kids-next\"],[data-qz=\"ayah-next\"],[data-qz=\"next-ayah\"]');
-    if(!next){var all=[].slice.call(document.querySelectorAll('button'));next=all.filter(function(b){return /التالية|التالي/.test(b.textContent||'');})[0]||null;}
-    if(!next) return JSON.stringify({step:$i,next:'not found'});
-    var before={title:(document.querySelector('.qz-kids2 .qz-ayah-num,.qz-ayah-num')||{}).textContent||'',
-                text:((document.querySelector('.qz-kids2')||{}).textContent||'').slice(0,60),
-                audio:(document.getElementById('qz-audio')||{}).src||''};
+    var wrap=document.querySelector('.qz-kids-btns');
+    var btns=wrap?[].slice.call(wrap.querySelectorAll('button')):[].slice.call(document.querySelectorAll('button'));
+    var next=btns.filter(function(b){return /التالية|التالي|‹|＞|>/.test(b.textContent||'');})[0]||null;
+    if(!next) return JSON.stringify({step:$i,next:'not found',labels:btns.map(function(b){return (b.textContent||'').trim().slice(0,14);}).slice(0,6)});
+    var before=(document.querySelector('.qz-kids-head')||{}).textContent||'';
     next.click();
-    return JSON.stringify({step:$i,before:before});
+    return JSON.stringify({step:$i,clicked:(next.textContent||'').trim().slice(0,14),before:before.trim()});
   }catch(e){return 'err:'+e;}})()")
-  say "  قبل: ${ANSWER:-NO ANSWER}"
+  say "  ${ANSWER:-NO ANSWER}"
   sleep 4
   ANSWER=$(run_js "(function(){try{
-    var st=null; try{ st=(window.RPQuran&&RPQuran.state)||(typeof S!=='undefined'?S:null); }catch(e){}
-    var a=document.getElementById('qz-audio')||document.querySelector('audio');
-    var title=(document.querySelector('.qz-kids2 .qz-ayah-num,.qz-ayah-num')||{}).textContent||'';
-    var body=((document.querySelector('.qz-kids2')||{}).textContent||'').slice(0,60);
-    return JSON.stringify({step:$i,surah:st?st.surah:null,ayah:st?st.ayah:null,
-      audio:a?(a.currentSrc||a.src||'').split('/').pop():'none',
-      titleOnScreen:title, textOnScreen:body});
+    var head=document.querySelector('.qz-kids-head'), box=document.querySelector('.qz-kids-ayah');
+    var a=document.querySelector('audio');
+    return JSON.stringify({step:$i,head:head?head.textContent.trim():'none',
+      textStart:box?(box.textContent||'').trim().slice(0,40):'',
+      clipped:box?Math.max(0,(box.scrollHeight-box.clientHeight)):null,
+      fontSize:box?getComputedStyle(box).fontSize:'',
+      audio:a?(a.currentSrc||a.src||'').split('/').pop():'none'});
   }catch(e){return 'err:'+e;}})()")
   say "  بعد:  ${ANSWER:-NO ANSWER}"
   adb exec-out screencap -p > "screenshot-kids-ayah-$i.png" 2>/dev/null || true
