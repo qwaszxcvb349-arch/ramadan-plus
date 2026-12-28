@@ -24,17 +24,22 @@ def log(msg):
 
 
 def cdp_click(ws, x, y, mid):
-    """Click at CSS coordinates through the browser's own input pipeline.
+    """Tap at CSS coordinates through the browser's own input pipeline.
 
-    Real `adb input tap` needs the CSS-to-device scale, and the page's own rectangle disagreed with
-    where the bar actually draws - the tap landed 150px above the tab. This asks Chrome to click the
-    point it laid out, so hit-testing is the browser's job and there is no arithmetic to get wrong.
+    A mouse click at the tab's own icon did nothing, and `elementFromPoint` proved the point was on
+    the tab - so the page is listening for touch, not mouse. These are touch events, which is what a
+    finger produces on the phone; the browser does the hit-testing, so no CSS-to-device arithmetic.
     """
-    for i, kind in enumerate(("mousePressed", "mouseReleased")):
-        ws.send({"id": mid + i, "method": "Input.dispatchMouseEvent",
-                 "params": {"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1}})
+    for i, kind in enumerate(("touchStart", "touchEnd")):
+        params = {"type": kind}
+        if kind == "touchStart":
+            params["touchPoints"] = [{"x": x, "y": y, "radiusX": 2, "radiusY": 2, "force": 1}]
+        else:
+            params["touchPoints"] = []
+        ws.send({"id": mid + i, "method": "Input.dispatchTouchEvent", "params": params})
         ws.wait_for(want_id=mid + i, timeout=8)
-    log("  cdp click %s,%s" % (x, y))
+        time.sleep(0.05)
+    log("  cdp touch %s,%s" % (x, y))
 
 
 def adb_tap(x, y):
@@ -131,7 +136,7 @@ def evaluate(ws, mid, expr, timeout=10):
     return (msg.get("result", {}).get("result", {}) or {}).get("value")
 
 
-RECT_JS = """(function(){
+RECT_JS = r"""(function(){
   function centre(el){
     var r = el.getBoundingClientRect();
     return [Math.round(r.left + r.width/2), Math.round(r.top + r.height/2)];
