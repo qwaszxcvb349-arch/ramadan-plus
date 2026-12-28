@@ -227,7 +227,7 @@ def gates(ws, dev):
         target = d.get("sheetOk") or d.get("sheetX")
         log("name sheet open; closing at %s" % (target,))
         if target:
-            adb_tap(*target)
+            cdp_click(ws, target[0], target[1], 200)
             time.sleep(2.5)
             d = read_page(ws, 7) or d
     if not d.get("kidsCard") and d.get("quranTab"):
@@ -330,7 +330,7 @@ def main():
         target = d.get("sheetOk") or d.get("sheetX")
         log("name sheet is open; closing it at %s" % (target,))
         if target:
-            adb_tap(*target)
+            cdp_click(ws, target[0], target[1], 200)
             time.sleep(2.5)
             d = read_page(ws, 6) or d
         else:
@@ -339,7 +339,7 @@ def main():
     if not d.get("kidsCard"):
         if d.get("quranTab"):
             log("opening the Quran tab at %s" % (d["quranTab"],))
-            adb_tap(*d["quranTab"])
+            cdp_click(ws, d["quranTab"][0], d["quranTab"][1], 210)
             time.sleep(4)
             d = read_page(ws, 7) or d
         else:
