@@ -21,6 +21,11 @@ echo "device: only=${ONLY:-everything}"
 bash scripts/webapp-check.sh "$APK"
 
 case "$ONLY" in
+  kidsentry)
+    echo "device: enter kids through the site button, then freeze probe"
+    bash scripts/webapp-kids-entry-freeze.sh || true
+    exit 0
+    ;;
   newbuild)
     echo "device: freeze measurement on the new site build, clean cache"
     bash scripts/webapp-newbuild-freeze.sh || true

@@ -42,6 +42,7 @@ on:
       - 'scripts/webapp-play-trace.sh'
       - 'scripts/webapp-bridge-trace.sh'
       - 'scripts/webapp-newbuild-freeze.sh'
+      - 'scripts/webapp-kids-entry-freeze.sh'
       - 'webapp/src/main/assets/player-skin.js'
       - 'scripts/check-adhan-per-prayer.py'
       - 'scripts/check-release-hardening.py'
@@ -290,6 +291,8 @@ jobs:
             evidence-play-trace*.txt
             evidence-bridge-trace*.txt
             evidence-newbuild-freeze*.txt
+            evidence-kidsentry-freeze*.txt
+            screenshot-ke-*.png
             screenshot-nb-*.png
             screenshot-bridge-*.png
             screenshot-trace-*.png
