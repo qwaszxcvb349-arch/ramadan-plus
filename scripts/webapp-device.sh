@@ -218,6 +218,11 @@ case "$ONLY" in
     bash scripts/webapp-player.sh || true
     exit 0
     ;;
+  timesmatch)
+    echo "device: do the widget and the page say the same time"
+    bash scripts/webapp-times-match.sh || true
+    exit 0
+    ;;
   kidsmap-live)
     echo "device: is the page still alive after opening kidsmap"
     bash scripts/webapp-kidsmap-live.sh || true
