@@ -23,6 +23,20 @@ def log(msg):
     print(msg, flush=True)
 
 
+def cdp_click(ws, x, y, mid):
+    """Click at CSS coordinates through the browser's own input pipeline.
+
+    Real `adb input tap` needs the CSS-to-device scale, and the page's own rectangle disagreed with
+    where the bar actually draws - the tap landed 150px above the tab. This asks Chrome to click the
+    point it laid out, so hit-testing is the browser's job and there is no arithmetic to get wrong.
+    """
+    for i, kind in enumerate(("mousePressed", "mouseReleased")):
+        ws.send({"id": mid + i, "method": "Input.dispatchMouseEvent",
+                 "params": {"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1}})
+        ws.wait_for(want_id=mid + i, timeout=8)
+    log("  cdp click %s,%s" % (x, y))
+
+
 def adb_tap(x, y):
     log("  adb tap %d,%d" % (x, y))
     subprocess.run(["adb", "shell", "input", "tap", str(int(x)), str(int(y))],
@@ -120,8 +134,7 @@ def evaluate(ws, mid, expr, timeout=10):
 RECT_JS = """(function(){
   function centre(el){
     var r = el.getBoundingClientRect();
-    var k = window.__cdpScale || 1;
-    return [Math.round((r.left + r.width/2) * k), Math.round((r.top + r.height/2) * k)];
+    return [Math.round(r.left + r.width/2), Math.round(r.top + r.height/2)];
   }
   var out = {innerW: window.innerWidth, dpr: window.devicePixelRatio};
   var text = document.body.innerText || '';
@@ -219,14 +232,14 @@ def gates(ws, dev):
             d = read_page(ws, 7) or d
     if not d.get("kidsCard") and d.get("quranTab"):
         log("opening the Quran tab at %s" % (d["quranTab"],))
-        adb_tap(*d["quranTab"])
+        cdp_click(ws, d["quranTab"][0], d["quranTab"][1], 210)
         time.sleep(4)
         d = read_page(ws, 8) or d
     if not d.get("kidsCard"):
         log("kids card not in the page; screen text %r" % d.get("text", ""))
         return 4
     log("kids card at %s" % (d["kidsCard"],))
-    adb_tap(*d["kidsCard"])
+    cdp_click(ws, d["kidsCard"][0], d["kidsCard"][1], 220)
     time.sleep(4)
     alive = evaluate(ws, 9, "1+1", timeout=10)
     log("after kids card, liveness: %s" % (alive if alive is not None else "NO ANSWER"))
@@ -234,8 +247,8 @@ def gates(ws, dev):
     kids_map = evaluate(ws, 10, """(function(){
       var b=document.querySelector('[data-qz="kids-map"]');
       if(!b) return null;
-      var r=b.getBoundingClientRect(), k=window.__cdpScale||1;
-      return JSON.stringify([Math.round((r.left+r.width/2)*k), Math.round((r.top+r.height/2)*k)]);
+      var r=b.getBoundingClientRect();
+      return JSON.stringify([Math.round(r.left+r.width/2), Math.round(r.top+r.height/2)]);
     })()""")
     log("93a: «→ السور» button: %s" % (kids_map or "not on screen"))
 
@@ -245,7 +258,7 @@ def gates(ws, dev):
     if kids_map:
         coords = json.loads(kids_map)
         drain(ws, 0.5)
-        adb_tap(*coords)
+        cdp_click(ws, coords[0], coords[1], 240)
         time.sleep(3)
         errs = drain(ws, 1.0)
         log("93a: errors after tapping «→ السور»: %s" % (errs if errs else "none reported"))
@@ -261,14 +274,14 @@ def gates(ws, dev):
     nxt = evaluate(ws, 13, """(function(){
       var b=document.querySelector('[data-qz="next"]');
       if(!b) return null;
-      var r=b.getBoundingClientRect(), k=window.__cdpScale||1;
-      return JSON.stringify([Math.round((r.left+r.width/2)*k), Math.round((r.top+r.height/2)*k)]);
+      var r=b.getBoundingClientRect();
+      return JSON.stringify([Math.round(r.left+r.width/2), Math.round(r.top+r.height/2)]);
     })()""")
     log("94: next-ayah button: %s" % (nxt or "not on screen"))
     if nxt:
         coords = json.loads(nxt)
         for i in range(10):
-            adb_tap(*coords)
+            cdp_click(ws, coords[0], coords[1], 250 + i * 2)
             time.sleep(1.2)
         after = evaluate(ws, 14, MP3_JS)
         log("94: mp3 requests after ten taps: %s (before %s)" % (after, before))
@@ -337,7 +350,7 @@ def main():
         log("the kids card is not in the page - nothing to tap. screen text: %r" % d.get("text", ""))
         return 4
     log("kids card at %s" % (card,))
-    adb_tap(*card)
+    cdp_click(ws, card[0], card[1], 230)
 
     log("waiting 5s after the tap")
     time.sleep(5)
