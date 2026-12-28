@@ -70,9 +70,16 @@ say "  frame: screenshot-icons-1.png"
 
 say ""
 say "=== الحكم: $DISTINCT أيقونة مختلفة من $N صف ==="
+# Zero rows means nothing was measured, not that the icons are broken. The hook answers nothing in a
+# release build (the hardening gate strips the shell hooks on purpose), and the old verdict line
+# turned that into "العيب موجود" - a false claim dressed as a result. NO-DATA gets its own exit code.
+if [ "$N" -eq 0 ]; then
+  say "  NO-DATA: مفيش صفوف قرآنها أصلًا — القياس ماتشغّلش (البناء ده مش بيرد على الحقن)"
+  exit 3
+fi
 if [ "$DISTINCT" -ge 5 ] && [ "$N" -ge 5 ]; then
   say "  خمس أيقونات مختلفة على الشاشة: سليم"
   exit 0
 fi
-say "  الأيقونات متطابقة أو الصفوف مش موجودة: العيب موجود"
+say "  الأيقونات متطابقة أو أقل من خمسة: العيب موجود ($DISTINCT من $N)"
 exit 1
