@@ -40,6 +40,7 @@ on:
       - 'scripts/webapp-kids-reciter.sh'
       - 'scripts/webapp-freeze-probe.sh'
       - 'scripts/webapp-play-trace.sh'
+      - 'scripts/webapp-bridge-trace.sh'
       - 'webapp/src/main/assets/player-skin.js'
       - 'scripts/check-adhan-per-prayer.py'
       - 'scripts/check-release-hardening.py'
@@ -286,6 +287,8 @@ jobs:
             evidence-kids-reciter*.txt
             evidence-freeze-probe*.txt
             evidence-play-trace*.txt
+            evidence-bridge-trace*.txt
+            screenshot-bridge-*.png
             screenshot-trace-*.png
             screenshot-freeze-*.png
             screenshot-kidsrec-*.png
