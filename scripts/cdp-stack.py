@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Read where the page's JavaScript is stuck, over the DevTools protocol.
+"""Find where the page's JavaScript goes when the kids card is tapped.
 
-The wrapper's WebView is hung after the kids card is tapped: the page keeps painting a little,
-then stops, and `evaluateJavascript` never answers. Guessing at the cause has cost several
-runs, so this asks V8 directly: attach to the WebView's own debugger socket, pause the isolate
-(it answers even mid-loop), and print the call stack. Then sample the CPU profile, because a
-loop that never calls anything shows up as a hot frame rather than a deep stack.
+Earlier runs tapped guessed coordinates and sometimes landed on the wrong screen, so this asks the
+page itself where the button is (a read-only DOM read over the debugger), taps those exact device
+pixels with `adb shell input tap`, then checks whether the page still answers. Only if it stops
+answering are the pause samples worth anything, so that check comes first.
 
 Standard library only: the CI image has python3 and no websocket package.
 """
@@ -14,6 +13,7 @@ import json
 import os
 import socket
 import struct
+import subprocess
 import sys
 import time
 import urllib.request
@@ -23,21 +23,20 @@ def log(msg):
     print(msg, flush=True)
 
 
-def targets(port):
-    with urllib.request.urlopen("http://127.0.0.1:%d/json/list" % port, timeout=10) as r:
-        return json.load(r)
+def adb_tap(x, y):
+    log("  adb tap %d,%d" % (x, y))
+    subprocess.run(["adb", "shell", "input", "tap", str(int(x)), str(int(y))],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 class WS:
-    def __init__(self, host, port, path, timeout=20):
+    def __init__(self, host, port, path, timeout=25):
         self.sock = socket.create_connection((host, port), timeout=timeout)
         self.sock.settimeout(timeout)
         key = base64.b64encode(os.urandom(16)).decode()
-        req = (
-            "GET %s HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\n"
-            "Connection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
-            "Sec-WebSocket-Version: 13\r\n\r\n" % (path, host, port, key)
-        )
+        req = ("GET %s HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\n"
+               "Connection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
+               "Sec-WebSocket-Version: 13\r\n\r\n" % (path, host, port, key))
         self.sock.sendall(req.encode())
         buf = b""
         while b"\r\n\r\n" not in buf:
@@ -64,8 +63,7 @@ class WS:
             header.append(0x80 | 127)
             header += struct.pack(">Q", n)
         header += mask
-        masked = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
-        self.sock.sendall(bytes(header) + masked)
+        self.sock.sendall(bytes(header) + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
 
     def _read(self, n):
         out = self.rest[:n]
@@ -89,7 +87,6 @@ class WS:
         if opcode == 0x8:
             raise RuntimeError("server closed")
         if opcode == 0x9:
-            self.send({"__pong": True})
             return self.recv()
         return payload.decode(errors="replace")
 
@@ -111,72 +108,113 @@ class WS:
         return None
 
 
-def frames_of(paused):
+def evaluate(ws, mid, expr, timeout=10):
+    ws.send({"id": mid, "method": "Runtime.evaluate",
+             "params": {"expression": expr, "returnByValue": True, "awaitPromise": False}})
+    msg = ws.wait_for(want_id=mid, timeout=timeout)
+    if not msg:
+        return None
+    return (msg.get("result", {}).get("result", {}) or {}).get("value")
+
+
+RECT_JS = """(function(){
+  function centre(el){
+    var r = el.getBoundingClientRect();
+    var k = window.screen.width / (window.innerWidth || 1);
+    return [Math.round((r.left + r.width/2) * k), Math.round((r.top + r.height/2) * k)];
+  }
+  var out = {screen: (document.querySelector('.screen.on')||{}).id || '',
+             innerW: window.innerWidth, screenW: window.screen.width, dpr: window.devicePixelRatio};
+  var card = document.querySelector('[data-qz="mode"][data-v="kidsmap"]');
+  out.kidsCard = card ? centre(card) : null;
+  var tabs = [].slice.call(document.querySelectorAll('[data-screen],nav a,nav button,.tab,.nav-item'));
+  out.tabs = tabs.length;
+  var quran = tabs.filter(function(e){ return /^\\s*قرآن/.test(e.textContent||''); })[0];
+  out.quranTab = quran ? centre(quran) : null;
+  out.text = (document.body.innerText||'').slice(0,80);
+  return JSON.stringify(out);
+})()"""
+
+
+def frames_of(frames, limit=10):
     out = []
-    for f in paused.get("callFrames", [])[:25]:
+    for f in frames[:limit]:
         loc = f.get("location", {})
-        fn = f.get("functionName") or "(anonymous)"
-        url = (f.get("url") or "").split("/")[-1] or "?"
-        out.append("  %s  @ %s:%s:%s" % (fn, url, loc.get("lineNumber"), loc.get("columnNumber")))
+        url = (f.get("url") or "").split("/")[-1] or "(inline)"
+        out.append("  %s  @ %s:%s:%s" % (f.get("functionName") or "(anonymous)", url,
+                                         loc.get("lineNumber"), loc.get("columnNumber")))
     return out
 
 
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9222
-    pause_after = float(sys.argv[2]) if len(sys.argv) > 2 else 12.0
-
-    tl = targets(port)
+    tl = json.load(urllib.request.urlopen("http://127.0.0.1:%d/json/list" % port, timeout=10))
     pages = [t for t in tl if t.get("type") == "page"]
-    log("targets: %d, pages: %d" % (len(tl), len(pages)))
-    for t in tl:
-        log("  - %s %s %s" % (t.get("type"), t.get("url", "")[:70], t.get("title", "")[:30]))
+    log("targets: %d pages: %d" % (len(tl), len(pages)))
     if not pages:
-        log("no page target: nothing to attach to")
+        log("no page target")
         return 2
-    page = pages[0]
-    ws_url = page["webSocketDebuggerUrl"]
-    path = ws_url.split("//", 1)[1]
-    path = "/" + path.split("/", 1)[1]
-
+    ws_url = pages[0]["webSocketDebuggerUrl"]
+    path = "/" + ws_url.split("//", 1)[1].split("/", 1)[1]
     ws = WS("127.0.0.1", port, path)
-    log("attached to %s" % page.get("url", "")[:70])
     ws.send({"id": 1, "method": "Debugger.enable"})
-    log("Debugger.enable: %s" % ("ok" if ws.wait_for(want_id=1) else "no answer"))
-    ws.send({"id": 2, "method": "Runtime.evaluate", "params": {"expression": "1+1"}})
-    log("liveness 1+1: %s" % ("answered" if ws.wait_for(want_id=2, timeout=8) else "NO ANSWER"))
+    ws.wait_for(want_id=1, timeout=10)
+    ws.send({"id": 2, "method": "Runtime.enable"})
+    ws.wait_for(want_id=2, timeout=10)
+    log("attached to %s" % pages[0].get("url", "")[:60])
 
-    log("waiting %.0fs before pausing (the hang should be in place by then)" % pause_after)
-    time.sleep(pause_after)
+    info = evaluate(ws, 3, RECT_JS)
+    log("page says: %s" % info)
+    if not info:
+        log("the page did not answer a DOM read - already unresponsive, nothing to tap")
+        return 3
+    d = json.loads(info)
 
-    # Five samples, not one: a single stack can land in a harmless helper. The frame that shows up
-    # in every sample is the one burning the thread. Pause/resume works even mid-loop, because V8
-    # interrupts the isolate for the debugger rather than waiting for it.
+    if not d.get("kidsCard") and d.get("quranTab"):
+        log("kids card not on screen; opening the Quran tab first")
+        adb_tap(*d["quranTab"])
+        time.sleep(4)
+        info = evaluate(ws, 4, RECT_JS)
+        log("page says now: %s" % info)
+        if not info:
+            log("no answer after the tab tap")
+            return 3
+        d = json.loads(info)
+
+    card = d.get("kidsCard")
+    if not card:
+        log("the kids card is not in the page - nothing to tap")
+        return 4
+    log("kids card at %s, screen text: %r" % (card, d.get("text", "")[:60]))
+    adb_tap(*card)
+
+    log("waiting 5s after the tap")
+    time.sleep(5)
+    alive = evaluate(ws, 6, "1+1", timeout=10)
+    log("liveness after the tap: %s" % ("answered %r" % alive if alive is not None else "NO ANSWER"))
+
     seen = {}
     for i in range(5):
         mid = 10 + i * 3
         ws.send({"id": mid, "method": "Debugger.pause"})
         paused = ws.wait_for(want_method="Debugger.paused", timeout=20)
         if not paused:
-            log("sample %d: Debugger.pause NO ANSWER - the isolate did not stop for the debugger" % (i + 1))
+            log("sample %d: NO ANSWER from Debugger.pause" % (i + 1))
             break
         frames = paused.get("params", {}).get("callFrames", [])
         log("sample %d: reason=%s frames=%d" % (i + 1, paused.get("params", {}).get("reason"), len(frames)))
-        for line in frames_of({"callFrames": frames})[:8]:
+        for line in frames_of(frames):
             log(line)
         for f in frames[:12]:
-            cf = f.get("callFrame", f)
-            key = "%s @ %s:%s" % (
-                f.get("functionName") or "(anonymous)",
-                (f.get("url") or "?").split("/")[-1],
-                (f.get("location") or {}).get("lineNumber"),
-            )
+            key = "%s @ %s:%s" % (f.get("functionName") or "(anonymous)",
+                                  (f.get("url") or "").split("/")[-1] or "(inline)",
+                                  (f.get("location") or {}).get("lineNumber"))
             seen[key] = seen.get(key, 0) + 1
         ws.send({"id": mid + 1, "method": "Debugger.resume"})
         ws.wait_for(want_id=mid + 1, timeout=8)
         time.sleep(0.6)
-
     if seen:
-        log("frames seen across the samples (a frame in all five is the loop):")
+        log("frames across the samples:")
         for key, n in sorted(seen.items(), key=lambda kv: -kv[1])[:15]:
             log("  %d/5  %s" % (n, key))
     return 0
