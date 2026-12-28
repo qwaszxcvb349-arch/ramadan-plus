@@ -24,27 +24,36 @@ adb exec-out screencap -p > nohook-0-start.png 2>/dev/null || true
 say "  frame 0: nohook-0-start.png (قبل أي دُسّة)"
 
 OK_X=$((W*500/1000)); OK_Y=$((H*818/1000))
-say "--- دُسّة على «تمام» في الشيت عند ($OK_X,$OK_Y) ---"
+say "--- ١. دُسّة على «تمام» في الشيت عند ($OK_X,$OK_Y) ---"
 adb shell input tap "$OK_X" "$OK_Y" >/dev/null 2>&1 || true
-sleep 3
+sleep 4
 adb exec-out screencap -p > nohook-1-after-sheet.png 2>/dev/null || true
 say "  frame 1: nohook-1-after-sheet.png"
 
+# التطبيق بعد pm clear بيفتح على شاشة «الأذان والصلاحيات»، مش على القرآن —
+# لازم دُسّة على تاب «قرآن» في الشريط السفلي الأول.
+TAB_X=$((W*695/1000)); TAB_Y=$((H*926/1000))
+say "--- ٢. دُسّة على تاب «قرآن» في الشريط السفلي عند ($TAB_X,$TAB_Y) ---"
+adb shell input tap "$TAB_X" "$TAB_Y" >/dev/null 2>&1 || true
+sleep 4
+adb exec-out screencap -p > nohook-2-quran-tab.png 2>/dev/null || true
+say "  frame 2: nohook-2-quran-tab.png"
+
 KID_X=$((W*274/1000)); KID_Y=$((H*413/1000))
-say "--- دُسّة على كارت «الأطفال» عند ($KID_X,$KID_Y) ---"
+say "--- ٣. دُسّة على كارت «الأطفال» عند ($KID_X,$KID_Y) ---"
 adb logcat -c >/dev/null 2>&1 || true
 adb shell input tap "$KID_X" "$KID_Y" >/dev/null 2>&1 || true
 sleep 5
-adb exec-out screencap -p > nohook-2-kids-5s.png 2>/dev/null || true
-say "  frame 2: nohook-2-kids-5s.png"
+adb exec-out screencap -p > nohook-3-kids-5s.png 2>/dev/null || true
+say "  frame 3: nohook-3-kids-5s.png"
 sleep 10
-adb exec-out screencap -p > nohook-3-kids-15s.png 2>/dev/null || true
-say "  frame 3: nohook-3-kids-15s.png"
+adb exec-out screencap -p > nohook-4-kids-15s.png 2>/dev/null || true
+say "  frame 4: nohook-4-kids-15s.png"
 
 say ""
-say "=== هل الشاشتين ٢ و٣ زي بعض؟ ==="
-say "  md5 2: $(md5sum nohook-2-kids-5s.png 2>/dev/null | cut -d' ' -f1)"
-say "  md5 3: $(md5sum nohook-3-kids-15s.png 2>/dev/null | cut -d' ' -f1)"
+say "=== هل الشاشتين ٣ و٤ زي بعض؟ ==="
+say "  md5 3: $(md5sum nohook-3-kids-5s.png 2>/dev/null | cut -d' ' -f1)"
+say "  md5 4: $(md5sum nohook-4-kids-15s.png 2>/dev/null | cut -d' ' -f1)"
 
 say ""
 say "=== أخطاء / ANR / حوارات ==="
