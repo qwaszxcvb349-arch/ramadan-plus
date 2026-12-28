@@ -218,6 +218,11 @@ case "$ONLY" in
     bash scripts/webapp-player.sh || true
     exit 0
     ;;
+  trace)
+    echo "device: wrap the play path and trace it"
+    bash scripts/webapp-play-trace.sh || true
+    exit 0
+    ;;
   freeze)
     echo "device: JS freeze probe at play"
     bash scripts/webapp-freeze-probe.sh || true
