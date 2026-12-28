@@ -34,6 +34,7 @@ on:
       - 'scripts/webapp-kids-ayah.sh'
       - 'scripts/webapp-kidsmap-live.sh'
       - 'scripts/webapp-times-match.sh'
+      - 'scripts/webapp-seek.sh'
       - 'webapp/src/main/assets/player-skin.js'
       - 'scripts/check-adhan-per-prayer.py'
       - 'scripts/check-release-hardening.py'
@@ -271,6 +272,8 @@ jobs:
             screenshot-kidsmap-live-*.png
             evidence-kidsmap-live*.txt
             evidence-times-match*.txt
+            evidence-seek*.txt
+            screenshot-seek.png
             evidence-kids-ayah*.txt
             evidence-player*.txt
             screenshot-home-icons-*.png

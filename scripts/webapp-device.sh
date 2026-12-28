@@ -218,6 +218,11 @@ case "$ONLY" in
     bash scripts/webapp-player.sh || true
     exit 0
     ;;
+  seek)
+    echo "device: does a tap on the progress bar move the recitation"
+    bash scripts/webapp-seek.sh || true
+    exit 0
+    ;;
   timesmatch)
     echo "device: do the widget and the page say the same time"
     bash scripts/webapp-times-match.sh || true
