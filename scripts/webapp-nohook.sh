@@ -56,6 +56,12 @@ sleep 10
 adb exec-out screencap -p > nohook-5-kids-15s.png 2>/dev/null || true
 say "  frame 5: nohook-5-kids-15s.png"
 
+say "--- ٥. دُسّة تانية على نفس الكارت (لو الأولى اتبلعت) ---"
+adb shell input tap "$KID_X" "$KID_Y" >/dev/null 2>&1 || true
+sleep 5
+adb exec-out screencap -p > nohook-6-kids-again.png 2>/dev/null || true
+say "  frame 6: nohook-6-kids-again.png"
+
 say ""
 say "=== هل شاشتي الأطفال زي بعض؟ ==="
 say "  md5 4: $(md5sum nohook-4-kids-5s.png 2>/dev/null | cut -d' ' -f1)"
@@ -68,5 +74,9 @@ adb logcat -d 2>/dev/null | grep -Ei 'ANR in|FATAL|chromium.*(ERROR|WARN)|JsProm
 say ""
 say "=== مين اللي على الشاشة، والـrenderer بياكل CPU؟ ==="
 adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | head -3 | tee -a "$OUT" || true
-adb shell top -b -n 1 -o PID,CPU,%CPU,ARGS 2>/dev/null | head -12 | tee -a "$OUT" || true
+adb shell top -b -n 1 -o PID,%CPU,ARGS 2>/dev/null | sort -k2 -nr | head -12 | tee -a "$OUT" || true
+say "  --- أعلى ٨ عمليات باستهلاك CPU (ps) ---"
+adb shell ps -A -o PID,NAME,%CPU 2>/dev/null | sort -k3 -nr | head -8 | tee -a "$OUT" || true
+say "  --- مين الـwebview renderer ---"
+adb shell ps -A -o PID,NAME,%CPU 2>/dev/null | grep -i 'webview\|ramadan' | head -8 | tee -a "$OUT" || true
 say "=== خلاص ==="
