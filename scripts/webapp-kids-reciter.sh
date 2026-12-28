@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# القارئ في وضع الأطفال: التفضيل المحفوظ لازم يفضل alafasy بعد الدخول والتشغيل.
-#
-# درس الرنات اللي فاتت: الحقن بيسكت بعد ما وضع ثقيل يترسم، فمينفعش نعمل سلسلة
-# نداءات. هنا كل الخطوات جوّه حمولة واحدة، والنتايج بتتكتب بـconsole.log
-# (اللي بيطلع في logcat تحت chromium) وكمان في window.__kidProbe.
+# القارئ في وضع الأطفال — محاولة ٢.
+# الرن الأول: الـconsole وصل (١٢ سطر) والحمولة اشتغلت لحد play، لكن
+#   (أ) مفيش كروت سور اتلقت ([data-qz="kids-open"] = 0)
+#   (ب) بعد play الـtimers وقفت (نفس سكوت الحقن، بس المرة دي مسكنا اللحظة).
+# فالمرة دي: نجيب جرد الـ[data-qz] الموجود في وضع الأطفال، ونقرا المخزّن
+# متزامنًا بعد الدخول للسورة (قبل أي تشغيل)، ونأجل التشغيل لآخر خطوة.
 set -uo pipefail
 
 PKG="com.ramadanplus.web"
@@ -43,90 +44,82 @@ sleep 2
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 25
 
-say "--- نفتح القرآن ونستنى الموديول (قبل أي وضع تقيل) ---"
+say "--- نفتح القرآن ونستنى الموديول ---"
 say "  open: $(run_js "(function(){try{if(typeof showScreen==='function')showScreen('quran');return 'quran';}catch(e){return 'err:'+e;}})()")"
 sleep 3
 READY=$(wait_until "(function(){try{
   var m=document.querySelectorAll('[data-qz=\"mode\"]');
-  return JSON.stringify({ready:m.length>0, modes:m.length, dk:!!window.DKQuran});
+  return JSON.stringify({ready:m.length>0, modes:m.length, dk:!!window.DKQuran,
+    build:(window.SITE_BUILD||document.querySelector('meta[name=build]')||{}).content||null});
 }catch(e){return 'err:'+e;}})()" 5)
 say "  ready: ${READY:-NO ANSWER}"
 
 say ""
-say "--- حمولة واحدة: تقرا المحفوظ → أطفال → تفتح سورة → تشغّل → ترجع → إعدادات ---"
+say "--- حمولة واحدة: مخزّن → أطفال → جرد العناصر → فتح سورة → مخزّن → تشغيل ---"
 say "  dispatch: $(run_js "(function(){try{
-  var K=[];
-  function log(o){ K.push(o); try{console.log('KIDSPROBE '+JSON.stringify(o));}catch(e){} }
+  var K=[]; function log(o){ K.push(o); try{console.log('KIDSPROBE '+JSON.stringify(o));}catch(e){} }
   window.__kidProbe=K;
-  log({step:'before', raw:localStorage.getItem('rp-quran-v2'),
-       reciter:(window.DKQuran?DKQuran.state.reciter:'?')});
-  if(!window.DKQuran){ log({step:'no-dk'}); return 'dispatched-no-dk'; }
+  var D=window.DKQuran, st=D?D.state:null;
+  log({step:'before', reciter:st?st.reciter:'?', raw:localStorage.getItem('rp-quran-v2'),
+       hasData:!!(D&&D.data), dataKeys:(D&&D.data)?Object.keys(D.data).slice(0,6):null});
+  if(!D){ log({step:'no-dk'}); return 'dispatched-no-dk'; }
   setTimeout(function(){
-    try{ DKQuran.state.mode='kidsmap'; DKQuran.render(); log({step:'kidsmap', mode:DKQuran.state.mode}); }
+    try{ st.mode='kidsmap'; D.render(); log({step:'kidsmap', mode:st.mode}); }
     catch(e){ log({step:'kidsmap-err', e:''+e}); }
     setTimeout(function(){
       try{
-        var cards=document.querySelectorAll('[data-qz=\"kids-open\"]');
-        log({step:'cards', n:cards.length});
-        var c=cards[0];
-        if(c){ c.click(); log({step:'opened', surah:c.getAttribute('data-v'),
-              reciter:DKQuran.state.reciter, raw:localStorage.getItem('rp-quran-v2')}); }
-        else log({step:'no-cards'});
-      }catch(e){ log({step:'open-err', e:''+e}); }
+        var all=[].slice.call(document.querySelectorAll('[data-qz]'));
+        var acts={}; all.forEach(function(e){ var a=e.getAttribute('data-qz'); acts[a]=(acts[a]||0)+1; });
+        log({step:'inventory', n:all.length, acts:acts,
+             hostLen:(document.querySelector('#qz-kids')||document.querySelector('[data-qz=\"kidsmap\"]')||{innerHTML:''}).innerHTML.length,
+             bodyKids:(document.body.innerHTML.match(/qz-bubble/g)||[]).length});
+      }catch(e){ log({step:'inv-err', e:''+e}); }
       setTimeout(function(){
         try{
-          var a=document.querySelector('audio'), p=document.querySelector('[data-qz=\"play\"]');
-          log({step:'kidspage', mode:DKQuran.state.mode, reciter:DKQuran.state.reciter,
-               playBtn:!!p, src:(a?(a.currentSrc||a.src||''):'').split('/').slice(-2).join('/'),
-               raw:localStorage.getItem('rp-quran-v2')});
-          if(p){ p.click(); log({step:'play-clicked'}); }
-          else { try{ DKQuran.H.startAyah(DKQuran.state.surah,1,1); log({step:'startAyah-called'}); }
-                 catch(e){ log({step:'startAyah-err', e:''+e}); } }
-        }catch(e){ log({step:'play-err', e:''+e}); }
-        setTimeout(function(){
-          try{
-            var a=document.querySelector('audio');
-            log({step:'after-play', playing:a?!a.paused:null, t:a?Math.round((a.currentTime||0)*10)/10:null,
-                 src:(a?(a.currentSrc||a.src||''):'').split('/').slice(-2).join('/'),
-                 reciter:DKQuran.state.reciter, raw:localStorage.getItem('rp-quran-v2')});
-            DKQuran.state.mode='home'; DKQuran.render();
-            log({step:'back-home', reciter:DKQuran.state.reciter, raw:localStorage.getItem('rp-quran-v2')});
-          }catch(e){ log({step:'after-err', e:''+e}); }
-          setTimeout(function(){
-            try{
-              if(typeof showScreen==='function') showScreen('account');
+          var cards=document.querySelectorAll('[data-qz=\"kids-open\"]');
+          log({step:'cards', n:cards.length});
+          if(cards.length){
+            var c=cards[0];
+            log({step:'clicking', v:c.getAttribute('data-v'), txt:(c.textContent||'').trim().slice(0,30)});
+            c.click();
+            log({step:'after-open-sync', mode:st.mode, surah:st.surah, reciter:st.reciter,
+                 raw:localStorage.getItem('rp-quran-v2')});
+            setTimeout(function(){
+              log({step:'after-open-2s', reciter:st.reciter, raw:localStorage.getItem('rp-quran-v2'),
+                   playBtn:!!document.querySelector('[data-qz=\"play\"]')});
               setTimeout(function(){
                 try{
-                  var rows=[].slice.call(document.querySelectorAll('*')).filter(function(e){
-                    return /القارئ/.test(e.textContent||'') && e.children.length<=3; });
-                  log({step:'settings', row:rows.length?rows[rows.length-1].textContent.trim().slice(0,90):'',
-                       reciter:DKQuran.state.reciter, raw:localStorage.getItem('rp-quran-v2')});
-                }catch(e){ log({step:'settings-err', e:''+e}); }
-              }, 2500);
-            }catch(e){ log({step:'account-err', e:''+e}); }
-          }, 4000);
-        }, 7000);
-      }, 5000);
+                  var p=document.querySelector('[data-qz=\"play\"]');
+                  var a=document.querySelector('audio');
+                  log({step:'pre-play', reciter:st.reciter, raw:localStorage.getItem('rp-quran-v2'),
+                       src:(a?(a.currentSrc||a.src||''):'')});
+                  if(p){ p.click(); log({step:'play-clicked'}); }
+                }catch(e){ log({step:'play-err', e:''+e}); }
+                setTimeout(function(){
+                  var a=document.querySelector('audio');
+                  log({step:'after-play', playing:a?!a.paused:null, t:a?Math.round((a.currentTime||0)*10)/10:null,
+                       src:(a?(a.currentSrc||a.src||''):''), reciter:st.reciter,
+                       raw:localStorage.getItem('rp-quran-v2')});
+                }, 4000);
+              }, 2000);
+            }, 2000);
+          } else { log({step:'no-cards'}); }
+        }catch(e){ log({step:'open-err', e:''+e}); }
+      }, 3000);
     }, 3000);
   }, 2000);
   return 'dispatched';
 }catch(e){return 'err:'+e;}})()")"
 
-say "  (بنسيب الحمولة تشتغل لوحدها ٣٥ ثانية وبعدها بنقرا logcat)"
-sleep 35
+say "  (بنسيب الحمولة ٣٠ ثانية وبعدها بنقرا logcat)"
+sleep 30
 adb exec-out screencap -p > screenshot-kidsrec-1-after.png 2>/dev/null || true
 
 say ""
-say "=== خطوط KIDSPROBE من logcat ==="
-adb logcat -d 2>/dev/null | grep -F 'KIDSPROBE' | sed 's/^.*KIDSPROBE /  /' | tee -a "$OUT" || true
+say "=== خطوط KIDSPROBE ==="
+adb logcat -d 2>/dev/null | grep -F 'KIDSPROBE' | sed 's/^.*KIDSPROBE //' | sed 's/", source: .*$//' | sort -u | tee -a "$OUT" || true
 say ""
-say "=== هل console وصل أصلًا؟ (خطوط chromium CONSOLE) ==="
-adb logcat -d 2>/dev/null | grep -c 'chromium.*CONSOLE' | sed 's/^/  console lines: /' | tee -a "$OUT" || true
-
-say ""
-say "=== محاولة قراية المخزّن بالحقن بعد الرجوع (لو الحقن رجع يرد) ==="
-say "  after: $(run_js "(function(){try{return JSON.stringify({raw:localStorage.getItem('rp-quran-v2'),
-  reciter:(window.DKQuran?DKQuran.state.reciter:'?'), probe:(window.__kidProbe||[]).length});}catch(e){return 'err:'+e;}})()")"
-
+say "=== console lines ==="
+adb logcat -d 2>/dev/null | grep -c 'chromium.*CONSOLE' | sed 's/^/  /' | tee -a "$OUT" || true
 say ""
 say "=== خلاص ==="
