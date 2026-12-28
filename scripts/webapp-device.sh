@@ -21,6 +21,11 @@ echo "device: only=${ONLY:-everything}"
 bash scripts/webapp-check.sh "$APK"
 
 case "$ONLY" in
+  nohook)
+    echo "device: real taps only, no injected JS"
+    bash scripts/webapp-nohook.sh || true
+    exit 0
+    ;;
   kidsentry)
     echo "device: enter kids through the site button, then freeze probe"
     bash scripts/webapp-kids-entry-freeze.sh || true
