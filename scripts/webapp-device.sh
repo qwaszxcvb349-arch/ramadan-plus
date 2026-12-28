@@ -218,6 +218,11 @@ case "$ONLY" in
     bash scripts/webapp-player.sh || true
     exit 0
     ;;
+  freeze)
+    echo "device: JS freeze probe at play"
+    bash scripts/webapp-freeze-probe.sh || true
+    exit 0
+    ;;
   kidsreciter)
     echo "device: kids mode reciter preference"
     bash scripts/webapp-kids-reciter.sh || true
