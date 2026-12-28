@@ -36,6 +36,7 @@ on:
       - 'scripts/webapp-times-match.sh'
       - 'scripts/webapp-seek.sh'
       - 'scripts/webapp-audio-probe.sh'
+      - 'scripts/webapp-seek-tap.sh'
       - 'webapp/src/main/assets/player-skin.js'
       - 'scripts/check-adhan-per-prayer.py'
       - 'scripts/check-release-hardening.py'
@@ -277,6 +278,8 @@ jobs:
             screenshot-seek.png
             screenshot-audioprobe-*.png
             evidence-audio-probe*.txt
+            screenshot-seektap-*.png
+            evidence-seek-tap*.txt
             evidence-kids-ayah*.txt
             evidence-player*.txt
             screenshot-home-icons-*.png
