@@ -21,6 +21,11 @@ echo "device: only=${ONLY:-everything}"
 bash scripts/webapp-check.sh "$APK"
 
 case "$ONLY" in
+  gatesmine)
+    echo "device: my own 93a and 94 measurements"
+    bash scripts/webapp-gates-mine.sh || true
+    exit 0
+    ;;
   kidsstack)
     echo "device: the JS stack behind the kids hang (debug build)"
     bash scripts/webapp-kids-stack.sh || true

@@ -45,6 +45,7 @@ on:
       - 'scripts/webapp-kids-entry-freeze.sh'
       - 'scripts/webapp-nohook.sh'
       - 'scripts/webapp-kids-stack.sh'
+      - 'scripts/webapp-gates-mine.sh'
       - 'scripts/cdp-stack.py'
       - 'webapp/src/main/assets/player-skin.js'
       - 'scripts/check-adhan-per-prayer.py'
@@ -297,6 +298,8 @@ jobs:
             evidence-kidsentry-freeze*.txt
             evidence-nohook*.txt
             evidence-kids-stack*.txt
+            evidence-gates-mine*.txt
+            gates-*.png
             stack-*.png
             nohook-*.png
             screenshot-ke-*.png

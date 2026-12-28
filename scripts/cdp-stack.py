@@ -167,8 +167,119 @@ def device_pixels():
     return None
 
 
+
+def drain(ws, seconds):
+    """Collect whatever the page reported while we waited: exceptions and console errors."""
+    seen = []
+    end = time.time() + seconds
+    while time.time() < end:
+        ws.sock.settimeout(max(0.3, end - time.time()))
+        try:
+            msg = json.loads(ws.recv())
+        except Exception:
+            break
+        m = msg.get("method")
+        if m == "Runtime.exceptionThrown":
+            d = msg.get("params", {}).get("exceptionDetails", {})
+            seen.append(("exception", (d.get("text") or "") + " " +
+                         str((d.get("exception") or {}).get("description", ""))[:160]))
+        elif m == "Log.entryAdded":
+            e = msg.get("params", {}).get("entry", {})
+            if e.get("level") in ("error", "warning"):
+                seen.append((e.get("level"), (e.get("text") or "")[:160]))
+        elif m == "Runtime.consoleAPICalled":
+            if msg.get("params", {}).get("type") == "error":
+                args = msg["params"].get("args", [])
+                seen.append(("console.error", " ".join(str(a.get("value", "")) for a in args)[:160]))
+    return seen
+
+
+MP3_JS = "performance.getEntriesByType('resource').filter(function(e){return /\\.mp3/.test(e.name);}).length"
+
+
+def gates(ws, dev):
+    """My own measurements, named as mine: 93a («→ السور») and 94 (mp3 requests over ten taps)."""
+    inner = evaluate(ws, 3, "window.innerWidth")
+    scale = (dev[0] / float(inner)) if (dev and inner) else 1.0
+    log("innerWidth=%s deviceWidth=%s scale=%.3f" % (inner, dev[0] if dev else "?", scale))
+    evaluate(ws, 4, "window.__cdpScale=%f" % scale)
+    ws.send({"id": 5, "method": "Log.enable"})
+    ws.wait_for(want_id=5, timeout=8)
+
+    d = read_page(ws, 6)
+    if not d:
+        log("no DOM answer at start")
+        return 3
+    if d.get("sheetOpen"):
+        target = d.get("sheetOk") or d.get("sheetX")
+        log("name sheet open; closing at %s" % (target,))
+        if target:
+            adb_tap(*target)
+            time.sleep(2.5)
+            d = read_page(ws, 7) or d
+    if not d.get("kidsCard") and d.get("quranTab"):
+        log("opening the Quran tab at %s" % (d["quranTab"],))
+        adb_tap(*d["quranTab"])
+        time.sleep(4)
+        d = read_page(ws, 8) or d
+    if not d.get("kidsCard"):
+        log("kids card not in the page; screen text %r" % d.get("text", ""))
+        return 4
+    log("kids card at %s" % (d["kidsCard"],))
+    adb_tap(*d["kidsCard"])
+    time.sleep(4)
+    alive = evaluate(ws, 9, "1+1", timeout=10)
+    log("after kids card, liveness: %s" % (alive if alive is not None else "NO ANSWER"))
+
+    kids_map = evaluate(ws, 10, """(function(){
+      var b=document.querySelector('[data-qz="kids-map"]');
+      if(!b) return null;
+      var r=b.getBoundingClientRect(), k=window.__cdpScale||1;
+      return JSON.stringify([Math.round((r.left+r.width/2)*k), Math.round((r.top+r.height/2)*k)]);
+    })()""")
+    log("93a: «→ السور» button: %s" % (kids_map or "not on screen"))
+
+    before = evaluate(ws, 11, MP3_JS)
+    log("94: mp3 requests before the ten taps: %s" % before)
+
+    if kids_map:
+        coords = json.loads(kids_map)
+        drain(ws, 0.5)
+        adb_tap(*coords)
+        time.sleep(3)
+        errs = drain(ws, 1.0)
+        log("93a: errors after tapping «→ السور»: %s" % (errs if errs else "none reported"))
+        after = evaluate(ws, 12, """(function(){
+          return JSON.stringify({
+            answers: true,
+            mapCards: document.querySelectorAll('[data-qz="kids-open"]').length,
+            text: (document.body.innerText||'').slice(0,60)
+          });
+        })()""")
+        log("93a: page after the tap: %s" % (after if after else "NO ANSWER - the page stopped answering"))
+
+    nxt = evaluate(ws, 13, """(function(){
+      var b=document.querySelector('[data-qz="next"]');
+      if(!b) return null;
+      var r=b.getBoundingClientRect(), k=window.__cdpScale||1;
+      return JSON.stringify([Math.round((r.left+r.width/2)*k), Math.round((r.top+r.height/2)*k)]);
+    })()""")
+    log("94: next-ayah button: %s" % (nxt or "not on screen"))
+    if nxt:
+        coords = json.loads(nxt)
+        for i in range(10):
+            adb_tap(*coords)
+            time.sleep(1.2)
+        after = evaluate(ws, 14, MP3_JS)
+        log("94: mp3 requests after ten taps: %s (before %s)" % (after, before))
+        if isinstance(after, int) and isinstance(before, int):
+            log("94: delta = %d for ten navigations" % (after - before))
+    return 0
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9222
+    mode = sys.argv[2] if len(sys.argv) > 2 else "stack"
     dev = device_pixels()
     log("device size: %s" % (dev,))
     tl = json.load(urllib.request.urlopen("http://127.0.0.1:%d/json/list" % port, timeout=10))
@@ -185,6 +296,9 @@ def main():
     ws.send({"id": 2, "method": "Runtime.enable"})
     ws.wait_for(want_id=2, timeout=10)
     log("attached to %s" % pages[0].get("url", "")[:60])
+
+    if mode == "gates":
+        return gates(ws, dev)
 
     # The page reports CSS pixels; a touch takes device pixels. The two differ by the WebView's
     # scale factor, and getting it wrong is what sent three earlier taps to the wrong place.

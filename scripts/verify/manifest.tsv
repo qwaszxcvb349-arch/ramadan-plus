@@ -37,6 +37,8 @@
 # Rows whose walk needs something the app does not offer yet are NOT written here with a fake
 # step. They go in docs/VERIFY_UNREACHABLE.md with the reason.
 #
+93a|quran|
+94|quran|
 row|area|needs|steps|expect
 9.1|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أذكار الصباح|أذكار الصباح; عدّ
 9.2|adhkar||launch; tap:العبادات; tap:الأذكار والأدعية والتقويم ›; tap:أذكار المساء|أذكار المساء; عدّ
