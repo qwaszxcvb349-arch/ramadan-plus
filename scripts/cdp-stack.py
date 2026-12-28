@@ -120,11 +120,10 @@ def evaluate(ws, mid, expr, timeout=10):
 RECT_JS = """(function(){
   function centre(el){
     var r = el.getBoundingClientRect();
-    var k = window.screen.width / (window.innerWidth || 1);
+    var k = window.__cdpScale || 1;
     return [Math.round((r.left + r.width/2) * k), Math.round((r.top + r.height/2) * k)];
   }
-  var out = {screen: (document.querySelector('.screen.on')||{}).id || '',
-             innerW: window.innerWidth, screenW: window.screen.width, dpr: window.devicePixelRatio};
+  var out = {innerW: window.innerWidth, dpr: window.devicePixelRatio};
   var card = document.querySelector('[data-qz="mode"][data-v="kidsmap"]');
   out.kidsCard = card ? centre(card) : null;
   var tabs = [].slice.call(document.querySelectorAll('[data-screen],nav a,nav button,.tab,.nav-item'));
@@ -146,8 +145,20 @@ def frames_of(frames, limit=10):
     return out
 
 
+def device_pixels():
+    out = subprocess.run(["adb", "shell", "wm", "size"], capture_output=True, text=True).stdout
+    for tok in out.replace("\r", " ").replace(":", " ").split():
+        if "x" in tok and tok.split("x")[0].isdigit():
+            w, h = tok.split("x")[:2]
+            if h.isdigit():
+                return int(w), int(h)
+    return None
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9222
+    dev = device_pixels()
+    log("device size: %s" % (dev,))
     tl = json.load(urllib.request.urlopen("http://127.0.0.1:%d/json/list" % port, timeout=10))
     pages = [t for t in tl if t.get("type") == "page"]
     log("targets: %d pages: %d" % (len(tl), len(pages)))
@@ -163,7 +174,13 @@ def main():
     ws.wait_for(want_id=2, timeout=10)
     log("attached to %s" % pages[0].get("url", "")[:60])
 
-    info = evaluate(ws, 3, RECT_JS)
+    # The page reports CSS pixels; a touch takes device pixels. The two differ by the WebView's
+    # scale factor, and getting it wrong is what sent three earlier taps to the wrong place.
+    inner = evaluate(ws, 3, "window.innerWidth")
+    scale = (dev[0] / float(inner)) if (dev and inner) else 1.0
+    log("innerWidth=%s deviceWidth=%s scale=%.3f" % (inner, dev[0] if dev else "?", scale))
+    evaluate(ws, 4, "window.__cdpScale=%f" % scale)
+    info = evaluate(ws, 5, RECT_JS)
     log("page says: %s" % info)
     if not info:
         log("the page did not answer a DOM read - already unresponsive, nothing to tap")
@@ -174,7 +191,7 @@ def main():
         log("kids card not on screen; opening the Quran tab first")
         adb_tap(*d["quranTab"])
         time.sleep(4)
-        info = evaluate(ws, 4, RECT_JS)
+        info = evaluate(ws, 7, RECT_JS)
         log("page says now: %s" % info)
         if not info:
             log("no answer after the tab tap")
@@ -190,7 +207,7 @@ def main():
 
     log("waiting 5s after the tap")
     time.sleep(5)
-    alive = evaluate(ws, 6, "1+1", timeout=10)
+    alive = evaluate(ws, 8, "1+1", timeout=10)
     log("liveness after the tap: %s" % ("answered %r" % alive if alive is not None else "NO ANSWER"))
 
     seen = {}
