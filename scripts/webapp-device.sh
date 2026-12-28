@@ -218,6 +218,11 @@ case "$ONLY" in
     bash scripts/webapp-player.sh || true
     exit 0
     ;;
+  audioprobe)
+    echo "device: the seek bar and the kids reciter, measured"
+    bash scripts/webapp-audio-probe.sh || true
+    exit 0
+    ;;
   seek)
     echo "device: does a tap on the progress bar move the recitation"
     bash scripts/webapp-seek.sh || true
