@@ -21,6 +21,11 @@ echo "device: only=${ONLY:-everything}"
 bash scripts/webapp-check.sh "$APK"
 
 case "$ONLY" in
+  kidsstack)
+    echo "device: the JS stack behind the kids hang (debug build)"
+    bash scripts/webapp-kids-stack.sh || true
+    exit 0
+    ;;
   nohook)
     echo "device: real taps only, no injected JS"
     bash scripts/webapp-nohook.sh || true

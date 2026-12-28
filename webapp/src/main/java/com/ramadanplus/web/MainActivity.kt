@@ -720,6 +720,12 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A debug build only: lets the emulator attach a debugger to the page's own JavaScript, so a
+        // hang inside the site can be read as a stack instead of guessed at. The release build keeps
+        // the WebView closed to debuggers, because the page carries the person's own data.
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true)
+        }
         withoutShellHooks(intent)
         if (!signedByTheReleaseKey()) {
             // Not this app. Say so on a plain screen and load nothing: no page, no page storage, no
