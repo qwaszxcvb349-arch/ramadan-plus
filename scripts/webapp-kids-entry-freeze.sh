@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# وقفة التشغيل في وضع الأطفال — دخول من زرار الموقع نفسه، وتحديد بناء الصفحة.
+# وقفة التشغيل في وضع الأطفال — محاولة ٣.
 #
-# الرن اللي فات (52323634278) لسه متجمّد، بس كان فيه نقطتين مش سليمين:
-#   ١. رقم البناء ماتقريش لا من الصفحة ولا من CONFIG، فمش متأكدين الصفحة كانت
-#      1798470661.
-#   ٢. دخلنا الأطفال بضبط DKQuran.state.mode='kidsmap' من بره، مش بالدُسّة على
-#      زرار الموقع — فممكن نكون بنقيس مسار تاني غير اللي الباني صلّحه.
-# هنا: بنقرا البناء بـfetch('/') وcaches.keys()، وبندخل بالدُسّة على زرار الوضع.
+# محاولة ٢ (52329535649 و52327816460) وقفت عند الدُسّة على زرار الوضع:
+#   mode-buttons=read,kidsmap,audio,adultpage,learn → kidsBtn=true → KIDS-CLICKED
+#   وبعدها ولا سطر، ولا رجع جواب الحقن نفسه. يعني التجمّد حصل جوّه دالة الدُسّة،
+#   قبل ما أركّب خطّافات set-src/play وقبل النبضة (كانوا متأخّرين ٢.٥ ثانية).
+#   والصورتين مختلفين بس في ساعة شريط الحالة (٣:٥٧ → ٣:٥٨)، الشاشة نفسها ثابتة.
+# هنا: النبضة والخطّافات والبناء بيتقروا **قبل** الدُسّة، وبنقول إذا كان
+# click() رجع ولا لأ.
 set -uo pipefail
 
 PKG="com.ramadanplus.web"
@@ -56,39 +57,40 @@ READY=$(wait_until "(function(){try{
 say "  ready: ${READY:-NO ANSWER}"
 
 say ""
-say "--- حمولة واحدة: بناء الصفحة + دخول الأطفال بالزرار + نبضة + دُسّة ---"
+say "--- البناء + نبضة + خطّافات، كلهم قبل الدُسّة ---"
 adb logcat -c >/dev/null 2>&1 || true
 say "  dispatch: $(run_js "(function(){try{
   function log(o){ try{console.log('KE '+o);}catch(e){} }
   var D=window.DKQuran; if(!D){ log('no-dk'); return 'no-dk'; }
-  try{ fetch('/').then(function(r){return r.text();}).then(function(t){
-        var m=t.match(/(1[0-9]{9})/g); log('PAGEBUILD-html='+(m?m.slice(0,3).join(','):'none'));
-      }).catch(function(e){ log('pagebuild-err '+e); }); }catch(e){ log('fetch-err '+e); }
-  try{ if(window.caches&&caches.keys) caches.keys().then(function(k){ log('CACHES='+k.join('|').slice(0,200)); }); }catch(e){}
-  var modes=[].slice.call(document.querySelectorAll('[data-qz=\"mode\"]')).map(function(e){return e.getAttribute('data-v');});
-  log('mode-buttons='+modes.join(','));
-  var kb=document.querySelector('[data-qz=\"mode\"][data-v=\"kidsmap\"]');
-  log('kidsBtn='+!!kb);
-  if(kb){ kb.click(); log('KIDS-CLICKED'); } else { log('no-kids-btn'); }
+  var b='?';
+  try{ var x=new XMLHttpRequest(); x.open('GET','/',false); x.send(); var m=String(x.responseText).match(/(1[0-9]{9})/g); b=m?m.slice(0,3).join(','):'none'; }
+  catch(e){ b='err:'+e; }
+  log('BUILD='+b);
+  log('sheet='+!!document.querySelector('.rp-sheet,.sheet,[data-sheet]'));
+  try{ var d=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');
+    if(d&&d.set){ Object.defineProperty(HTMLMediaElement.prototype,'src',{configurable:true,get:d.get,
+      set:function(v){ log('set-src '+String(v).slice(-46)); return d.set.call(this,v); }}); log('src-hooked'); } }catch(e){ log('src-err '+e); }
+  try{ var op=HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play=function(){ log('play src='+String(this.currentSrc||this.src||'').slice(-38));
+      return op.apply(this,arguments); }; log('play-hooked'); }catch(e){ log('play-err '+e); }
+  try{ var st=window.stopSurahAudio; window.stopSurahAudio=function(){ log('stopSurahAudio called'); return st.apply(this,arguments); }; log('stop-hooked'); }catch(e){}
+  window.__hb=0;
+  setInterval(function(){ window.__hb++; log('HB '+window.__hb); }, 500);
   setTimeout(function(){
-    var st=D.state;
-    log('after-kids mode='+st.mode+' reciter='+st.reciter+' playBtn='+!!document.querySelector('[data-qz=\"play\"]'));
-    try{ var d=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');
-      if(d&&d.set){ Object.defineProperty(HTMLMediaElement.prototype,'src',{configurable:true,get:d.get,
-        set:function(v){ log('set-src '+String(v).slice(-46)); return d.set.call(this,v); }}); } }catch(e){}
-    try{ var op=HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play=function(){ log('play src='+String(this.currentSrc||this.src||'').slice(-38));
-        return op.apply(this,arguments); }; }catch(e){}
-    window.__hb=0;
-    setInterval(function(){ window.__hb++; log('HB '+window.__hb); }, 500);
+    log('PRE-KIDS-CLICK hb='+window.__hb+' mode='+D.state.mode);
+    var kb=document.querySelector('[data-qz=\"mode\"][data-v=\"kidsmap\"]');
+    if(!kb){ log('no-kids-btn'); return; }
+    kb.click();
+    log('POST-KIDS-CLICK mode='+D.state.mode+' hb='+window.__hb);
     setTimeout(function(){
+      log('after-kids mode='+D.state.mode+' reciter='+D.state.reciter+' playBtn='+!!document.querySelector('[data-qz=\"play\"]')+' hb='+window.__hb);
       var p=document.querySelector('[data-qz=\"play\"]');
-      log('pre-play hb='+window.__hb+' playBtn='+!!p+' mode='+D.state.mode);
+      log('pre-play hb='+window.__hb+' playBtn='+!!p);
       if(p){ p.click(); log('PLAYCLICK'); } else { log('no-play'); }
       setTimeout(function(){ log('after5s hb='+window.__hb); },5000);
       setTimeout(function(){ log('after15s hb='+window.__hb); },15000);
     }, 3000);
-  }, 2500);
+  }, 2000);
   return 'dispatched';
 }catch(e){return 'err:'+e;}})()")"
 
@@ -103,10 +105,10 @@ say ""
 say "=== خطوط KE ==="
 adb logcat -d -v time 2>/dev/null | grep -F 'KE ' | sed 's/.*KE //' | tee -a "$OUT" || true
 say ""
-say "=== آخر ١٦ سطر ==="
-adb logcat -d -v time 2>/dev/null | grep -F 'KE ' | tail -16 | tee -a "$OUT" || true
+say "=== آخر ٢٠ سطر ==="
+adb logcat -d -v time 2>/dev/null | grep -F 'KE ' | tail -20 | tee -a "$OUT" || true
 say ""
-say "=== ANR / chromium ==="
-adb logcat -d 2>/dev/null | grep -Ei 'ANR in|FATAL|chromium.*(ERROR|WARN)' | tail -8 | tee -a "$OUT" || true
+say "=== ANR / chromium / dialogs ==="
+adb logcat -d 2>/dev/null | grep -Ei 'ANR in|FATAL|chromium.*(ERROR|WARN)|JsPrompt|JsAlert|JsConfirm|onJsPrompt' | tail -12 | tee -a "$OUT" || true
 say "  ping: $(run_js "(function(){return 'pong hb='+(window.__hb||'?')+' mode='+(window.DKQuran?DKQuran.state.mode:'?');})()")"
 say "=== خلاص ==="
