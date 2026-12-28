@@ -148,8 +148,21 @@ RECT_JS = """(function(){
   out.kidsCard = card ? centre(card) : null;
   var tabs = [].slice.call(document.querySelectorAll('[data-screen],nav a,nav button,.tab,.nav-item'));
   out.tabs = tabs.length;
-  var quran = tabs.filter(function(e){ return /^\s*قرآن/.test(e.textContent||''); })[0];
+  var quran = tabs.filter(function(e){
+    return /^\s*قرآن/.test(e.textContent||'') && e.offsetParent !== null &&
+           e.getBoundingClientRect().width > 4;
+  })[0];
   out.quranTab = quran ? centre(quran) : null;
+  out.tabsVisible = tabs.filter(function(e){ return e.offsetParent !== null; }).length;
+  /* What the browser itself finds at that point: if it is not the tab, the rect is not the tab's. */
+  if (out.quranTab) {
+    var el = document.elementFromPoint(out.quranTab[0], out.quranTab[1]);
+    out.quranAt = el ? (el.tagName + ' "' + (el.textContent||'').trim().slice(0,14) + '"') : null;
+  }
+  if (out.kidsCard) {
+    var el2 = document.elementFromPoint(out.kidsCard[0], out.kidsCard[1]);
+    out.kidsAt = el2 ? (el2.tagName + ' "' + (el2.textContent||'').trim().slice(0,14) + '"') : null;
+  }
   return JSON.stringify(out);
 })()"""
 
