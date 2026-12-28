@@ -21,6 +21,11 @@ echo "device: only=${ONLY:-everything}"
 bash scripts/webapp-check.sh "$APK"
 
 case "$ONLY" in
+  newbuild)
+    echo "device: freeze measurement on the new site build, clean cache"
+    bash scripts/webapp-newbuild-freeze.sh || true
+    exit 0
+    ;;
   bridge)
     echo "device: the bridge test only"
     bash scripts/webapp-bridge-real.sh || true
