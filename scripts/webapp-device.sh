@@ -218,6 +218,11 @@ case "$ONLY" in
     bash scripts/webapp-player.sh || true
     exit 0
     ;;
+  kidsreciter)
+    echo "device: kids mode reciter preference"
+    bash scripts/webapp-kids-reciter.sh || true
+    exit 0
+    ;;
   seektap)
     echo "device: real taps on the seek bar, read off the screen"
     bash scripts/webapp-seek-tap.sh || true
