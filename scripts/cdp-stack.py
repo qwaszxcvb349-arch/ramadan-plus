@@ -124,15 +124,27 @@ RECT_JS = """(function(){
     return [Math.round((r.left + r.width/2) * k), Math.round((r.top + r.height/2) * k)];
   }
   var out = {innerW: window.innerWidth, dpr: window.devicePixelRatio};
+  var text = document.body.innerText || '';
+  out.text = text.slice(0, 60);
+  out.sheetOpen = text.indexOf("ندائيك") >= 0;
+  var all = [].slice.call(document.querySelectorAll('button,[role="button"],[data-qz],div'));
+  function byText(re){ return all.filter(function(e){ return re.test((e.textContent||'').trim()) && e.offsetParent !== null; })[0]; }
+  out.sheetOk = out.sheetOpen && byText(/^تمام$/) ? centre(byText(/^تمام$/)) : null;
+  out.sheetX = out.sheetOpen && byText(/^[×✕✖]$/) ? centre(byText(/^[×✕✖]$/)) : null;
   var card = document.querySelector('[data-qz="mode"][data-v="kidsmap"]');
   out.kidsCard = card ? centre(card) : null;
   var tabs = [].slice.call(document.querySelectorAll('[data-screen],nav a,nav button,.tab,.nav-item'));
   out.tabs = tabs.length;
-  var quran = tabs.filter(function(e){ return /^\\s*قرآن/.test(e.textContent||''); })[0];
+  var quran = tabs.filter(function(e){ return /^\s*قرآن/.test(e.textContent||''); })[0];
   out.quranTab = quran ? centre(quran) : null;
-  out.text = (document.body.innerText||'').slice(0,80);
   return JSON.stringify(out);
 })()"""
+
+
+def read_page(ws, mid):
+    info = evaluate(ws, mid, RECT_JS)
+    log("page says: %s" % info)
+    return json.loads(info) if info else None
 
 
 def frames_of(frames, limit=10):
@@ -180,29 +192,37 @@ def main():
     scale = (dev[0] / float(inner)) if (dev and inner) else 1.0
     log("innerWidth=%s deviceWidth=%s scale=%.3f" % (inner, dev[0] if dev else "?", scale))
     evaluate(ws, 4, "window.__cdpScale=%f" % scale)
-    info = evaluate(ws, 5, RECT_JS)
-    log("page says: %s" % info)
-    if not info:
-        log("the page did not answer a DOM read - already unresponsive, nothing to tap")
-        return 3
-    d = json.loads(info)
 
-    if not d.get("kidsCard") and d.get("quranTab"):
-        log("kids card not on screen; opening the Quran tab first")
-        adb_tap(*d["quranTab"])
-        time.sleep(4)
-        info = evaluate(ws, 7, RECT_JS)
-        log("page says now: %s" % info)
-        if not info:
-            log("no answer after the tab tap")
-            return 3
-        d = json.loads(info)
+    d = read_page(ws, 5)
+    if not d:
+        log("the page did not answer a DOM read - nothing to tap")
+        return 3
+
+    # The first-run name sheet sits over the bottom bar and eats taps. Close it before anything.
+    if d.get("sheetOpen"):
+        target = d.get("sheetOk") or d.get("sheetX")
+        log("name sheet is open; closing it at %s" % (target,))
+        if target:
+            adb_tap(*target)
+            time.sleep(2.5)
+            d = read_page(ws, 6) or d
+        else:
+            log("no close button found for the sheet")
+
+    if not d.get("kidsCard"):
+        if d.get("quranTab"):
+            log("opening the Quran tab at %s" % (d["quranTab"],))
+            adb_tap(*d["quranTab"])
+            time.sleep(4)
+            d = read_page(ws, 7) or d
+        else:
+            log("no Quran tab found in the page")
 
     card = d.get("kidsCard")
     if not card:
-        log("the kids card is not in the page - nothing to tap")
+        log("the kids card is not in the page - nothing to tap. screen text: %r" % d.get("text", ""))
         return 4
-    log("kids card at %s, screen text: %r" % (card, d.get("text", "")[:60]))
+    log("kids card at %s" % (card,))
     adb_tap(*card)
 
     log("waiting 5s after the tap")
