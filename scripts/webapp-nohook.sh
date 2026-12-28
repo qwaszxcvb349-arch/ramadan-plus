@@ -23,37 +23,43 @@ say "  screen: ${W}x${H}"
 adb exec-out screencap -p > nohook-0-start.png 2>/dev/null || true
 say "  frame 0: nohook-0-start.png (قبل أي دُسّة)"
 
-OK_X=$((W*500/1000)); OK_Y=$((H*818/1000))
-say "--- ١. دُسّة على «تمام» في الشيت عند ($OK_X,$OK_Y) ---"
-adb shell input tap "$OK_X" "$OK_Y" >/dev/null 2>&1 || true
-sleep 4
-adb exec-out screencap -p > nohook-1-after-sheet.png 2>/dev/null || true
-say "  frame 1: nohook-1-after-sheet.png"
+# الشيت مش بيتقفل بالدُسّة على «تمام» (اتجرّب مرتين)، فبنجرّب زرار الرجوع
+# الأول، وبعدها دُسّة على برّه الشيت، وبعد كل خطوة صورة نتأكد بيها.
+say "--- ١. قفل الشيت: keyevent BACK ---"
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > nohook-1-after-back.png 2>/dev/null || true
+say "  frame 1: nohook-1-after-back.png"
 
-# التطبيق بعد pm clear بيفتح على شاشة «الأذان والصلاحيات»، مش على القرآن —
-# لازم دُسّة على تاب «قرآن» في الشريط السفلي الأول.
+OUT_X=$((W*500/1000)); OUT_Y=$((H*120/1000))
+say "--- ٢. لو لسه: دُسّة برّه الشيت عند ($OUT_X,$OUT_Y) ---"
+adb shell input tap "$OUT_X" "$OUT_Y" >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > nohook-2-after-outside.png 2>/dev/null || true
+say "  frame 2: nohook-2-after-outside.png"
+
 TAB_X=$((W*695/1000)); TAB_Y=$((H*926/1000))
-say "--- ٢. دُسّة على تاب «قرآن» في الشريط السفلي عند ($TAB_X,$TAB_Y) ---"
+say "--- ٣. دُسّة على تاب «قرآن» عند ($TAB_X,$TAB_Y) ---"
 adb shell input tap "$TAB_X" "$TAB_Y" >/dev/null 2>&1 || true
 sleep 4
-adb exec-out screencap -p > nohook-2-quran-tab.png 2>/dev/null || true
-say "  frame 2: nohook-2-quran-tab.png"
+adb exec-out screencap -p > nohook-3-quran-tab.png 2>/dev/null || true
+say "  frame 3: nohook-3-quran-tab.png"
 
 KID_X=$((W*274/1000)); KID_Y=$((H*413/1000))
-say "--- ٣. دُسّة على كارت «الأطفال» عند ($KID_X,$KID_Y) ---"
+say "--- ٤. دُسّة على كارت «الأطفال» عند ($KID_X,$KID_Y) ---"
 adb logcat -c >/dev/null 2>&1 || true
 adb shell input tap "$KID_X" "$KID_Y" >/dev/null 2>&1 || true
 sleep 5
-adb exec-out screencap -p > nohook-3-kids-5s.png 2>/dev/null || true
-say "  frame 3: nohook-3-kids-5s.png"
+adb exec-out screencap -p > nohook-4-kids-5s.png 2>/dev/null || true
+say "  frame 4: nohook-4-kids-5s.png"
 sleep 10
-adb exec-out screencap -p > nohook-4-kids-15s.png 2>/dev/null || true
-say "  frame 4: nohook-4-kids-15s.png"
+adb exec-out screencap -p > nohook-5-kids-15s.png 2>/dev/null || true
+say "  frame 5: nohook-5-kids-15s.png"
 
 say ""
-say "=== هل الشاشتين ٣ و٤ زي بعض؟ ==="
-say "  md5 3: $(md5sum nohook-3-kids-5s.png 2>/dev/null | cut -d' ' -f1)"
-say "  md5 4: $(md5sum nohook-4-kids-15s.png 2>/dev/null | cut -d' ' -f1)"
+say "=== هل شاشتي الأطفال زي بعض؟ ==="
+say "  md5 4: $(md5sum nohook-4-kids-5s.png 2>/dev/null | cut -d' ' -f1)"
+say "  md5 5: $(md5sum nohook-5-kids-15s.png 2>/dev/null | cut -d' ' -f1)"
 
 say ""
 say "=== أخطاء / ANR / حوارات ==="
