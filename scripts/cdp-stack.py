@@ -33,9 +33,13 @@ def to_device(css, vv, dev, inner):
     """
     if not dev:
         return css
-    if vv and vv.get("w"):
-        k = dev[0] / float(vv["w"])
-        return ((css[0] - vv.get("ox", 0)) * k, (css[1] - vv.get("oy", 0)) * k)
+    if vv and vv.get("w") and vv.get("h"):
+        # X and Y do not scale by the same factor: the page lays out 412x842 CSS and the screen is
+        # 1080x2400 device pixels. Using the width for both put the tab 146px too high, and a tap
+        # there does nothing, while a tap at the drawn bar switches screens.
+        kx = dev[0] / float(vv["w"])
+        ky = dev[1] / float(vv["h"])
+        return ((css[0] - vv.get("ox", 0)) * kx, (css[1] - vv.get("oy", 0)) * ky)
     k = dev[0] / float(inner or 1)
     return (css[0] * k, css[1] * k)
 
