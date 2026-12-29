@@ -12,7 +12,7 @@
 
 | # | العيب | الحالة | الدليل |
 |---|-------|--------|--------|
-| 1 | الدُسّة على كارت «الأطفال» مابتفتحش شاشة الأطفال (الصفحة تفضل على الرئيسية) | مرصود | رنّات `only=nohook` 52351086257 و52357467084 — لمس حقيقي بدون أي حقن، وصور قبل/بعد |
+| 1 | **تعليق الصفحة عند فتح وضع الأطفال** — الصفحة بتفضل ترسم آخر إطار وبتوقف الرد على أي نداء (`1+1` → NO ANSWER) | **مؤكد — السبب متحدد** | رن 52438216023: دخول بلمس حقيقي (تاب y=2272) → دُسّة كارت الأطفال → `liveness: NO ANSWER` → **٥/٥ عيّنات `Debugger.pause` على نفس الإطار**: `(anonymous) @ app.js:4434` داخل `watchDigits()` |
 | 2 | في وضع الأطفال بيتحمّل ملف سورة كامل بالقارئ المفضّل (`audio-surah/128/ar.alafasy/1.mp3`) جنب صوت الآية بالحصري المعلم | مرصود | رن 52321033960 (`set-src` في السجل) |
 | 3 | القارئ المفضّل بيتكتب عليه `husary_muallim` عند فتح سورة في الأطفال، والحفظ بيكتب الحالة كلها | مفتوح | كود النسخة المحزومة (`S.reciter = "husary_muallim"; H.save()`)، والقياس على اللايف اتوقف قبل خطوة التشغيل |
 | 4 | «تذكير دوري» بيطلّق مواعيد فايتة كشيت شاشة كاملة بيحجب اللمس | مؤكد | كود `dhikr.js` (periodic افتراضيًا كل ٣٠ دقيقة + `fireReminder` overlay) + صور الرن 52357467084 |
@@ -51,3 +51,41 @@
 - إحداثيات الصفحة (CSS) مش إحداثيات اللمس (بكسل الجهاز): المعامل `deviceWidth / innerWidth`
   (عندنا ١٠٨٠/٤١٢ = ٢.٦٢)، وأدق من كده إن الدُسّة تمشي عبر خط أنابيب إدخال المتصفح
   (`Input.dispatchMouseEvent`) عشان المتصفح يعمل hit-testing بنفسه.
+
+### سبب تعليق وضع الأطفال — `watchDigits()` في `app.js`
+
+**مؤكد بالكود وبالجهاز.** الدالة (حوالين سطر ٤٤٣١ في `app.js` المنشور) بتراقب كل تغييرات الـDOM،
+ولما تلاقي نص فيه أرقام لاتينية بتنادي `arDigitsDom()` اللي **بتكتب** النص العربي في نفس العقدة:
+
+```js
+function watchDigits() {
+  const obs = new MutationObserver(function (muts) {
+    for (let i = 0; i < muts.length; i++) {
+      const m = muts[i];
+      if (m.type === "characterData") {
+        const host = m.target.parentElement;
+        if (host && /[0-9]/.test(m.target.nodeValue || "")) arDigitsDom(host);   // ← بيكتب
+      } else if (m.addedNodes) { … arDigitsDom(n) … }
+    }
+  });
+  obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+```
+
+**الكتابة جوه الـobserver بتعمل mutation جديد، فالـobserver بينده نفسه تاني — حلقة مابتخلصش.**
+عشان كده: الصفحة بتفضل "عايشة" (الـJS بيشتغل) ومابتترسمش ومابتردّش على `evaluateJavascript`، ومفيش ANR
+لأن الخيط مش واقف — هو مشغول على طول.
+
+**الإصلاح المقترح (سطرين في `app.js`، عند الباني):**
+```js
+let busy = false;
+const obs = new MutationObserver(function (muts) {
+  if (busy) return;
+  busy = true;
+  try { /* نفس الجسم */ } finally { obs.takeRecords(); busy = false; }
+});
+```
+وكمان في `arDigitsDom`: `const next = arabicDigits(v); if (next !== v) node.nodeValue = next;`
+عشان مايتكتبش نص زي ما هو ويعمل mutation بلا داعي.
+
+**ليه بيحصل في وضع الأطفال؟** شاشته بترسم نصوص فيها أرقام (آية ١ من ٧، عدّادات) فأول رسم بيفجّر الحلقة.
