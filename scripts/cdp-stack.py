@@ -172,6 +172,11 @@ RECT_JS = r"""(function(){
   var all = [].slice.call(document.querySelectorAll('button,[role="button"],[data-qz],div'));
   function byText(re){ return all.filter(function(e){ return re.test((e.textContent||'').trim()) && e.offsetParent !== null; })[0]; }
   out.sheetOk = out.sheetOpen && byText(/^تمام$/) ? centre(byText(/^تمام$/)) : null;
+  /* The periodic dhikr reminder is a full-screen sheet with its own close button and a «تأجيل» line.
+     It covers the bottom bar and every card, so a run that does not close it measures the sheet. */
+  out.reminderOpen = /وقت أذكار|أذكار الصباح|تأجيل/.test(text);
+  var rclose = byText(/^[×✕✖]$/) || byText(/^تأجيل/);
+  out.reminderClose = out.reminderOpen && rclose ? centre(rclose) : null;
   out.sheetX = out.sheetOpen && byText(/^[×✕✖]$/) ? centre(byText(/^[×✕✖]$/)) : null;
   var card = document.querySelector('[data-qz="mode"][data-v="kidsmap"]');
   out.kidsCard = card ? centre(card) : null;
@@ -517,6 +522,12 @@ def kidsfix(ws, dev):
     # First paint after a cleared app can take longer than the launch wait, and an empty body at one
     # instant is not the same as a page that never draws. Look three more times before saying so.
     d = read_page(ws, 23)
+    if d and d.get("reminderOpen") and d.get("reminderClose"):
+        log("a reminder sheet is covering the page (%r); closing it at %s" %
+            (d.get("text", "")[:40], d.get("reminderClose")))
+        cdp_click(ws, d["reminderClose"][0], d["reminderClose"][1], 220)
+        time.sleep(2.5)
+        d = read_page(ws, 221) or d
     for attempt in range(3):
         if d and (d.get("text") or "").strip() and d.get("kidsCard"):
             break
