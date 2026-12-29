@@ -514,7 +514,16 @@ def kidsfix(ws, dev):
         log("the page is not answering before the tap - nothing to measure")
         return 3
 
+    # First paint after a cleared app can take longer than the launch wait, and an empty body at one
+    # instant is not the same as a page that never draws. Look three more times before saying so.
     d = read_page(ws, 23)
+    for attempt in range(3):
+        if d and (d.get("text") or "").strip() and d.get("kidsCard"):
+            break
+        log("  the page looks empty (text=%r, tabs=%s) - looking again in 8s, attempt %d of 3" %
+            ((d or {}).get("text", ""), (d or {}).get("tabs"), attempt + 1))
+        time.sleep(8)
+        d = read_page(ws, 230 + attempt) or d
     if not d:
         log("no DOM answer")
         return 3
