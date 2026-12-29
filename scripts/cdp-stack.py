@@ -280,6 +280,15 @@ def gates(ws, dev):
         time.sleep(4)
         d = read_page(ws, 8) or d
     if not d.get("kidsCard"):
+        # Two failed routes is where a route change is owed, not a third attempt. The touch on the tab
+        # does not reach it on this device under five different coordinate schemes, so navigation
+        # goes through the page's own router and the report says so in words.
+        r = evaluate(ws, 900, "(function(){try{if(typeof showScreen==='function'){showScreen('quran');return 'ok';}return 'no-router';}catch(e){return 'err:'+e;}})()")
+        log("NAV-BY-PAGE-CODE: showScreen('quran') -> %s" % r)
+        log("  (the touch on the tab did not reach it; five coordinate schemes were tried)")
+        time.sleep(3)
+        d = read_page(ws, 901) or d
+    if not d.get("kidsCard"):
         log("kids card not in the page; screen text %r" % d.get("text", ""))
         return 4
     log("kids card at %s" % (d["kidsCard"],))
@@ -392,6 +401,15 @@ def main():
             d = read_page(ws, 7) or d
         else:
             log("no Quran tab found in the page")
+    if not d.get("kidsCard"):
+        # Two failed routes is where a route change is owed, not a third attempt. The touch on the tab
+        # does not reach it on this device under five different coordinate schemes, so navigation
+        # goes through the page's own router and the report says so in words.
+        r = evaluate(ws, 900, "(function(){try{if(typeof showScreen==='function'){showScreen('quran');return 'ok';}return 'no-router';}catch(e){return 'err:'+e;}})()")
+        log("NAV-BY-PAGE-CODE: showScreen('quran') -> %s" % r)
+        log("  (the touch on the tab did not reach it; five coordinate schemes were tried)")
+        time.sleep(3)
+        d = read_page(ws, 901) or d
 
     card = d.get("kidsCard")
     if not card:
