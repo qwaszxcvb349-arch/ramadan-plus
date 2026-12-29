@@ -13,9 +13,10 @@ on:
     inputs:
       only:
         description: "run only this group: bridge, offline, notify, offline-round, or empty for everything"
+        required: false
+        default: ""
       nopatch:
         description: "1 = build WITHOUT the digit-watcher patch, for the comparison run"
-        default: ""
         required: false
         default: ""
   push:
