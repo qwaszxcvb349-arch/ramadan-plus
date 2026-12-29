@@ -23,6 +23,23 @@ def log(msg):
     print(msg, flush=True)
 
 
+
+def to_device(css, vv, dev, inner):
+    """CSS point -> the pixel a finger has to touch.
+
+    The page reported the Quran tab at 792 CSS, which is 2075 device pixels, and a tap there does
+    nothing; a tap at 2222 - where the bar actually draws - switches screens. So the layout box and
+    the visual viewport disagree, and the visual viewport is the one a finger lives in.
+    """
+    if not dev:
+        return css
+    if vv and vv.get("w"):
+        k = dev[0] / float(vv["w"])
+        return ((css[0] - vv.get("ox", 0)) * k, (css[1] - vv.get("oy", 0)) * k)
+    k = dev[0] / float(inner or 1)
+    return (css[0] * k, css[1] * k)
+
+
 def cdp_click(ws, x, y, mid):
     """Tap at CSS coordinates through the browser's own input pipeline.
 
@@ -142,6 +159,9 @@ RECT_JS = r"""(function(){
     return [Math.round(r.left + r.width/2), Math.round(r.top + r.height/2)];
   }
   var out = {innerW: window.innerWidth, dpr: window.devicePixelRatio};
+  var vv = window.visualViewport;
+  out.vv = vv ? {w: Math.round(vv.width), h: Math.round(vv.height),
+                 scale: vv.scale, ox: Math.round(vv.offsetLeft), oy: Math.round(vv.offsetTop)} : null;
   var text = document.body.innerText || '';
   out.text = text.slice(0, 60);
   out.sheetOpen = text.indexOf("ندائيك") >= 0;
@@ -250,14 +270,18 @@ def gates(ws, dev):
             d = read_page(ws, 7) or d
     if not d.get("kidsCard") and d.get("quranTab"):
         log("opening the Quran tab at %s" % (d["quranTab"],))
-        cdp_click(ws, d["quranTab"][0], d["quranTab"][1], 210)
+        p = to_device(d["quranTab"], d.get("vv"), dev, d.get("innerW"))
+        log("  tab in device pixels: %s" % (tuple(round(v) for v in p),))
+        adb_tap(p[0], p[1])
         time.sleep(4)
         d = read_page(ws, 8) or d
     if not d.get("kidsCard"):
         log("kids card not in the page; screen text %r" % d.get("text", ""))
         return 4
     log("kids card at %s" % (d["kidsCard"],))
-    cdp_click(ws, d["kidsCard"][0], d["kidsCard"][1], 220)
+    p = to_device(d["kidsCard"], d.get("vv"), dev, d.get("innerW"))
+    log("  kids card in device pixels: %s" % (tuple(round(v) for v in p),))
+    adb_tap(p[0], p[1])
     time.sleep(4)
     alive = evaluate(ws, 9, "1+1", timeout=10)
     log("after kids card, liveness: %s" % (alive if alive is not None else "NO ANSWER"))
@@ -357,7 +381,9 @@ def main():
     if not d.get("kidsCard"):
         if d.get("quranTab"):
             log("opening the Quran tab at %s" % (d["quranTab"],))
-            cdp_click(ws, d["quranTab"][0], d["quranTab"][1], 210)
+            p = to_device(d["quranTab"], d.get("vv"), dev, d.get("innerW"))
+            log("  tab in device pixels: %s" % (tuple(round(v) for v in p),))
+            adb_tap(p[0], p[1])
             time.sleep(4)
             d = read_page(ws, 7) or d
         else:
@@ -368,7 +394,9 @@ def main():
         log("the kids card is not in the page - nothing to tap. screen text: %r" % d.get("text", ""))
         return 4
     log("kids card at %s" % (card,))
-    cdp_click(ws, card[0], card[1], 230)
+    p = to_device(card, d.get("vv"), dev, d.get("innerW"))
+    log("  kids card in device pixels: %s" % (tuple(round(v) for v in p),))
+    adb_tap(p[0], p[1])
 
     log("waiting 5s after the tap")
     time.sleep(5)
