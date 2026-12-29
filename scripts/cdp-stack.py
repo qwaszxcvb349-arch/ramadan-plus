@@ -418,6 +418,56 @@ def tab_probe(ws, dev):
     return 0
 
 
+
+def tab_tap_ladder(ws, dev):
+    """A real system tap on the Quran tab, in the normal state, at four points inside its own box.
+
+    The element is a real <button data-screen="quran">, a JS click does nothing (the handler ignores
+    untrusted events or the first-run state blocks it), and the tab's own box spans y 2178-2337 in
+    device pixels. So: close the first-run sheet, then tap inside that box and look after each tap.
+    """
+    r = evaluate(ws, 3, "(function(){try{if(typeof document!=='undefined'){return 'ok';}}catch(e){return 'e';}})()")
+    subprocess.run(["adb", "shell", "input", "keyevent", "4"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    log("sent BACK to close the first-run sheet")
+    time.sleep(3)
+    d = read_page(ws, 4)
+    if not d:
+        return 3
+    if not d.get("quranTab"):
+        log("no visible Quran tab")
+        return 4
+    rect = evaluate(ws, 5, r"""(function(){
+      var tabs=[].slice.call(document.querySelectorAll('[data-screen],nav a,nav button,.tab,.nav-item'));
+      var q=tabs.filter(function(e){return /^\s*قرآن/.test(e.textContent||'')&&e.offsetParent!==null&&e.getBoundingClientRect().width>4;})[0];
+      if(!q) return null;
+      var r=q.getBoundingClientRect();
+      return JSON.stringify([r.left, r.top, r.width, r.height]);
+    })()""")
+    if not rect:
+        log("no rect")
+        return 4
+    left, top, w, h = json.loads(rect)
+    vv = d.get("vv") or {}
+    kx = dev[0] / float(vv.get("w") or d.get("innerW") or 1)
+    ky = dev[1] / float(vv.get("h") or 1)
+    x = round((left + w / 2) * kx)
+    ys = [round((top + h * f) * ky) for f in (0.2, 0.4, 0.6, 0.8)]
+    log("tab box in CSS: left=%.0f top=%.0f w=%.0f h=%.0f -> tap x=%d, ys=%s" % (left, top, w, h, x, ys))
+    for i, y in enumerate(ys):
+        adb_tap(x, y)
+        time.sleep(3)
+        now = evaluate(ws, 10 + i, """(function(){
+          return JSON.stringify({text:(document.body.innerText||'').slice(0,40),
+            kidsCard: !!document.querySelector('[data-qz=\"mode\"][data-v=\"kidsmap\"]')});
+        })()""")
+        log("after tap at y=%d: %s" % (y, now))
+        if now and '"kidsCard":true' in now:
+            log("RESULT: a real tap opened the Quran screen at y=%d" % y)
+            return 0
+    log("RESULT: four real taps inside the tab's own box did not open the Quran screen")
+    return 0
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9222
     mode = sys.argv[2] if len(sys.argv) > 2 else "stack"
@@ -437,6 +487,9 @@ def main():
     ws.send({"id": 2, "method": "Runtime.enable"})
     ws.wait_for(want_id=2, timeout=10)
     log("attached to %s" % pages[0].get("url", "")[:60])
+
+    if mode == "tabtap":
+        return tab_tap_ladder(ws, dev)
 
     if mode == "tab":
         return tab_probe(ws, dev)

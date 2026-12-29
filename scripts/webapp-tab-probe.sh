@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# هل تاب «قرآن» مربوط أصلًا، ولا هو مربوط ومش بيوصلّه صباع؟
-# سؤال واحد: .click() على العنصر نفسه. لو فتح الشاشة ⇒ العنصر والـhandler سليمين، والمشكلة في
-# استقبال اللمس. لو مافتحهاش ⇒ الـhandler مش مربوط، وده باج في الكود.
+# هل تاب «قرآن» بيفتح الشاشة بدُسّة حقيقية في الحالة العادية؟
+# الرن السابق أثبت إن العنصر <button data-screen="quran"> حقيقي وإن .click() عليه مابيفتحش
+# (الماركب بيتجاهل الحدث الصناعي). فدلوقتي: نقفل حالة أول تشغيل (BACK)، وبعدها دُسّات adb
+# حقيقية على أربع نقط جوه صندوق الزرار نفسه، وبعد كل واحدة بنقرا الصفحة.
 set -uo pipefail
 
 PKG="com.ramadanplus.web"
@@ -21,7 +22,7 @@ say "  devtools socket: ${SOCK:-NONE}"
 adb forward --remove-all >/dev/null 2>&1 || true
 adb forward tcp:9222 localabstract:"$SOCK" >/dev/null 2>&1 || true
 
-python3 scripts/cdp-stack.py 9222 tab > cdp-tab.txt 2>&1 || true
+python3 scripts/cdp-stack.py 9222 tabtap > cdp-tab.txt 2>&1 || true
 cat cdp-tab.txt | tee -a "$OUT" || true
 adb exec-out screencap -p > tab-1-after.png 2>/dev/null || true
 say "  frame: tab-1-after.png"
