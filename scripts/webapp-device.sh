@@ -21,6 +21,11 @@ echo "device: only=${ONLY:-everything}"
 bash scripts/webapp-check.sh "$APK"
 
 case "$ONLY" in
+  tabprobe)
+    echo "device: is the Quran tab wired, or only unreachable by finger"
+    bash scripts/webapp-tab-probe.sh || true
+    exit 0
+    ;;
   gatesmine)
     echo "device: my own 93a and 94 measurements"
     bash scripts/webapp-gates-mine.sh || true

@@ -345,6 +345,79 @@ def gates(ws, dev):
     return 0
 
 
+
+TAB_JS = r"""(function(){
+  var out = {};
+  var tabs = [].slice.call(document.querySelectorAll('[data-screen],nav a,nav button,.tab,.nav-item'));
+  var q = tabs.filter(function(e){
+    return /^\s*قرآن/.test(e.textContent||'') && e.offsetParent !== null &&
+           e.getBoundingClientRect().width > 4;
+  })[0];
+  if (!q) { out.found = false; return JSON.stringify(out); }
+  out.found = true;
+  var r = q.getBoundingClientRect();
+  out.tag = q.tagName;
+  out.cls = String(q.className || '').slice(0, 60);
+  out.dataScreen = q.getAttribute('data-screen');
+  out.hasOnclick = typeof q.onclick === 'function';
+  out.rect = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+  var anc = q, chain = [];
+  for (var i = 0; i < 4 && anc; i++) {
+    chain.push(anc.tagName + (anc.getAttribute && anc.getAttribute('data-screen') ? '[data-screen=' + anc.getAttribute('data-screen') + ']' : '') +
+               (anc.getAttribute && anc.getAttribute('data-action') ? '[data-action=' + anc.getAttribute('data-action') + ']' : ''));
+    anc = anc.parentElement;
+  }
+  out.ancestors = chain.join(' < ');
+  var a = q.closest('a,button,[data-screen],[data-action]');
+  out.actionable = a ? (a.tagName + (a.getAttribute('data-screen') ? '[data-screen=' + a.getAttribute('data-screen') + ']' : '') +
+                        (a.getAttribute('data-action') ? '[data-action=' + a.getAttribute('data-action') + ']' : '')) : null;
+  var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  var at = document.elementFromPoint(cx, cy), atChain = [];
+  var node = at;
+  for (var j = 0; j < 3 && node; j++) {
+    atChain.push(node.tagName + (node.className ? '.' + String(node.className).split(' ')[0] : ''));
+    node = node.parentElement;
+  }
+  out.atPoint = atChain.join(' < ');
+  out.sameElement = !!(at && (at === q || q.contains(at) || (at.closest && at.closest('[data-screen],nav a,nav button,.tab,.nav-item') === q)));
+  return JSON.stringify(out);
+})()"""
+
+
+def tab_probe(ws, dev):
+    """Is the Quran tab wired, or is it only unreachable by finger? One question, one answer."""
+    d = read_page(ws, 3)
+    if not d:
+        log("no DOM answer")
+        return 3
+    info = evaluate(ws, 4, TAB_JS)
+    log("tab element: %s" % info)
+    if not info:
+        return 4
+    t = json.loads(info)
+    if not t.get("found"):
+        log("no visible Quran tab found")
+        return 4
+    before = evaluate(ws, 5, "document.body.innerText.slice(0,40)")
+    log("screen before: %r" % before)
+    clicked = evaluate(ws, 6, r"""(function(){
+      var tabs=[].slice.call(document.querySelectorAll('[data-screen],nav a,nav button,.tab,.nav-item'));
+      var q=tabs.filter(function(e){return /^\s*قرآن/.test(e.textContent||'')&&e.offsetParent!==null&&e.getBoundingClientRect().width>4;})[0];
+      if(!q) return 'no-tab';
+      try{ q.click(); return 'clicked'; }catch(e){ return 'err:'+e; }
+    })()""")
+    log("JS .click() on the element: %s" % clicked)
+    time.sleep(3)
+    after = evaluate(ws, 7, """(function(){
+      return JSON.stringify({
+        text: (document.body.innerText||'').slice(0,40),
+        kidsCard: !!document.querySelector('[data-qz=\"mode\"][data-v=\"kidsmap\"]')
+      });
+    })()""")
+    log("screen after: %s" % after)
+    return 0
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9222
     mode = sys.argv[2] if len(sys.argv) > 2 else "stack"
@@ -364,6 +437,9 @@ def main():
     ws.send({"id": 2, "method": "Runtime.enable"})
     ws.wait_for(want_id=2, timeout=10)
     log("attached to %s" % pages[0].get("url", "")[:60])
+
+    if mode == "tab":
+        return tab_probe(ws, dev)
 
     if mode == "gates":
         return gates(ws, dev)
