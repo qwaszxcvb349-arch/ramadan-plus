@@ -28,7 +28,11 @@ fi
 # inside the APK to the snapshot byte for byte, so patching only the copy made the build fail its own
 # check ("does not match its own snapshot") - the check was right and the patch was in the wrong place.
 # Idempotent, and it fails the build if the site's code moved instead of passing quietly.
-python3 scripts/patch-site-digits.py "$SNAP/app.js" || exit 1
+if [ "${PATCH_SITE_DIGITS:-1}" = "0" ]; then
+  echo "patch-site-digits: SKIPPED on purpose - this build is the one without the fix, for comparison"
+else
+  python3 scripts/patch-site-digits.py "$SNAP/app.js" || exit 1
+fi
 
 SITE_FROM="$SNAP" bash scripts/bundle-site.sh || exit 1
 bash scripts/gradle-retry.sh ./gradlew :webapp:assembleDebug :webapp:assembleRelease --stacktrace || exit 1

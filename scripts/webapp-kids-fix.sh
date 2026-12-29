@@ -11,7 +11,16 @@ set -uo pipefail
 
 PKG="com.ramadanplus.web"
 MODE="${1:-kidsfix}"
-if [ "$MODE" = "digits" ]; then OUT="evidence-digits.txt"; else OUT="evidence-kidsfix.txt"; fi
+CDP_MODE="$MODE"
+if [ "$MODE" = "digits" ]; then OUT="evidence-digits.txt"; fi
+if [ "$MODE" = "kidsfix" ]; then OUT="evidence-kidsfix.txt"; fi
+if [ "$MODE" = "kidsfixlive" ]; then
+  # The same scenario on a build WITHOUT the patch: the copy that runs is the published one, and that
+  # is the point of the run, so the gate says so instead of stopping.
+  OUT="evidence-kidsfix-live.txt"
+  CDP_MODE="kidsfix"
+  export RP_ALLOW_LIVE=1
+fi
 : > "$OUT"
 say() { echo "$1" | tee -a "$OUT"; }
 
@@ -78,7 +87,7 @@ adb forward --remove-all >/dev/null 2>&1 || true
 adb forward tcp:9222 localabstract:"$SOCK" >/dev/null 2>&1 || true
 
 adb exec-out screencap -p > "screenshot-$MODE-0-start.png" 2>/dev/null || true
-python3 scripts/cdp-stack.py 9222 "$MODE" > "cdp-$MODE.txt" 2>&1 || true
+python3 scripts/cdp-stack.py 9222 "$CDP_MODE" > "cdp-$MODE.txt" 2>&1 || true
 cat "cdp-$MODE.txt" | tee -a "$OUT" || true
 sleep 1
 adb exec-out screencap -p > "screenshot-$MODE-1-after.png" 2>/dev/null || true

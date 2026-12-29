@@ -13,6 +13,9 @@ on:
     inputs:
       only:
         description: "run only this group: bridge, offline, notify, offline-round, or empty for everything"
+      nopatch:
+        description: "1 = build WITHOUT the digit-watcher patch, for the comparison run"
+        default: ""
         required: false
         default: ""
   push:
@@ -140,6 +143,8 @@ jobs:
       # published build number - and rebuilt if the site publishes again while this build runs.
       - name: Put the published site inside the APK and build both wrappers
         run: bash scripts/bundle-and-build.sh
+        env:
+          PATCH_SITE_DIGITS: ${{ inputs.nopatch == '1' && '0' || '1' }}
 
       # The Trusted Web Activity build of the same page: same applicationId, same key, higher
       # version code, so it installs over the wrapper with nothing to uninstall.

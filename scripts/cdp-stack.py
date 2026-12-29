@@ -648,6 +648,10 @@ def running_copy(ws, mid):
     log("app.js as the page itself received it: %s" % (src,))
     if str(src).startswith("PATCHED"):
         return True
+    if os.environ.get("RP_ALLOW_LIVE") == "1":
+        log("the running copy is NOT the patched one (%r) - this run measures the build WITHOUT the"
+            " fix, on purpose, as the comparison" % (src,))
+        return True
     log("THE RUNNING COPY IS NOT THE PATCHED ONE (%r), so this run does not measure the fix" % (src,))
     if str(src).startswith("LIVE"):
         log("the page's own worker served the live app.js from its cache - the fix inside the APK"

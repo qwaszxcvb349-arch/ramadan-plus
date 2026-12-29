@@ -51,6 +51,11 @@ case "$ONLY" in
     bash scripts/webapp-kids-fix.sh digits || true
     exit 0
     ;;
+  kidsfixlive)
+    echo "device: the same first-launch-offline scenario on the build WITHOUT the fix"
+    bash scripts/webapp-kids-fix.sh kidsfixlive || true
+    exit 0
+    ;;
   nohook)
     echo "device: real taps only, no injected JS"
     bash scripts/webapp-nohook.sh || true
