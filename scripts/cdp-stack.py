@@ -515,6 +515,17 @@ def kidsfix(ws, dev):
     log("digit-watcher counter: %s" % hook)
     before = evaluate(ws, 22, "1+1", timeout=10)
     log("liveness before any tap: %s" % (before if before is not None else "NO ANSWER"))
+    # "The page answers 1+1" is not "the app ran": an arithmetic expression is answered by the engine
+    # whether or not app.js reached its end. These say whether app.js actually finished.
+    boot = evaluate(ws, 202, """(function(){return JSON.stringify({
+      arDigitsDom: typeof window.arDigitsDom,
+      showScreen: typeof window.showScreen,
+      state: typeof window.state,
+      tabs: document.querySelectorAll('[data-screen]').length,
+      bodyChildren: document.body ? document.body.children.length : -1,
+      bodyText: ((document.body && document.body.innerText) || '').slice(0, 40)
+    });})()""")
+    log("boot state: %s" % (boot,))
     if before is None:
         log("the page is not answering before the tap - nothing to measure")
         return 3

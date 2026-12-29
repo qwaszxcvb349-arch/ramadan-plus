@@ -19,6 +19,10 @@ on:
         description: "1 = build WITHOUT the digit-watcher patch, for the comparison run"
         required: false
         default: ""
+      digitspatch:
+        description: "1 = build WITH the digit-watcher patch (off by default while it is under suspicion)"
+        required: false
+        default: ""
   push:
     branches: ['**']
     paths:
@@ -145,7 +149,7 @@ jobs:
       - name: Put the published site inside the APK and build both wrappers
         run: bash scripts/bundle-and-build.sh
         env:
-          PATCH_SITE_DIGITS: ${{ inputs.nopatch == '1' && '0' || '0' }}
+          PATCH_SITE_DIGITS: ${{ inputs.digitspatch == '1' && '1' || '0' }}
           PATCH_SITE_REMINDER: ${{ inputs.nopatch == '1' && '0' || '1' }}
 
       # The Trusted Web Activity build of the same page: same applicationId, same key, higher
