@@ -732,6 +732,87 @@ def digits(ws, dev):
     return 0
 
 
+REMINDER_JS = r"""(function(){
+  var o = document.querySelector('.dk-overlay.dk-reminder-overlay');
+  if (!o) return JSON.stringify({present: false, overlays: document.querySelectorAll('.dk-overlay').length});
+  var card = o.querySelector('.dk-reminder');
+  var so = getComputedStyle(o), sc = card ? getComputedStyle(card) : null;
+  var r = card ? card.getBoundingClientRect() : null;
+  var nav = document.querySelector('[data-screen="quran"]');
+  var nr = nav ? nav.getBoundingClientRect() : null;
+  return JSON.stringify({
+    present: true,
+    overlayPointerEvents: so.pointerEvents,
+    overlayBackground: so.backgroundColor,
+    overlayFilter: so.webkitBackdropFilter || so.backdropFilter,
+    cardPointerEvents: sc ? sc.pointerEvents : null,
+    cardTop: r ? Math.round(r.top) : null,
+    cardBottom: r ? Math.round(r.bottom) : null,
+    navTop: nr ? Math.round(nr.top) : null,
+    navVisible: !!nav && nav.offsetParent !== null,
+    atNavPoint: (function(){ if(!nr) return null; var el=document.elementFromPoint(nr.left+nr.width/2, nr.top+nr.height/2);
+      return el ? (el.tagName + '.' + String(el.className||'').split(' ')[0]) : null; })()
+  });
+})()"""
+
+
+def reminder(ws, dev):
+    """Does the dhikr reminder still cover the app, or does the app stay usable behind it?
+
+    The measured failure: a full-screen overlay with a dark backdrop took every touch, so a fresh
+    launch showed a card over everything and nothing else was reachable. The fix keeps the card and
+    takes the trap away - the overlay stops taking touches, stops dimming, and the card sits above the
+    bottom bar. Each of those is read here, and then a real tap on the tab proves the navigation works
+    while the card is up.
+    """
+    if not running_copy(ws, 20):
+        return 5
+    d = read_page(ws, 22)
+    for attempt in range(3):
+        info = evaluate(ws, 300 + attempt, REMINDER_JS)
+        try:
+            j = json.loads(info) if info else {}
+        except Exception:
+            j = {}
+        if j.get("present"):
+            break
+        log("  no reminder card on screen yet (attempt %d of 3) - waiting 10s" % (attempt + 1))
+        time.sleep(10)
+    log("reminder state: %s" % info)
+    try:
+        j = json.loads(info) if info else {}
+    except Exception:
+        j = {}
+    if not j.get("present"):
+        log("NO REMINDER CARD ON SCREEN - nothing to measure in this run")
+        return 7
+    log("  overlay takes touches: %s (want none)" % j.get("overlayPointerEvents"))
+    log("  overlay dims the page: %s %s (want transparent, no blur)" %
+        (j.get("overlayBackground"), j.get("overlayFilter")))
+    log("  the card takes touches: %s (want auto)" % j.get("cardPointerEvents"))
+    log("  card bottom=%s, tab top=%s (the card must end above the bar)" % (j.get("cardBottom"), j.get("navTop")))
+    log("  what the browser finds at the tab's own point: %s" % j.get("atNavPoint"))
+
+    d = d or read_page(ws, 23)
+    tab = (d or {}).get("quranTab")
+    if not tab:
+        log("the Quran tab is not in the page - the tap test cannot run")
+        return 4
+    p = to_device(tab, (d or {}).get("vv"), dev, (d or {}).get("innerW"))
+    log("a real tap on the tab at device %s, with the card still up" % (tuple(round(v) for v in p),))
+    adb_tap(p[0], p[1])
+    time.sleep(4)
+    after = read_page(ws, 24)
+    if not after:
+        log("NO ANSWER after the tab tap - the page stopped answering")
+        return 6
+    log("after the tap the page says: %r, kidsCard=%s" % (after.get("text", "")[:50], after.get("kidsCard")))
+    log("the reminder is still up: %s" % json.loads(evaluate(ws, 25, REMINDER_JS) or "{}").get("present"))
+    alive = evaluate(ws, 26, "1+1", timeout=10)
+    log("liveness after the tap: %s" % (alive if alive is not None else "NO ANSWER"))
+    return 0
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9222
     mode = sys.argv[2] if len(sys.argv) > 2 else "stack"
@@ -766,6 +847,9 @@ def main():
 
     if mode == "digits":
         return digits(ws, dev)
+
+    if mode == "reminder":
+        return reminder(ws, dev)
 
     if mode == "gatesprog":
         return gates(ws, dev, prog=True)

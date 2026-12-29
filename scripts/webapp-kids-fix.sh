@@ -13,6 +13,7 @@ PKG="com.ramadanplus.web"
 MODE="${1:-kidsfix}"
 CDP_MODE="$MODE"
 if [ "$MODE" = "digits" ]; then OUT="evidence-digits.txt"; fi
+if [ "$MODE" = "reminder" ]; then OUT="evidence-reminder.txt"; fi
 if [ "$MODE" = "kidsfix" ]; then OUT="evidence-kidsfix.txt"; fi
 if [ "$MODE" = "kidsfixlive" ]; then
   # The same scenario on a build WITHOUT the patch: the copy that runs is the published one, and that

@@ -307,6 +307,8 @@ jobs:
             evidence-kids-stack*.txt
             evidence-kidsfix*.txt
             evidence-digits*.txt
+            evidence-reminder*.txt
+            screenshot-reminder-*.png
             screenshot-digits-*.png
             screenshot-kidsfix-*.png
             evidence-gates-mine*.txt

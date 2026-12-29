@@ -56,6 +56,11 @@ case "$ONLY" in
     bash scripts/webapp-kids-fix.sh kidsfixlive || true
     exit 0
     ;;
+  reminder)
+    echo "device: does the dhikr reminder still cover the app and swallow taps"
+    bash scripts/webapp-kids-fix.sh reminder || true
+    exit 0
+    ;;
   nohook)
     echo "device: real taps only, no injected JS"
     bash scripts/webapp-nohook.sh || true

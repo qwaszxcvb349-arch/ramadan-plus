@@ -32,6 +32,9 @@ if [ "${PATCH_SITE_DIGITS:-1}" = "0" ]; then
   echo "patch-site-digits: SKIPPED on purpose - this build is the one without the fix, for comparison"
 else
   python3 scripts/patch-site-digits.py "$SNAP/app.js" || exit 1
+  # The dhikr reminder covers the whole screen and takes every touch; measured on the device. Same
+  # rule as above: patched in the snapshot so the byte-for-byte check at the end stays honest.
+  python3 scripts/patch-site-reminder.py "$SNAP/dhikr.js" "$SNAP/dhikr.css" || exit 1
 fi
 
 SITE_FROM="$SNAP" bash scripts/bundle-site.sh || exit 1
