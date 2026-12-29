@@ -28,13 +28,22 @@ fi
 # inside the APK to the snapshot byte for byte, so patching only the copy made the build fail its own
 # check ("does not match its own snapshot") - the check was right and the patch was in the wrong place.
 # Idempotent, and it fails the build if the site's code moved instead of passing quietly.
-if [ "${PATCH_SITE_DIGITS:-1}" = "0" ]; then
-  echo "patch-site-digits: SKIPPED on purpose - this build is the one without the fix, for comparison"
-else
+# The digit fix is OFF by default until it is understood: on 29 Dec two builds carrying it drew an
+# empty page while the same scripts on a build without it drew the whole app (runs 52468910751 and
+# 52473708393). A build that blanks the app must not be the default. PATCH_SITE_DIGITS=1 turns it on
+# for the diagnostic run.
+if [ "${PATCH_SITE_DIGITS:-0}" = "1" ]; then
   python3 scripts/patch-site-digits.py "$SNAP/app.js" || exit 1
-  # The dhikr reminder covers the whole screen and takes every touch; measured on the device. Same
-  # rule as above: patched in the snapshot so the byte-for-byte check at the end stays honest.
+else
+  echo "patch-site-digits: NOT APPLIED - the digit fix is under suspicion, see docs/DEFECTS-BY-OWNER.md"
+fi
+
+# The dhikr reminder covers the whole screen and takes every touch; measured on the device. Same rule
+# as above: patched in the snapshot so the byte-for-byte check at the end stays honest.
+if [ "${PATCH_SITE_REMINDER:-1}" = "1" ]; then
   python3 scripts/patch-site-reminder.py "$SNAP/dhikr.js" "$SNAP/dhikr.css" || exit 1
+else
+  echo "patch-site-reminder: skipped on purpose"
 fi
 
 SITE_FROM="$SNAP" bash scripts/bundle-site.sh || exit 1

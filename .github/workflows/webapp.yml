@@ -145,7 +145,8 @@ jobs:
       - name: Put the published site inside the APK and build both wrappers
         run: bash scripts/bundle-and-build.sh
         env:
-          PATCH_SITE_DIGITS: ${{ inputs.nopatch == '1' && '0' || '1' }}
+          PATCH_SITE_DIGITS: ${{ inputs.nopatch == '1' && '0' || '0' }}
+          PATCH_SITE_REMINDER: ${{ inputs.nopatch == '1' && '0' || '1' }}
 
       # The Trusted Web Activity build of the same page: same applicationId, same key, higher
       # version code, so it installs over the wrapper with nothing to uninstall.
