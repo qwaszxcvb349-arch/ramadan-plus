@@ -31,6 +31,11 @@ case "$ONLY" in
     bash scripts/webapp-gates-mine.sh || true
     exit 0
     ;;
+  gatesprog)
+    echo "device: 93a and 94, entered programmatically (named as such in the log)"
+    CDP_MODE=gatesprog bash scripts/webapp-gates-mine.sh || true
+    exit 0
+    ;;
   kidsstack)
     echo "device: the JS stack behind the kids hang (debug build)"
     bash scripts/webapp-kids-stack.sh || true

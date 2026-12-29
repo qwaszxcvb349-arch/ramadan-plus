@@ -27,7 +27,7 @@ adb forward --remove-all >/dev/null 2>&1 || true
 adb forward tcp:9222 localabstract:"$SOCK" >/dev/null 2>&1 || true
 
 adb exec-out screencap -p > gates-0-start.png 2>/dev/null || true
-python3 scripts/cdp-stack.py 9222 gates > cdp-gates.txt 2>&1 || true
+python3 scripts/cdp-stack.py 9222 "${CDP_MODE:-gates}" > cdp-gates.txt 2>&1 || true
 cat cdp-gates.txt | tee -a "$OUT" || true
 adb exec-out screencap -p > gates-1-after.png 2>/dev/null || true
 say ""

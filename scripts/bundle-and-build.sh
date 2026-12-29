@@ -20,13 +20,17 @@ else
   echo "bundle-and-build: using the snapshot already at $SNAP (build $(tr -d '[:space:]' < "$SNAP/BUILD"))"
 fi
 
-SITE_FROM="$SNAP" bash scripts/bundle-site.sh || exit 1
-
 # The bundled shell carries one fix the published site does not have yet: the digit watcher in app.js
 # called itself forever after a mutation it made itself, and the page stopped answering. Measured on
-# the device (five samples, one frame). Applied here because the snapshot is taken from the live site
-# and would otherwise overwrite it; idempotent, and it fails the build if the site's code moved.
-python3 scripts/patch-site-digits.py webapp/src/main/assets/site/app.js || exit 1
+# the device (five samples, one frame).
+#
+# It is applied to the SNAPSHOT, not to the copied folder: the check at the end compares the copy
+# inside the APK to the snapshot byte for byte, so patching only the copy made the build fail its own
+# check ("does not match its own snapshot") - the check was right and the patch was in the wrong place.
+# Idempotent, and it fails the build if the site's code moved instead of passing quietly.
+python3 scripts/patch-site-digits.py "$SNAP/app.js" || exit 1
+
+SITE_FROM="$SNAP" bash scripts/bundle-site.sh || exit 1
 bash scripts/gradle-retry.sh ./gradlew :webapp:assembleDebug :webapp:assembleRelease --stacktrace || exit 1
 [ -f "$APK" ] || { echo "bundle-and-build: no release APK at $APK"; exit 1; }
 

@@ -252,8 +252,12 @@ def drain(ws, seconds):
 MP3_JS = "performance.getEntriesByType('resource').filter(function(e){return /\\.mp3/.test(e.name);}).length"
 
 
-def gates(ws, dev):
-    """My own measurements, named as mine: 93a («→ السور») and 94 (mp3 requests over ten taps)."""
+def gates(ws, dev, prog=False):
+    """My own measurements, named as mine: 93a («→ السور») and 94 (mp3 requests over ten taps).
+
+    prog=True is the programmatic entry: the card is entered by a touch the browser dispatches at the
+    card's own box, not by a finger on the screen. The log says which one ran, in words.
+    """
     inner = evaluate(ws, 3, "window.innerWidth")
     scale = (dev[0] / float(inner)) if (dev and inner) else 1.0
     log("innerWidth=%s deviceWidth=%s scale=%.3f" % (inner, dev[0] if dev else "?", scale))
@@ -292,9 +296,13 @@ def gates(ws, dev):
         log("kids card not in the page; screen text %r" % d.get("text", ""))
         return 4
     log("kids card at %s" % (d["kidsCard"],))
-    p = to_device(d["kidsCard"], d.get("vv"), dev, d.get("innerW"))
-    log("  kids card in device pixels: %s" % (tuple(round(v) for v in p),))
-    adb_tap(p[0], p[1])
+    if prog:
+        log("PROGRAMMATIC ENTRY: a touch the browser dispatches at the card's own box, not a finger")
+        cdp_click(ws, d["kidsCard"][0], d["kidsCard"][1], 230)
+    else:
+        p = to_device(d["kidsCard"], d.get("vv"), dev, d.get("innerW"))
+        log("  kids card in device pixels: %s" % (tuple(round(v) for v in p),))
+        adb_tap(p[0], p[1])
     time.sleep(4)
     alive = evaluate(ws, 9, "1+1", timeout=10)
     log("after kids card, liveness: %s" % (alive if alive is not None else "NO ANSWER"))
@@ -658,6 +666,9 @@ def main():
 
     if mode == "kidsfix":
         return kidsfix(ws, dev)
+
+    if mode == "gatesprog":
+        return gates(ws, dev, prog=True)
 
     # The page reports CSS pixels; a touch takes device pixels. The two differ by the WebView's
     # scale factor, and getting it wrong is what sent three earlier taps to the wrong place.
