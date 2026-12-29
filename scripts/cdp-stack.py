@@ -505,10 +505,21 @@ def kidsfix(ws, dev):
     """
     href = evaluate(ws, 20, "location.href")
     log("the page in the tab: %s" % (href,))
-    if not href or "appassets" not in str(href):
-        log("NOT THE BUNDLED COPY: the tab is on %r, so what ran is not the copy inside the APK."
-            % (href,))
-        log("the fix is NOT measured by this run")
+    # The tab is ALWAYS the site's own address: with no network the wrapper answers that address from
+    # the copy inside the APK through shouldInterceptRequest. So the address says nothing about which
+    # bytes ran. Ask for app.js over the page's own path and read which version came back.
+    evaluate(ws, 200, """(function(){window.__src='pending';
+      fetch('app.js',{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+        window.__src=(t.indexOf('obs.takeRecords();')>=0?'PATCHED':'LIVE')+':'+t.length;
+      }).catch(function(e){window.__src='ERR:'+e;});return 1;})()""")
+    time.sleep(3)
+    src = evaluate(ws, 201, "window.__src")
+    log("app.js as the page itself received it: %s" % (src,))
+    if not str(src).startswith("PATCHED"):
+        log("THE RUNNING COPY IS NOT THE PATCHED ONE (%r), so this run does not measure the fix" % (src,))
+        if str(src).startswith("LIVE"):
+            log("the page's own worker served the live app.js from its cache - the fix inside the APK"
+                " only reaches a page with no cached shell")
         return 5
 
     hook = evaluate(ws, 21, DIGIT_HOOK_JS)

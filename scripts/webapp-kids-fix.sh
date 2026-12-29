@@ -10,7 +10,7 @@
 set -uo pipefail
 
 PKG="com.ramadanplus.web"
-OUT="evidence-kids-fix.txt"
+OUT="evidence-kidsfix.txt"
 : > "$OUT"
 say() { echo "$1" | tee -a "$OUT"; }
 
@@ -55,6 +55,10 @@ if echo "$NET" | grep -q "bytes from"; then
   say "STILL ONLINE — the page would be the live site, not the copy this build changed"
 fi
 
+# A cleared app has no cached shell, so with no network the only app.js the page can get is the one
+# inside the APK. Without this the page's own worker serves the live copy from its cache and the run
+# measures the published code instead of the fix - which is exactly what the first run did.
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
@@ -72,14 +76,14 @@ fi
 adb forward --remove-all >/dev/null 2>&1 || true
 adb forward tcp:9222 localabstract:"$SOCK" >/dev/null 2>&1 || true
 
-adb exec-out screencap -p > kf-0-start.png 2>/dev/null || true
-python3 scripts/cdp-stack.py 9222 kidsfix > cdp-fix.txt 2>&1 || true
-cat cdp-fix.txt | tee -a "$OUT" || true
+adb exec-out screencap -p > screenshot-kidsfix-0-start.png 2>/dev/null || true
+python3 scripts/cdp-stack.py 9222 kidsfix > cdp-kidsfix.txt 2>&1 || true
+cat cdp-kidsfix.txt | tee -a "$OUT" || true
 sleep 1
-adb exec-out screencap -p > kf-1-after.png 2>/dev/null || true
+adb exec-out screencap -p > screenshot-kidsfix-1-after.png 2>/dev/null || true
 
 say ""
-say "frames: kf-0-start.png -> kf-1-after.png, md5 $(md5sum kf-0-start.png 2>/dev/null | cut -d' ' -f1) / $(md5sum kf-1-after.png 2>/dev/null | cut -d' ' -f1)"
+say "frames: screenshot-kidsfix-0-start.png -> screenshot-kidsfix-1-after.png, md5 $(md5sum screenshot-kidsfix-0-start.png 2>/dev/null | cut -d' ' -f1) / $(md5sum screenshot-kidsfix-1-after.png 2>/dev/null | cut -d' ' -f1)"
 
 # 3. Network back, so the next group is not affected.
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true

@@ -299,6 +299,8 @@ jobs:
             evidence-kidsentry-freeze*.txt
             evidence-nohook*.txt
             evidence-kids-stack*.txt
+            evidence-kidsfix*.txt
+            screenshot-kidsfix-*.png
             evidence-gates-mine*.txt
             evidence-tab-probe*.txt
             tab-*.png
