@@ -46,6 +46,11 @@ case "$ONLY" in
     bash scripts/webapp-kids-fix.sh || true
     exit 0
     ;;
+  digits)
+    echo "device: does the fix leave the Arabic-digit conversion working elsewhere"
+    bash scripts/webapp-kids-fix.sh digits || true
+    exit 0
+    ;;
   nohook)
     echo "device: real taps only, no injected JS"
     bash scripts/webapp-nohook.sh || true

@@ -300,6 +300,8 @@ jobs:
             evidence-nohook*.txt
             evidence-kids-stack*.txt
             evidence-kidsfix*.txt
+            evidence-digits*.txt
+            screenshot-digits-*.png
             screenshot-kidsfix-*.png
             evidence-gates-mine*.txt
             evidence-tab-probe*.txt

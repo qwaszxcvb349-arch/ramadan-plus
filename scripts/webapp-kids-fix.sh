@@ -10,11 +10,12 @@
 set -uo pipefail
 
 PKG="com.ramadanplus.web"
-OUT="evidence-kidsfix.txt"
+MODE="${1:-kidsfix}"
+if [ "$MODE" = "digits" ]; then OUT="evidence-digits.txt"; else OUT="evidence-kidsfix.txt"; fi
 : > "$OUT"
 say() { echo "$1" | tee -a "$OUT"; }
 
-say "=== إصلاح عدّاد الأرقام، متقاس على النسخة اللي جوّه الـAPK ==="
+say "=== عدّاد الأرقام، متقاس على النسخة اللي جوّه الـAPK (الوضع: $MODE) ==="
 
 # 1. The bytes that were installed, read back out of the APK on the device.
 PKGPATH=$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -1)
@@ -76,14 +77,14 @@ fi
 adb forward --remove-all >/dev/null 2>&1 || true
 adb forward tcp:9222 localabstract:"$SOCK" >/dev/null 2>&1 || true
 
-adb exec-out screencap -p > screenshot-kidsfix-0-start.png 2>/dev/null || true
-python3 scripts/cdp-stack.py 9222 kidsfix > cdp-kidsfix.txt 2>&1 || true
-cat cdp-kidsfix.txt | tee -a "$OUT" || true
+adb exec-out screencap -p > "screenshot-$MODE-0-start.png" 2>/dev/null || true
+python3 scripts/cdp-stack.py 9222 "$MODE" > "cdp-$MODE.txt" 2>&1 || true
+cat "cdp-$MODE.txt" | tee -a "$OUT" || true
 sleep 1
-adb exec-out screencap -p > screenshot-kidsfix-1-after.png 2>/dev/null || true
+adb exec-out screencap -p > "screenshot-$MODE-1-after.png" 2>/dev/null || true
 
 say ""
-say "frames: screenshot-kidsfix-0-start.png -> screenshot-kidsfix-1-after.png, md5 $(md5sum screenshot-kidsfix-0-start.png 2>/dev/null | cut -d' ' -f1) / $(md5sum screenshot-kidsfix-1-after.png 2>/dev/null | cut -d' ' -f1)"
+say "frames: screenshot-$MODE-0-start.png -> screenshot-$MODE-1-after.png"
 
 # 3. Network back, so the next group is not affected.
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true

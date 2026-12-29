@@ -503,23 +503,7 @@ def kidsfix(ws, dev):
     build can change - the published site belongs to another agent. Every line here is a
     measurement; a check that could not run says so by name instead of passing quietly.
     """
-    href = evaluate(ws, 20, "location.href")
-    log("the page in the tab: %s" % (href,))
-    # The tab is ALWAYS the site's own address: with no network the wrapper answers that address from
-    # the copy inside the APK through shouldInterceptRequest. So the address says nothing about which
-    # bytes ran. Ask for app.js over the page's own path and read which version came back.
-    evaluate(ws, 200, """(function(){window.__src='pending';
-      fetch('app.js',{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
-        window.__src=(t.indexOf('obs.takeRecords();')>=0?'PATCHED':'LIVE')+':'+t.length;
-      }).catch(function(e){window.__src='ERR:'+e;});return 1;})()""")
-    time.sleep(3)
-    src = evaluate(ws, 201, "window.__src")
-    log("app.js as the page itself received it: %s" % (src,))
-    if not str(src).startswith("PATCHED"):
-        log("THE RUNNING COPY IS NOT THE PATCHED ONE (%r), so this run does not measure the fix" % (src,))
-        if str(src).startswith("LIVE"):
-            log("the page's own worker served the live app.js from its cache - the fix inside the APK"
-                " only reaches a page with no cached shell")
+    if not running_copy(ws, 20):
         return 5
 
     hook = evaluate(ws, 21, DIGIT_HOOK_JS)
@@ -646,6 +630,84 @@ def kidsfix(ws, dev):
     return 0
 
 
+def running_copy(ws, mid):
+    """Which app.js did the page actually run? The address cannot say.
+
+    The tab is always the site's own address: with no network the wrapper answers that address from
+    the copy inside the APK through shouldInterceptRequest. So ask for app.js over the page's own path
+    and read which version came back - PATCHED means the copy inside the APK is what ran.
+    """
+    href = evaluate(ws, mid, "location.href")
+    log("the page in the tab: %s" % (href,))
+    evaluate(ws, mid + 1, """(function(){window.__src='pending';
+      fetch('app.js',{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+        window.__src=(t.indexOf('obs.takeRecords();')>=0?'PATCHED':'LIVE')+':'+t.length;
+      }).catch(function(e){window.__src='ERR:'+e;});return 1;})()""")
+    time.sleep(3)
+    src = evaluate(ws, mid + 2, "window.__src")
+    log("app.js as the page itself received it: %s" % (src,))
+    if str(src).startswith("PATCHED"):
+        return True
+    log("THE RUNNING COPY IS NOT THE PATCHED ONE (%r), so this run does not measure the fix" % (src,))
+    if str(src).startswith("LIVE"):
+        log("the page's own worker served the live app.js from its cache - the fix inside the APK"
+            " only reaches a page with no cached shell")
+    return False
+
+
+def digits(ws, dev):
+    """Does the fix leave the Arabic-digit conversion working on the rest of the page?
+
+    A rewrite that only writes when the text changes could have stopped the conversion altogether,
+    which would leave Latin digits on every screen. So: the page's own text must already be Arabic,
+    a node inserted with Latin digits must turn Arabic, a node inserted already Arabic must not be
+    written at all, and the watcher must be quiet afterwards.
+    """
+    if not running_copy(ws, 20):
+        return 5
+    alive = evaluate(ws, 23, "1+1", timeout=10)
+    log("liveness: %s" % (alive if alive is not None else "NO ANSWER"))
+    if alive is None:
+        return 3
+
+    evaluate(ws, 24, DIGIT_HOOK_JS)
+    log("digit-watcher counter: %s" % evaluate(ws, 25, "window.__dwHooked ? 'hooked' : 'not hooked'"))
+
+    own = evaluate(ws, 26, DIGIT_STATE_JS)
+    log("the page's own text before any test: %s" % own)
+
+    # 1. Latin digits inserted into the page must come out Arabic.
+    evaluate(ws, 27, """(function(){
+      var d=document.createElement('div'); d.id='rpDigitTest';
+      d.style.cssText='position:fixed;left:0;bottom:0;opacity:0.01;font-size:8px';
+      d.textContent='12:34'; document.body.appendChild(d); return 1;})()""")
+    time.sleep(1.5)
+    converted = evaluate(ws, 28, "(document.getElementById('rpDigitTest')||{}).textContent")
+    log("inserted 12:34 -> %r (%s)" % (converted, "converted" if converted and "12" not in str(converted)
+                                        else "NOT converted"))
+    w1 = evaluate(ws, 29, "window.__dw")
+
+    # 2. A node that is already Arabic must not be written to at all.
+    evaluate(ws, 30, """(function(){
+      var d=document.createElement('div'); d.id='rpDigitTest2';
+      d.style.cssText='position:fixed;left:0;bottom:0;opacity:0.01;font-size:8px';
+      d.textContent='\u0661\u0662:\u0663\u0664'; document.body.appendChild(d); return 1;})()""")
+    time.sleep(1.5)
+    w2 = evaluate(ws, 31, "window.__dw")
+    log("inserted Arabic digits: watcher writes %s -> %s (%s)" %
+        (w1, w2, "no needless write" if w1 == w2 else "wrote over text that did not change"))
+
+    # 3. And then it must be quiet: no loop.
+    time.sleep(3)
+    w3 = evaluate(ws, 32, "window.__dw")
+    after = evaluate(ws, 33, DIGIT_STATE_JS)
+    log("3s later: writes %s (from %s), text: %s" % (w3, w2, after))
+    log("verdict on the watcher: %s" %
+        ("writes stopped" if w3 == w2 else "STILL WRITING - the loop is not fixed"))
+    evaluate(ws, 34, "(function(){['rpDigitTest','rpDigitTest2'].forEach(function(i){var e=document.getElementById(i);if(e)e.remove();});return 1;})()")
+    return 0
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9222
     mode = sys.argv[2] if len(sys.argv) > 2 else "stack"
@@ -677,6 +739,9 @@ def main():
 
     if mode == "kidsfix":
         return kidsfix(ws, dev)
+
+    if mode == "digits":
+        return digits(ws, dev)
 
     if mode == "gatesprog":
         return gates(ws, dev, prog=True)
