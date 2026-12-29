@@ -36,6 +36,11 @@ case "$ONLY" in
     bash scripts/webapp-kids-stack.sh || true
     exit 0
     ;;
+  kidsfix)
+    echo "device: the digit-watcher fix, measured on the copy inside the APK"
+    bash scripts/webapp-kids-fix.sh || true
+    exit 0
+    ;;
   nohook)
     echo "device: real taps only, no injected JS"
     bash scripts/webapp-nohook.sh || true

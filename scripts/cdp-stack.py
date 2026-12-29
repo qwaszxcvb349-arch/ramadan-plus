@@ -468,6 +468,165 @@ def tab_tap_ladder(ws, dev):
     return 0
 
 
+DIGIT_HOOK_JS = r"""(function(){
+  if (window.__dwHooked) return "already";
+  var o = window.arDigitsDom;
+  if (typeof o !== "function") return "no-arDigitsDom";
+  window.__dw = 0;
+  window.__dwHooked = true;
+  window.arDigitsDom = function(){ window.__dw++; return o.apply(this, arguments); };
+  return "hooked";
+})()"""
+
+DIGIT_STATE_JS = r"""(function(){
+  var t = document.body.innerText || "";
+  var arabic = (t.match(/[\u0660-\u0669]/g) || []).length;
+  var latin = (t.match(/[0-9]/g) || []).length;
+  return JSON.stringify({writes: window.__dw, arabicDigits: arabic, latinDigits: latin,
+                         chars: t.length, cards: document.querySelectorAll('[data-qz]').length,
+                         kidsMap: document.querySelectorAll('[data-qz="kids-map"]').length});
+})()"""
+
+
+def kidsfix(ws, dev):
+    """The digit-watcher fix, measured on the copy that travels inside the APK.
+
+    With no network the wrapper serves the bundled copy (appassets), which is the only copy this
+    build can change - the published site belongs to another agent. Every line here is a
+    measurement; a check that could not run says so by name instead of passing quietly.
+    """
+    href = evaluate(ws, 20, "location.href")
+    log("the page in the tab: %s" % (href,))
+    if not href or "appassets" not in str(href):
+        log("NOT THE BUNDLED COPY: the tab is on %r, so what ran is not the copy inside the APK."
+            % (href,))
+        log("the fix is NOT measured by this run")
+        return 5
+
+    hook = evaluate(ws, 21, DIGIT_HOOK_JS)
+    log("digit-watcher counter: %s" % hook)
+    before = evaluate(ws, 22, "1+1", timeout=10)
+    log("liveness before any tap: %s" % (before if before is not None else "NO ANSWER"))
+    if before is None:
+        log("the page is not answering before the tap - nothing to measure")
+        return 3
+
+    d = read_page(ws, 23)
+    if not d:
+        log("no DOM answer")
+        return 3
+    if d.get("sheetOpen"):
+        target = d.get("sheetOk") or d.get("sheetX")
+        log("name sheet open; closing at %s" % (target,))
+        if target:
+            cdp_click(ws, target[0], target[1], 200)
+            time.sleep(2.5)
+            d = read_page(ws, 24) or d
+
+    if not d.get("kidsCard"):
+        rect = evaluate(ws, 25, r"""(function(){
+          var tabs=[].slice.call(document.querySelectorAll('[data-screen],nav a,nav button,.tab,.nav-item'));
+          var q=tabs.filter(function(e){return /^\s*قرآن/.test(e.textContent||'')&&e.offsetParent!==null&&e.getBoundingClientRect().width>4;})[0];
+          if(!q) return null; var r=q.getBoundingClientRect();
+          return JSON.stringify([r.left,r.top,r.width,r.height]);
+        })()""")
+        if rect:
+            left, top, w, h = json.loads(rect)
+            vv = d.get("vv") or {}
+            kx = dev[0] / float(vv.get("w") or d.get("innerW") or 1)
+            ky = dev[1] / float(vv.get("h") or 1)
+            x = round((left + w / 2) * kx)
+            for i, f in enumerate((0.4, 0.6, 0.3, 0.7)):
+                y = round((top + h * f) * ky)
+                adb_tap(x, y)
+                time.sleep(3)
+                nd = read_page(ws, 26 + i)
+                if nd and nd.get("kidsCard"):
+                    log("  Quran screen opened by a real tap at y=%d" % y)
+                    d = nd
+                    break
+    if not d.get("kidsCard"):
+        log("the kids card is not in the page; screen text %r" % d.get("text", ""))
+        return 4
+
+    log("kids card at %s" % (d["kidsCard"],))
+    p = to_device(d["kidsCard"], d.get("vv"), dev, d.get("innerW"))
+    log("  kids card in device pixels: %s" % (tuple(round(v) for v in p),))
+    adb_tap(p[0], p[1])
+    log("waiting 5s after the real tap")
+    time.sleep(5)
+
+    alive = evaluate(ws, 30, "1+1", timeout=10)
+    log("liveness after the kids card: %s" % ("answered %r" % alive if alive is not None
+                                              else "NO ANSWER - the page is still stuck"))
+    evaluate(ws, 31, "(function(){window.__raf=0;requestAnimationFrame(function(){window.__raf=1});return 1;})()")
+    time.sleep(1.0)
+    raf = evaluate(ws, 32, "window.__raf")
+    log("a frame was drawn within a second: %s" % ("yes" if raf == 1 else "NO"))
+
+    a = evaluate(ws, 33, DIGIT_STATE_JS)
+    time.sleep(3)
+    b = evaluate(ws, 34, DIGIT_STATE_JS)
+    log("digits right after the tap: %s" % a)
+    log("digits 3s later:            %s" % b)
+    try:
+        ja, jb = json.loads(a), json.loads(b)
+        log("  watcher writes: %s -> %s (%s)" % (ja["writes"], jb["writes"],
+            "stable, so the rewrite stopped" if ja["writes"] == jb["writes"]
+            else "STILL RUNNING - the loop is not fixed"))
+        log("  arabic digits on screen: %s -> %s, latin: %s -> %s" %
+            (ja["arabicDigits"], jb["arabicDigits"], ja["latinDigits"], jb["latinDigits"]))
+        log("  kids page cards: %s, «→ السور»: %s" % (jb["cards"], jb["kidsMap"]))
+    except Exception as e:
+        log("  could not parse the digit readings: %s" % e)
+
+    if alive is None:
+        log("VERDICT: غير مقيس - the page never answered after the tap")
+        return 6
+
+    kids_map = evaluate(ws, 40, """(function(){
+      var b=document.querySelector('[data-qz="kids-map"]');
+      if(!b) return null;
+      var r=b.getBoundingClientRect();
+      return JSON.stringify([Math.round(r.left+r.width/2), Math.round(r.top+r.height/2)]);
+    })()""")
+    log("93a: «→ السور» button: %s" % (kids_map or "not on screen"))
+    before_mp3 = evaluate(ws, 41, MP3_JS)
+    log("94: mp3 requests before the ten taps: %s" % before_mp3)
+    if kids_map:
+        coords = json.loads(kids_map)
+        drain(ws, 0.5)
+        cdp_click(ws, coords[0], coords[1], 240)
+        time.sleep(3)
+        errs = drain(ws, 1.0)
+        log("93a: errors after tapping «→ السور»: %s" % (errs if errs else "none reported"))
+        after = evaluate(ws, 42, """(function(){
+          return JSON.stringify({
+            answers: 1+1,
+            mapCards: document.querySelectorAll('[data-qz="kids-open"]').length,
+            text: (document.body.innerText||'').slice(0,60)
+          });
+        })()""")
+        log("93a: page after the tap: %s" % (after if after else "NO ANSWER - the page stopped answering"))
+    nxt = evaluate(ws, 43, """(function(){
+      var b=document.querySelector('[data-qz="next"]');
+      if(!b) return null;
+      var r=b.getBoundingClientRect();
+      return JSON.stringify([Math.round(r.left+r.width/2), Math.round(r.top+r.height/2)]);
+    })()""")
+    log("94: next-ayah button: %s" % (nxt or "not on screen"))
+    if nxt:
+        coords = json.loads(nxt)
+        for i in range(10):
+            cdp_click(ws, coords[0], coords[1], 250 + i * 2)
+            time.sleep(1.2)
+        after_mp3 = evaluate(ws, 44, MP3_JS)
+        log("94: mp3 requests after ten taps: %s (before %s)" % (after_mp3, before_mp3))
+        if isinstance(after_mp3, int) and isinstance(before_mp3, int):
+            log("94: delta = %d for ten navigations" % (after_mp3 - before_mp3))
+    return 0
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9222
     mode = sys.argv[2] if len(sys.argv) > 2 else "stack"
@@ -496,6 +655,9 @@ def main():
 
     if mode == "gates":
         return gates(ws, dev)
+
+    if mode == "kidsfix":
+        return kidsfix(ws, dev)
 
     # The page reports CSS pixels; a touch takes device pixels. The two differ by the WebView's
     # scale factor, and getting it wrong is what sent three earlier taps to the wrong place.

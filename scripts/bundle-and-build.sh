@@ -21,6 +21,12 @@ else
 fi
 
 SITE_FROM="$SNAP" bash scripts/bundle-site.sh || exit 1
+
+# The bundled shell carries one fix the published site does not have yet: the digit watcher in app.js
+# called itself forever after a mutation it made itself, and the page stopped answering. Measured on
+# the device (five samples, one frame). Applied here because the snapshot is taken from the live site
+# and would otherwise overwrite it; idempotent, and it fails the build if the site's code moved.
+python3 scripts/patch-site-digits.py webapp/src/main/assets/site/app.js || exit 1
 bash scripts/gradle-retry.sh ./gradlew :webapp:assembleDebug :webapp:assembleRelease --stacktrace || exit 1
 [ -f "$APK" ] || { echo "bundle-and-build: no release APK at $APK"; exit 1; }
 
