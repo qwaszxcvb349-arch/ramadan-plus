@@ -587,6 +587,26 @@ def main():
                                   (f.get("url") or "").split("/")[-1] or "(inline)",
                                   (f.get("location") or {}).get("lineNumber"))
             seen[key] = seen.get(key, 0) + 1
+        # Name the code, not just the line number: the frame is "(inline)", so fetch that script's
+        # own source from V8 and print the lines around the paused line.
+        if i == 0 and frames:
+            loc = frames[0].get("location") or {}
+            sid = loc.get("scriptId")
+            ln = loc.get("lineNumber") or 0
+            if sid:
+                ws.send({"id": mid + 2, "method": "Debugger.getScriptSource", "params": {"scriptId": sid}})
+                res = ws.wait_for(want_id=mid + 2, timeout=10)
+                src = ((res or {}).get("result") or {}).get("scriptSource") or ""
+                if src:
+                    lines = src.splitlines()
+                    log("  that script: %d lines, %d chars; head=%r" % (len(lines), len(src), src[:90]))
+                    lo = max(0, ln - 6)
+                    hi = min(len(lines), ln + 7)
+                    for k in range(lo, hi):
+                        mark = ">>" if k == ln else "  "
+                        log("  %s %5d  %s" % (mark, k, lines[k][:160]))
+                else:
+                    log("  could not fetch the script source for scriptId=%s" % sid)
         ws.send({"id": mid + 1, "method": "Debugger.resume"})
         ws.wait_for(want_id=mid + 1, timeout=8)
         time.sleep(0.6)
