@@ -94,6 +94,10 @@ sleep 1
 adb exec-out screencap -p > "screenshot-$MODE-1-after.png" 2>/dev/null || true
 
 say ""
+say "--- what the page said while this ran (chromium console) ---"
+adb logcat -d -t 600 2>/dev/null | grep -i "chromium.*CONSOLE" | tail -25 | tee -a "$OUT" || true
+say "--- end of the page's console ---"
+say ""
 say "frames: screenshot-$MODE-0-start.png -> screenshot-$MODE-1-after.png"
 
 # 3. Network back, so the next group is not affected.
